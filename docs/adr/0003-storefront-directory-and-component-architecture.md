@@ -25,4 +25,4 @@ The legacy storefront implementation stored over 100 components in `src/componen
 
 ## Supersession note
 
-ADR-0008 relocated `src/components/storefront/` into the vertical domain slice `src/features/storefront/`. The compound component hierarchy, client islands, tenant-scoped Zustand cart store, and discriminated union fulfillment engine remain in effect and expose entry points through `index.ts` for client components and `server.ts` for data loaders. The `layouts/` directory is scheduled to be replaced by the unified three-region storefront engine in issue `#57`.
+ADR-0008 relocated `src/components/storefront/` into the vertical domain slice `src/features/storefront/`. The compound component hierarchy, client islands, tenant-scoped Zustand cart store, and discriminated union fulfillment engine remain in effect and expose entry points through `index.ts` for client components and `server.ts` for data loaders. The `layouts/` directory, six-section `SectionType` model, and legacy cart islands are scheduled to be replaced by the unified three-region storefront engine in [the storefront engine specification](../specs/storefront-engine-and-editor.md) (`#57`).

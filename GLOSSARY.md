@@ -30,8 +30,16 @@ _Avoid_: Checkout type, order flow
 A visual styling and three-region layout configuration applied to a storefront, covering typography, card aesthetics, spacing, and palette. A theme operates independently of business type and transaction intent.
 _Avoid_: Skin, template, design
 
+**Storefront Region**:
+One of three structural areas of a storefront, Header, Sections, or Footer, each holding an ordered list of storefront blocks.
+_Avoid_: Zone, slot, band
+
+**Storefront Block**:
+A single configurable content or catalog unit placed inside a storefront region, such as an announcement bar, hero banner, catalog grid, or WhatsApp button.
+_Avoid_: Widget, module, gadget
+
 **Storefront Editor**:
-The merchant interface within the dashboard for customizing a tenant's storefront sections, theme configuration, and branding content in real time with an interactive preview.
+The merchant interface within the dashboard for customizing a tenant's storefront blocks, theme configuration, and branding content in real time with an interactive preview.
 _Avoid_: Page editor, site builder, visual composer, website designer
 
 ### Catalog and pricing

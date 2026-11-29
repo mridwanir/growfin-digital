@@ -9,10 +9,11 @@ import type { VariantRenderProps } from './shared-props'
 import { cn } from 'cn'
 import { Clock, MapPin, MessageCircle, Search, ShoppingBag, Star, X } from 'lucide-react'
 import Image from 'next/image'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import {
   type StorefrontBlock,
+  BLOCK_CATALOG,
   getRegionBlocks,
   formatIdr,
   StorefrontIntent,
@@ -54,51 +55,95 @@ function RenderRegion({
   )
 }
 
+function SelectionWrapper({
+  isSelected,
+  label,
+  sticky,
+  onClick,
+  children,
+}: {
+  isSelected: boolean
+  label: string
+  sticky?: boolean
+  onClick?: () => void
+  children: ReactNode
+}) {
+  return (
+    <div
+      onClick={onClick}
+      className={cn('relative isolate', sticky && 'sticky top-0 z-30')}
+    >
+      {children}
+      {isSelected && (
+        <>
+          <div className="pointer-events-none absolute inset-0 z-20 ring-2 ring-[#0D65E9] ring-inset" />
+          <span className="pointer-events-none absolute left-0 top-0 z-20 rounded-br-lg bg-[#0D65E9] px-2.5 py-1 text-xs font-semibold text-white">
+            {label}
+          </span>
+        </>
+      )}
+    </div>
+  )
+}
+
 function BlockRenderer({ block, props }: { block: StorefrontBlock; props: VariantRenderProps }) {
   const { selectedBlockId, onSelectBlock, tenant, categories, products, testimonials } = props
   const isSelected = selectedBlockId === block.id
   const c = block.content as Record<string, unknown>
 
-  const wrapperClass = cn(
-    'relative transition-shadow',
-    isSelected && 'ring-2 ring-[#C6936B] ring-offset-2 rounded-md',
-  )
-  const handleClick = () => onSelectBlock?.(block.id)
+  if (block.type === 'whatsapp_button') {
+    return <WhatsAppFabB content={c} />
+  }
 
+  const handleClick = () => onSelectBlock?.(block.id)
+  const label = BLOCK_CATALOG[block.type]?.label ?? block.type
+
+  let node: ReactNode = null
   switch (block.type) {
     case 'announcement_bar':
-      return <AnnouncementBarB content={c} className={wrapperClass} onClick={handleClick} />
+      node = <AnnouncementBarB content={c} />
+      break
     case 'header_nav':
-      return <HeaderNavB tenant={tenant} content={c} className={wrapperClass} onClick={handleClick} />
+      node = <HeaderNavB tenant={tenant} content={c} />
+      break
     case 'hero':
-      return <HeroB content={c} className={wrapperClass} onClick={handleClick} />
+      node = <HeroB content={c} />
+      break
     case 'featured_categories':
-      return <FeaturedCategoriesB categories={categories} content={c} className={wrapperClass} onClick={handleClick} />
+      node = <FeaturedCategoriesB categories={categories} content={c} />
+      break
     case 'catalog_grid':
-      return (
-        <CatalogGridB
-          products={products}
-          categories={categories}
-          content={c}
-          className={wrapperClass}
-          onClick={handleClick}
-        />
-      )
+      node = <CatalogGridB products={products} categories={categories} content={c} />
+      break
     case 'story':
-      return <StoryB content={c} className={wrapperClass} onClick={handleClick} />
+      node = <StoryB content={c} />
+      break
     case 'gallery':
-      return <GalleryB content={c} className={wrapperClass} onClick={handleClick} />
+      node = <GalleryB content={c} />
+      break
     case 'operating_hours':
-      return <OperatingHoursB content={c} tenant={tenant} className={wrapperClass} onClick={handleClick} />
+      node = <OperatingHoursB content={c} tenant={tenant} />
+      break
     case 'reviews':
-      return <ReviewsB testimonials={testimonials} content={c} className={wrapperClass} onClick={handleClick} />
+      node = <ReviewsB testimonials={testimonials} content={c} />
+      break
     case 'storefront_footer':
-      return <FooterB content={c} tenant={tenant} className={wrapperClass} onClick={handleClick} />
-    case 'whatsapp_button':
-      return <WhatsAppFabB content={c} />
+      node = <FooterB content={c} tenant={tenant} />
+      break
     default:
       return null
   }
+
+  return (
+    <SelectionWrapper
+      isSelected={isSelected}
+      label={label}
+      sticky={block.type === 'header_nav'}
+      onClick={handleClick}
+    >
+      {node}
+    </SelectionWrapper>
+  )
 }
 
 // ─── Block components ────────────────────────────────────────────────
@@ -478,13 +523,7 @@ function FooterB({ content, tenant, className, onClick }: { content: Record<stri
 function WhatsAppFabB({ content }: { content: Record<string, unknown> }) {
   const { whatsappValid, waNumber } = StorefrontIntent.useIntentState()
   const label = String(content.label || 'Chat on WhatsApp')
-  if (!whatsappValid) {
-    return (
-      <div className="fixed bottom-16 right-5 z-30 rounded-full border border-[#2A211A] bg-[#110D0A] px-4 py-2 text-xs font-medium text-white/70 shadow-md">
-        WhatsApp unavailable (landline)
-      </div>
-    )
-  }
+  if (!whatsappValid) return null
   return (
     <a
       href={`https://wa.me/${waNumber}?text=${encodeURIComponent(String(content.greeting || ''))}`}

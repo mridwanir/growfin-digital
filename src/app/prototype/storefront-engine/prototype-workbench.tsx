@@ -81,7 +81,8 @@ const INTENT_OPTIONS: { key: TransactionIntent; label: string }[] = [
 
 export function PrototypeWorkbench() {
   const searchParams = useSearchParams()
-  const variant = searchParams.get('variant') ?? 'A'
+  const variantParam = searchParams.get('variant')
+  const variant = (variantParam ?? 'B').toUpperCase()
 
   // ─── Block state with undo/redo ──────────────────────────────────
   const [history, setHistory] = useState(() => createHistory([...INITIAL_ROAST_CRAFT_BLOCKS]))
@@ -450,9 +451,11 @@ function AddBlockDropdown({
               )
             })}
             {/* Deferred item */}
-            <button disabled className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs opacity-40">
-              <span className="font-medium text-gray-500">{deferredItem.label}</span>
-            </button>
+            {region === 'sections' && (
+              <button disabled className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs opacity-40">
+                <span className="font-medium text-gray-500">{deferredItem.label}</span>
+              </button>
+            )}
           </div>
         </>
       )}

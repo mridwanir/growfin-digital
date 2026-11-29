@@ -16,7 +16,7 @@ The previous layout scattered each feature across four to five top-level directo
    - `(auth)/` handles `/login`, `/register`, and `/onboarding`
    - `(dashboard)/` handles active routes `/dashboard`, `/dashboard/editor`, `/dashboard/products` with sidebar label `Products`, `/dashboard/settings` housing `Subscription Tier` billing and Midtrans checkout, plus `Help & Docs`, alongside coming-soon stub routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` marked with `Soon` sidebar badges and backed by zero version 2 customer order, CRM, or promo tables
    - `(storefront)/` handles `/site/[slug]` and `/preview/[tenantSlug]`
-   - `api/` handles external endpoints and webhooks only: `/api/auth/[...all]`, `/api/midtrans/notification`, `/api/checkout`, `/api/analytics/track`, `/api/storage/*`, and `/api/generate`
+   - `api/` handles external endpoints, webhooks, and authenticated client lookups: `/api/auth/[...all]`, `/api/midtrans/notification`, `/api/checkout`, `/api/analytics/track`, `/api/storage/*`, `/api/onboarding/*` (`resolve-maps-link`, `slug-availability`), and authenticated active-`Tenant` `/api/generate`
    - Drop `(admin)` from the target route groups; the `/admin` stub is slated for removal in Phase 2 cleanup.
 3. **Vertical feature slices in `src/features/`**. Organize application code into seven domain slices:
    - `auth` handles login, register, onboarding wizard, and session or `Tenant` guards
@@ -25,7 +25,7 @@ The previous layout scattered each feature across four to five top-level directo
    - `dashboard` handles the merchant shell and sidebar, overview, product management, and settings
    - `billing` handles Midtrans checkout, webhook activation, and invoices
    - `analytics` handles behavioral event tracking, visitor hash, and dashboard metrics
-   - `generator` handles AI `Storefront` generation via Gemini using `Business Type` context
+   - `generator` handles Google Maps URL resolution, Google Places API (New) mapping, and AI `Storefront` and catalog seeding via OpenAI's Responses API using `Business Type` and `Transaction Intent` context
      Each feature follows a lightweight standard shape with `components/`, `actions.ts`, `queries.ts` or `loader.ts`, `schemas.ts` or `types.ts`, domain files, and colocated `.spec.ts` and `.spec.tsx` tests. Subfolders are added only when a feature has genuine sub-domains.
 4. **Shared UI and infra layers**.
    - `src/components/ui/` and `src/components/brand/` hold cross-feature UI components and brand assets. `src/hooks/` holds shared hooks.

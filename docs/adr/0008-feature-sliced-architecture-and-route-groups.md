@@ -14,15 +14,16 @@ The previous layout scattered each feature across four to five top-level directo
 2. **Thin App Router Route Groups in `src/app/`**. Group pages by application area with zero domain logic inside route files:
    - `(marketing)/` handles `/`
    - `(auth)/` handles `/login`, `/register`, and `/onboarding`
-   - `(dashboard)/` handles active routes `/dashboard`, `/dashboard/editor`, `/dashboard/products` with sidebar label `Products`, `/dashboard/settings` housing `Subscription Tier` billing and Midtrans checkout, plus `Help & Docs`, alongside coming-soon stub routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` marked with `Soon` sidebar badges and backed by zero version 2 customer order, CRM, or promo tables
+   - `(dashboard)/` handles active routes `/dashboard`, `/dashboard/editor`, `/dashboard/products` (with sub-routes `/new`, `/[id]/edit`, and `/categories`, sidebar label `Products`), `/dashboard/settings` housing `Subscription Tier` billing and Midtrans checkout, plus `/dashboard/help` (`Help & Docs`), alongside coming-soon stub routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` marked with `Soon` sidebar badges and backed by zero version 2 customer order, CRM, or promo tables
    - `(storefront)/` handles `/site/[slug]` and `/preview/[tenantSlug]`
    - `api/` handles external endpoints, webhooks, and authenticated client lookups: `/api/auth/[...all]`, `/api/midtrans/notification`, `/api/checkout`, `/api/analytics/track`, `/api/storage/*`, `/api/onboarding/*` (`resolve-maps-link`, `slug-availability`), and authenticated active-`Tenant` `/api/generate`
    - Drop `(admin)` from the target route groups; the `/admin` stub is slated for removal in Phase 2 cleanup.
-3. **Vertical feature slices in `src/features/`**. Organize application code into seven domain slices:
+3. **Vertical feature slices in `src/features/`**. Organize application code into eight domain slices:
    - `auth` handles login, register, onboarding wizard, and session or `Tenant` guards
    - `storefront` handles public rendering, `catalog/`, `cart/`, `sections/`, preview, WhatsApp `Order Summary` checkout, plus legacy `layouts/` slated for replacement by the rebuilt three-region `Storefront` engine in issue `#57`
    - `editor` handles `Storefront` editor compound components and draft or publish actions, split from `dashboard` due to size and distinct concerns
-   - `dashboard` handles the merchant shell and sidebar, overview, product management, and settings
+   - `dashboard` handles the merchant shell and sidebar, overview, settings, and help
+   - `catalog` handles merchant `Product` and `Product Category` management (with internal `products/` and `categories/` submodules), KPI summaries, SKU/stock controls, bulk actions, and CSV export (`ADR-0012`)
    - `billing` handles Midtrans checkout, webhook activation, and invoices
    - `analytics` handles behavioral event tracking, visitor hash, and dashboard metrics
    - `generator` handles Google Maps URL resolution, Google Places API (New) mapping, and AI `Storefront` and catalog seeding via OpenAI's Responses API using `Business Type` and `Transaction Intent` context

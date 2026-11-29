@@ -177,7 +177,7 @@ Every `Roast Craft` block component in `src/features/storefront/blocks/` is auth
 
 - `SerializedTenant`: `Serializable<Tenant>` with ISO 8601 date strings and resolved public contact metadata.
 - `SerializedCategory`: `Serializable<Category>`.
-- `SerializedProduct`: `Serializable<ProductWithVariants>` with integer `basePrice` and `originalPrice` in Indonesian Rupiah, `duration` minutes, variants, and options.
+- `SerializedProduct`: `Serializable<ProductWithVariants>` with `status: 'active'` filtering on `/site/[slug]` (`isActive` retired in `#59`), integer `basePrice` and `originalPrice` in Indonesian Rupiah, `duration` minutes, variants, and options.
 - `SerializedTestimonial`: merchant-authored review entry (`authorName`, `quote`, `roleOrSource`).
 
 Using pure React components without `'use client'` and without Drizzle `Date` instances or internal join IDs lets `/site/[slug]` execute block components on the server while `/preview/[tenantSlug]` imports the exact same block components inside `StorefrontPreviewClient`.

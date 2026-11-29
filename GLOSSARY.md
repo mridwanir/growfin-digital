@@ -89,11 +89,11 @@ _Avoid_: Customer order, billing order
 ### Subscription and billing
 
 **Subscription Tier**:
-A tenant service plan level determining plan access and limits: Basic, Professional, or Enterprise.
-_Avoid_: Package, package tier, free trial, instant, instant template, pro basic, pro advanced
+A paid or custom tenant service plan level determining storefront capabilities and catalog limits: Starter, Growth, Scale, or Enterprise.
+_Avoid_: Basic, Professional, Package, package tier, free trial, instant, instant template, pro basic, pro advanced
 
 **Subscription Payment**:
-A merchant payment transaction to MeracikWeb to activate or upgrade a subscription tier.
+A merchant payment transaction to MeracikWeb to activate or upgrade a subscription tier, or to renew a custom domain.
 _Avoid_: Billing order, plan order, payout
 
 ### Localization

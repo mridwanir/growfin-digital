@@ -145,7 +145,7 @@ Even though onboarding enforces Indonesian mobile numbers (`628...`), legacy `or
 | `transactionIntent` | `text('transaction_intent').$type<TransactionIntent>()`                                  | No       | `'direct_order'` | `'direct_order' \| 'appointment_booking' \| 'inquiry_quote' \| 'reservation'`.                                   |
 | `googlePlaceId`     | `text('google_place_id')`                                                                | Yes      | `null`           | Exempt from Google caching expiry; refresh via `$0` `fields=id` only if stale past 12 months.                    |
 | `googlePlaceTypes`  | `jsonb('google_place_types').$type<{ primaryType?: string; types: string[] } \| null>()` | Yes      | `null`           | Preserved verbatim from Google Places API (New); `null` on manual entry.                                         |
-| `packageTier`       | `text('package_tier').$type<SubscriptionTier>()`                                         | No       | `'basic'`        | Replaces `'free'` default (`#58` completes full tier enum cutover).                                              |
+| `packageTier`       | `text('package_tier').$type<SubscriptionTier \| null>()`                                 | Yes      | `null`           | `'starter' \| 'growth' \| 'scale' \| 'enterprise' \| null`. `null` until paid activation (`ADR-0011`).           |
 
 Retire `STORE_CATEGORIES` (`src/features/auth/constants.ts`), `Archetype`, and `resolveArchetype()` (`src/features/storefront/utils/archetype.ts`), and update `src/features/storefront/utils/seo.ts` (`getLocalBusinessType()`) to map from `(businessType, category, googlePlaceTypes)` with `'LocalBusiness'` fallback when `businessType` is `null` (`Other`).
 
@@ -217,12 +217,12 @@ Inside `createStoreOnboardingAction` (`Flow A`):
 1. **Validate inputs and slug uniqueness** (`organization.slug`).
 2. **Invoke `generateStorefrontSeed()`** with a `12s` timeout before opening the database transaction (or skip/catch cleanly on timeout/API failure). Do **not** hold a PostgreSQL transaction open across the OpenAI HTTP request.
 3. **Commit one atomic `db.transaction`**:
-   - Insert `organization` using strictly the merchant-confirmed fields (`name`, `slug`, `businessType`, `category`, `transactionIntent`, `phone` as normalized `628...`, `address`, `city`, `operatingHours`, `googlePlaceId`, `googleMapsUrl`, `googlePlaceTypes`), with `packageTier: 'basic'`, `siteActiveUntil: null`, and `status: 'published'`. Never let OpenAI overwrite factual `organization` fields.
+   - Insert `organization` using strictly the merchant-confirmed fields (`name`, `slug`, `businessType`, `category`, `transactionIntent`, `phone` as normalized `628...`, `address`, `city`, `operatingHours`, `googlePlaceId`, `googleMapsUrl`, `googlePlaceTypes`), with `packageTier: null`, `siteActiveUntil: null`, and `status: 'draft'`. Never let OpenAI overwrite factual `organization` fields.
    - Insert `member` (`role: 'owner'`, `userId: session.user.id`).
    - Insert matching `draft` and `published` rows in `storefront_configs` using `Roast Craft` flagship `Theme` defaults (`#57` block contract) and AI-generated hero copy (`heroTitle`, `heroSubtitle`, `tagline`), while **omitting `Storefront Chrome` section headings** (`Catalog`, `Reviews`, `Gallery`, `Operating Hours`) per `ADR-0009` and **omitting any reviews**.
    - If `generateStorefrontSeed()` succeeded, insert the generated `categories`, `products`, `productVariants`, and `variantOptions`.
    - If `generateStorefrontSeed()` failed or timed out, commit the `organization`, `member`, and default `storefront_configs` without throwing, set a transient retry flag (or detect zero products in `/dashboard`) so `/dashboard` shows a non-blocking `"Generate starter catalog"` retry banner.
-4. **Activate session**: Update `session.activeOrganizationId`, set the `better-auth.active_organization_id` HTTP-only cookie, revalidate `/dashboard`, and redirect to `/dashboard`.
+4. **Activate session**: Update `session.activeOrganizationId`, set the `better-auth.active_organization_id` HTTP-only cookie, revalidate `/dashboard`, and redirect to `/dashboard`, where the merchant edits products, previews in `Storefront Editor`, and activates a `Subscription Tier` via Midtrans to publish `<slug>.meracikweb.id`.
 
 ### Authenticated `POST /api/generate` and `src/proxy.ts` contract
 

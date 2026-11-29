@@ -129,7 +129,7 @@ The mapper also applies these normalization rules:
 1. **No Google rating or review copy in `Story` or `Reviews`**. Per ticket `#56` and Google Maps Platform ToS section 3.2.3, remove `"4.9 rating across 412 Google reviews"` and all Google rating aggregates from `Story` and `Reviews`. The `reviews` block renders only merchant-authored testimonials alongside a plain outbound link to `tenant.googleMapsUrl` when present.
 2. **Omitted `Storefront Chrome` default headings (`ADR-0009`)**. Seeded `storefront_configs` JSONB leaves default headings (`Catalog`, `Featured Categories`, `Gallery`, `Operating Hours`, `Reviews`) omitted or `undefined`. When a block's `content.title` is empty, the block component renders the localized `Storefront Chrome` heading from `src/lib/i18n/messages/en/`.
 3. **`FloatingSafetyTrigger` root invariant**. If a merchant hides or deletes `header_nav`, `StorefrontIntent.FloatingSafetyTrigger` renders on the `Storefront` root whenever `!hasVisibleHeaderNav && trayCount > 0`. Visitors always retain access to their selection drawer even without a visible header bar.
-4. **`MeracikWatermark` root invariant**. The `Storefront` root shell renders `MeracikWatermark` whenever `!tenant.removeBranding`. Only the `Enterprise` `Subscription Tier` disables branding (`removeBranding: true`).
+4. **`MeracikWatermark` root invariant**. The `Storefront` root shell renders `MeracikWatermark` whenever `!entitlements.capabilities.removeBranding`. `Growth`, `Scale`, and `Enterprise` disable branding (`removeBranding: true`), while unpaid `draft` preview and `Starter` render the watermark (`ADR-0011`).
 
 ---
 
@@ -278,7 +278,7 @@ The currently selected block in the preview canvas displays both visual cues mat
 
 ### Right inspector (`StorefrontEditor.Inspector`)
 
-`StorefrontEditor.Inspector` renders typed form fields for the selected `StorefrontBlock` (`announcement_bar`, `header_nav`, `hero`, `featured_categories`, `catalog_grid`, `story`, `gallery`, `operating_hours`, `reviews`, `storefront_footer`, `whatsapp_button`) plus a global `Theme` accent color control updating `theme.themeColor` (`--storefront-accent`) with a reset action returning to `#C6936B`.
+`StorefrontEditor.Inspector` renders typed form fields for the selected `StorefrontBlock` (`announcement_bar`, `header_nav`, `hero`, `featured_categories`, `catalog_grid`, `story`, `gallery`, `operating_hours`, `reviews`, `storefront_footer`, `whatsapp_button`) plus a global `Theme` accent color control updating `theme.themeColor` (`--storefront-accent`) with a reset action returning to `#C6936B`. Custom CTA button label inputs (`hero.primaryButtonText`, `hero.secondaryButtonText`, `announcement_bar.linkLabel`, `whatsapp_button.label`) gate on `entitlements.capabilities.customCtaLabels` (`Growth`, `Scale`, and `Enterprise`), disabling overrides with a prompt linking to `/dashboard/settings?tab=billing` on unpaid `draft` and `Starter`.
 
 ---
 

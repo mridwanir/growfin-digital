@@ -1,16 +1,19 @@
 # Server-side visitor hashing with no client-side state for storefront analytics
 
-The rebuilt analytics system uses server-side visitor identification (SHA-256 hash of IP, user agent, tenant ID, and a daily-rotating HMAC salt) instead of client-side cookies or localStorage. This trades cross-day visitor tracking and accuracy under NAT/VPN for zero client-side storage dependencies, no cookie consent requirements, and a simpler collection path. The daily salt rotation means the same visitor gets a new hash each day, limiting analysis to same-day unique counts.
+The rebuilt analytics system uses server-side visitor identification through a SHA-256 hash of the visitor IP, user agent, `Tenant` ID, and a daily rotating HMAC salt instead of client-side cookies or `localStorage`. This trades cross-day visitor tracking and accuracy under NAT or VPN for zero client-side storage dependencies, no cookie consent requirements, and a simpler collection path. The daily salt rotation gives each visitor a new hash each day, which limits analysis to same-day unique counts.
 
-All third-party analytics (Meta Pixel, Vercel Analytics, TikTok Pixel, Google Tag) are dropped. No tenants run paid ads through the platform, so there is no conversion attribution to preserve.
+Version 1 analytics captures behavioral `Storefront` signals only. Recorded `event` rows in `src/db/schema/analytics.ts` track `page_view`, `checkout_start`, and `checkout_complete` for WhatsApp dispatch, alongside `eventData` metadata, `visitorHash` mapped to `visitor_hash` in PostgreSQL, and `acquisition` metadata with UTM parameters and HTTP `Referer` values. Because `Storefront` checkout completes off-platform via a WhatsApp `Order Summary` rather than an on-platform `Order` table, the dashboard overview excludes monetary revenue, average order value, and customer order history widgets.
+
+We drop all third-party analytics tools, including Meta Pixel, Vercel Analytics, TikTok Pixel, and Google Tag. `Tenant` businesses do not run paid ads through MeracikWeb, so there is no conversion attribution to preserve.
 
 ## Considered options
 
-- **Client-side UUID in localStorage** (industry standard: GA4, Mixpanel, Amplitude): accurate multi-session tracking, but requires cookie/storage consent under Indonesian PDP law, adds client-side state management, and the platform's storefront visitors are not logged-in users who would benefit from long-term identity.
-- **Server-side fingerprint with longer salt rotation** (weekly, monthly): enables cross-day retention analysis, but increases the window in which a hash could theoretically be correlated back to a visitor, contradicting the privacy rationale.
+- **Client-side UUID in `localStorage`**. Tools such as GA4, Mixpanel, and Amplitude provide accurate multi-session tracking, but require cookie or storage consent under Indonesian PDP law, add client-side state management, and target logged-in identities that `Storefront` visitors do not have.
+- **Server-side fingerprint with longer salt rotation**. Weekly or monthly rotation enables cross-day retention analysis, but widens the window in which a hash could correlate back to a visitor and contradicts the privacy rationale.
 
 ## Consequences
 
-- "Returning visitors" cannot be measured across days. If cross-day retention becomes a requirement, this decision must be revisited.
-- Visitors behind shared NAT or VPN with the same browser are counted as one. Visitors switching networks (wifi to cellular) are counted as two. These inaccuracies are accepted.
-- The `acquisition` data (UTM params, Referer) is recorded only on `page_view` events. Attributing a checkout to a traffic source requires joining on `visitor_hash` within the same day.
+- Returning visitors cannot be measured across days. If cross-day retention becomes a requirement, we must revisit this decision.
+- Visitors behind shared NAT or VPN with the same browser count as one visitor. Visitors switching from Wi-Fi to cellular networks count as two visitors. We accept these inaccuracies.
+- The `acquisition` column stores UTM parameters and HTTP `Referer` values only on `page_view` rows in `event`. Attributing a `checkout_start` or `checkout_complete` event to a traffic source requires joining on `visitorHash`, mapped to `visitor_hash` in PostgreSQL, within the same day.
+- Dashboard overview metrics remain purely behavioral in version 1. Revenue, average order value, and customer order history widgets stay out of the dashboard until version 2 introduces persistent `Order` tracking.

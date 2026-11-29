@@ -45,11 +45,11 @@ _Avoid_: Page editor, site builder, visual composer, website designer
 ### Catalog and pricing
 
 **Product**:
-A saleable item or service offering belonging to a tenant, defined with an integer base price in Indonesian Rupiah.
+A saleable item or service offering belonging to a tenant, defined with an integer base price in Indonesian Rupiah and a lifecycle status of Active, Draft, or Archived.
 _Avoid_: Menu item, article, inventory item
 
 **Product Category**:
-An ordered grouping for products within a tenant's catalog that structures storefront navigation.
+An ordered grouping for products within a tenant's catalog.
 _Avoid_: Department, menu section, collection, category
 
 **Product Variant**:

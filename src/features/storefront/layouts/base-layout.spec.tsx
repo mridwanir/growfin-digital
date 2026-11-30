@@ -11,6 +11,7 @@ const mockTenant: Tenant = {
   id: '00000000-0000-0000-0000-000000000001',
   name: 'Toko Test',
   address: null,
+  businessType: null,
   category: 'Food & Beverage',
   city: null,
   createdAt: new Date(),
@@ -21,11 +22,12 @@ const mockTenant: Tenant = {
   logo: null,
   metadata: null,
   operatingHours: null,
-  packageTier: 'free',
+  packageTier: null,
   phone: null,
   siteActiveUntil: null,
   slug: 'toko-test',
   status: 'published',
+  transactionIntent: 'direct_order',
   updatedAt: new Date(),
 }
 

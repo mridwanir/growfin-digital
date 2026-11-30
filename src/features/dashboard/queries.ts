@@ -1,6 +1,6 @@
 import type { ProductWithVariants } from './types'
 
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, count, desc, eq, inArray } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
@@ -25,10 +25,12 @@ export async function getTenantBySlug(slug: string, userId: string) {
       id: tenants.id,
       name: tenants.name,
       address: tenants.address,
+      businessType: tenants.businessType,
       category: tenants.category,
       city: tenants.city,
       createdAt: tenants.createdAt,
       customDomain: tenants.customDomain,
+      defaultLocale: tenants.defaultLocale,
       domainActiveUntil: tenants.domainActiveUntil,
       googleMapsUrl: tenants.googleMapsUrl,
       logo: tenants.logo,
@@ -39,6 +41,7 @@ export async function getTenantBySlug(slug: string, userId: string) {
       siteActiveUntil: tenants.siteActiveUntil,
       slug: tenants.slug,
       status: tenants.status,
+      transactionIntent: tenants.transactionIntent,
       updatedAt: tenants.updatedAt,
       userId: member.userId,
     })
@@ -59,9 +62,11 @@ export async function getTenantSettings(tenantId: string, userId: string) {
       id: tenants.id,
       name: tenants.name,
       address: tenants.address,
+      businessType: tenants.businessType,
       category: tenants.category,
       city: tenants.city,
       customDomain: tenants.customDomain,
+      defaultLocale: tenants.defaultLocale,
       domainActiveUntil: tenants.domainActiveUntil,
       googleMapsUrl: tenants.googleMapsUrl,
       operatingHours: tenants.operatingHours,
@@ -70,6 +75,7 @@ export async function getTenantSettings(tenantId: string, userId: string) {
       siteActiveUntil: tenants.siteActiveUntil,
       slug: tenants.slug,
       status: tenants.status,
+      transactionIntent: tenants.transactionIntent,
       updatedAt: tenants.updatedAt,
       userId: member.userId,
     })
@@ -93,6 +99,21 @@ export async function getTenantCategories(tenantId: string, userId: string) {
     .from(categories)
     .where(eq(categories.organizationId, tenantId))
     .orderBy(categories.sortOrder, categories.name)
+}
+
+/**
+ * Returns product and category counts across all statuses for a given tenant.
+ */
+export async function getTenantCatalogCounts(tenantId: string) {
+  const [[categoryRow], [productRow]] = await Promise.all([
+    db.select({ value: count() }).from(categories).where(eq(categories.organizationId, tenantId)),
+    db.select({ value: count() }).from(products).where(eq(products.organizationId, tenantId)),
+  ])
+
+  return {
+    categoryCount: categoryRow?.value ?? 0,
+    productCount: productRow?.value ?? 0,
+  }
 }
 
 /**

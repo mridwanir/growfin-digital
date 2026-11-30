@@ -33,7 +33,7 @@ export function DashboardSidebar({
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
-        <TenantSwitcher currentTenant={currentTenant} />
+        <TenantSwitcher currentTenant={currentTenant} locale={currentLocale} />
       </SidebarHeader>
       <SidebarContent>
         <NavMain tenantSlug={currentTenant.slug} />

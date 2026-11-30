@@ -14,9 +14,10 @@ import SitePage, {
 import { db } from '@/db'
 import { member, organization as tenants, user } from '@/db/schema/auth'
 import { persistGeneratedWebsite } from '@/features/generator/server'
-import { ExpiredSiteScreen } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
+import { env } from '@/lib/env'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
 
@@ -155,7 +156,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ status: 'published' })
+        .set({ packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const meta = await generateSiteMetadata({
@@ -208,14 +209,33 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       ).rejects.toThrow('NEXT_NOT_FOUND')
     })
 
+    it('triggers notFound() on SitePage when packageTier is null even if status is published (draft preview)', async () => {
+      const persisted = await persistGeneratedWebsite(mockWebsiteData)
+      createdTenantIds.push(persisted.tenant.id)
+      await db
+        .update(tenants)
+        .set({ packageTier: null, status: 'published' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const meta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      expect(meta.title).toBe('Site Not Found')
+
+      await expect(
+        SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) }),
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+    })
+
     it('renders ExpiredSiteScreen on SitePage when tenant is locked', async () => {
       const persisted = await persistGeneratedWebsite(mockWebsiteData)
       createdTenantIds.push(persisted.tenant.id)
       await db.update(tenants).set({ status: 'locked' }).where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
-      expect(element).toBeDefined()
-      expect(element.type).toBe(ExpiredSiteScreen)
+      const expiredMarkup = renderToStaticMarkup(element)
+      expect(expiredMarkup).toContain('Kopi Senja Nusantara')
+      expect(expiredMarkup).toContain('Masa Pembaruan Layanan')
     })
 
     it('renders ExpiredSiteScreen on SitePage when siteActiveUntil is in the past', async () => {
@@ -224,12 +244,13 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
       await db
         .update(tenants)
-        .set({ siteActiveUntil: pastDate, status: 'published' })
+        .set({ packageTier: 'starter', siteActiveUntil: pastDate, status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
-      expect(element).toBeDefined()
-      expect(element.type).toBe(ExpiredSiteScreen)
+      const expiredMarkup = renderToStaticMarkup(element)
+      expect(expiredMarkup).toContain('Kopi Senja Nusantara')
+      expect(expiredMarkup).toContain('Masa Pembaruan Layanan')
     })
 
     it('renders storefront successfully on SitePage for published tenant with RSC islands', async () => {
@@ -237,18 +258,74 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ status: 'published' })
+        .set({ packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
-      expect(element).toBeDefined()
-      expect(element.type).not.toBe(ExpiredSiteScreen)
-
       const markup = renderToStaticMarkup(element)
+      expect(markup).not.toContain('Masa Pembaruan Layanan')
       expect(markup).toContain('Kopi Senja Nusantara')
       expect(markup).toContain('Kopi Susu Gula Aren')
       expect(markup).toContain('application/ld+json')
       expect(markup).toContain('CafeOrCoffeeShop')
+    })
+
+    it('redirects expired custom domain requests to canonical subdomain and gates watermark by tier', async () => {
+      const persisted = await persistGeneratedWebsite(mockWebsiteData)
+      createdTenantIds.push(persisted.tenant.id)
+      const customDomain = `expired-${persisted.tenant.slug}.com`
+      const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
+
+      await db
+        .update(tenants)
+        .set({
+          customDomain,
+          domainActiveUntil: pastDate,
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'published',
+        })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
+
+      const meta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: customDomain }),
+      })
+      expect(meta.robots).toEqual({ follow: false, index: false })
+
+      await expect(SitePage({ params: Promise.resolve({ slug: customDomain }) })).rejects.toThrow(
+        `NEXT_REDIRECT:https://${persisted.tenant.slug}.${baseDomain}`,
+      )
+      const subdomainElement = await SitePage({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      const growthMarkup = renderToStaticMarkup(subdomainElement)
+      expect(growthMarkup).not.toContain('Masa Pembaruan Layanan')
+      expect(growthMarkup).not.toContain('Buat Web Gratis')
+
+      await db
+        .update(tenants)
+        .set({
+          domainActiveUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          packageTier: 'starter',
+        })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const starterCustomMeta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: customDomain }),
+      })
+      expect(starterCustomMeta.robots).toEqual({ follow: false, index: false })
+
+      await expect(SitePage({ params: Promise.resolve({ slug: customDomain }) })).rejects.toThrow(
+        `NEXT_REDIRECT:https://${persisted.tenant.slug}.${baseDomain}`,
+      )
+
+      const starterElement = await SitePage({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      const starterMarkup = renderToStaticMarkup(starterElement)
+      expect(starterMarkup).toContain('Buat Web Gratis')
     })
   })
 
@@ -267,7 +344,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ status: 'published' })
+        .set({ packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const meta = await generateSiteMetadata({

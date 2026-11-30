@@ -4,10 +4,10 @@ import type {
   AnalyticsEventData,
   NewAnalyticsEvent,
 } from './analytics'
-import type { Tenant } from './auth'
+import type { BusinessType, SubscriptionTier, Tenant, TransactionIntent } from './auth'
 import type { Category, NewCategory, NewProduct, Product } from './catalog'
-import type { NewOrder, Order } from './orders'
 import type { NewStorefrontConfig, StorefrontConfig } from './storefront'
+import type { NewSubscriptionPayment, SubscriptionPayment } from './subscription-payments'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { getTableColumns } from 'drizzle-orm'
@@ -18,9 +18,9 @@ import { analyticsEvents } from './analytics'
 import { account, invitation, member, organization, session } from './auth'
 import { categories, products } from './catalog'
 import * as schemaIndex from './index'
-import { orders } from './orders'
 import { relations } from './relations'
 import { storefrontConfigs } from './storefront'
+import { subscriptionPayments } from './subscription-payments'
 
 describe('Organization schema definition (Issue 12)', () => {
   it('defines organization table in public schema with Better Auth and custom store columns', () => {
@@ -52,7 +52,21 @@ describe('Organization schema definition (Issue 12)', () => {
 
     expect(columns).toHaveProperty('packageTier')
     expect(columns.packageTier.dataType).toBe('string')
-    expect(columns.packageTier.default).toBe('free')
+    expect(columns.packageTier.notNull).toBe(false)
+    expect(columns.packageTier.default).toBeUndefined()
+    expectTypeOf<Tenant['packageTier']>().toEqualTypeOf<SubscriptionTier | null>()
+
+    expect(columns).toHaveProperty('businessType')
+    expect(columns.businessType.dataType).toBe('string')
+    expect(columns.businessType.notNull).toBe(false)
+    expect(columns.businessType.default).toBeUndefined()
+    expectTypeOf<Tenant['businessType']>().toEqualTypeOf<BusinessType | null>()
+
+    expect(columns).toHaveProperty('transactionIntent')
+    expect(columns.transactionIntent.dataType).toBe('string')
+    expect(columns.transactionIntent.notNull).toBe(true)
+    expect(columns.transactionIntent.default).toBe('direct_order')
+    expectTypeOf<Tenant['transactionIntent']>().toEqualTypeOf<TransactionIntent>()
 
     expect(columns).toHaveProperty('customDomain')
     expect(columns.customDomain.isUnique).toBe(true)
@@ -200,8 +214,8 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     expect(orgFk).toBeDefined()
   })
 
-  it('updates orders to reference organizationId and user table in public schema', () => {
-    const columns = getTableColumns(orders)
+  it('defines subscription_payments referencing organizationId and userId in public schema', () => {
+    const columns = getTableColumns(subscriptionPayments)
     expect(columns).toHaveProperty('organizationId')
     expect(columns).not.toHaveProperty('tenantId')
     expect(columns.organizationId.dataType).toBe('string')
@@ -209,8 +223,41 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
 
     expect(columns).toHaveProperty('userId')
     expect(columns.userId.dataType).toBe('string')
+    expect(columns.userId.notNull).toBe(false)
 
-    const tableConfig = getTableConfig(orders)
+    expect(columns).toHaveProperty('paymentKind')
+    expect(columns.paymentKind.dataType).toBe('string')
+    expect(columns.paymentKind.notNull).toBe(true)
+    expect(columns.paymentKind.default).toBe('tier_activation')
+
+    expect(columns).toHaveProperty('snapshotTier')
+    expect(columns.snapshotTier.dataType).toBe('string')
+    expect(columns.snapshotTier.notNull).toBe(true)
+
+    expect(columns).toHaveProperty('fromTier')
+    expect(columns.fromTier.dataType).toBe('string')
+    expect(columns.fromTier.notNull).toBe(false)
+
+    expect(columns).toHaveProperty('amount')
+    expect(columns.amount.dataType).toBe('number int53')
+    expect(columns.amount.notNull).toBe(true)
+    expectTypeOf<SubscriptionPayment['amount']>().toEqualTypeOf<number>()
+
+    expect(columns).toHaveProperty('status')
+    expect(columns.status.dataType).toBe('string')
+    expect(columns.status.notNull).toBe(true)
+    expect(columns.status.default).toBe('pending')
+
+    expect(columns).toHaveProperty('paymentMethod')
+    expect(columns).toHaveProperty('paymentGatewayRef')
+    expect(columns).toHaveProperty('paidAt')
+    expect(columns).toHaveProperty('createdAt')
+    expect(columns).toHaveProperty('updatedAt')
+
+    const tableConfig = getTableConfig(subscriptionPayments)
+    expect(tableConfig.name).toBe('subscription_payments')
+    expect(tableConfig.schema).toBeUndefined()
+
     const orgFk = tableConfig.foreignKeys.find(fk => {
       const target = getTableConfig(fk.reference().foreignTable).name
       return target === 'organization' && fk.onDelete === 'cascade'
@@ -222,6 +269,16 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
       return target === 'user' && fk.onDelete === 'set null'
     })
     expect(userFk).toBeDefined()
+
+    const orgIdx = tableConfig.indexes.find(
+      idx => idx.config.name === 'subscription_payments_organization_id_idx',
+    )
+    expect(orgIdx).toBeDefined()
+
+    const userIdx = tableConfig.indexes.find(
+      idx => idx.config.name === 'subscription_payments_user_id_idx',
+    )
+    expect(userIdx).toBeDefined()
   })
 
   it('updates analytics_events to reference organizationId with cascade deletion', () => {
@@ -270,7 +327,7 @@ describe('Relations schema mapping (Issue 12)', () => {
     expect(relations).toHaveProperty('organization')
     const orgRelations = getRelationKeys('organization')
     expect(orgRelations).toContain('products')
-    expect(orgRelations).toContain('orders')
+    expect(orgRelations).toContain('subscriptionPayments')
     expect(orgRelations).toContain('storefrontConfigs')
     expect(orgRelations).toContain('analyticsEvents')
     expect(orgRelations).toContain('members')
@@ -280,6 +337,16 @@ describe('Relations schema mapping (Issue 12)', () => {
     expect(relations).toHaveProperty('storefrontConfigs')
     const configRelations = getRelationKeys('storefrontConfigs')
     expect(configRelations).toContain('organization')
+  })
+
+  it('maps subscriptionPayments and user relations', () => {
+    expect(relations).toHaveProperty('subscriptionPayments')
+    const paymentRelations = getRelationKeys('subscriptionPayments')
+    expect(paymentRelations).toContain('organization')
+    expect(paymentRelations).toContain('user')
+
+    const userRelations = getRelationKeys('user')
+    expect(userRelations).toContain('subscriptionPayments')
   })
 })
 
@@ -329,8 +396,8 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
     expect(catOrgSlugUnique?.config.unique).toBe(true)
   })
 
-  it('removes tenantId runtime monkey patches from orders, analyticsEvents, and storefrontConfigs', () => {
-    expect('tenantId' in orders).toBe(false)
+  it('removes tenantId runtime monkey patches from subscriptionPayments, analyticsEvents, and storefrontConfigs', () => {
+    expect('tenantId' in subscriptionPayments).toBe(false)
     expect('tenantId' in analyticsEvents).toBe(false)
     expect('tenantId' in storefrontConfigs).toBe(false)
   })
@@ -342,8 +409,8 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
     expectTypeOf<NewProduct>().toEqualTypeOf<typeof products.$inferInsert>()
     expectTypeOf<StorefrontConfig>().toEqualTypeOf<typeof storefrontConfigs.$inferSelect>()
     expectTypeOf<NewStorefrontConfig>().toEqualTypeOf<typeof storefrontConfigs.$inferInsert>()
-    expectTypeOf<Order>().toEqualTypeOf<typeof orders.$inferSelect>()
-    expectTypeOf<NewOrder>().toEqualTypeOf<typeof orders.$inferInsert>()
+    expectTypeOf<SubscriptionPayment>().toEqualTypeOf<typeof subscriptionPayments.$inferSelect>()
+    expectTypeOf<NewSubscriptionPayment>().toEqualTypeOf<typeof subscriptionPayments.$inferInsert>()
     expectTypeOf<AnalyticsEvent>().toEqualTypeOf<typeof analyticsEvents.$inferSelect>()
     expectTypeOf<NewAnalyticsEvent>().toEqualTypeOf<typeof analyticsEvents.$inferInsert>()
 

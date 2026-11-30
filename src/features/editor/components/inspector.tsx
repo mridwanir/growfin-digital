@@ -9,13 +9,18 @@ import type {
   ReviewsSectionContent,
   SectionType,
 } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
+import Link from 'next/link'
 
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { useStorefrontEditor } from './context'
 
@@ -77,11 +82,20 @@ function getFooterContent(content: unknown): FooterSectionContent {
 
 export interface StorefrontEditorInspectorProps {
   className?: string
+  locale?: AppLocale
 }
 
-export function StorefrontEditorInspector({ className }: StorefrontEditorInspectorProps) {
-  const { sections, selectedSectionId, updateSectionContent } = useStorefrontEditor()
-
+export function StorefrontEditorInspector({ className, locale }: StorefrontEditorInspectorProps) {
+  const {
+    locale: editorLocale,
+    sections,
+    selectedSectionId,
+    tenant,
+    updateSectionContent,
+  } = useStorefrontEditor()
+  const t = createLocaleTranslator(resolveSupportedLocale(locale ?? editorLocale), 'editor')
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+  const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
   const selectedSection = sections.find(s => s.id === selectedSectionId)
 
   if (!selectedSection) {
@@ -166,6 +180,8 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
               <Field>
                 <FieldLabel htmlFor="hero-primary-button">Primary button text</FieldLabel>
                 <Input
+                  aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
+                  disabled={!canCustomizeCtaLabels}
                   id="hero-primary-button"
                   value={heroContent.primaryButtonText ?? ''}
                   onChange={e =>
@@ -179,6 +195,8 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
               <Field>
                 <FieldLabel htmlFor="hero-whatsapp-button">WhatsApp button text</FieldLabel>
                 <Input
+                  aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
+                  disabled={!canCustomizeCtaLabels}
                   id="hero-whatsapp-button"
                   value={heroContent.whatsappButtonText ?? ''}
                   onChange={e =>
@@ -187,6 +205,17 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                     })
                   }
                 />
+                {!canCustomizeCtaLabels && (
+                  <p className="text-secondary text-xs" id="hero-cta-upgrade-hint">
+                    {t('inspector.customCtaLabelPrefix')}{' '}
+                    <Link
+                      className="text-accent-text font-medium underline underline-offset-2"
+                      href="/dashboard/settings?tab=billing"
+                    >
+                      {t('inspector.customCtaUpgradeHint')}
+                    </Link>
+                  </p>
+                )}
               </Field>
 
               <Field className="flex items-center justify-between" orientation="horizontal">

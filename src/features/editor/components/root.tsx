@@ -10,6 +10,7 @@ import type {
   MeracikPreviewUpdatePayload,
   Serializable,
 } from '@/features/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
@@ -22,6 +23,7 @@ export interface StorefrontEditorRootProps {
   children: ReactNode
   className?: string
   initialConfig: StorefrontConfig | Serializable<StorefrontConfig>
+  locale?: AppLocale
   onDraftChange?: (draft: StorefrontConfig) => void
   tenant: Tenant | Serializable<Tenant>
 }
@@ -30,6 +32,7 @@ export function StorefrontEditorRoot({
   children,
   className,
   initialConfig,
+  locale = 'en',
   onDraftChange,
   tenant,
 }: StorefrontEditorRootProps) {
@@ -296,6 +299,7 @@ export function StorefrontEditorRoot({
       iframeRef,
       isPending,
       isPublishing,
+      locale,
       moveSection,
       publishDraft,
       publishError,
@@ -320,6 +324,7 @@ export function StorefrontEditorRoot({
       draft,
       isPending,
       isPublishing,
+      locale,
       moveSection,
       publishDraft,
       publishError,

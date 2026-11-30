@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
+import { resolveTenantEntitlements } from '@/features/billing'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 
 import 'server-only'
@@ -100,6 +101,32 @@ const saveDraftSchema = z.object({
   theme: storefrontThemeSchema.optional(),
 })
 
+function stripUnauthorizedCustomCtaOverrides(
+  sections: z.infer<typeof storefrontSectionSchema>[],
+): z.infer<typeof storefrontSectionSchema>[] {
+  return sections.map(section => {
+    const sectionType: string = section.type
+    if (sectionType === 'hero') {
+      const nextContent = { ...section.content }
+      delete nextContent.primaryButtonText
+      delete nextContent.secondaryButtonText
+      delete nextContent.whatsappButtonText
+      return { ...section, content: nextContent }
+    }
+    if (sectionType === 'announcement_bar') {
+      const nextContent = { ...section.content }
+      delete nextContent.linkLabel
+      return { ...section, content: nextContent }
+    }
+    if (sectionType === 'whatsapp_button') {
+      const nextContent = { ...section.content }
+      delete nextContent.label
+      return { ...section, content: nextContent }
+    }
+    return section
+  })
+}
+
 export async function saveStorefrontDraftAction(
   input?: unknown,
 ): Promise<ActionResult<StorefrontConfig>> {
@@ -114,6 +141,13 @@ export async function saveStorefrontDraftAction(
       return validation
     }
 
+    const entitlements = resolveTenantEntitlements(auth.tenant)
+    const sanitizedSections =
+      validation.data.sections !== undefined
+        ? entitlements.capabilities.customCtaLabels
+          ? validation.data.sections
+          : stripUnauthorizedCustomCtaOverrides(validation.data.sections)
+        : undefined
     const [existingDraft] = await db
       .select()
       .from(storefrontConfigs)
@@ -135,8 +169,8 @@ export async function saveStorefrontDraftAction(
       if (validation.data.theme !== undefined) {
         updateValues.theme = validation.data.theme
       }
-      if (validation.data.sections !== undefined) {
-        updateValues.sections = validation.data.sections
+      if (sanitizedSections !== undefined) {
+        updateValues.sections = sanitizedSections
       }
 
       const [updated] = await db
@@ -158,7 +192,7 @@ export async function saveStorefrontDraftAction(
         .limit(1)
 
       const initialSections =
-        validation.data.sections ?? published?.sections ?? DEFAULT_STOREFRONT_SECTIONS
+        sanitizedSections ?? published?.sections ?? DEFAULT_STOREFRONT_SECTIONS
       const initialTheme = validation.data.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
 
       const [inserted] = await db

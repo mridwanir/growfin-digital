@@ -18,6 +18,7 @@ const mockTenant: Tenant = {
   id: 'tenant-canvas-test',
   name: 'Kopi Artisan Senopati',
   address: 'Jl. Senopati No. 12',
+  businessType: null,
   category: 'Cafe & Coffee Shop',
   city: 'Jakarta Selatan',
   createdAt: new Date(),
@@ -28,11 +29,12 @@ const mockTenant: Tenant = {
   logo: null,
   metadata: null,
   operatingHours: {},
-  packageTier: 'free',
+  packageTier: null,
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'draft',
+  transactionIntent: 'direct_order',
   updatedAt: new Date(),
 }
 

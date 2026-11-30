@@ -30,7 +30,6 @@ export async function persistGeneratedWebsite(
   database: Database = db,
 ): Promise<PersistResult> {
   const slug = generateTenantSlug(data.business.name)
-  const fomoExpiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
 
   return database.transaction(async tx => {
     // 1. Insert tenant record
@@ -44,9 +43,9 @@ export async function persistGeneratedWebsite(
         defaultLocale: resolveSupportedLocale(data.business.defaultLocale),
         googleMapsUrl: data.business.googleMapsUrl || null,
         operatingHours: data.business.operatingHours,
-        packageTier: 'free',
+        packageTier: null,
         phone: data.business.phone || null,
-        siteActiveUntil: fomoExpiresAt,
+        siteActiveUntil: null,
         slug,
         status: 'draft',
       })

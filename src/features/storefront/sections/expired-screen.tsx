@@ -3,7 +3,7 @@ import type { StorefrontExpiredLabels } from '../i18n'
 import { ArrowRight, RefreshCw, ShieldCheck, Store } from 'lucide-react'
 import Link from 'next/link'
 
-import { siteConfig } from '@/lib/site-config'
+import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 
 import { DEFAULT_EXPIRED_LABELS, formatChromeTemplate } from '../i18n'
 
@@ -15,7 +15,6 @@ export interface ExpiredSiteScreenProps {
 export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenProps) {
   const resolvedLabels = { ...DEFAULT_EXPIRED_LABELS, ...labels }
   const displayTitle = businessName || resolvedLabels.fallbackBusinessName
-  const supportWa = siteConfig.contact.whatsappNumber
   const supportGreeting = formatChromeTemplate(resolvedLabels.supportWhatsAppGreeting, {
     businessName: displayTitle,
   })
@@ -63,7 +62,7 @@ export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenPro
 
           <a
             className="border-control text-secondary hover:bg-sunken hover:text-primary flex w-full items-center justify-center gap-2 rounded-xl border bg-transparent px-4 py-2.5 text-xs font-bold transition-all"
-            href={`https://wa.me/${supportWa}?text=${encodeURIComponent(supportGreeting)}`}
+            href={buildSupportWhatsAppUrl(supportGreeting)}
             rel="noreferrer"
             target="_blank"
           >

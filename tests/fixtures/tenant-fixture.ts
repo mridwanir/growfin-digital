@@ -1,4 +1,11 @@
-import type { OperatingHours, PackageTier, Tenant, TenantStatus } from '@/db/schema/auth'
+import type {
+  BusinessType,
+  OperatingHours,
+  SubscriptionTier,
+  Tenant,
+  TenantStatus,
+  TransactionIntent,
+} from '@/db/schema/auth'
 import type {
   BrandingContent,
   StorefrontConfig,
@@ -14,8 +21,8 @@ import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { member, organization, user } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
-import { orders } from '@/db/schema/orders'
 import { storefrontConfigs } from '@/db/schema/storefront'
+import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 
 export const DEFAULT_TEST_THEME: StorefrontTheme = DEFAULT_STOREFRONT_THEME
@@ -26,6 +33,7 @@ export interface CreateTestTenantOptions {
   name?: string
   address?: string | null
   brandingContent?: BrandingContent
+  businessType?: BusinessType | null
   category?: string
   city?: string | null
   customDomain?: string | null
@@ -35,12 +43,13 @@ export interface CreateTestTenantOptions {
   googleMapsUrl?: string | null
   operatingHours?: OperatingHours
   organizationId?: string | null
-  packageTier?: PackageTier
+  packageTier?: SubscriptionTier | null
   phone?: string | null
   siteActiveUntil?: Date | null
   slug?: string
   status?: TenantStatus
   themeConfig?: ThemeConfig
+  transactionIntent?: TransactionIntent
   userId?: string | null
   // Storefront config overrides
   theme?: StorefrontTheme
@@ -71,6 +80,7 @@ export async function createTestTenant(
       id: options.id ?? uniqueId,
       name: options.name ?? `Store ${uniqueId.slice(0, 8)}`,
       address: options.address ?? null,
+      businessType: options.businessType ?? null,
       category: options.category ?? 'Food & Beverage',
       city: options.city ?? null,
       customDomain: options.customDomain ?? null,
@@ -78,11 +88,12 @@ export async function createTestTenant(
       domainActiveUntil: options.domainActiveUntil ?? null,
       googleMapsUrl: options.googleMapsUrl ?? null,
       operatingHours: options.operatingHours ?? {},
-      packageTier: options.packageTier ?? 'instant',
+      packageTier: options.packageTier ?? null,
       phone: options.phone ?? null,
       siteActiveUntil: options.siteActiveUntil ?? null,
       slug,
       status: options.status ?? 'published',
+      transactionIntent: options.transactionIntent ?? 'direct_order',
     })
     .returning()
 
@@ -133,7 +144,7 @@ export async function createTestTenant(
     // Delete in reverse foreign-key dependency order
     await db.delete(storefrontConfigs).where(eq(storefrontConfigs.organizationId, tenant.id))
     await db.delete(analyticsEvents).where(eq(analyticsEvents.organizationId, tenant.id))
-    await db.delete(orders).where(eq(orders.organizationId, tenant.id))
+    await db.delete(subscriptionPayments).where(eq(subscriptionPayments.organizationId, tenant.id))
 
     const tenantProducts = await db
       .select({ id: products.id })

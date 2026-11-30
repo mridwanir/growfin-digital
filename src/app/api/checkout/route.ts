@@ -24,8 +24,7 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await createCheckoutSession({
-      packageTier: parsed.data.packageTier ?? parsed.data.package_tier,
-      slug: parsed.data.slug,
+      packageTier: parsed.data.packageTier,
       tenantContext: authResult.tenantContext,
     })
 
@@ -35,7 +34,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       amount: result.amount,
-      orderId: result.orderId,
+      paymentId: result.paymentId,
       redirectUrl: result.redirectUrl,
       token: result.token,
     })

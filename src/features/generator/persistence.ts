@@ -183,11 +183,12 @@ export async function persistGeneratedWebsite(
         duration: prod.duration ?? null,
         imageGallery: prod.imageGallery ?? [],
         imageUrl: prod.imageUrl ?? null,
-        isActive: true,
+        lowStockThreshold: prod.stock !== null && prod.stock !== undefined ? 15 : null,
         organizationId: insertedTenant.id,
         originalPrice: prod.originalPrice ?? null,
         sortOrder: prod.sortOrder ?? idx,
         specifications: prod.specifications ?? [],
+        status: 'active' as const,
         stock: prod.stock ?? null,
       }
     })

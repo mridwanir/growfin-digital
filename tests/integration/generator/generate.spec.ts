@@ -69,6 +69,7 @@ const mockGeminiOutput: GeneratedWebsiteData = generatedWebsiteSchema.parse({
       description: 'Matcha murni dari Uji dengan fresh milk',
       originalPrice: null,
       sortOrder: 1,
+      stock: 25,
       variants: [],
     },
   ],
@@ -167,11 +168,15 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     expect(coffeeProduct.basePrice).toBe(22000)
     expect(coffeeProduct.originalPrice).toBe(25000)
     expect(coffeeProduct.categoryId).toBe(sigCategory.id)
+    expect(coffeeProduct.status).toBe('active')
+    expect(coffeeProduct.lowStockThreshold).toBeNull()
 
     const matchaProduct = persistedProducts.find(p => p.name === 'Matcha Latte')!
     expect(matchaProduct.basePrice).toBe(28000)
     expect(matchaProduct.categoryId).toBe(nonCoffeeCategory.id)
-
+    expect(matchaProduct.status).toBe('active')
+    expect(matchaProduct.stock).toBe(25)
+    expect(matchaProduct.lowStockThreshold).toBe(15)
     // Assert Product Variants inserted with matching productId
     const persistedVariants = await db
       .select()

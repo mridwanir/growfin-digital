@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
@@ -12,6 +13,9 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import { organization } from './auth'
+
+export const PRODUCT_STATUSES = ['active', 'draft', 'archived'] as const
+export type ProductStatus = (typeof PRODUCT_STATUSES)[number]
 
 export interface SpecificationItem {
   label: string
@@ -54,10 +58,12 @@ export const products = pgTable(
     imageGallery: jsonb('image_gallery').$type<string[]>().default([]),
     imageStorageKey: text('image_storage_key'),
     imageUrl: text('image_url'),
-    isActive: boolean('is_active').notNull().default(true),
+    lowStockThreshold: integer('low_stock_threshold'),
     originalPrice: bigint('original_price', { mode: 'number' }),
+    sku: text('sku'),
     sortOrder: integer('sort_order').notNull().default(0),
     specifications: jsonb('specifications').$type<SpecificationItem[]>().default([]),
+    status: text('status').$type<ProductStatus>().notNull().default('active'),
     stock: integer('stock'),
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
     organizationId: text('organization_id')
@@ -67,6 +73,9 @@ export const products = pgTable(
   table => [
     index('products_organization_id_idx').on(table.organizationId),
     index('products_category_id_idx').on(table.categoryId),
+    uniqueIndex('products_org_lower_sku_uidx')
+      .on(table.organizationId, sql`lower(${table.sku})`)
+      .where(sql`${table.sku} IS NOT NULL`),
   ],
 )
 

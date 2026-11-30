@@ -5,10 +5,6 @@
     "title": "{feature} is coming soon"
   },
   "errors": {
-    "categoryDoesNotExist": "Category does not exist",
-    "categoryLimitReached": "Category limit reached ({count}/{max}). Upgrade your plan to add more categories.",
-    "categoryNotFound": "Category or tenant not found",
-    "categorySlugExists": "Category slug already exists",
     "createCategoryFailed": "Failed to create category",
     "createProductFailed": "Failed to create product",
     "deleteCategoryFailed": "Failed to delete category",
@@ -17,9 +13,6 @@
     "invalidIdentifier": "Invalid identifier format",
     "invalidInput": "Invalid settings data",
     "invalidPhone": "Invalid Indonesian mobile number",
-    "productLimitReached": "Product limit reached ({count}/{max}). Upgrade your plan to add more products.",
-    "productNotFound": "Product or tenant not found",
-    "referencedCategoryNotFound": "Referenced category not found",
     "referencedRecordNotFound": "Referenced record not found",
     "saveFailed": "Failed to save settings",
     "tenantNotFound": "Tenant not found or forbidden",
@@ -49,25 +42,6 @@
       "uniqueVisitorsHint": "Daily unique storefront visitors"
     },
     "subtitle": "Daily performance overview and quick access to manage your storefront."
-  },
-  "products": {
-    "feedback": {
-      "categoryCreated": "Category \"{name}\" created successfully",
-      "categoryDeleted": "Category \"{name}\" deleted successfully",
-      "categoryUpdated": "Category renamed to \"{name}\"",
-      "productCreated": "Product \"{name}\" added successfully",
-      "productDeleted": "Product \"{name}\" deleted successfully",
-      "productUpdated": "Product \"{name}\" updated successfully"
-    },
-    "pageDescription": "Manage categories, menu items, variant pricing, and inventory for your storefront.",
-    "pageTitle": "Product Catalog: {name}",
-    "quota": {
-      "categoriesBadge": "Categories: {count} / {cap}",
-      "categoryLimitReached": "You have reached your plan category limit.",
-      "productLimitReached": "You have reached your plan product limit.",
-      "productsBadge": "Products: {count} / {cap}",
-      "upgradeLink": "Upgrade plan"
-    }
   },
   "settings": {
     "contact": {

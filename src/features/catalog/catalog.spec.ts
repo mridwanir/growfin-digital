@@ -1,0 +1,691 @@
+import type { SerializedCategory, SerializedProduct } from './types'
+
+import { describe, expect, it } from 'vitest'
+
+import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+
+import { sanitizeCsvCell, serializeProductsToCsv } from './csv'
+import {
+  buildCatalogSearchParams,
+  filterAndSortCatalogProducts,
+  parseCatalogSearchParams,
+} from './filters'
+import { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
+import {
+  bulkDeleteProductsSchema,
+  bulkUpdateProductsSchema,
+  CATALOG_PAGE_SIZE,
+  CATALOG_SORT_OPTIONS,
+  CATALOG_STOCK_FILTERS,
+  CATEGORY_FIELD_MESSAGES,
+  CATEGORY_SLUG_REGEX,
+  createProductCategorySchema,
+  createProductSchema,
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  MAX_PRODUCT_GALLERY_IMAGES,
+  MAX_PRODUCT_PHOTOS,
+  PRODUCT_FIELD_MESSAGES,
+  reorderProductCategoriesSchema,
+  SKU_MAX_LENGTH,
+  skuSchema,
+  slugifyCategoryName,
+  STOCK_ADJUSTMENT_MODES,
+  updateProductCategorySchema,
+  updateProductSchema,
+  updateStockSchema,
+} from './schemas'
+
+const SAMPLE_UUID_1 = '11111111-1111-4111-8111-111111111111'
+const SAMPLE_UUID_2 = '22222222-2222-4222-8222-222222222222'
+
+describe('Catalog constants & slugifyCategoryName', () => {
+  it('exports required catalog constants', () => {
+    expect(CATALOG_PAGE_SIZE).toBe(20)
+    expect(DEFAULT_LOW_STOCK_THRESHOLD).toBe(15)
+    expect(MAX_PRODUCT_PHOTOS).toBe(6)
+    expect(MAX_PRODUCT_GALLERY_IMAGES).toBe(5)
+    expect(SKU_MAX_LENGTH).toBe(64)
+    expect(CATEGORY_SLUG_REGEX.test('whole-bean-123')).toBe(true)
+    expect(CATEGORY_SLUG_REGEX.test('Invalid_Slug')).toBe(false)
+    expect(CATALOG_SORT_OPTIONS).toEqual([
+      'default',
+      'newest',
+      'name_asc',
+      'price_asc',
+      'price_desc',
+      'stock_asc',
+    ])
+    expect(CATALOG_STOCK_FILTERS).toEqual(['low', 'out', 'untracked'])
+    expect(STOCK_ADJUSTMENT_MODES).toEqual(['set', 'add', 'subtract'])
+  })
+
+  it('slugifies category names into lowercase hyphenated tokens', () => {
+    expect(slugifyCategoryName('  Minuman Dingin & Es!  ')).toBe('minuman-dingin-es')
+    expect(slugifyCategoryName('Kopi_Susu_Aren')).toBe('kopi-susu-aren')
+    expect(slugifyCategoryName('---Only Symbols---')).toBe('only-symbols')
+    expect(slugifyCategoryName('!!!')).toBe('')
+  })
+})
+
+describe('skuSchema', () => {
+  it('trims SKU, normalizes empty string to null, and enforces max 64 chars', () => {
+    expect(skuSchema.parse(undefined)).toBeUndefined()
+    expect(skuSchema.parse(null)).toBeNull()
+    expect(skuSchema.parse('')).toBeNull()
+    expect(skuSchema.parse('   ')).toBeNull()
+    expect(skuSchema.parse('  SKU-001  ')).toBe('SKU-001')
+    expect(skuSchema.parse(`  ${'A'.repeat(64)}  `)).toBe('A'.repeat(64))
+
+    const tooLong = skuSchema.safeParse('A'.repeat(65))
+    expect(tooLong.success).toBe(false)
+  })
+})
+
+describe('createProductSchema & updateProductSchema', () => {
+  it('requires positive integer basePrice and rejects originalPrice <= basePrice', () => {
+    const zeroPrice = createProductSchema.safeParse({
+      name: 'Kopi',
+      basePrice: 0,
+    })
+    expect(zeroPrice.success).toBe(false)
+
+    const equalCompareAt = createProductSchema.safeParse(
+      {
+        name: 'Kopi',
+        basePrice: 25000,
+        originalPrice: 25000,
+      },
+      {
+        error: createZodErrorMap(createLocaleTranslator('en'), {
+          fieldMessages: PRODUCT_FIELD_MESSAGES,
+        }),
+      },
+    )
+    expect(equalCompareAt.success).toBe(false)
+    if (equalCompareAt.success) {
+      throw new Error('Expected equalCompareAt to fail')
+    }
+    expect(equalCompareAt.error.flatten().fieldErrors.originalPrice).toEqual([
+      'Compare-at price must be greater than base price',
+    ])
+
+    const lowerCompareAtId = createProductSchema.safeParse(
+      {
+        name: 'Kopi',
+        basePrice: 25000,
+        originalPrice: 20000,
+      },
+      {
+        error: createZodErrorMap(createLocaleTranslator('id'), {
+          fieldMessages: PRODUCT_FIELD_MESSAGES,
+        }),
+      },
+    )
+    expect(lowerCompareAtId.success).toBe(false)
+    if (lowerCompareAtId.success) {
+      throw new Error('Expected lowerCompareAtId to fail')
+    }
+    expect(lowerCompareAtId.error.flatten().fieldErrors.originalPrice).toEqual([
+      'Harga coret harus lebih besar dari harga dasar',
+    ])
+
+    const valid = createProductSchema.parse({
+      name: '  Kopi Susu  ',
+      basePrice: 25000,
+      originalPrice: 30000,
+      sku: '   ',
+    })
+    expect(valid.name).toBe('Kopi Susu')
+    expect(valid.sku).toBeNull()
+    expect(valid.originalPrice).toBe(30000)
+  })
+
+  it('normalizes lowStockThreshold to null when stock is null and rejects negative inventory values', () => {
+    const untrackedCreate = createProductSchema.parse({
+      name: 'Kopi',
+      basePrice: 20000,
+      lowStockThreshold: 15,
+      stock: null,
+    })
+    expect(untrackedCreate.stock).toBeNull()
+    expect(untrackedCreate.lowStockThreshold).toBeNull()
+
+    const untrackedUpdate = updateProductSchema.parse({
+      lowStockThreshold: 10,
+      stock: null,
+    })
+    expect(untrackedUpdate.stock).toBeNull()
+    expect(untrackedUpdate.lowStockThreshold).toBeNull()
+
+    expect(
+      createProductSchema.safeParse({
+        name: 'Kopi',
+        basePrice: 20000,
+        stock: -1,
+      }).success,
+    ).toBe(false)
+
+    expect(
+      createProductSchema.safeParse({
+        name: 'Kopi',
+        basePrice: 20000,
+        lowStockThreshold: -1,
+        stock: 10,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('supports negative, zero, and positive variant priceModifier and enforces max 5 gallery images and positive duration', () => {
+    const parsed = createProductSchema.parse({
+      name: 'Latte',
+      basePrice: 30000,
+      duration: 45,
+      imageGallery: ['1', '2', '3', '4', '5'],
+      specifications: [{ label: 'Roast', value: 'Medium' }],
+      variants: [
+        {
+          name: 'Size',
+          required: true,
+          options: [
+            { label: 'Small', priceModifier: -5000 },
+            { label: 'Regular', priceModifier: 0 },
+            { label: 'Large', priceModifier: 5000 },
+          ],
+        },
+      ],
+    })
+    expect(parsed.variants?.[0]?.options.map(o => o.priceModifier)).toEqual([-5000, 0, 5000])
+    expect(parsed.imageGallery).toHaveLength(5)
+    expect(parsed.duration).toBe(45)
+
+    expect(
+      createProductSchema.safeParse({
+        name: 'Latte',
+        basePrice: 30000,
+        imageGallery: ['1', '2', '3', '4', '5', '6'],
+      }).success,
+    ).toBe(false)
+
+    expect(
+      createProductSchema.safeParse({
+        name: 'Latte',
+        basePrice: 30000,
+        duration: 0,
+      }).success,
+    ).toBe(false)
+  })
+})
+
+describe('category, reorder, bulk, and stock schemas', () => {
+  it('validates category slug against CATEGORY_SLUG_REGEX and normalizes blank slug to undefined', () => {
+    expect(createProductCategorySchema.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
+      name: 'Kopi',
+      slug: undefined,
+    })
+
+    expect(updateProductCategorySchema.parse({ slug: '  kopi-dingin-2  ' })).toEqual({
+      slug: 'kopi-dingin-2',
+    })
+
+    const badSlug = createProductCategorySchema.safeParse(
+      { name: 'Kopi', slug: 'Bad Slug!' },
+      {
+        error: createZodErrorMap(createLocaleTranslator('en'), {
+          fieldMessages: CATEGORY_FIELD_MESSAGES,
+        }),
+      },
+    )
+    expect(badSlug.success).toBe(false)
+    if (badSlug.success) {
+      throw new Error('Expected badSlug to fail')
+    }
+    expect(badSlug.error.flatten().fieldErrors.slug).toEqual([
+      'Slug may only contain lowercase letters, numbers, and hyphens',
+    ])
+  })
+
+  it('rejects empty or duplicate orderedIds in reorderProductCategoriesSchema', () => {
+    expect(reorderProductCategoriesSchema.safeParse({ orderedIds: [] }).success).toBe(false)
+    expect(
+      reorderProductCategoriesSchema.safeParse({
+        orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_1],
+      }).success,
+    ).toBe(false)
+    expect(
+      reorderProductCategoriesSchema.parse({
+        orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
+      }),
+    ).toEqual({
+      orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
+    })
+  })
+
+  it('validates bulkUpdateProductsSchema, bulkDeleteProductsSchema, and updateStockSchema', () => {
+    expect(
+      bulkUpdateProductsSchema.parse({
+        operation: { type: 'status', status: 'archived' },
+        productIds: [SAMPLE_UUID_1],
+      }),
+    ).toEqual({
+      operation: { type: 'status', status: 'archived' },
+      productIds: [SAMPLE_UUID_1],
+    })
+
+    expect(
+      bulkUpdateProductsSchema.parse({
+        operation: { type: 'category', categoryId: null },
+        productIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
+      }),
+    ).toEqual({
+      operation: { type: 'category', categoryId: null },
+      productIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
+    })
+
+    expect(
+      bulkUpdateProductsSchema.parse({
+        operation: { type: 'stock', mode: 'subtract', quantity: 5 },
+        productIds: [SAMPLE_UUID_1],
+      }),
+    ).toEqual({
+      operation: { type: 'stock', mode: 'subtract', quantity: 5 },
+      productIds: [SAMPLE_UUID_1],
+    })
+
+    expect(
+      updateStockSchema.safeParse({
+        mode: 'set',
+        productIds: [SAMPLE_UUID_1],
+        quantity: -2,
+      }).success,
+    ).toBe(false)
+
+    expect(bulkDeleteProductsSchema.safeParse({ productIds: [] }).success).toBe(false)
+  })
+})
+
+function makeTestProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+  return {
+    id: overrides.id ?? SAMPLE_UUID_1,
+    name: overrides.name ?? 'Es Kopi Susu',
+    basePrice: overrides.basePrice ?? 25000,
+    categoryId: overrides.categoryId !== undefined ? overrides.categoryId : SAMPLE_UUID_1,
+    categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
+    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    description: overrides.description ?? null,
+    duration: overrides.duration ?? null,
+    imageGallery: overrides.imageGallery ?? [],
+    imageStorageKey: overrides.imageStorageKey ?? null,
+    imageUrl: overrides.imageUrl ?? null,
+    lowStockThreshold: overrides.lowStockThreshold !== undefined ? overrides.lowStockThreshold : 15,
+    originalPrice: overrides.originalPrice ?? null,
+    sku: overrides.sku !== undefined ? overrides.sku : 'EKS-01',
+    sortOrder: overrides.sortOrder ?? 0,
+    specifications: overrides.specifications ?? [],
+    status: overrides.status ?? 'active',
+    stock: overrides.stock !== undefined ? overrides.stock : 20,
+    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    variants: overrides.variants ?? [],
+  }
+}
+
+function makeTestCategory(overrides: Partial<SerializedCategory> = {}): SerializedCategory {
+  return {
+    id: overrides.id ?? SAMPLE_UUID_1,
+    name: overrides.name ?? 'Kopi',
+    productCount: overrides.productCount ?? 1,
+    slug: overrides.slug ?? 'kopi',
+    sortOrder: overrides.sortOrder ?? 0,
+  }
+}
+
+describe('isProductLowStock, getProductStockState, and computeCatalogKpis', () => {
+  it('classifies stock states and low-stock thresholds accurately', () => {
+    const unlimited = makeTestProduct({ lowStockThreshold: null, stock: null })
+    const outOfStock = makeTestProduct({ lowStockThreshold: 15, stock: 0 })
+    const atDefaultThreshold = makeTestProduct({ lowStockThreshold: null, stock: 15 })
+    const aboveDefaultThreshold = makeTestProduct({ lowStockThreshold: null, stock: 16 })
+    const customLow = makeTestProduct({ lowStockThreshold: 5, stock: 5 })
+    const customInStock = makeTestProduct({ lowStockThreshold: 5, stock: 6 })
+
+    expect(isProductLowStock(unlimited)).toBe(false)
+    expect(getProductStockState(unlimited)).toBe('unlimited')
+
+    expect(isProductLowStock(outOfStock)).toBe(true)
+    expect(getProductStockState(outOfStock)).toBe('out')
+
+    expect(isProductLowStock(atDefaultThreshold)).toBe(true)
+    expect(getProductStockState(atDefaultThreshold)).toBe('low')
+
+    expect(isProductLowStock(aboveDefaultThreshold)).toBe(false)
+    expect(getProductStockState(aboveDefaultThreshold)).toBe('in_stock')
+
+    expect(isProductLowStock(customLow)).toBe(true)
+    expect(getProductStockState(customLow)).toBe('low')
+
+    expect(isProductLowStock(customInStock)).toBe(false)
+    expect(getProductStockState(customInStock)).toBe('in_stock')
+  })
+
+  it('computes unfiltered KPIs across all statuses and handles empty catalogs', () => {
+    expect(computeCatalogKpis([], [])).toEqual({
+      activeCount: 0,
+      activePercentage: 0,
+      archivedCount: 0,
+      categoryCount: 0,
+      draftCount: 0,
+      inventoryValueIdr: 0,
+      lowStockCount: 0,
+      outOfStockCount: 0,
+      totalProducts: 0,
+      trackedProductCount: 0,
+      trackedUnits: 0,
+    })
+
+    const products = [
+      makeTestProduct({
+        id: 'p1',
+        basePrice: 20000,
+        lowStockThreshold: 15,
+        status: 'active',
+        stock: 10,
+      }),
+      makeTestProduct({
+        id: 'p2',
+        basePrice: 30000,
+        lowStockThreshold: 5,
+        status: 'active',
+        stock: 0,
+      }),
+      makeTestProduct({
+        id: 'p3',
+        basePrice: 50000,
+        lowStockThreshold: 2,
+        status: 'draft',
+        stock: 4,
+      }),
+      makeTestProduct({
+        id: 'p4',
+        basePrice: 100000,
+        lowStockThreshold: null,
+        status: 'archived',
+        stock: null,
+      }),
+    ]
+    const categories = [
+      makeTestCategory({ id: SAMPLE_UUID_1 }),
+      makeTestCategory({ id: SAMPLE_UUID_2 }),
+    ]
+
+    const kpis = computeCatalogKpis(products, categories)
+    expect(kpis).toEqual({
+      activeCount: 2,
+      activePercentage: 50,
+      archivedCount: 1,
+      categoryCount: 2,
+      draftCount: 1,
+      inventoryValueIdr: 400000,
+      lowStockCount: 2,
+      outOfStockCount: 1,
+      totalProducts: 4,
+      trackedProductCount: 3,
+      trackedUnits: 14,
+    })
+  })
+})
+
+describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
+  it('parses URLSearchParams and Record searchParams with sanitization and defaults', () => {
+    const fromUrl = parseCatalogSearchParams(
+      new URLSearchParams(
+        `q=  kopi  &status=active,bogus,draft,active&category=${SAMPLE_UUID_1},uncategorized,${SAMPLE_UUID_1}&stock=low,invalid,untracked&sort=price_desc&page=3`,
+      ),
+    )
+    expect(fromUrl).toEqual({
+      category: [SAMPLE_UUID_1, 'uncategorized'],
+      page: 3,
+      q: 'kopi',
+      sort: 'price_desc',
+      status: ['active', 'draft'],
+      stock: ['low', 'untracked'],
+    })
+
+    const fromRecord = parseCatalogSearchParams({
+      page: '-4',
+      q: '   ',
+      sort: 'best_selling',
+      status: ['archived', 'active'],
+    })
+    expect(fromRecord).toEqual({
+      category: [],
+      page: 1,
+      q: '',
+      sort: 'default',
+      status: ['archived', 'active'],
+      stock: [],
+    })
+  })
+
+  it('builds clean URLSearchParams omitting default values', () => {
+    const empty = buildCatalogSearchParams({
+      category: [],
+      page: 1,
+      q: '   ',
+      sort: 'default',
+      status: [],
+      stock: [],
+    })
+    expect(empty.toString()).toBe('')
+
+    const built = buildCatalogSearchParams({
+      category: [SAMPLE_UUID_1, 'uncategorized'],
+      page: 2,
+      q: 'latte',
+      sort: 'name_asc',
+      status: ['active', 'draft'],
+      stock: ['low', 'out'],
+    })
+    expect(built.get('q')).toBe('latte')
+    expect(built.get('status')).toBe('active,draft')
+    expect(built.get('category')).toBe(`${SAMPLE_UUID_1},uncategorized`)
+    expect(built.get('stock')).toBe('low,out')
+    expect(built.get('sort')).toBe('name_asc')
+    expect(built.get('page')).toBe('2')
+  })
+})
+
+describe('filterAndSortCatalogProducts', () => {
+  it('filters across search query (name, sku, categoryName), status, category/uncategorized, and stock', () => {
+    const catalog = [
+      makeTestProduct({
+        id: 'p1',
+        name: 'Kopi Susu',
+        basePrice: 25000,
+        categoryId: SAMPLE_UUID_1,
+        categoryName: 'Minuman',
+        lowStockThreshold: 15,
+        sku: 'SKU-100',
+        status: 'active',
+        stock: 5,
+      }),
+      makeTestProduct({
+        id: 'p2',
+        name: 'Croissant',
+        basePrice: 30000,
+        categoryId: null,
+        categoryName: null,
+        lowStockThreshold: 10,
+        sku: 'BAK-001',
+        status: 'draft',
+        stock: 0,
+      }),
+      makeTestProduct({
+        id: 'p3',
+        name: 'Gift Voucher',
+        basePrice: 100000,
+        categoryId: SAMPLE_UUID_2,
+        categoryName: 'Merchandise',
+        lowStockThreshold: null,
+        sku: 'GFT-99',
+        status: 'archived',
+        stock: null,
+      }),
+    ]
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { q: 'bak-001' }).filteredProducts.map(p => p.id),
+    ).toEqual(['p2'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { q: 'merch' }).filteredProducts.map(p => p.id),
+    ).toEqual(['p3'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { category: ['uncategorized'] }).filteredProducts.map(
+        p => p.id,
+      ),
+    ).toEqual(['p2'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, {
+        status: ['active', 'draft'],
+        stock: ['out'],
+      }).filteredProducts.map(p => p.id),
+    ).toEqual(['p2'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { stock: ['untracked'] }).filteredProducts.map(
+        p => p.id,
+      ),
+    ).toEqual(['p3'])
+  })
+
+  it('sorts by default, newest, name_asc, price_asc, price_desc, stock_asc and paginates by 20 items', () => {
+    const many = Array.from({ length: 25 }, (_, idx) =>
+      makeTestProduct({
+        id: `prod-${String(idx + 1).padStart(2, '0')}`,
+        name: `Product ${String(25 - idx).padStart(2, '0')}`,
+        basePrice: (idx + 1) * 1000,
+        createdAt: `2026-10-${String((idx % 28) + 1).padStart(2, '0')}T10:00:00.000Z`,
+        sortOrder: idx,
+        stock: idx === 0 ? null : 25 - idx,
+      }),
+    )
+
+    const page1 = filterAndSortCatalogProducts(many, { page: 1, sort: 'price_asc' })
+    expect(page1.totalFiltered).toBe(25)
+    expect(page1.totalPages).toBe(2)
+    expect(page1.currentPage).toBe(1)
+    expect(page1.pagedProducts).toHaveLength(20)
+    expect(page1.pagedProducts[0]?.basePrice).toBe(1000)
+
+    const page2 = filterAndSortCatalogProducts(many, { page: 2, sort: 'price_asc' })
+    expect(page2.currentPage).toBe(2)
+    expect(page2.pagedProducts).toHaveLength(5)
+    expect(page2.pagedProducts[0]?.basePrice).toBe(21000)
+
+    const clamped = filterAndSortCatalogProducts(many, { page: 99, sort: 'name_asc' })
+    expect(clamped.currentPage).toBe(2)
+    expect(clamped.filteredProducts[0]?.name).toBe('Product 01')
+
+    const stockSorted = filterAndSortCatalogProducts(many, { sort: 'stock_asc' })
+    expect(stockSorted.filteredProducts[0]?.stock).toBe(1)
+    expect(stockSorted.filteredProducts.at(-1)?.stock).toBeNull()
+
+    const priceDesc = filterAndSortCatalogProducts(many, { sort: 'price_desc' })
+    expect(priceDesc.filteredProducts[0]?.basePrice).toBe(25000)
+
+    const newest = filterAndSortCatalogProducts(many, { sort: 'newest' })
+    expect(newest.filteredProducts[0]?.createdAt).toBe('2026-10-25T10:00:00.000Z')
+  })
+})
+
+describe('sanitizeCsvCell & serializeProductsToCsv', () => {
+  it('escapes formula injection prefixes (=, +, -, @, tab, CR) and quotes RFC 4180 special chars', () => {
+    expect(sanitizeCsvCell(null)).toBe('')
+    expect(sanitizeCsvCell(undefined)).toBe('')
+    expect(sanitizeCsvCell('Espresso')).toBe('Espresso')
+    expect(sanitizeCsvCell(25000)).toBe('25000')
+
+    expect(sanitizeCsvCell('=CMD("calc")')).toBe(`"'=CMD(""calc"")"`)
+    expect(sanitizeCsvCell('+1+2')).toBe("'+1+2")
+    expect(sanitizeCsvCell('-10+2')).toBe("'-10+2")
+    expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
+    expect(sanitizeCsvCell('\t=1+1')).toBe("'\t=1+1")
+    expect(sanitizeCsvCell('\r=1+1')).toBe(`"'\r=1+1"`)
+
+    expect(sanitizeCsvCell('Kopi, Susu')).toBe('"Kopi, Susu"')
+    expect(sanitizeCsvCell('Arabica "Gayo"')).toBe('"Arabica ""Gayo"""')
+    expect(sanitizeCsvCell('Line 1\nLine 2')).toBe('"Line 1\nLine 2"')
+  })
+
+  it('emits UTF-8 BOM, headers, formatted variants, and respects columnGroups', () => {
+    const products: SerializedProduct[] = [
+      makeTestProduct({
+        name: '=SUM(1,2)',
+        basePrice: 35000,
+        categoryName: 'Coffee',
+        duration: 15,
+        lowStockThreshold: 10,
+        originalPrice: 42000,
+        sku: '+SKU-01',
+        status: 'active',
+        stock: 25,
+        variants: [
+          {
+            id: 'v-1',
+            name: 'Size',
+            productId: SAMPLE_UUID_1,
+            required: true,
+            options: [
+              { id: 'o-1', label: 'Regular', priceModifier: 0, sortOrder: 0, variantId: 'v-1' },
+              { id: 'o-2', label: 'Large', priceModifier: 5000, sortOrder: 1, variantId: 'v-1' },
+            ],
+          },
+        ],
+      }),
+      makeTestProduct({
+        id: SAMPLE_UUID_2,
+        name: 'Plain "Tea", Iced',
+        basePrice: 20000,
+        categoryName: null,
+        duration: null,
+        lowStockThreshold: null,
+        originalPrice: null,
+        sku: null,
+        status: 'draft',
+        stock: null,
+        variants: [],
+      }),
+    ]
+
+    const fullCsv = serializeProductsToCsv(products)
+    expect(fullCsv.startsWith('\uFEFF')).toBe(true)
+
+    const lines = fullCsv.slice(1).split('\r\n')
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toBe(
+      'Name,SKU,Base Price (IDR),Compare-at Price (IDR),Stock,Low Stock Threshold,Variants,Category,Status,Duration (min)',
+    )
+    expect(lines[1]).toBe(
+      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000)",Coffee,active,15`,
+    )
+    expect(lines[2]).toBe(`"Plain ""Tea"", Iced",,20000,,,,,Uncategorized,draft,`)
+
+    const skuOnlyCsv = serializeProductsToCsv(products, {
+      columnGroups: ['sku_pricing'],
+    })
+    const skuLines = skuOnlyCsv.slice(1).split('\r\n')
+    expect(skuLines[0]).toBe('Name,SKU,Base Price (IDR),Compare-at Price (IDR)')
+    expect(skuLines[1]).toBe(`"'=SUM(1,2)",'+SKU-01,35000,42000`)
+
+    const localizedCsv = serializeProductsToCsv([products[1]], {
+      columnGroups: ['category_status'],
+      statusLabels: { active: 'Aktif', archived: 'Diarsipkan', draft: 'Draf' },
+      uncategorizedLabel: 'Tanpa Kategori',
+    })
+    const localizedLines = localizedCsv.slice(1).split('\r\n')
+    expect(localizedLines[0]).toBe('Name,Category,Status,Duration (min)')
+    expect(localizedLines[1]).toBe(`"Plain ""Tea"", Iced",Tanpa Kategori,Draf,`)
+  })
+})

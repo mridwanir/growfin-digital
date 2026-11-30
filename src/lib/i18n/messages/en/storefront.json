@@ -1,0 +1,162 @@
+{
+  "cart": {
+    "checkoutButton": "Order via WhatsApp",
+    "closeButtonLabel": "Close shopping cart",
+    "customerNameLabel": "Customer Name",
+    "customerNamePlaceholder": "Your name",
+    "decreaseQuantityLabel": "Decrease quantity",
+    "deliveryAddressLabel": "Delivery Address",
+    "deliveryAddressPlaceholder": "Complete delivery address",
+    "emptyCta": "Start Shopping",
+    "emptyDescription": "Your cart is empty. Browse our catalog and add your favorite items!",
+    "emptyTitle": "Your Cart is Empty",
+    "fulfillmentModeLabel": "Fulfillment Mode",
+    "increaseQuantityLabel": "Increase quantity",
+    "modes": {
+      "DELIVERY": "Delivery",
+      "DINE_IN": "Dine In",
+      "PICKUP": "Pickup",
+      "TAKEAWAY": "Takeaway"
+    },
+    "optionalBadge": "(optional)",
+    "orderTotalLabel": "Order Total",
+    "pickupPreferencesLabel": "Pickup Preferences",
+    "pickupPreferencesPlaceholder": "Example: Pick up at 2:00 PM, no straw",
+    "removeItemLabel": "Remove item",
+    "tableNumberLabel": "Table Number",
+    "tableNumberPlaceholder": "Example: Table 12",
+    "title": "Shopping Cart"
+  },
+  "catalog": {
+    "add": "Add",
+    "allCategory": "All",
+    "chooseOptions": "Choose Options",
+    "clearSearch": "Clear search",
+    "defaultTitle": "Product Catalog",
+    "emptyAction": "Reset Filters",
+    "emptyDescription": "No products match your selected category or search query.",
+    "emptyTitle": "No Products Found",
+    "searchPlaceholder": "Search products..."
+  },
+  "customization": {
+    "addToCart": "Add to Cart",
+    "addonsOptional": "Add-ons (Optional)",
+    "closeButtonLabel": "Close customization dialog",
+    "decreaseQuantityLabel": "Decrease quantity",
+    "galleryAlt": "{productName} gallery",
+    "increaseQuantityLabel": "Increase quantity",
+    "notesOptional": "Special Notes (Optional)",
+    "notesPlaceholder": "Example: Less sugar, light ice...",
+    "subtotal": "Subtotal"
+  },
+  "expired": {
+    "dashboardCta": "Open MeracikWeb Dashboard",
+    "description": "The storefront for {businessName} is currently undergoing service renewal. If you own this business, please sign in to the MeracikWeb Dashboard to renew.",
+    "fallbackBusinessName": "This Business",
+    "footerBrand": "MeracikWeb Storefront Platform",
+    "heading": "Service Renewal Required",
+    "supportCta": "Support via WhatsApp",
+    "supportWhatsAppGreeting": "Hello MeracikWeb, I would like to ask about renewing the website for {businessName}"
+  },
+  "footer": {
+    "contactTitle": "Address & Contact",
+    "copyright": "© {year} {name}. All rights reserved.",
+    "defaultTitle": "Storefront",
+    "directionsLink": "Get Directions on Google Maps",
+    "navigation": {
+      "catalog": "Catalog & Menu",
+      "gallery": "Photo Gallery",
+      "home": "Home",
+      "operatingHours": "Operating Hours",
+      "reviews": "Customer Reviews"
+    },
+    "navigationTitle": "Page Navigation",
+    "poweredBy": "Powered by MeracikWeb"
+  },
+  "gallery": {
+    "badge": "Photos & Atmosphere",
+    "defaultCaption": "Atmosphere photo {index}",
+    "defaultDescription": "A closer look at our space and highlights.",
+    "defaultTitle": "Photo Gallery",
+    "photoAlt": "Gallery photo {index}"
+  },
+  "hero": {
+    "closed": "Closed",
+    "defaultTitle": "Storefront",
+    "defaultWhatsAppGreeting": "Hello {name}, I am interested in your products.",
+    "openNow": "Open Now",
+    "primaryButtonText": "Browse Products & Menu",
+    "whatsappButtonText": "WhatsApp"
+  },
+  "mobileCartBar": {
+    "ariaLabel": "Open shopping cart, {count} items, total {total}",
+    "itemCount": "{count} items",
+    "viewCart": "View Cart"
+  },
+  "operatingHours": {
+    "badge": "Operating Hours",
+    "closed": "Closed",
+    "closedDay": "Closed",
+    "defaultDescription": "Visit us in person or contact us during the operating hours below.",
+    "defaultTitle": "Operating Hours & Location",
+    "fullAddressLabel": "Full Address",
+    "locationContactTitle": "Location & Contact",
+    "openInGoogleMaps": "Open in Google Maps",
+    "openNow": "Open Now",
+    "phoneLabel": "Phone Number",
+    "timezoneLabel": "Western Indonesia Time (WIB)",
+    "weekdays": {
+      "friday": "Friday",
+      "monday": "Monday",
+      "saturday": "Saturday",
+      "sunday": "Sunday",
+      "thursday": "Thursday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday"
+    },
+    "weeklyScheduleTitle": "Weekly Schedule"
+  },
+  "reviews": {
+    "badge": "Testimonials & Stories",
+    "defaultCustomerName": "Customer",
+    "defaultDescription": "Read real feedback and stories from our customers.",
+    "defaultTitle": "Customer Reviews",
+    "googleMapsLink": "Google Maps Reviews"
+  },
+  "seo": {
+    "defaultDescription": "Official storefront of {name}. Discover our products, offers, and services here.",
+    "jsonLdDescription": "Official storefront of {name}",
+    "titleSuffix": "Official Website"
+  },
+  "validation": {
+    "addressMinLength": "Complete delivery address is required",
+    "customerNameRequired": "Customer name is required",
+    "tableNumberRequired": "Table number is required"
+  },
+  "watermark": {
+    "asideLabel": "MeracikWeb Watermark",
+    "createFreeCta": "Create Free Site",
+    "linkLabel": "Storefront by MeracikWeb — Create Free Site",
+    "madeWith": "Storefront by"
+  },
+  "whatsapp": {
+    "addonsLabel": "Add-ons: {addons}",
+    "addressLabel": "- Address: {address}",
+    "customerHeading": "*Customer Details:*",
+    "customerNameLabel": "- Name: {customerName}",
+    "greeting": "Hello {tenantName}, I would like to order:",
+    "modeLabel": "- Fulfillment: {mode}",
+    "modes": {
+      "DELIVERY": "Delivery",
+      "DINE_IN": "Dine In",
+      "PICKUP": "Pickup",
+      "TAKEAWAY": "Takeaway"
+    },
+    "notesLabel": "Notes: {notes}",
+    "preferencesLabel": "- Preferences: {preferences}",
+    "subtotalLabel": "Subtotal: {subtotal}",
+    "tableNumberLabel": "- Table No.: {tableNumber}",
+    "totalLabel": "*Total: {total}*",
+    "variantsLabel": "Options: {variants}"
+  }
+}

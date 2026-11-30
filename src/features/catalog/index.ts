@@ -1,4 +1,16 @@
 export {
+  DeleteProductsDialog,
+  type DeleteProductsDialogProps,
+  type DeleteProductTarget,
+} from './products/delete-products-dialog'
+export {
+  ProductForm,
+  type ProductFormProps,
+  type ProductMediaFieldRenderProps,
+  type ProductMediaState,
+  type ProductVariantsFieldRenderProps,
+} from './products/product-form'
+export {
   bulkDeleteProductsSchema,
   bulkUpdateOperationSchema,
   bulkUpdateProductsSchema,

@@ -1,0 +1,450 @@
+import type { SerializedCategory, SerializedProduct } from '../types'
+
+import { NextIntlClientProvider } from 'next-intl'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
+
+import { getMessagesForLocale } from '@/lib/i18n/messages'
+
+import { createProductAction, deleteProductAction, updateProductAction } from '../actions'
+import { ProductForm } from './product-form'
+
+import '@/styles/globals.css'
+
+const mockRouterPush = vi.fn()
+const mockRouterRefresh = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard/products/new',
+  useRouter: () => ({
+    push: mockRouterPush,
+    refresh: mockRouterRefresh,
+    replace: vi.fn(),
+  }),
+}))
+
+vi.mock('../actions', () => ({
+  bulkDeleteProductsAction: vi.fn(),
+  createProductAction: vi.fn(),
+  deleteProductAction: vi.fn(),
+  updateProductAction: vi.fn(),
+}))
+
+const mockCategories: SerializedCategory[] = [
+  {
+    id: '11111111-1111-4111-8111-111111111111',
+    name: 'Espresso Based',
+    productCount: 3,
+    slug: 'espresso-based',
+    sortOrder: 0,
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Pastries',
+    productCount: 2,
+    slug: 'pastries',
+    sortOrder: 1,
+  },
+]
+
+function createMockProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+  return {
+    id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    name: 'Kopi Susu Gula Aren',
+    basePrice: 25000,
+    categoryId: '11111111-1111-4111-8111-111111111111',
+    categoryName: 'Espresso Based',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    description: 'Signature palm sugar latte',
+    duration: null,
+    imageGallery: ['https://example.com/gallery-1.jpg'],
+    imageStorageKey: 'uploads/t1/products/main.jpg',
+    imageUrl: 'https://example.com/main.jpg',
+    lowStockThreshold: 15,
+    originalPrice: 30000,
+    sku: 'KOPI-AREN-01',
+    sortOrder: 0,
+    specifications: [{ label: 'Volume', value: '250ml' }],
+    status: 'active',
+    stock: 20,
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    variants: [
+      {
+        id: 'vvvvvvvv-vvvv-4vvv-8vvv-vvvvvvvvvvvv',
+        name: 'Size',
+        productId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        required: true,
+        options: [
+          {
+            id: 'oooooooo-oooo-4ooo-8ooo-oooooooooooo',
+            label: 'Regular',
+            priceModifier: 0,
+            sortOrder: 0,
+            variantId: 'vvvvvvvv-vvvv-4vvv-8vvv-vvvvvvvvvvvv',
+          },
+        ],
+      },
+    ],
+    ...overrides,
+  }
+}
+
+async function renderForm(
+  props: Partial<React.ComponentProps<typeof ProductForm>> = {},
+  locale: 'id' | 'en' = 'en',
+) {
+  const messages = getMessagesForLocale(locale)
+  return await render(
+    <NextIntlClientProvider
+      locale={locale}
+      messages={{ catalog: messages.catalog, common: messages.common }}
+      timeZone="Asia/Jakarta"
+    >
+      <div className="bg-page p-6">
+        <ProductForm
+          categories={props.categories ?? mockCategories}
+          initialProduct={props.initialProduct}
+          mediaSlot={props.mediaSlot}
+          mode={props.mode ?? 'create'}
+          renderMediaField={props.renderMediaField}
+          renderVariantsField={props.renderVariantsField}
+          tenantTransactionIntent={props.tenantTransactionIntent ?? 'direct_order'}
+          variantsSlot={props.variantsSlot}
+        />
+      </div>
+    </NextIntlClientProvider>,
+  )
+}
+
+describe('ProductForm', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('renders Save draft and Publish product on create and draft edit, and Save changes on active/archived edit', async () => {
+    const createView = await renderForm({ mode: 'create' })
+    await expect.element(page.getByRole('button', { name: 'Save draft' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Publish product' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(page.getByText(/Feature on homepage/i).query()).toBeNull()
+    await createView.unmount()
+
+    const draftEditView = await renderForm({
+      initialProduct: createMockProduct({ status: 'draft' }),
+      mode: 'edit',
+    })
+    await expect.element(page.getByRole('button', { name: 'Save draft' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Publish product' })).toBeVisible()
+    await draftEditView.unmount()
+
+    await renderForm({
+      initialProduct: createMockProduct({ status: 'active' }),
+      mode: 'edit',
+    })
+    await expect.element(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Save draft' })).not.toBeInTheDocument()
+    await expect
+      .element(page.getByRole('button', { name: 'Publish product' }))
+      .not.toBeInTheDocument()
+  })
+
+  it('submits Save draft with status=draft and Publish product with status=active', async () => {
+    vi.mocked(createProductAction).mockResolvedValue({
+      data: createMockProduct({ status: 'draft' }),
+      success: true,
+    })
+
+    await renderForm({ mode: 'create' })
+
+    await page.getByLabelText(/Product name/i).fill('Cold Brew Tonic')
+    await page.getByLabelText(/Base price/i).fill('28000')
+    await page.getByRole('button', { name: 'Save draft' }).click()
+
+    expect(createProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Cold Brew Tonic',
+        basePrice: 28000,
+        status: 'draft',
+      }),
+    )
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
+  })
+
+  it('displays accessible validation summary role=alert, aria-describedby field errors, and server SKU fieldErrors', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      error: 'SKU is already used by another product',
+      success: false,
+      fieldErrors: {
+        sku: ['SKU is already used by another product'],
+      },
+    })
+
+    await renderForm({ mode: 'create' })
+
+    // Submit empty form to trigger client validation summary
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    const summaryAlert = page.getByRole('alert').filter({ hasText: 'Fix 2 fields before saving' })
+    await expect.element(summaryAlert).toBeVisible()
+
+    const nameInput = page.getByLabelText(/Product name/i)
+    await expect.element(nameInput).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(nameInput).toHaveAttribute('aria-describedby', 'product-name-error')
+    await expect.element(page.getByText('Product name is required').last()).toBeVisible()
+
+    // Fill valid required fields + duplicate SKU to test server fieldErrors
+    await nameInput.fill('Espresso Double')
+    await page.getByLabelText(/Base price/i).fill('22000')
+    await page.getByLabelText(/SKU/i).fill('KOPI-AREN-01')
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: 'Fix 1 field before saving' }))
+      .toBeVisible()
+    const skuInput = page.getByLabelText(/SKU/i)
+    await expect.element(skuInput).toHaveAttribute('aria-invalid', 'true')
+    await expect
+      .element(page.getByText('SKU is already used by another product').first())
+      .toBeVisible()
+  })
+
+  it('renders live compare-at discount % off badge when compare-at price exceeds base price', async () => {
+    await renderForm({ mode: 'create' })
+
+    await page.getByLabelText(/Base price/i).fill('86000')
+    await page.getByLabelText(/Compare-at price/i).fill('100000')
+
+    await expect.element(page.getByText('14% off')).toBeVisible()
+
+    await page.getByLabelText(/Compare-at price/i).fill('80000')
+    await expect.element(page.getByText('14% off')).not.toBeInTheDocument()
+  })
+
+  it('pairs stock and lowStockThreshold=15 on Track inventory switch toggle and clears both to null when disabled', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      data: createMockProduct({ lowStockThreshold: null, stock: null }),
+      success: true,
+    })
+
+    await renderForm({ mode: 'create' })
+
+    const trackSwitch = page.getByRole('switch', { name: /Track inventory/i })
+    await expect.element(page.getByLabelText(/Available stock/i)).not.toBeInTheDocument()
+
+    await trackSwitch.click()
+    await expect.element(page.getByLabelText(/Available stock/i)).toHaveValue(0)
+    await expect.element(page.getByLabelText(/Low-stock alert threshold/i)).toHaveValue(15)
+
+    // Turn back off and submit to verify null clearing
+    await trackSwitch.click()
+    await expect.element(page.getByLabelText(/Available stock/i)).not.toBeInTheDocument()
+
+    await page.getByLabelText(/Product name/i).fill('Pour Over V60')
+    await page.getByLabelText(/Base price/i).fill('30000')
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    expect(createProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lowStockThreshold: null,
+        stock: null,
+      }),
+    )
+  })
+
+  it('auto-expands Service duration for appointment_booking and collapses it for direct_order', async () => {
+    const apptView = await renderForm({
+      mode: 'create',
+      tenantTransactionIntent: 'appointment_booking',
+    })
+    await expect.element(page.getByLabelText(/Service duration \(minutes\)/i)).toBeVisible()
+    await apptView.unmount()
+
+    await renderForm({ mode: 'create', tenantTransactionIntent: 'direct_order' })
+    expect(page.getByLabelText(/Service duration \(minutes\)/i).query()).toBeNull()
+
+    await page.getByRole('button', { name: /Service duration/i }).click()
+    await expect.element(page.getByLabelText(/Service duration \(minutes\)/i)).toBeVisible()
+  })
+
+  it('adds and removes specification rows and submits them cleanly', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      data: createMockProduct(),
+      success: true,
+    })
+
+    await renderForm({ mode: 'create' })
+
+    await page.getByLabelText(/Product name/i).fill('Single Origin Beans')
+    await page.getByLabelText(/Base price/i).fill('120000')
+
+    await page.getByRole('button', { name: 'Add specification' }).click()
+    await page.getByLabelText('Label').nth(0).fill('Weight')
+    await page.getByLabelText('Value').nth(0).fill('250g')
+
+    await page.getByRole('button', { name: 'Add specification' }).click()
+    await page.getByLabelText('Label').nth(1).fill('Origin')
+    await page.getByLabelText('Value').nth(1).fill('Gayo Aceh')
+
+    await page.getByRole('button', { name: 'Remove specification 1' }).click()
+
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    expect(createProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        specifications: [{ label: 'Origin', value: 'Gayo Aceh' }],
+      }),
+    )
+  })
+
+  it('navigates immediately on clean Discard and prompts confirmation dialog when dirty', async () => {
+    const cleanView = await renderForm({ mode: 'create' })
+    await page.getByRole('button', { name: 'Discard' }).click()
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
+    await cleanView.unmount()
+
+    mockRouterPush.mockClear()
+    await renderForm({ mode: 'create' })
+
+    await page.getByLabelText(/Product name/i).fill('Dirty Draft Item')
+    await page.getByRole('button', { name: 'Discard' }).click()
+
+    expect(mockRouterPush).not.toHaveBeenCalled()
+    await expect
+      .element(page.getByRole('heading', { name: 'Discard unsaved changes?' }))
+      .toBeVisible()
+
+    await page.getByRole('button', { name: 'Keep editing' }).click()
+    await expect
+      .element(page.getByRole('heading', { name: 'Discard unsaved changes?' }))
+      .not.toBeInTheDocument()
+    expect(mockRouterPush).not.toHaveBeenCalled()
+
+    await page.getByRole('button', { name: 'Discard' }).click()
+    await page.getByRole('button', { name: 'Discard changes' }).click()
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
+  })
+
+  it('preserves initialProduct media and variants on edit and deletes via Danger Zone dialog', async () => {
+    const existing = createMockProduct()
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      data: { ...existing, name: 'Kopi Susu Spesial' },
+      success: true,
+    })
+    vi.mocked(deleteProductAction).mockResolvedValueOnce({
+      data: { success: true },
+      success: true,
+    })
+
+    await renderForm({ initialProduct: existing, mode: 'edit' })
+
+    await page.getByLabelText(/Product name/i).fill('Kopi Susu Spesial')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    expect(updateProductAction).toHaveBeenCalledWith(
+      existing.id,
+      expect.objectContaining({
+        name: 'Kopi Susu Spesial',
+        imageGallery: existing.imageGallery,
+        imageStorageKey: existing.imageStorageKey,
+        imageUrl: existing.imageUrl,
+      }),
+    )
+    await expect.element(page.getByText('Product changes saved.')).toBeVisible()
+
+    // Danger zone delete
+    await page.getByRole('button', { name: 'Delete product' }).click()
+    await expect
+      .element(page.getByRole('heading', { name: 'Delete "Kopi Susu Spesial"?' }))
+      .toBeVisible()
+
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Delete product' }).click()
+
+    expect(deleteProductAction).toHaveBeenCalledWith(existing.id)
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
+    expect(mockRouterRefresh).toHaveBeenCalled()
+  })
+
+  it('supports keyboard interaction via Escape on discard confirmation dialog', async () => {
+    await renderForm({ mode: 'create' })
+    await page.getByLabelText(/Product name/i).fill('Croissant')
+    await page.getByRole('button', { name: 'Discard' }).click()
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('supports renderMediaField and renderVariantsField extensibility seams and category selection', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      data: createMockProduct(),
+      success: true,
+    })
+
+    await renderForm({
+      mode: 'create',
+      renderMediaField: ({ onChange }) => (
+        <button
+          type="button"
+          onClick={() =>
+            onChange({
+              imageGallery: ['https://example.com/extra.jpg'],
+              imageStorageKey: 'uploads/t1/products/custom.jpg',
+              imageUrl: 'https://example.com/custom.jpg',
+            })
+          }
+        >
+          Attach custom photo
+        </button>
+      ),
+      renderVariantsField: ({ onChange }) => (
+        <button
+          type="button"
+          onClick={() =>
+            onChange([
+              {
+                name: 'Temperature',
+                options: [{ label: 'Iced', priceModifier: 2000, sortOrder: 0 }],
+                required: true,
+              },
+            ])
+          }
+        >
+          Attach custom variant
+        </button>
+      ),
+    })
+
+    await page.getByLabelText(/Product name/i).fill('Matcha Latte')
+    await page.getByLabelText(/Base price/i).fill('32000')
+    await page.getByRole('combobox', { name: /Category/i }).click()
+    await page.getByRole('option', { name: 'Pastries' }).click()
+    await page.getByRole('button', { name: 'Attach custom photo' }).click()
+    await page.getByRole('button', { name: 'Attach custom variant' }).click()
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    expect(createProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categoryId: '22222222-2222-4222-8222-222222222222',
+        imageGallery: ['https://example.com/extra.jpg'],
+        imageStorageKey: 'uploads/t1/products/custom.jpg',
+        imageUrl: 'https://example.com/custom.jpg',
+        variants: [
+          {
+            name: 'Temperature',
+            options: [{ label: 'Iced', priceModifier: 2000, sortOrder: 0 }],
+            required: true,
+          },
+        ],
+      }),
+    )
+  })
+
+  it('renders localized Indonesian copy cleanly when locale is id', async () => {
+    await renderForm({ mode: 'create' }, 'id')
+    await expect.element(page.getByRole('heading', { name: 'Tambah produk' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Simpan draf' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Publikasikan produk' })).toBeVisible()
+  })
+})

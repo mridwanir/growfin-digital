@@ -12,10 +12,10 @@ function Switch({
 }) {
   return (
     <SwitchPrimitive.Root
-      data-slot="switch"
       data-size={size}
+      data-slot="switch"
       className={cn(
-        'peer group/switch focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all outline-none group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-3 aria-invalid:ring-3 data-disabled:cursor-not-allowed data-disabled:opacity-50',
+        'peer group/switch focus-visible:outline-focus aria-invalid:border-danger-solid data-checked:bg-accent-solid data-unchecked:bg-sunken data-unchecked:border-control relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all group-has-[:focus-visible]/field-label:border-transparent after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 data-disabled:cursor-not-allowed data-disabled:opacity-45',
         size === 'sm' ? 'h-3.5 w-6' : 'h-[18.4px] w-8',
         className,
       )}
@@ -24,7 +24,7 @@ function Switch({
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
         className={cn(
-          'bg-background dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground pointer-events-none block rounded-full ring-0 transition-transform data-unchecked:translate-x-0',
+          'bg-card shadow-raised pointer-events-none block rounded-full ring-0 transition-transform data-unchecked:translate-x-0',
           size === 'sm'
             ? 'size-3 data-checked:translate-x-[calc(100%-2px)]'
             : 'size-4 data-checked:translate-x-[calc(100%-2px)]',

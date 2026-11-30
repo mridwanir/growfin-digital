@@ -14,12 +14,12 @@ export default async function TenantSettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight">
+        <h1 className="font-heading text-primary text-2xl font-bold tracking-tight">
           Pengaturan Toko: {fullSettings.name}
         </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="text-secondary mt-1 text-sm">
           Perbarui kontak usaha, jam operasional, tautan sosial media, dan domain kustom toko Anda.
         </p>
       </div>

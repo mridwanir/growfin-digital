@@ -4,6 +4,7 @@ import { Loader2, UploadCloud, X } from 'lucide-react'
 import Image from 'next/image'
 import { useState } from 'react'
 
+import { IconButton } from '@/components/ui/icon-button'
 import { uploadStorageAsset } from '@/lib/storage/client'
 
 export interface MediaUploaderProps {
@@ -53,49 +54,50 @@ export function MediaUploader({
   }
 
   return (
-    <div className="space-y-3">
-      <label className="text-foreground block text-sm font-medium">{label}</label>
+    <div className="flex flex-col gap-3">
+      <label className="text-primary block text-sm font-medium">{label}</label>
 
       {currentImageUrl ? (
         <div className="relative inline-block">
-          <div className="border-border relative size-36 overflow-hidden rounded-lg border">
+          <div className="border-subtle relative size-36 overflow-hidden rounded-lg border">
             <Image
               fill
               alt="Media Preview"
-              className="object-cover"
+              className="outline-image-outline object-cover outline-1 -outline-offset-1"
               sizes="144px"
               src={currentImageUrl}
             />
           </div>
-          <button
+          <IconButton
             aria-label="Hapus gambar"
-            className="bg-destructive hover:bg-destructive/90 absolute -top-2 -right-2 rounded-full p-1 text-white shadow-sm transition-colors"
+            className="shadow-raised absolute -top-2 -right-2"
+            size="sm"
+            tone="danger"
             type="button"
             onClick={() => onUploadSuccess('', '')}
           >
-            <X className="size-4" />
-          </button>
+            <X />
+          </IconButton>
         </div>
       ) : (
-        <label className="border-border hover:border-primary/50 flex h-36 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors">
+        <label className="border-control bg-card hover:border-accent-solid flex h-36 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors">
           <div className="flex flex-col items-center justify-center pt-5 pb-6">
             {isUploading ? (
-              <Loader2 className="text-primary size-8 animate-spin" />
+              <Loader2 className="text-accent-text size-8 animate-spin" />
             ) : (
-              <UploadCloud className="text-muted-foreground size-8" />
+              <UploadCloud className="text-secondary size-8" />
             )}
-            <p className="text-muted-foreground mt-2 text-xs">
+            <p className="text-secondary mt-2 text-xs">
               {isUploading ? (
                 'Mengupload...'
               ) : (
                 <>
-                  <span className="font-semibold">Klik untuk upload</span> atau drag & drop
+                  <span className="text-primary font-semibold">Klik untuk upload</span> atau drag &
+                  drop
                 </>
               )}
             </p>
-            <p className="text-muted-foreground/75 text-[10px]">
-              PNG, JPG, WebP (maks. {maxSizeMb}MB)
-            </p>
+            <p className="text-secondary text-[10px]">PNG, JPG, WebP (maks. {maxSizeMb}MB)</p>
           </div>
           <input
             accept="image/*"
@@ -107,7 +109,7 @@ export function MediaUploader({
         </label>
       )}
 
-      {error ? <p className="text-destructive text-xs">{error}</p> : null}
+      {error ? <p className="text-danger-text text-xs">{error}</p> : null}
     </div>
   )
 }

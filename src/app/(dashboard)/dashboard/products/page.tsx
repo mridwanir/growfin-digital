@@ -11,12 +11,12 @@ export default async function TenantProductsPage() {
   ])
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight">
+        <h1 className="font-heading text-primary text-2xl font-bold tracking-tight">
           Katalog Produk: {tenant.name}
         </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="text-secondary mt-1 text-sm">
           Kelola kategori, daftar menu, variasi harga, dan stok barang untuk storefront Anda.
         </p>
       </div>

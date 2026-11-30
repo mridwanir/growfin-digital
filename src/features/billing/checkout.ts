@@ -8,7 +8,6 @@ import type {
 import type { TenantContextResult } from '@/features/auth'
 
 import { and, eq } from 'drizzle-orm'
-import { z } from 'zod'
 
 import { db } from '@/db'
 import { orders } from '@/db/schema/orders'
@@ -22,6 +21,7 @@ import {
   isSettlementOrAccept,
   verifyMidtransSignature,
 } from './midtrans-client'
+import { midtransNotificationSchema, orderUuidSchema } from './schemas'
 import { normalizePackageTier } from './tier'
 import { PaymentAmountMismatchError } from './types'
 
@@ -34,19 +34,6 @@ const SELF_SERVE_TIER_TO_PRICING_ID: Record<string, string> = {
   'pro-advanced': 'pro-advanced',
   'pro-basic': 'pro-basic',
 }
-
-const uuidSchema = z.string().uuid('Invalid order ID format')
-
-const midtransNotificationSchema = z.object({
-  fraud_status: z.string().optional(),
-  gross_amount: z.union([z.string().trim().min(1), z.number().finite()]),
-  order_id: z.string().trim().min(1),
-  payment_type: z.string().optional(),
-  signature_key: z.string().trim().min(1),
-  status_code: z.string().trim().min(1),
-  transaction_id: z.string().optional(),
-  transaction_status: z.string().trim().min(1),
-})
 
 export function resolveServerCheckoutPricing(
   packageTier?: string | null,
@@ -123,14 +110,6 @@ export async function createCheckoutSession(
     }
   }
 
-  if (params.amount !== undefined) {
-    return {
-      error: 'Client-supplied amount is not allowed',
-      status: 400,
-      success: false,
-    }
-  }
-
   const pricingResult = resolveServerCheckoutPricing(params.packageTier)
   if (!pricingResult.success) {
     return {
@@ -198,7 +177,7 @@ export async function getCheckoutOrderStatus(
     }
   }
 
-  if (!uuidSchema.safeParse(orderId).success) {
+  if (!orderUuidSchema.safeParse(orderId).success) {
     return {
       error: 'Invalid order ID format',
       status: 400,
@@ -245,13 +224,9 @@ export async function getCheckoutOrderStatus(
 
 export async function verifyCheckoutOrder({
   orderId,
-  paymentGatewayRef,
-  paymentMethod,
   tenantContext: providedTenantContext,
 }: {
   orderId: string
-  paymentGatewayRef?: string | null
-  paymentMethod?: string | null
   tenantContext?: TenantContextResult
 }): Promise<VerifyCheckoutResult> {
   const tenantContext = providedTenantContext ?? (await resolveActiveTenantContext())
@@ -280,7 +255,7 @@ export async function verifyCheckoutOrder({
     }
   }
 
-  if (!uuidSchema.safeParse(orderId).success) {
+  if (!orderUuidSchema.safeParse(orderId).success) {
     return {
       error: 'Invalid order ID format',
       status: 400,
@@ -331,8 +306,8 @@ export async function verifyCheckoutOrder({
       const activation = await activateOrderAndTenant({
         grossAmount,
         orderId: order.id,
-        paymentGatewayRef: midtransStatus.transaction_id || paymentGatewayRef,
-        paymentMethod: midtransStatus.payment_type || paymentMethod,
+        paymentGatewayRef: midtransStatus.transaction_id || null,
+        paymentMethod: midtransStatus.payment_type || null,
       })
 
       return {
@@ -346,17 +321,9 @@ export async function verifyCheckoutOrder({
         tenantSlug: activation.tenant.slug,
       }
     } catch (error) {
-      if (error instanceof PaymentAmountMismatchError) {
-        console.error('[Midtrans Integrity Alert] Verification payment amount mismatch:', {
-          expectedAmount: error.expectedAmount,
-          orderId: error.orderId,
-          receivedAmount: error.receivedAmount,
-        })
-        return {
-          error: 'Payment amount mismatch',
-          status: 400,
-          success: false,
-        }
+      const mismatchResponse = handleActivationMismatch(error, 'Verification')
+      if (mismatchResponse) {
+        return mismatchResponse
       }
       throw error
     }
@@ -365,12 +332,31 @@ export async function verifyCheckoutOrder({
   return {
     error: `Payment status not accepted: ${midtransStatus.transaction_status}`,
     orderId: order.id,
-    paymentGatewayRef: midtransStatus.transaction_id || paymentGatewayRef,
-    paymentMethod: midtransStatus.payment_type || paymentMethod,
+    paymentGatewayRef: midtransStatus.transaction_id || null,
+    paymentMethod: midtransStatus.payment_type || null,
     status: midtransStatus.transaction_status,
     success: false,
     tenantId: currentTenant.id,
     tenantSlug: currentTenant.slug,
+  }
+}
+
+function handleActivationMismatch(
+  error: unknown,
+  source: 'Verification' | 'Webhook',
+): { error: string; status: 400; success: false } | null {
+  if (!(error instanceof PaymentAmountMismatchError)) {
+    return null
+  }
+  console.error(`[Midtrans Integrity Alert] ${source} payment amount mismatch:`, {
+    expectedAmount: error.expectedAmount,
+    orderId: error.orderId,
+    receivedAmount: error.receivedAmount,
+  })
+  return {
+    error: 'Payment amount mismatch',
+    status: 400,
+    success: false,
   }
 }
 
@@ -412,7 +398,7 @@ export async function handleMidtransNotification(
     }
   }
 
-  const orderIdParsed = uuidSchema.safeParse(order_id)
+  const orderIdParsed = orderUuidSchema.safeParse(order_id)
   if (!orderIdParsed.success) {
     return {
       error: 'Invalid order ID format',
@@ -447,16 +433,9 @@ export async function handleMidtransNotification(
         paymentMethod: payment_type || null,
       })
     } catch (error) {
-      if (error instanceof PaymentAmountMismatchError) {
-        console.error('[Midtrans Integrity Alert] Webhook payment amount mismatch:', {
-          expectedAmount: error.expectedAmount,
-          orderId: error.orderId,
-          receivedAmount: error.receivedAmount,
-        })
-        return {
-          error: 'Payment amount mismatch',
-          status: 400,
-        }
+      const mismatchResponse = handleActivationMismatch(error, 'Webhook')
+      if (mismatchResponse) {
+        return mismatchResponse
       }
       throw error
     }

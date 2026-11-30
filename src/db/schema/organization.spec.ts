@@ -245,14 +245,22 @@ describe('Standalone tenants table retirement', () => {
   })
 })
 
+function getRelationKeys(tableName: string): string[] {
+  const tableEntry: unknown = Reflect.get(relations, tableName)
+  if (typeof tableEntry !== 'object' || tableEntry === null) {
+    return []
+  }
+  const tableRelations: unknown = Reflect.get(tableEntry, 'relations')
+  if (typeof tableRelations !== 'object' || tableRelations === null) {
+    return []
+  }
+  return Object.keys(tableRelations)
+}
+
 describe('Relations schema mapping (Issue 12)', () => {
   it('maps organization relations to children and members', () => {
     expect(relations).toHaveProperty('organization')
-    const relationsRecord = relations as unknown as Record<
-      string,
-      { relations: Record<string, unknown> }
-    >
-    const orgRelations = Object.keys(relationsRecord.organization.relations)
+    const orgRelations = getRelationKeys('organization')
     expect(orgRelations).toContain('products')
     expect(orgRelations).toContain('orders')
     expect(orgRelations).toContain('storefrontConfigs')
@@ -262,11 +270,7 @@ describe('Relations schema mapping (Issue 12)', () => {
 
   it('maps storefrontConfigs relation to organization', () => {
     expect(relations).toHaveProperty('storefrontConfigs')
-    const relationsRecord = relations as unknown as Record<
-      string,
-      { relations: Record<string, unknown> }
-    >
-    const configRelations = Object.keys(relationsRecord.storefrontConfigs.relations)
+    const configRelations = getRelationKeys('storefrontConfigs')
     expect(configRelations).toContain('organization')
   })
 })
@@ -344,25 +348,20 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
   })
 
   it('declares session and account relations and links them to user and organization', () => {
-    const relationsRecord = relations as unknown as Record<
-      string,
-      { relations: Record<string, unknown> }
-    >
-
     expect(relations).toHaveProperty('session')
-    const sessionRelations = Object.keys(relationsRecord.session.relations)
+    const sessionRelations = getRelationKeys('session')
     expect(sessionRelations).toContain('user')
     expect(sessionRelations).toContain('activeOrganization')
 
     expect(relations).toHaveProperty('account')
-    const accountRelations = Object.keys(relationsRecord.account.relations)
+    const accountRelations = getRelationKeys('account')
     expect(accountRelations).toContain('user')
 
-    const userRelations = Object.keys(relationsRecord.user.relations)
+    const userRelations = getRelationKeys('user')
     expect(userRelations).toContain('sessions')
     expect(userRelations).toContain('accounts')
 
-    const orgRelations = Object.keys(relationsRecord.organization.relations)
+    const orgRelations = getRelationKeys('organization')
     expect(orgRelations).toContain('sessions')
   })
 })

@@ -122,23 +122,23 @@ interface PgErrorInfo {
   detail?: string
 }
 
+function readStringProperty(target: object, key: string): string | undefined {
+  const value: unknown = Reflect.get(target, key)
+  return typeof value === 'string' ? value : undefined
+}
+
 function extractPgErrorInfo(error: unknown): PgErrorInfo {
   let current: unknown = error
   for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth++) {
-    const candidate = current as {
-      cause?: unknown
-      code?: unknown
-      constraint?: unknown
-      detail?: unknown
-    }
-    if (typeof candidate.code === 'string') {
+    const code = readStringProperty(current, 'code')
+    if (code !== undefined) {
       return {
-        code: candidate.code,
-        constraint: typeof candidate.constraint === 'string' ? candidate.constraint : undefined,
-        detail: typeof candidate.detail === 'string' ? candidate.detail : undefined,
+        code,
+        constraint: readStringProperty(current, 'constraint'),
+        detail: readStringProperty(current, 'detail'),
       }
     }
-    current = candidate.cause
+    current = Reflect.get(current, 'cause')
   }
   return {}
 }

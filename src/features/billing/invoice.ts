@@ -39,40 +39,40 @@ function formatDate(dateValue?: Date | string): string {
   })} WIB`
 }
 
-interface SendInvoiceEmailDeps {
-  resolveUserEmail?: (userId: string) => Promise<string | null | undefined>
+export interface InvoiceEmailRecipient {
+  email: string
+  name?: string | null
 }
 
-async function lookupUserEmail(userId: string): Promise<string | null> {
+export interface InvoiceEmailPayload {
+  from: string
+  html: string
+  subject: string
+  to: string
+}
+
+async function lookupUserRecipient(userId: string): Promise<InvoiceEmailRecipient | null> {
   const [foundUser] = await db
-    .select({ email: user.email })
+    .select({ name: user.name, email: user.email })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1)
 
-  return foundUser?.email ?? null
-}
-
-export async function sendInvoiceEmail(params: InvoiceEmailParams, deps?: SendInvoiceEmailDeps) {
-  const resolveUserEmail = deps?.resolveUserEmail ?? lookupUserEmail
-  let recipient = params.toEmail
-
-  if (!recipient && params.userId) {
-    try {
-      const resolvedEmail = await resolveUserEmail(params.userId)
-      if (resolvedEmail) {
-        recipient = resolvedEmail
-      }
-    } catch (err) {
-      console.warn('[Invoice Email] Could not resolve user email:', err)
-    }
-  }
-
-  if (!recipient) {
-    console.warn('[Invoice Email] No recipient email found for order:', params.orderId)
+  if (!foundUser?.email) {
     return null
   }
 
+  return {
+    name: foundUser.name,
+    email: foundUser.email,
+  }
+}
+
+export function buildInvoiceEmailPayload(
+  params: InvoiceEmailParams,
+  recipient: string | InvoiceEmailRecipient,
+): InvoiceEmailPayload {
+  const to = typeof recipient === 'string' ? recipient : recipient.email
   const formattedAmount = formatCurrency(params.amount)
   const tierName = formatTierTitle(params.packageTier)
   const formattedDate = formatDate(params.paidAt)
@@ -123,10 +123,29 @@ export async function sendInvoiceEmail(params: InvoiceEmailParams, deps?: SendIn
     </div>
   `
 
-  return await resend.emails.send({
+  return {
     from: 'MeracikWeb Billing <noreply@growfin.my.id>',
     html,
     subject: `[Lunas] Bukti Pembayaran Website ${params.businessName} (${params.orderId})`,
-    to: recipient,
-  })
+    to,
+  }
+}
+
+export async function sendInvoiceEmail(params: InvoiceEmailParams) {
+  let recipient: InvoiceEmailRecipient | null = params.toEmail ? { email: params.toEmail } : null
+
+  if (!recipient && params.userId) {
+    try {
+      recipient = await lookupUserRecipient(params.userId)
+    } catch (err) {
+      console.warn('[Invoice Email] Could not resolve user email:', err)
+    }
+  }
+
+  if (!recipient) {
+    console.warn('[Invoice Email] No recipient email found for order:', params.orderId)
+    return null
+  }
+
+  return await resend.emails.send(buildInvoiceEmailPayload(params, recipient))
 }

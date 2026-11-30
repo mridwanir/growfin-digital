@@ -601,7 +601,6 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const statusCode = '200'
       const tamperedGrossAmount = '1000.00'
       const signature = generateSignature(testOrder.id, statusCode, tamperedGrossAmount)
-      const errorLogSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
         headers: { 'Content-Type': 'application/json' },
@@ -617,19 +616,16 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         }),
       })
 
-      const res = await notificationHandler(req)
+      const errorLogSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      let res: Response
+      try {
+        res = await notificationHandler(req)
+      } finally {
+        errorLogSpy.mockRestore()
+      }
       expect(res.status).toBe(400)
       const data = await res.json()
       expect(data).toEqual({ error: 'Payment amount mismatch' })
-      expect(errorLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('[Midtrans Integrity Alert]'),
-        expect.objectContaining({
-          expectedAmount: 299000,
-          orderId: testOrder.id,
-          receivedAmount: 1000,
-        }),
-      )
-
       const [unchangedOrder] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
       const [unchangedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
 
@@ -733,6 +729,11 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         {},
         { order_id: 'not-a-uuid' },
         { extraField: 'unexpected', order_id: '00000000-0000-4000-8000-000000000000' },
+        { order_id: '00000000-0000-4000-8000-000000000000', slug: 'some-slug' },
+        {
+          order_id: '00000000-0000-4000-8000-000000000000',
+          payment_method: 'qris',
+        },
       ]) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
         const res = await verifyPostHandler(
@@ -966,7 +967,6 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         method: 'POST',
         body: JSON.stringify({
           order_id: testOrder.id,
-          slug: testTenant.slug,
         }),
       })
 

@@ -44,6 +44,17 @@ export function generateStorageKey(
   return `uploads/${cleanTenantId}/${cleanFolder}/${id}.${safeExt}`
 }
 
+/**
+ * Checks whether a storage key is scoped under the given tenant's upload prefix.
+ */
+export function isTenantStorageKey(tenantId: string, key: string): boolean {
+  const cleanTenantId = tenantId.replace(/[^\w-]/g, '')
+  if (!cleanTenantId) {
+    return false
+  }
+  return key.startsWith(`uploads/${cleanTenantId}/`)
+}
+
 export interface UploadAssetParams {
   body: Uint8Array | Buffer
   bucket?: string

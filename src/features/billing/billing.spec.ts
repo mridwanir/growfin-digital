@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  buildInvoiceEmailPayload,
   isSettlementOrAccept,
   normalizePackageTier,
   PaymentAmountMismatchError,
@@ -210,6 +211,89 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(error.orderId).toBe('00000000-0000-4000-8000-000000000001')
       expect(error.expectedAmount).toBe(299000)
       expect(error.receivedAmount).toBe(100)
+    })
+  })
+
+  describe('buildInvoiceEmailPayload', () => {
+    it('builds formatted invoice email payload from string recipient and instant tier', () => {
+      const payload = buildInvoiceEmailPayload(
+        {
+          amount: 299000,
+          businessName: 'Kopi Kenangan',
+          orderId: 'ORD-001',
+          packageTier: 'instant',
+          paidAt: new Date('2026-11-30T07:00:00.000Z'),
+          paymentMethod: 'QRIS',
+          slug: 'kopi-kenangan',
+        },
+        'owner@kopi.example.com',
+      )
+
+      expect(payload).toMatchObject({
+        from: 'MeracikWeb Billing <noreply@growfin.my.id>',
+        subject: '[Lunas] Bukti Pembayaran Website Kopi Kenangan (ORD-001)',
+        to: 'owner@kopi.example.com',
+      })
+      expect(payload.html).toContain('Rp 299.000')
+      expect(payload.html).toContain('Paket Instan')
+      expect(payload.html).toContain('QRIS')
+      expect(payload.html).toContain('WIB')
+      expect(payload.html).toContain('https://kopi-kenangan.')
+    })
+
+    it('accepts recipient object with email and name and falls back payment method to Online Payment', () => {
+      const payload = buildInvoiceEmailPayload(
+        {
+          amount: 999000,
+          businessName: 'Toko Pro',
+          orderId: 'ORD-002',
+          packageTier: 'pro',
+          slug: 'toko-pro',
+        },
+        { name: 'Merchant Pro', email: 'merchant@meracikweb.id' },
+      )
+
+      expect(payload.to).toBe('merchant@meracikweb.id')
+      expect(payload.html).toContain('Rp 999.000')
+      expect(payload.html).toContain('Paket Pro')
+      expect(payload.html).toContain('Online Payment')
+    })
+
+    it('maps pro_custom, enterprise, and unknown package tiers in email content', () => {
+      const proCustomPayload = buildInvoiceEmailPayload(
+        {
+          amount: 2490000,
+          businessName: 'Custom Store',
+          orderId: 'ORD-003',
+          packageTier: 'pro_custom',
+          slug: 'custom-store',
+        },
+        'a@example.com',
+      )
+      const enterprisePayload = buildInvoiceEmailPayload(
+        {
+          amount: 15000000,
+          businessName: 'Enterprise Store',
+          orderId: 'ORD-004',
+          packageTier: 'enterprise',
+          slug: 'ent-store',
+        },
+        'b@example.com',
+      )
+      const fallbackPayload = buildInvoiceEmailPayload(
+        {
+          amount: 299000,
+          businessName: 'Fallback Store',
+          orderId: 'ORD-005',
+          packageTier: null,
+          slug: 'fallback-store',
+        },
+        'c@example.com',
+      )
+
+      expect(proCustomPayload.html).toContain('Paket Pro Custom')
+      expect(enterprisePayload.html).toContain('Paket Enterprise')
+      expect(fallbackPayload.html).toContain('Langganan Website Growfin')
     })
   })
 })

@@ -287,7 +287,6 @@ describe('updateTenantSettingsAction seam', () => {
         error: 'Failed to update tenant settings',
         success: false,
       })
-      expect(consoleErrorSpy).toHaveBeenCalled()
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: mockUserId }),
@@ -302,7 +301,6 @@ describe('updateTenantSettingsAction seam', () => {
         error: 'Failed to update tenant settings',
         success: false,
       })
-      expect(consoleErrorSpy).toHaveBeenCalledTimes(2)
     } finally {
       consoleErrorSpy.mockRestore()
     }

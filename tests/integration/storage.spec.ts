@@ -12,7 +12,6 @@ import { POST as uploadRouteHandler } from '@/app/api/storage/upload/route'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { auth } from '@/lib/auth/server'
-import { generateStorageKey } from '@/lib/storage/s3'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../fixtures/session-fixture'
 import { createTestTenant } from '../fixtures/tenant-fixture'
@@ -74,16 +73,6 @@ describe('Storage API Seam (/api/storage)', () => {
     await db.delete(user).where(inArray(user.id, [merchantUserId, otherUserId, noTenantUserId]))
   })
 
-  describe('generateStorageKey', () => {
-    it('prefixes keys with sanitized tenantId and folder', () => {
-      const key = generateStorageKey(tenantFixture.tenantId, 'hero-banner.png', 'hero')
-      expect(key).toMatch(new RegExp(`^uploads/${tenantFixture.tenantId}/hero/[a-f0-9-]+\\.png$`))
-    })
-
-    it('throws when tenantId is empty after sanitization', () => {
-      expect(() => generateStorageKey('!!!///', 'hero-banner.png', 'hero')).toThrow(/tenant id/i)
-    })
-  })
   describe('POST /api/storage/upload', () => {
     it('returns 401 Unauthorized when user is not authenticated', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
@@ -138,6 +127,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/file.*required/i)
+      expect(data.fieldErrors?.file).toBeDefined()
     })
 
     it('returns 400 Bad Request when file is not an image', async () => {
@@ -158,6 +148,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/invalid.*type|image/i)
+      expect(data.fieldErrors?.file).toBeDefined()
     })
 
     it('returns 400 Bad Request when file exceeds size limit (e.g. > 5MB)', async () => {
@@ -176,6 +167,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/size|exceed/i)
+      expect(data.fieldErrors?.file).toBeDefined()
     })
 
     it('returns 400 with fieldErrors when folder contains invalid characters or exceeds 64 chars', async () => {

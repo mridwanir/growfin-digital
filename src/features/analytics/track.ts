@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { tenants } from '@/features/auth/server'
+import { parseJsonBody } from '@/lib/http/request'
 
 import { parseAcquisition } from './acquisition'
 import { analyticsTrackSchema } from './types'
@@ -39,15 +40,12 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
     rateLimitRecord.count++
   }
 
-  let rawBody: unknown
-
-  try {
-    rawBody = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+  const bodyResult = await parseJsonBody(request)
+  if ('response' in bodyResult) {
+    return bodyResult.response
   }
 
-  const parsed = analyticsTrackSchema.safeParse(rawBody)
+  const parsed = analyticsTrackSchema.safeParse(bodyResult.data)
   if (!parsed.success) {
     const isInvalidEvent = parsed.error.issues.some(
       issue => issue.code === 'invalid_union' || issue.path[0] === 'event',

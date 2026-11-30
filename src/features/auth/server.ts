@@ -11,6 +11,7 @@ import type { SessionPayload, SessionResult } from '@/lib/auth/server'
 import { desc, eq } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { NextResponse } from 'next/server'
 
 import { db } from '@/db'
 import { member, organization, session as sessionTable } from '@/db/schema/auth'
@@ -161,4 +162,23 @@ export async function requireActiveTenantContext(): Promise<ActiveTenantContext>
     redirect('/onboarding')
   }
   return result
+}
+
+/**
+ * Enforces authenticated merchant session with an active Tenant for API route handlers.
+ */
+export async function requireActiveTenantApiContext(): Promise<
+  | { response: NextResponse }
+  | { tenantContext: Extract<TenantContextResult, { status: 'authenticated' }> }
+> {
+  const tenantContext = await resolveActiveTenantContext()
+  if (tenantContext.status === 'unauthenticated') {
+    return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  }
+  if (tenantContext.status === 'no_tenant') {
+    return {
+      response: NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 }),
+    }
+  }
+  return { tenantContext }
 }

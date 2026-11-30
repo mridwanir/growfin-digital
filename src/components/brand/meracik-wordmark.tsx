@@ -6,7 +6,7 @@ import { cva } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 const wordmarkVariants = cva(
-  'font-plus-jakarta inline-flex items-baseline font-extrabold tracking-tight select-none',
+  'font-heading text-primary inline-flex items-baseline font-semibold tracking-[-0.01em] select-none',
   {
     defaultVariants: {
       size: 'md',
@@ -33,8 +33,8 @@ export function MeracikWordmark({ className, size, ...props }: MeracikWordmarkPr
       role="img"
       {...props}
     >
-      <span className="text-foreground">Meracik</span>
-      <span className="text-primary italic">Web</span>
+      <span className="text-primary">Meracik</span>
+      <span className="text-accent-text">Web</span>
     </span>
   )
 }

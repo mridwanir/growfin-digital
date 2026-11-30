@@ -1,6 +1,13 @@
 'use server'
 
 import type { Tenant } from './types'
+import type {
+  BusinessType,
+  GooglePlaceTypesPayload,
+  OperatingHours,
+  TransactionIntent,
+} from '@/db/schema/auth'
+import type { GeneratedSeed } from '@/features/generator/server'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { eq } from 'drizzle-orm'
@@ -9,10 +16,25 @@ import { cookies } from 'next/headers'
 import { z } from 'zod'
 
 import { db } from '@/db'
-import { member, organization, session as sessionTable } from '@/db/schema/auth'
+import {
+  BUSINESS_TYPES,
+  member,
+  organization,
+  session as sessionTable,
+  TRANSACTION_INTENTS,
+} from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
-import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
+import {
+  buildDefaultStorefrontConfigs,
+  generateStorefrontSeed,
+  insertCatalogSeedForTenant,
+} from '@/features/generator/server'
+import { isIndonesianMobileNumber, normalizeWaNumber } from '@/features/storefront'
 import { auth, getSessionCookieDomain } from '@/lib/auth/server'
+import {
+  getDefaultIntentForCategory,
+  resolveBusinessTypeForCategory,
+} from '@/lib/config/business-types'
 import { isReservedSlug, TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import {
   DEFAULT_LOCALE,
@@ -31,14 +53,23 @@ export type ActionResult<T> =
   | { error: string; fieldErrors?: Record<string, string[]>; success: false }
 
 export interface CreateStoreOnboardingInput {
+  address?: string | null
+  businessType?: BusinessType | null
   category: string
+  city?: string | null
+  googleMapsUrl?: string | null
+  googlePlaceId?: string | null
+  googlePlaceTypes?: GooglePlaceTypesPayload | null
   locale?: AppLocale
   name: string
+  operatingHours?: OperatingHours | null
   phone: string
   slug: string
+  transactionIntent?: TransactionIntent
 }
 
 export interface CreateStoreOnboardingData {
+  aiSeedSucceeded: boolean
   organization?: Tenant
   organizationId: string
   redirectUrl: string
@@ -47,12 +78,44 @@ export interface CreateStoreOnboardingData {
   tenantId: string
 }
 
+const googlePlaceTypesSchema = z.object({
+  primaryType: z.string().trim().min(1).optional(),
+  types: z.array(z.string().trim().min(1)),
+})
+
 const createStoreOnboardingSchema = z.object({
   name: z.string().trim().min(1).max(100),
+  address: z.string().trim().max(500).nullable().optional(),
+  businessType: z.enum(BUSINESS_TYPES).nullable().optional(),
   category: z.string().trim().min(1),
+  city: z.string().trim().max(100).nullable().optional(),
+  googlePlaceId: z.string().trim().max(255).nullable().optional(),
+  googlePlaceTypes: googlePlaceTypesSchema.nullable().optional(),
   locale: z.enum(SUPPORTED_LOCALES).optional(),
-  phone: z.string().trim().min(1).max(32),
+  operatingHours: z.record(z.string(), z.unknown()).nullable().optional(),
   slug: z.string().trim().min(1).max(50).regex(TENANT_SLUG_REGEX),
+  transactionIntent: z.enum(TRANSACTION_INTENTS).optional(),
+  googleMapsUrl: z
+    .string()
+    .trim()
+    .refine(value => value === '' || z.url().safeParse(value).success, {
+      params: { i18nKey: 'onboarding.validation.googleMapsUrlInvalid' },
+    })
+    .nullable()
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .superRefine((value, ctx) => {
+      if (value.length > 0 && !isIndonesianMobileNumber(value)) {
+        ctx.addIssue({
+          code: 'custom',
+          params: { i18nKey: 'onboarding.validation.phoneInvalid' },
+        })
+      }
+    }),
 })
 
 const ONBOARDING_FIELD_MESSAGES: Record<string, string> = {
@@ -107,9 +170,32 @@ export async function createStoreOnboardingAction(
     }
   }
 
-  const { category, locale, name, phone, slug } = parsed.data
+  const {
+    address,
+    businessType,
+    category,
+    city,
+    googleMapsUrl,
+    googlePlaceId,
+    googlePlaceTypes,
+    locale,
+    name,
+    operatingHours,
+    phone,
+    slug,
+    transactionIntent,
+  } = parsed.data
+
   const normalizedSlug = slug.toLowerCase()
   const resolvedLocale = locale ?? activeLocale
+  const normalizedPhone = normalizeWaNumber(phone)
+  const normalizedAddress = address || null
+  const normalizedCity = city || null
+  const normalizedGooglePlaceId = googlePlaceId || null
+  const normalizedGoogleMapsUrl = googleMapsUrl || null
+  const resolvedBusinessType =
+    businessType !== undefined ? businessType : resolveBusinessTypeForCategory(category)
+  const resolvedIntent = transactionIntent ?? getDefaultIntentForCategory(category)
 
   if (isReservedSlug(normalizedSlug)) {
     const reservedSlugError = t('onboarding.errors.reservedSlug')
@@ -122,7 +208,7 @@ export async function createStoreOnboardingAction(
     }
   }
 
-  // 3. Validate slug uniqueness
+  // 3. Validate slug uniqueness before calling OpenAI
   const [existingOrg] = await db
     .select({ id: organization.id })
     .from(organization)
@@ -140,19 +226,51 @@ export async function createStoreOnboardingAction(
     }
   }
 
+  // 4. Generate AI storefront seed outside any DB transaction
+  let seed: GeneratedSeed | null = null
   try {
-    // 4. Create organization, owner member, and default storefront configs in transaction
+    seed = await generateStorefrontSeed({
+      address: normalizedAddress,
+      businessName: name,
+      businessType: resolvedBusinessType,
+      category,
+      city: normalizedCity,
+      contentLanguage: resolvedLocale,
+      primaryType: googlePlaceTypes?.primaryType ?? null,
+      transactionIntent: resolvedIntent,
+    })
+  } catch (seedError) {
+    console.error('Failed to generate AI storefront seed during onboarding:', {
+      category,
+      error: seedError instanceof Error ? seedError.message : String(seedError),
+      locale: resolvedLocale,
+      slug: normalizedSlug,
+    })
+    seed = null
+  }
+
+  try {
+    // 5. Commit organization, owner member, Roast Craft storefront configs, and AI catalog atomically
     const createdOrg = await db.transaction(async tx => {
       const [newOrg] = await tx
         .insert(organization)
         .values({
           name,
+          address: normalizedAddress,
+          businessType: resolvedBusinessType,
           category,
+          city: normalizedCity,
           defaultLocale: resolvedLocale,
+          googleMapsUrl: normalizedGoogleMapsUrl,
+          googlePlaceId: normalizedGooglePlaceId,
+          googlePlaceTypes: googlePlaceTypes ?? null,
+          operatingHours: (operatingHours as OperatingHours | null | undefined) ?? {},
           packageTier: null,
-          phone,
+          phone: normalizedPhone,
+          siteActiveUntil: null,
           slug: normalizedSlug,
           status: 'draft',
+          transactionIntent: resolvedIntent,
         })
         .returning()
 
@@ -162,25 +280,33 @@ export async function createStoreOnboardingAction(
         userId: session.user.id,
       })
 
-      await tx.insert(storefrontConfigs).values([
-        {
+      const defaultConfigs = buildDefaultStorefrontConfigs(
+        seed
+          ? {
+              heroSubtitle: seed.heroSubtitle,
+              heroTitle: seed.heroTitle,
+              tagline: seed.tagline,
+            }
+          : undefined,
+      )
+
+      await tx.insert(storefrontConfigs).values(
+        defaultConfigs.map(cfg => ({
           organizationId: newOrg.id,
-          sections: DEFAULT_STOREFRONT_SECTIONS,
-          status: 'draft',
-          theme: DEFAULT_STOREFRONT_THEME,
-        },
-        {
-          organizationId: newOrg.id,
-          sections: DEFAULT_STOREFRONT_SECTIONS,
-          status: 'published',
-          theme: DEFAULT_STOREFRONT_THEME,
-        },
-      ])
+          sections: cfg.sections,
+          status: cfg.status,
+          theme: cfg.theme,
+        })),
+      )
+
+      if (seed !== null) {
+        await insertCatalogSeedForTenant(tx, newOrg.id, seed)
+      }
 
       return newOrg
     })
 
-    // 5. Update session record's activeOrganizationId in database
+    // 6. Update session record's activeOrganizationId in database
     if (session.session?.token) {
       await db
         .update(sessionTable)
@@ -199,7 +325,7 @@ export async function createStoreOnboardingAction(
         .where(eq(sessionTable.id, session.session.id))
     }
 
-    // 6. Set active organization cookie
+    // 7. Set active organization cookie
     try {
       const cookieStore = await cookies()
       const cookieDomain = getSessionCookieDomain()
@@ -227,6 +353,7 @@ export async function createStoreOnboardingAction(
       redirect: '/dashboard',
       success: true,
       data: {
+        aiSeedSucceeded: Boolean(seed),
         organization: createdOrg,
         organizationId: createdOrg.id,
         redirectUrl: '/dashboard',

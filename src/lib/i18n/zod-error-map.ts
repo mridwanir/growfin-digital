@@ -67,12 +67,16 @@ function translateAuthKey(t: LocaleTranslator<'auth'>, key: string): string | un
       return t('onboarding.validation.categoryRequired')
     case 'onboarding.validation.emailInvalid':
       return t('onboarding.validation.emailInvalid')
+    case 'onboarding.validation.googleMapsUrlInvalid':
+      return t('onboarding.validation.googleMapsUrlInvalid')
     case 'onboarding.validation.nameMax':
       return t('onboarding.validation.nameMax')
     case 'onboarding.validation.nameRequired':
       return t('onboarding.validation.nameRequired')
     case 'onboarding.validation.passwordMin':
       return t('onboarding.validation.passwordMin')
+    case 'onboarding.validation.phoneInvalid':
+      return t('onboarding.validation.phoneInvalid')
     case 'onboarding.validation.phoneMax':
       return t('onboarding.validation.phoneMax')
     case 'onboarding.validation.phoneRequired':
@@ -85,7 +89,6 @@ function translateAuthKey(t: LocaleTranslator<'auth'>, key: string): string | un
       return t('onboarding.validation.slugRequired')
     case 'onboarding.validation.userNameRequired':
       return t('onboarding.validation.userNameRequired')
-    default:
       return undefined
   }
 }
@@ -211,12 +214,16 @@ function translateRootKey(
       return t('auth.onboarding.validation.categoryRequired')
     case 'auth.onboarding.validation.emailInvalid':
       return t('auth.onboarding.validation.emailInvalid')
+    case 'auth.onboarding.validation.googleMapsUrlInvalid':
+      return t('auth.onboarding.validation.googleMapsUrlInvalid')
     case 'auth.onboarding.validation.nameMax':
       return t('auth.onboarding.validation.nameMax')
     case 'auth.onboarding.validation.nameRequired':
       return t('auth.onboarding.validation.nameRequired')
     case 'auth.onboarding.validation.passwordMin':
       return t('auth.onboarding.validation.passwordMin')
+    case 'auth.onboarding.validation.phoneInvalid':
+      return t('auth.onboarding.validation.phoneInvalid')
     case 'auth.onboarding.validation.phoneMax':
       return t('auth.onboarding.validation.phoneMax')
     case 'auth.onboarding.validation.phoneRequired':
@@ -229,7 +236,6 @@ function translateRootKey(
       return t('auth.onboarding.validation.slugRequired')
     case 'auth.onboarding.validation.userNameRequired':
       return t('auth.onboarding.validation.userNameRequired')
-    case 'billing.validation.invalidOrderId':
       return t('billing.validation.invalidOrderId')
     case 'billing.validation.orderIdRequired':
       return t('billing.validation.orderIdRequired')

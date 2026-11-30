@@ -4,13 +4,16 @@ import { describe, expect, it, vi } from 'vitest'
 
 import * as clientIndex from './index'
 import {
+  buildDefaultStorefrontConfigs,
   buildOpenAiSeedPrompt,
   generateCategorySlug,
   generatedSeedSchema,
   generateInputSchema,
+  generateRequestSchema,
   generateTenantSlug,
   OPENAI_RESPONSES_API_URL,
   OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
+  ROAST_CRAFT_DEFAULTS,
   validateGeneratedSeedForIntent,
 } from './server'
 
@@ -110,6 +113,89 @@ describe('Generator feature slice - domain unit logic', () => {
         name: '   ',
       })
       expect(invalid.success).toBe(false)
+    })
+  })
+
+  describe('generateRequestSchema', () => {
+    it('defaults replaceEmptyOnly to true when given an empty payload', () => {
+      const parsed = generateRequestSchema.parse({})
+      expect(parsed).toEqual({
+        replaceEmptyOnly: true,
+      })
+    })
+
+    it('accepts explicit replaceEmptyOnly and contentLanguage values', () => {
+      const parsed = generateRequestSchema.parse({
+        contentLanguage: 'en',
+        replaceEmptyOnly: false,
+      })
+      expect(parsed).toEqual({
+        contentLanguage: 'en',
+        replaceEmptyOnly: false,
+      })
+    })
+
+    it('rejects unsupported contentLanguage or non-boolean replaceEmptyOnly', () => {
+      expect(generateRequestSchema.safeParse({ contentLanguage: 'fr' }).success).toBe(false)
+      expect(generateRequestSchema.safeParse({ replaceEmptyOnly: 'false' }).success).toBe(false)
+    })
+  })
+
+  describe('buildDefaultStorefrontConfigs and ROAST_CRAFT_DEFAULTS', () => {
+    it('builds matching draft and published Roast Craft configs without Storefront Chrome headings or reviews', () => {
+      expect(ROAST_CRAFT_DEFAULTS).toEqual({
+        fontFamily: 'font-sans',
+        layoutId: 'roast-craft',
+        themeColor: '#C6936B',
+        colorPalette: {
+          accent: '#C6936B',
+          background: '#FBF8F3',
+          foreground: '#110D0A',
+          primary: '#110D0A',
+          secondary: '#C6936B',
+        },
+      })
+
+      const configs = buildDefaultStorefrontConfigs({
+        heroSubtitle: 'Fresh single-origin brews',
+        heroTitle: 'Kopi Senja',
+        tagline: 'Roasted in Bandung',
+      })
+
+      expect(configs).toHaveLength(2)
+      expect(configs.map(c => c.status).sort()).toEqual(['draft', 'published'])
+
+      for (const config of configs) {
+        expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
+        expect(config.sections.map(s => s.id)).toEqual([
+          'sec-hero',
+          'sec-catalog',
+          'sec-reviews',
+          'sec-gallery',
+          'sec-hours',
+          'sec-footer',
+        ])
+        expect(config.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+          subtitle: 'Fresh single-origin brews',
+          title: 'Kopi Senja',
+        })
+        expect(config.sections.find(s => s.id === 'sec-catalog')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-reviews')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-gallery')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-hours')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+          tagline: 'Roasted in Bandung',
+        })
+      }
+    })
+
+    it('omits hero and footer copy cleanly when heroCopy is omitted', () => {
+      const configs = buildDefaultStorefrontConfigs()
+      for (const config of configs) {
+        for (const section of config.sections) {
+          expect(section.content).toEqual({})
+        }
+      }
     })
   })
 

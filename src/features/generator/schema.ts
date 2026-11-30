@@ -103,6 +103,13 @@ export const generateInputSchema = z.object({
 
 export type GenerateInput = z.infer<typeof generateInputSchema>
 
+export const generateRequestSchema = z.object({
+  contentLanguage: z.enum(SUPPORTED_LOCALES).optional(),
+  replaceEmptyOnly: z.boolean().optional().default(true),
+})
+
+export type GenerateRequestInput = z.infer<typeof generateRequestSchema>
+
 function parseNumericInteger(val: number | string): number {
   if (typeof val === 'number') {
     return Number.isFinite(val) ? Math.round(val) : 0

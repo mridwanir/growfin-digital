@@ -1,26 +1,26 @@
-import type { GeneratedWebsiteData } from './schema'
+import type { GeneratedSeed } from './schema'
+import type { Tenant } from '@/db/schema/auth'
 
+import { getTenantCatalogCounts } from '@/features/catalog/server'
 import { OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 import { env } from '@/lib/env'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { generateStorefrontSeed } from './openai'
-import { persistGeneratedWebsite } from './persistence'
-import { generateInputSchema } from './schema'
+import { seedExistingTenantCatalog } from './persistence'
+import { generateRequestSchema } from './schema'
 
 import 'server-only'
 
-export type GenerateWebsiteDraftResult =
+export type GenerateTenantCatalogResult =
   | {
+      categoriesCount: number
       previewUrl: string
+      productsCount: number
       slug: string
+      storefrontUpdated: boolean
       success: true
-      tenant: {
-        id: string
-        name: string
-        category: string | null
-        slug: string
-        status: string
-      }
+      tenantId: string
     }
   | {
       error: string
@@ -29,8 +29,20 @@ export type GenerateWebsiteDraftResult =
       success: false
     }
 
-export async function generateStorefrontDraft(input: unknown): Promise<GenerateWebsiteDraftResult> {
-  const validationResult = generateInputSchema.safeParse(input)
+function isTimeoutError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === 'TimeoutError' ||
+      error.name === 'AbortError' ||
+      error.message.toLowerCase().includes('timed out'))
+  )
+}
+
+export async function generateCatalogForTenant(
+  tenant: Tenant,
+  input: unknown,
+): Promise<GenerateTenantCatalogResult> {
+  const validationResult = generateRequestSchema.safeParse(input)
   if (!validationResult.success) {
     const firstIssue = validationResult.error.issues[0]
     return {
@@ -42,79 +54,65 @@ export async function generateStorefrontDraft(input: unknown): Promise<GenerateW
   }
 
   const validatedInput = validationResult.data
-  const seed = await generateStorefrontSeed({
-    businessName: validatedInput.name,
-    businessType: null,
-    category: OTHER_BUSINESS_CATEGORY,
-    contentLanguage: 'id',
-    transactionIntent: 'direct_order',
-  })
-
-  const generatedData: GeneratedWebsiteData = {
-    business: {
-      name: validatedInput.name,
-      address: '',
-      category: OTHER_BUSINESS_CATEGORY,
-      city: '',
-      defaultLocale: 'id',
-      googleMapsUrl: validatedInput.mapsUrl || validatedInput.googleMapsUrl,
-      operatingHours: {},
-      phone: '',
-      tagline: seed.tagline,
-      brandingContent: {
-        heroSubtitle: seed.heroSubtitle,
-        heroTitle: seed.heroTitle,
-        tagline: seed.tagline,
-      },
-      themeConfig: {
-        layoutId: 'modern',
-        themeColor: '#000000',
-      },
-    },
-    categories: seed.categories.map(category => ({
-      name: category.name,
-      sortOrder: category.sortOrder,
-    })),
-    products: seed.products.map((product, idx) => ({
-      name: product.name,
-      basePrice: product.basePrice,
-      categoryName: product.categoryName,
-      description: product.description,
-      duration: product.duration,
-      imageGallery: [],
-      imageUrl: null,
-      originalPrice: product.originalPrice,
-      sortOrder: idx,
-      specifications: [],
-      stock: null,
-      variants: product.variants.map(variant => ({
-        name: variant.name,
-        required: variant.required,
-        options: variant.options.map((option, optIdx) => ({
-          label: option.label,
-          priceModifier: option.priceModifier,
-          sortOrder: optIdx,
-        })),
-      })),
-    })),
+  const catalogCounts = await getTenantCatalogCounts(tenant.id)
+  if (catalogCounts.productCount > 0 && validatedInput.replaceEmptyOnly !== false) {
+    return {
+      error: 'Tenant catalog already has products. Confirm regeneration before replacing.',
+      status: 409,
+      success: false,
+    }
   }
 
-  const { tenant } = await persistGeneratedWebsite(generatedData)
+  const contentLanguage =
+    validatedInput.contentLanguage ?? resolveSupportedLocale(tenant.defaultLocale)
+
+  let seed: GeneratedSeed
+  try {
+    seed = await generateStorefrontSeed({
+      address: tenant.address,
+      businessName: tenant.name,
+      businessType: tenant.businessType,
+      category: tenant.category ?? OTHER_BUSINESS_CATEGORY,
+      city: tenant.city,
+      contentLanguage,
+      primaryType: tenant.googlePlaceTypes?.primaryType ?? null,
+      transactionIntent: tenant.transactionIntent,
+    })
+  } catch (error) {
+    console.error('AI catalog generation failed:', {
+      error: error instanceof Error ? error.message : String(error),
+      tenantId: tenant.id,
+    })
+    if (isTimeoutError(error)) {
+      return {
+        error: 'AI storefront generation timed out. Please try again.',
+        status: 504,
+        success: false,
+      }
+    }
+    return {
+      error: 'AI storefront generation failed. Please try again.',
+      status: 502,
+      success: false,
+    }
+  }
+
+  const seeded = await seedExistingTenantCatalog({
+    seed,
+    tenantId: tenant.id,
+  })
 
   const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN
   const protocol = baseDomain.includes('localhost') ? 'http' : 'https'
   const previewUrl = `${protocol}://${tenant.slug}.${baseDomain}`
 
   return {
+    categoriesCount: seeded.categories.length,
     previewUrl,
+    productsCount: seeded.products.length,
     slug: tenant.slug,
+    storefrontUpdated: seeded.storefrontUpdated,
     success: true,
-    tenant: {
-      id: tenant.id,
-      name: tenant.name,
-      category: tenant.category,
-      slug: tenant.slug,
-      status: tenant.status,
-    },
+    tenantId: tenant.id,
   }
 }

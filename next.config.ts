@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next'
 
+import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'node:path'
 
 import '@/lib/env'
@@ -15,6 +16,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   reactStrictMode: true,
+
+  experimental: {
+    globalNotFound: true,
+  },
 
   images: {
     qualities: [90, 100],
@@ -64,4 +69,6 @@ const nextConfig: NextConfig = {
   },
 }
 
-export default nextConfig
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
+
+export default withNextIntl(nextConfig)

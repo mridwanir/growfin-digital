@@ -426,6 +426,9 @@
 .dark .bg-card {
   background-color: var(--card);
 }
+.dark .text-body {
+  color: var(--card-foreground);
+}
 
 .dark .text-primary {
   color: var(--foreground);

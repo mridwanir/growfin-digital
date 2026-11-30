@@ -1,6 +1,6 @@
 # Dashboard shell, Overview analytics, coming-soon workspaces, and Help & Docs specification
 
-> Status: Accepted specification (Wayfinder ticket #60; companions `ADR-0004`, `ADR-0007`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0011`, `ADR-0012`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, `docs/specs/billing-and-tier-architecture.md`, and `docs/specs/catalog-and-products.md`; folds in `#21`, `#23`, `#24`, and `#26`)
+> Status: Accepted specification (Wayfinder ticket #60; companions `ADR-0004`, `ADR-0007`, `ADR-0008`, `ADR-0010`, `ADR-0011`, `ADR-0012`, `ADR-0014` / `#66`, `docs/specs/i18n-and-localization.md`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, `docs/specs/billing-and-tier-architecture.md`, and `docs/specs/catalog-and-products.md`; folds in `#21`, `#23`, `#24`, and `#26`)
 
 This specification defines the `Dashboard` sidebar shell, the full-viewport separation of `/dashboard/editor`, the four informative Version 2 coming-soon workspaces, the standalone public `/help` documentation route, the expanded five-event behavioral `Analytics Event` pipeline, the reconciled `Overview Dashboard` interface, and the FigCraft reconciliation inventory.
 
@@ -10,7 +10,7 @@ Version 1 aligns `docs/design/meracikweb-platform.figcraft` (`MeracikWeb - Overv
 
 1. **Sidebar-first workspace shell**: Removes the persistent `h-16` desktop top bar so desktop screens open directly with breadcrumbs and workspace headers alongside a `240px` `bg-sidebar` sidebar, keeping a compact trigger bar on mobile (`md:hidden`) and moving `/dashboard/editor` out of the sidebar shell so `Storefront Editor` renders full viewport.
 2. **Coming-soon routes with `Soon` badges**: Retains `Orders`, `Customers`, `Campaigns`, and `Discounts` in `Platform/DashboardSidebar` with `Soon` badges linking to a shared informative `ComingSoonWorkspace` layout that explains the active Version 1 workflow and points back to live tools.
-3. **Standalone public `Help & Docs` (`/help`)**: Places `Help & Docs` outside `DashboardShell` at `/help` (`src/app/(marketing)/help/page.tsx`) with auth-aware navigation, five quick-start action cards, a troubleshooting FAQ accordion, and WhatsApp and email support links.
+3. **Standalone public `Help & Docs` (`/help` and `/en/help`)**: Places `Help & Docs` outside `DashboardShell` at `src/app/(marketing)/[locale]/help/page.tsx` with auth-aware navigation, bilingual `id` (default) and `en` copy, five quick-start action cards, a troubleshooting FAQ accordion, and WhatsApp and email support links.
 4. **Five-event behavioral analytics and `Overview Dashboard`**: Expands `AnalyticsEvent` (`page_view`, `product_click`, `cart_add`, `checkout_start`, `checkout_complete`), drops unverified monetary `total` payloads, adds explicit `tenantSlug` tracking across subdomains and custom domains, buckets metrics in `Asia/Jakarta` (`UTC+7`), defaults Overview to `?range=30d`, and reconciles all FigCraft Overview cards (`Storefront Views`, `Unique Daily Visits`, `WhatsApp Dispatches`, `Conversion Rate`, `Storefront Activity`, `Category Interest`, `Traffic Sources`, `Checkout Funnel`, `Storefront Profile & Readiness`, and `Most Popular Products`) with zero monetary order revenue.
 
 ---
@@ -21,9 +21,9 @@ Version 1 aligns `docs/design/meracikweb-platform.figcraft` (`MeracikWeb - Overv
 
 Separate authenticated workspace layout concerns cleanly without changing any URL path:
 
-- **`src/app/(dashboard)/layout.tsx`**: Hosts `DashboardGuard` calling `requireActiveTenantContext()` so every `/dashboard` route requires an authenticated merchant with an active `Tenant` (redirecting to `/login` or `/onboarding` otherwise).
+- **`src/app/(dashboard)/layout.tsx`**: Sets `export const instant = false`, reads the `NEXT_LOCALE` cookie with `'id'` fallback, renders `<html lang={platformLocale}>` with shared font variables (`design-system-contract.md`), wraps `<NextIntlClientProvider messages={null}>` (passing only scoped message slices to client workspaces and `Storefront Editor`), and hosts `DashboardGuard` calling `requireActiveTenantContext()` so every `/dashboard` route requires an authenticated merchant with an active `Tenant` (redirecting to `/login` or `/onboarding` otherwise).
 - **`src/app/(dashboard)/(workspace)/layout.tsx`**: Renders `DashboardShell` around `/dashboard`, `/dashboard/products`, `/dashboard/products/new`, `/dashboard/products/[id]/edit`, `/dashboard/products/categories`, `/dashboard/settings`, `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts`.
-- **`src/app/(dashboard)/dashboard/editor/page.tsx`**: Sits outside `(workspace)/` directly under `(dashboard)/` so `/dashboard/editor` receives the auth guard without `DashboardShell` or the sidebar, letting `StorefrontEditor.Toolbar`'s `Exit` button navigate cleanly back to `/dashboard` (`#57`).
+- **`src/app/(dashboard)/dashboard/editor/page.tsx`**: Sits outside `(workspace)/` directly under `(dashboard)/` so `/dashboard/editor` receives the auth guard, `<html lang={platformLocale}>`, and `<NextIntlClientProvider>` without `DashboardShell` or the sidebar, letting `StorefrontEditor.Toolbar`'s `Exit` button navigate cleanly back to `/dashboard` (`#57`).
 
 ### `DashboardShell` layout (`src/features/dashboard/components/dashboard-shell.tsx`)
 
@@ -51,17 +51,20 @@ Build the `240px` `bg-sidebar` (`#EFF2F6`) sidebar using MeracikWeb tokens (`bor
      - `Discounts` (`Tag` icon -> `/dashboard/discounts`, neutral `Soon` `Badge`)
    - **Bottom utility group**:
      - `Settings` (`SlidersHorizontal` icon -> `/dashboard/settings`, active on `/dashboard/settings`)
-     - `Help & Docs` (`BookOpen` icon -> `/help`, `target="_blank"`, `rel="noopener noreferrer"` with `"opens in a new tab"` accessible context)
-   - Active items use a `bg-card border border-accent-border text-primary font-semibold shadow-raised` pill with a `3px` left `#0D65E9` (`bg-accent-solid`) bar and `#0D65E9` icon tint matching `Platform/DashboardSidebar`.
-4. **Account card (`nav-user.tsx`)**:
-   - Displays merchant initials avatar, `user.name` (derived from email local-part per `#56` until changed), and `user.email` in English `Platform UI`.
-   - Clicking `Log out` (`IconButton` or menu item with `aria-label="Log out"`) calls `authClient.signOut()` and redirects to `/login`.
+   - `Help & Docs` (`BookOpen` icon -> `/help` or `/en/help` matching active `Platform UI` locale, `target="_blank"`, `rel="noopener noreferrer"` with localized `"opens in a new tab"` accessible context)
+
+- Active items use a `bg-card border border-accent-border text-primary font-semibold shadow-raised` pill with a `3px` left `#0D65E9` (`bg-accent-solid`) bar and `#0D65E9` icon tint matching `Platform/DashboardSidebar`.
+
+4. **Language switcher and account card (`nav-user.tsx`)**:
+   - Include an `ID | EN` `Platform UI` language switcher (`src/components/ui/locale-switcher.tsx`) in `Platform/DashboardSidebar` (bottom utility area or `nav-user.tsx`). Selecting `'id'` or `'en'` writes the `NEXT_LOCALE` cookie (`path=/; max-age=31536000; SameSite=Lax`) and calls `router.refresh()` so dashboard server and client components re-render in the chosen locale on flat `/dashboard/*` routes.
+   - Displays merchant initials avatar, `user.name` (derived from email local-part per `#56` until changed), and `user.email` in bilingual `Platform UI` (`'id'` default, switchable to `'en'`).
+   - Clicking `Log out` (`IconButton` or menu item with localized `aria-label`) calls `authClient.signOut()` and redirects to `/login`.
 
 ---
 
 ## Informative coming-soon workspaces
 
-Routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` render a shared server component `ComingSoonWorkspace` (`src/features/dashboard/components/coming-soon-workspace.tsx`) inside `DashboardShell`. These routes execute zero version 2 database queries and render zero fake sample rows or disabled interactive forms.
+Routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` render a shared server component `ComingSoonWorkspace` (`src/features/dashboard/components/coming-soon-workspace.tsx`) inside `DashboardShell`. These routes execute zero version 2 database queries and render zero fake sample rows or disabled interactive forms. All `ComingSoonWorkspace` headings, `Coming in Version 2` badges, workflow explanations, and `Planned in Version 2` bullets resolve via `next-intl` (`getTranslations`) from `src/lib/i18n/messages/{id,en}/dashboard.json` (defaulting to `'id'`; English copy below serves as the `en` catalog baseline).
 
 Each page displays:
 
@@ -78,13 +81,13 @@ Each page displays:
 
 ---
 
-## Standalone `Help & Docs` (`/help`)
+## Standalone `Help & Docs` (`/help` and `/en/help`)
 
-`Help & Docs` lives outside `DashboardShell` as a public standalone documentation route at `/help` (`src/app/(marketing)/help/page.tsx` backed by `src/features/marketing/components/help-center.tsx`).
+`Help & Docs` lives outside `DashboardShell` as a public standalone documentation route at `/help` (Indonesian default) and `/en/help` (English) via `src/app/(marketing)/[locale]/help/page.tsx` backed by `src/features/marketing/components/help-center.tsx`.
 
 ### Routing and `src/proxy.ts` requirement
 
-Because `src/proxy.ts` treats root-domain paths outside `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` in `src/lib/config/routing.ts` as single-segment tenant slugs, `'/help'` MUST appear in both `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` per `docs/specs/proxy-and-auth-boundary.md`, ticket `#63`, and `ADR-0013` so requests to `https://meracikweb.id/help` serve the help page rather than resolving `'help'` as a tenant slug.
+Because `src/proxy.ts` treats unknown single-segment root-domain paths outside `RESERVED_SLUGS` in `src/lib/config/routing.ts` as tenant slugs, `'help'`, `'id'`, and `'en'` MUST appear in `RESERVED_SLUGS` per `docs/specs/proxy-and-auth-boundary.md`, ticket `#63`, `ADR-0013`, and `ADR-0014`, while `src/proxy.ts` delegates `/help`, `/en/help`, and `/id/help` on root domains to `next-intl` `createMiddleware(routing)` (`localePrefix: 'as-needed'`, `localeDetection: false`) rather than resolving `'help'` as a tenant slug.
 
 ### Layout, auth-aware header, and content
 
@@ -179,7 +182,7 @@ Currently `client.ts` parses `window.location.pathname.match(/^\/site\/([^/?#]+)
 
 ## `Overview Dashboard` UI specification (`/dashboard`)
 
-Implemented in `src/app/(dashboard)/(workspace)/dashboard/page.tsx` and `src/features/dashboard/components/dashboard-overview.tsx` (with modular chart/card subcomponents under `src/features/dashboard/components/overview/`). Pass strictly serialized plain JSON DTOs across the RSC boundary (`#24`), replace `space-y-*` with `flex flex-col gap-*` / `grid gap-*` (`#26`), and use MeracikWeb tokens (`bg-card`, `border-subtle`, `tabular-nums`, `--color-chart-*`).
+Implemented in `src/app/(dashboard)/(workspace)/dashboard/page.tsx` and `src/features/dashboard/components/dashboard-overview.tsx` (with modular chart/card subcomponents under `src/features/dashboard/components/overview/`). Pass strictly serialized plain JSON DTOs across the RSC boundary (`#24`), replace `space-y-*` with `flex flex-col gap-*` / `grid gap-*` (`#26`), and use MeracikWeb tokens (`bg-card`, `border-subtle`, `tabular-nums`, `--color-chart-*`). Resolve all `Overview Dashboard` labels, KPI card titles, chart series labels, `Storefront Profile & Readiness` labels, `Most Popular Products` column headers, empty states, and `serializeOverviewReportToCsv()` CSV headers and summary rows from `src/lib/i18n/messages/{id,en}/dashboard.json` via `next-intl` and `use-intl/core` (`createTranslator` / `createFormatter`), defaulting to `'id'`. Display `Merchant Content` such as `currentTenant.name`, product titles, and category names verbatim as authored.
 
 ### Header and unpaid `draft` checklist
 
@@ -212,6 +215,8 @@ Implemented in `src/app/(dashboard)/(workspace)/dashboard/page.tsx` and `src/fea
 
 ### FigCraft reconciliation (`docs/design/meracikweb-platform.figcraft`)
 
+Keep `.figcraft` reconciliation items (`#64`) in English for version 1 per `ADR-0014`.
+
 1. **`Platform/DashboardSidebar` (`2041`) and dashboard instances (`4119`, `5303`, etc.)**:
    - Update `Active Store Switcher` domain copy to `<slug>.meracikweb.id` or `kopinusantara.id` and add single-`Business` status indicator.
    - Add `Soon` neutral badges to `Orders`, `Customers`, `Campaigns`, and `Discounts`; remove numeric `18` and `7` badges from `Orders` and `Products`.
@@ -234,13 +239,16 @@ Implemented in `src/app/(dashboard)/(workspace)/dashboard/page.tsx` and `src/fea
 - **New modules**:
   - `src/app/(dashboard)/(workspace)/layout.tsx`
   - `src/app/(dashboard)/(workspace)/dashboard/{orders,customers,campaigns,discounts}/page.tsx`
-  - `src/app/(marketing)/help/page.tsx`
+  - `src/app/(marketing)/[locale]/help/page.tsx`
   - `src/features/marketing/components/help-center.tsx` (and `src/features/marketing/index.ts`)
   - `src/features/dashboard/components/coming-soon-workspace.tsx`
   - `src/features/dashboard/components/overview/{kpi-cards.tsx,activity-chart.tsx,category-interest-card.tsx,traffic-sources-card.tsx,checkout-funnel-card.tsx,storefront-profile-card.tsx,popular-products-card.tsx,overview-csv.ts}`
-  - `src/lib/i18n/messages/en/dashboard.ts`
+  - `src/lib/i18n/messages/id/dashboard.json`
+  - `src/lib/i18n/messages/en/dashboard.json`
+  - `src/components/ui/locale-switcher.tsx` (shared with `Marketing` and `(auth)`)
 - **Modified modules**:
-  - `src/lib/config/routing.ts` and `src/proxy.ts`, including `'/help'` in `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` per `docs/specs/proxy-and-auth-boundary.md` and `ADR-0013`
+  - `src/app/(dashboard)/layout.tsx` (`export const instant = false`, `NEXT_LOCALE` cookie read, `<html lang={platformLocale}>`, `<NextIntlClientProvider messages={null}>`, `DashboardGuard`)
+  - `src/lib/config/routing.ts` and `src/proxy.ts`, including `'help'`, `'id'`, and `'en'` in `RESERVED_SLUGS` and routing `/help` and `/en/help` via `next-intl` middleware per `docs/specs/proxy-and-auth-boundary.md`, `ADR-0013`, and `ADR-0014`
   - `src/db/schema/analytics.ts` (remove `tenantId` monkey patch `#21`, add typed `acquisition` and `eventData` JSONB)
   - `src/features/analytics/{types.ts,client.ts,page-view-tracker.tsx,track.ts,acquisition.ts,queries.ts}` (5 events, Zod validation `#23`, `tenantSlug` propagation, `Asia/Jakarta` bucketing, `Direct & Bookmarks`, category & product queries)
   - `src/features/storefront/intent/{root.tsx,action-trigger.tsx,customization-modal.tsx,sheet.tsx}` (wire `product_click`, `cart_add`, `checkout_start`, `checkout_complete` with `tenant.slug` and zero monetary `total`)
@@ -254,4 +262,4 @@ Implemented in `src/app/(dashboard)/(workspace)/dashboard/page.tsx` and `src/fea
   - `src/features/analytics/server.spec.ts` and `tests/integration/analytics/` (Zod discriminated union validation `#23`, `Asia/Jakarta` date bucketing, `Direct & Bookmarks` grouping, `Category Interest` and `Most Popular Products` item expansion)
   - `src/features/dashboard/components/sidebar/nav-main.spec.tsx` (`Soon` badges, zero numeric badges, `/help` new-tab link, static switcher popover)
   - `src/features/dashboard/components/dashboard-overview.spec.tsx` (draft launch banner, behavioral KPIs, zero currency/revenue display)
-  - `tests/integration/dashboard/` (coming-soon routes, `/dashboard/editor` auth without sidebar chrome, `/help` route bypasses `src/proxy.ts` tenant rewrite)
+  - `tests/integration/dashboard/` (coming-soon routes, `/dashboard/editor` auth without sidebar chrome, `ID | EN` `NEXT_LOCALE` switcher refresh, `/help` and `/en/help` routes bypass `src/proxy.ts` tenant rewrite)

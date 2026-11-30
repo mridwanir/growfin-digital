@@ -1,23 +1,23 @@
 # Marketing landing page, public legal routes, and copy/asset alignment specification
 
-> Status: Accepted specification (Wayfinder ticket #61; companions `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0011`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, `docs/specs/billing-and-tier-architecture.md`, `docs/specs/catalog-and-products.md`, and `docs/specs/dashboard-and-analytics.md`)
+> Status: Accepted specification (Wayfinder ticket #61; companions `ADR-0008`, `ADR-0010`, `ADR-0011`, `ADR-0014` / `#66`, `docs/specs/i18n-and-localization.md`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, `docs/specs/billing-and-tier-architecture.md`, `docs/specs/catalog-and-products.md`, and `docs/specs/dashboard-and-analytics.md`)
 
-This specification defines the nine-section `Marketing` landing page at `/`, static public legal routes `/terms` and `/privacy`, the `src/features/marketing/` slice, English `Platform UI` i18n catalog extraction, the `public/images/marketing/` asset pipeline, and FigCraft alignment across `MeracikWeb - Marketing Page` (`17643`) and `Theme Switcher Dialog` (`3457`).
+This specification defines the nine-section `Marketing` landing page at `/` and `/en`, static bilingual public legal routes `/terms` and `/privacy` (`/en/terms`, `/en/privacy`), the `src/features/marketing/` slice, bilingual `id` and `en` `Platform UI` i18n catalogs using `next-intl` v4, the `public/images/marketing/` asset pipeline, and FigCraft alignment across `MeracikWeb - Marketing Page` (`17643`) and `Theme Switcher Dialog` (`3457`).
 
 ## Overview and scope
 
-Version 1 replaces the placeholder `src/app/(marketing)/page.tsx` shell with a statically prerenderable `Platform UI` landing experience aligned with MeracikWeb design tokens (`ADR-0010`), `Subscription Tier` pricing (`ADR-0011`), behavioral analytics (`ADR-0004`), and English baseline localization (`ADR-0009`).
+Version 1 replaces the placeholder `src/app/(marketing)/page.tsx` shell with a statically prerenderable bilingual `Platform UI` landing experience aligned with MeracikWeb design tokens (`ADR-0010`), `Subscription Tier` pricing (`ADR-0011`), behavioral analytics (`ADR-0004`), and `next-intl` v4 localization (`ADR-0014`, `#66`).
 
-1. **Thin route entries under `src/app/(marketing)/`**: Hosts `/` (`page.tsx`), standalone `/help` (`help/page.tsx` per `docs/specs/dashboard-and-analytics.md`), `/terms` (`terms/page.tsx`), and `/privacy` (`privacy/page.tsx`), backed by components in `src/features/marketing/`.
-2. **Static prerendering compatibility (`cacheComponents: true`)**: `/`, `/terms`, and `/privacy` never call `cookies()`, `headers()`, or `getSession()`. Public `01 · Navbar` renders static `Log in` and `Get started` actions so landing traffic serves directly from cache without dynamic request blocking.
+1. **Thin route entries under `src/app/(marketing)/[locale]/`**: Hosts `/` (`page.tsx`), standalone `/help` (`help/page.tsx` per `docs/specs/dashboard-and-analytics.md`), `/terms` (`terms/page.tsx`), and `/privacy` (`privacy/page.tsx`) in Indonesian default (`id`, unprefixed) and English (`en`, prefixed `/en/*`), backed by components in `src/features/marketing/`.
+2. **Static prerendering compatibility (`cacheComponents: true`)**: `(marketing)/[locale]/layout.tsx`, `/`, `/en`, `/terms`, `/en/terms`, `/privacy`, and `/en/privacy` never call `cookies()`, `headers()`, or `getSession()`. They export `generateStaticParams()` returning `[{ locale: 'id' }, { locale: 'en' }]`, read `locale` via `next/root-params`, and use `localePrefix: 'as-needed'` with `localeDetection: false` so landing traffic serves directly from cache without dynamic request blocking.
 3. **Truthful version 1 copy and mockups**: Removes free-forever plan claims, retired `Basic` and `Professional` tier names, customer Midtrans payment claims, order-management CRM promises, third-party merchant trademarks, and hardcoded `"8 themes"` claims, while preserving `05 · Storefront Themes` copy and its eight unbadged marquee cards as designed in FigCraft.
 4. **Cross-cutting proxy rebuild split**: Fixing routing defects surfaced during `#61` specification work, including unauthenticated `307` redirects on `/api/midtrans/notification` and `/api/analytics/track`, subdomain `/api/*` rewrites, missing `public/` asset exclusions in `config.matcher`, and retiring the custom `auth.middleware()` shim, moves to [Clean-slate src/proxy.ts architecture, host routing, and auth boundary specification](https://github.com/mridwanir/growfin-digital/issues/63).
 
 ---
 
-## Nine-section landing page specification (`src/app/(marketing)/page.tsx`)
+## Nine-section landing page specification (`src/app/(marketing)/[locale]/page.tsx`)
 
-`src/app/(marketing)/page.tsx` delegates rendering to `<MarketingLandingPage />` (`src/features/marketing/components/landing-page.tsx`), receiving typed English strings from `src/lib/i18n/messages/en/marketing.ts` (`ADR-0009`) and tier metadata from `PLAN_DEFINITIONS` (`src/features/billing/plans.ts`).
+`src/app/(marketing)/[locale]/page.tsx` delegates rendering to `<MarketingLandingPage />` (`src/features/marketing/components/landing-page.tsx`), reading localized strings via `next-intl` (`getTranslations`) from `src/lib/i18n/messages/{id,en}/marketing.json` (`ADR-0014`) and tier metadata from `PLAN_DEFINITIONS` (`src/features/billing/plans.ts`). `(marketing)/[locale]/layout.tsx` wraps `<NextIntlClientProvider messages={null}>` and passes only required message slices or translated label props to client islands (`Navbar`, `ThemesMarquee`, `FaqAccordion`). Approved English strings documented below serve as the `en` catalog baseline alongside Indonesian `id` catalog parity.
 
 ### Layout rhythm and responsive breakpoints
 
@@ -29,12 +29,13 @@ All sections share the design-system breakpoints and container widths from `docs
 ### Section 01: `Navbar` (`17644`)
 
 - **Container**: Sticky floating wrapper `sticky top-4 z-40 px-4 md:px-8 desktop:px-24 pt-5 pb-4` hosting a `Navbar Shell` bar (`mx-auto flex h-[62px] max-w-content items-center justify-between rounded-lg border border-subtle bg-card px-5 pr-2 shadow-raised`).
-- **Left brand lockup**: Link to `/` rendering `Brand/Mark-Colored` (`public/images/marketing/brand/mark-colored-trimmed.png`, `42x28` display well) and `<MeracikWordmark size="lg" />` (`Meracik` in `text-primary`, `Web` in `text-accent-text`, upright `Bricolage Grotesque` SemiBold per `docs/specs/design-system-contract.md`).
+- **Left brand lockup**: Locale-aware `Link` (`src/i18n/navigation.ts`) to `/` rendering `Brand/Mark-Colored` (`public/images/marketing/brand/mark-colored-trimmed.png`, `42x28` display well) and `<MeracikWordmark size="lg" />` (`Meracik` in `text-primary`, `Web` in `text-accent-text`, upright `Bricolage Grotesque` SemiBold per `docs/specs/design-system-contract.md`).
 - **Center desktop links (`hidden md:flex items-center gap-8 text-ui font-medium text-primary`)**: Four links `Features` (`#features`), `Themes` (`#themes`), `Pricing` (`#pricing`), and `FAQ` (`#faq`).
 - **Right desktop actions (`hidden md:flex items-center gap-2`)**:
+  - `ID | EN` switcher (`LocaleSwitcher`): Compact toggle switching between Indonesian unprefixed routes (`/`, `/help`, `/terms`, `/privacy`) and English `/en` routes (`/en`, `/en/help`, `/en/terms`, `/en/privacy`) via `src/i18n/navigation.ts`, while writing the `NEXT_LOCALE` cookie (`path=/; max-age=31536000; SameSite=Lax`) so `/login`, `/register`, `/onboarding`, and `/dashboard` inherit the selected `Platform UI` locale.
   - `Log in`: `Button` variant `ghost`, size `lg`, linking to `/login`.
   - `Get started`: `Button` variant `primary`, size `lg`, linking to `/register`.
-- **Mobile navigation (`< md`)**: Compact `Get started` link beside a `44px` by `44px` `IconButton` (`variant="outline"`, `size="lg"`, `aria-label="Open navigation menu"`) opening a right-side `Sheet` drawer (`src/components/ui/sheet.tsx`) containing the four section anchors, `Help & Docs` (`/help`), `Log in` (`/login`), and `Get started` (`/register`).
+- **Mobile navigation (`< md`)**: Compact `Get started` link beside a `44px` by `44px` `IconButton` (`variant="outline"`, `size="lg"`, `aria-label` from `marketing.json`) opening a right-side `Sheet` drawer (`src/components/ui/sheet.tsx`) containing the four section anchors, `Help & Docs` (`/help` or `/en/help`), the `ID | EN` switcher, `Log in` (`/login`), and `Get started` (`/register`).
 
 ### Section 02: `Hero` (`17645`)
 
@@ -139,38 +140,37 @@ All sections share the design-system breakpoints and container widths from `docs
   - **Brand column (`max-w-[320px] flex flex-col gap-4`)**: `Brand/Mark-Colored` + `<MeracikWordmark size="lg" />`, tagline `"Storefront builder, live editor, and WhatsApp checkout for Indonesian businesses."`, contact stack populated from `src/lib/config/support.ts` (`support@meracikweb.id`, `WhatsApp +62 896-3035-2370`, `© 2026 MeracikWeb`).
   - **Three navigation columns (`grid grid-cols-2 sm:grid-cols-3 gap-10 lg:gap-14 text-ui`)**:
     - `Page`: `Features` (`#features`), `Themes` (`#themes`), `Pricing` (`#pricing`), `FAQ` (`#faq`)
-    - `Platform`: `Log in` (`/login`), `Create account` (`/register`), `Storefront editor` (`/help#editor`), `Google Maps import` (`/help#google-maps`), `Help & Docs` (`/help`)
-    - `Legal & Contact`: `WhatsApp support` (`https://wa.me/6289630352370`), `Email support` (`mailto:support@meracikweb.id`), `Terms of service` (`/terms`), `Privacy policy` (`/privacy`)
+    - `Platform`: `Log in` (`/login`), `Create account` (`/register`), `Storefront editor` (`/help#editor` or `/en/help#editor`), `Google Maps import` (`/help#google-maps` or `/en/help#google-maps`), `Help & Docs` (`/help` or `/en/help`)
+    - `Legal & Contact`: `WhatsApp support` (`https://wa.me/6289630352370`), `Email support` (`mailto:support@meracikweb.id`), `Terms of service` (`/terms` or `/en/terms`), `Privacy policy` (`/privacy` or `/en/privacy`), plus `ID | EN` locale switcher
 - **Bottom decorative `Footer Brand Stage`**: Container `mt-10 h-20 sm:h-28 lg:h-[146px] overflow-hidden flex justify-center pt-4` marked `aria-hidden="true"`, rendering `Brand/Mark-Colored` alongside `MeracikWeb` wordmark scaled smoothly via `text-[clamp(3.25rem,11vw,10.125rem)] font-heading font-bold tracking-[-0.045em] leading-[1.05]` so the bottom edge peeks consistently across viewports without horizontal scrollbars.
 
 ---
 
 ## Legal routes (`/terms`, `/privacy`), `/help` integration, and proxy requirements
 
-### Static legal pages (`src/app/(marketing)/terms/page.tsx` and `privacy/page.tsx`)
+### Bilingual static legal pages (`src/app/(marketing)/[locale]/terms/page.tsx` and `privacy/page.tsx`)
 
-1. **Routes and layout**: Both routes sit inside `(marketing)/`, share a clean `LegalPageShell` (`src/features/marketing/components/legal-page-shell.tsx`) displaying `01 · Navbar` (with links prefixed `/#features`, `/#themes`, `/#pricing`, `/#faq`) and `09 · Footer`, and wrap prose inside `max-w-prose mx-auto py-16 px-4` with `text-pretty` and accessible headings (`h1`, `h2`).
-2. **Minimum required English content**:
-   - `/terms` (`Terms of Service`): Covers MeracikWeb platform scope (storefront hosting and editor tools), merchant responsibility for product legality, pricing accuracy, and direct WhatsApp customer fulfillment, zero platform transaction commission, lifetime `.meracikweb.id` hosting terms vs 1-year `.com` / `.id` custom domain registration and annual renewal rules (`ADR-0011`), Midtrans non-refundable billing verification terms, suspension rules for abuse, and governing Indonesian jurisdiction.
-   - `/privacy` (`Privacy Policy`): Covers merchant account data (`email`, Google OAuth identity, `organization` profile), Google Maps URL lookup fields and ToS compliance (`#56`), uploaded catalog images stored on S3/R2 object storage, daily-rotating non-reversible `Visitor Hash` analytics with zero advertising cookies (`ADR-0004`), and merchant data export or deletion contact via `support@meracikweb.id`.
-3. **Onboarding link update**: Update the consent checkbox copy in `src/features/auth/components/onboarding-wizard.tsx` (`#56`) to link `"Terms"` to `/terms` and `"Privacy Policy"` to `/privacy`.
+1. **Routes and layout**: Both routes sit inside `src/app/(marketing)/[locale]/`, render in Indonesian default at `/terms` and `/privacy` and in English at `/en/terms` and `/en/privacy`, share a clean `LegalPageShell` (`src/features/marketing/components/legal-page-shell.tsx`) displaying `01 · Navbar` (with locale-aware anchor links `/#features`, `/#themes`, `/#pricing`, `/#faq` via `src/i18n/navigation.ts`) and `09 · Footer`, and wrap prose inside `max-w-prose mx-auto py-16 px-4` with `text-pretty` and accessible headings (`h1`, `h2`).
+2. **Minimum required bilingual content (`id` and `en`)**:
+   - `/terms` and `/en/terms` (`Terms of Service`): Covers MeracikWeb platform scope (storefront hosting and editor tools), merchant responsibility for product legality, pricing accuracy, and direct WhatsApp customer fulfillment, zero platform transaction commission, lifetime `.meracikweb.id` hosting terms vs 1-year `.com` / `.id` custom domain registration and annual renewal rules (`ADR-0011`), Midtrans non-refundable billing verification terms, suspension rules for abuse, and governing Indonesian jurisdiction.
+   - `/privacy` and `/en/privacy` (`Privacy Policy`): Covers merchant account data (`email`, Google OAuth identity, `organization` profile), Google Maps URL lookup fields and ToS compliance (`#56`), uploaded catalog images stored on S3/R2 object storage, daily-rotating non-reversible `Visitor Hash` analytics with zero advertising cookies (`ADR-0004`), and merchant data export or deletion contact via `support@meracikweb.id`.
+3. **Onboarding link update**: Update the consent checkbox copy in `src/features/auth/components/onboarding-wizard.tsx` (`#56`) to link localized Terms and Privacy Policy labels to `/terms` and `/privacy` (or `/en/terms` and `/en/privacy` when active `Platform UI` locale is `'en'`).
 4. **Pricing intent handoff**: `src/app/(auth)/register/page.tsx` MAY accept optional `?plan=starter|growth|scale` without failing on invalid values, preserving a non-blocking hint (such as pre-highlighting the selected plan later in `/dashboard/settings?tab=billing`).
 
 ### Standalone `/help` anchors
 
-`src/features/marketing/components/help-center.tsx` (`#60`) MUST place deterministic `id="editor"` and `id="google-maps"` attributes on its `Storefront Editor & Roast Craft blocks` and `Google Maps import & business details` quick-start cards so Footer links `/help#editor` and `/help#google-maps` scroll directly to the matching guides.
+`src/features/marketing/components/help-center.tsx` (`#60`) renders bilingual documentation at `/help` (Indonesian default) and `/en/help` (English) and MUST place deterministic `id="editor"` and `id="google-maps"` attributes on its `Storefront Editor & Roast Craft blocks` and `Google Maps import & business details` quick-start cards so Footer links scroll directly to the matching guides.
 
 ### Proxy routing requirements
 
-Serving `/terms`, `/privacy`, `/help`, and `public/images/marketing/` depends on listing `'/help'`, `'/terms'`, and `'/privacy'` in `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` inside `src/lib/config/routing.ts`, alongside excluding `images/` and static file extensions in `src/proxy.ts` `config.matcher` and its internal static-file guard. The full clean-slate `src/proxy.ts` architecture and `auth.middleware()` retirement are specified in `docs/specs/proxy-and-auth-boundary.md`, `ADR-0013`, and [Clean-slate src/proxy.ts architecture, host routing, and auth boundary specification](https://github.com/mridwanir/growfin-digital/issues/63).
-
+Serving `/`, `/terms`, `/privacy`, `/help`, their `/en/*` equivalents, and `public/images/marketing/` depends on listing `'id'`, `'en'`, `'help'`, `'terms'`, and `'privacy'` in `RESERVED_SLUGS` inside `src/lib/config/routing.ts`, delegating root-domain marketing routes to `next-intl` `createMiddleware(routing)` (`localePrefix: 'as-needed'`, `localeDetection: false`), keeping flat platform prefixes (`/login`, `/register`, `/onboarding`, `/dashboard`, `/site`, `/preview`) in `ROOT_PLATFORM_PREFIXES`, and excluding `images/` and static file extensions in `src/proxy.ts` `config.matcher` and its internal static-file guard. The full clean-slate `src/proxy.ts` architecture and `auth.middleware()` retirement are specified in `docs/specs/proxy-and-auth-boundary.md`, `ADR-0013`, `ADR-0014`, and [Clean-slate src/proxy.ts architecture, host routing, and auth boundary specification](https://github.com/mridwanir/growfin-digital/issues/63).
 ---
 
 ## Asset pipeline and `i18n` catalog boundary
 
 ### Asset mapping (`docs/design/assets/` to `public/images/marketing/`)
 
-Keep `docs/design/assets/` as the FigCraft export archive and copy only runtime assets into `public/images/marketing/` served through `next/image` with explicit `width`, `height`, and `sizes`:
+Keep `docs/design/assets/` as the FigCraft export archive and copy only runtime assets into `public/images/marketing/` served through `next/image` with explicit `width`, `height`, and `sizes`. Per `ADR-0014`, `public/images/marketing/mockups/*` PNG assets remain in English for version 1 across both `/` and `/en`.
 
 | Source in `docs/design/assets/`               | Runtime path in `public/images/marketing/`    | Dimensions  | Status                                                            |
 | :-------------------------------------------- | :-------------------------------------------- | :---------- | :---------------------------------------------------------------- |
@@ -184,17 +184,16 @@ Keep `docs/design/assets/` as the FigCraft export archive and copy only runtime 
 | `themes/theme-*.png` (all 8 files)            | `themes/theme-*.png`                          | `684x854`   | Ready                                                             |
 | `merchants/*.png` (6 files)                   | _(do not copy to `public/`)_                  | `500px`     | Retired from runtime marketing UI                                 |
 
-### English `Platform UI` i18n catalog (`src/lib/i18n/messages/en/marketing.ts`)
+### Bilingual `Platform UI` i18n catalog (`src/lib/i18n/messages/{id,en}/marketing.json`)
 
-Store every Marketing section string, FAQ item, Pricing feature bullet template, legal document section, and Help link label inside `src/lib/i18n/messages/en/marketing.ts` (matching `ADR-0009` ICU `{param}` placeholder syntax). Build pricing card headings, descriptions, and formatted IDR figures by combining `PLAN_DEFINITIONS` (`priceDisplay`, `capabilities.maxProducts`, `capabilities.maxCategories`) with `marketing.ts` feature descriptors so no numbers or tier prices are duplicated in JSX.
-
+Store every Marketing section string, FAQ item, Pricing feature bullet template, legal document section, and Help link label inside `src/lib/i18n/messages/id/marketing.json` (Indonesian default) and `src/lib/i18n/messages/en/marketing.json` (English baseline, matching `next-intl` ICU `{param}` placeholder syntax per `ADR-0014`). Build pricing card headings, descriptions, and formatted IDR figures (`Rp 299.000` dot-separated across both locales) by combining `PLAN_DEFINITIONS` (`priceDisplay`, `capabilities.maxProducts`, `capabilities.maxCategories`) with localized `marketing.json` feature descriptors so no numbers or tier prices are duplicated in JSX. Enforce key parity between `id` and `en` message files.
 ---
 
 ## FigCraft and implementation scope boundaries
 
 ### FigCraft reconciliation (`docs/design/meracikweb-platform.figcraft`)
 
-Apply these exact adjustments during the final FigCraft reconciliation pass while leaving `05 · Storefront Themes` (`17648`) unchanged:
+Apply these exact adjustments during the final FigCraft reconciliation pass (`docs/design/*.figcraft` canvases stay in English for version 1 per `ADR-0014`) while leaving `05 · Storefront Themes` (`17648`) unchanged:
 
 1. **`02 · Hero` (`17645`)**: Update Primary CTA (`18157`) to `"Build and preview free"`, Trust Line (`18536`) to `"Build and preview free with up to 7 products. Publish from Rp 299.000."`, and swap `Hero Mockup` (`18537`) with the recaptured Overview dashboard screenshot.
 2. **`03 · Merchant Strip` (`17646`)**: Replace `"Trusted by 1,200+ Indonesian businesses"` (`18230`) with `"Built for local businesses across Indonesia"` and replace the six third-party logos (`18538`–`18543`) with five `Business Type` pills (`Food & Beverage`, `Beauty & Wellness`, `Services`, `Hospitality`, `Retail`).
@@ -211,16 +210,19 @@ Apply these exact adjustments during the final FigCraft reconciliation pass whil
   - `src/components/ui/accordion.tsx` (Base UI `@base-ui/react/accordion` wrapper styled with MeracikWeb tokens)
   - `src/features/marketing/index.ts`
   - `src/features/marketing/components/{landing-page.tsx,navbar.tsx,hero-section.tsx,merchant-strip.tsx,bento-features.tsx,themes-marquee.tsx,pricing-section.tsx,faq-section.tsx,final-cta.tsx,footer.tsx,legal-page-shell.tsx,terms-content.tsx,privacy-content.tsx}`
-  - `src/app/(marketing)/terms/page.tsx`
-  - `src/app/(marketing)/privacy/page.tsx`
-  - `src/lib/i18n/messages/en/marketing.ts`
+  - `src/components/ui/locale-switcher.tsx` (shared `ID | EN` switcher writing `NEXT_LOCALE` and navigating via `src/i18n/navigation.ts`)
+  - `src/app/(marketing)/[locale]/layout.tsx`
+  - `src/app/(marketing)/[locale]/terms/page.tsx`
+  - `src/app/(marketing)/[locale]/privacy/page.tsx`
+  - `src/lib/i18n/messages/id/marketing.json`
+  - `src/lib/i18n/messages/en/marketing.json`
   - `public/images/marketing/{brand,mockups,themes}/*`
 - **Modified modules**:
-  - `src/app/(marketing)/page.tsx`
-  - `src/app/layout.tsx` (update root `<html lang="en">`, English `metadata`, `DM_Sans`, and `Bricolage_Grotesque` per `design-system-contract.md` and `ADR-0009`)
+  - `src/app/(marketing)/[locale]/page.tsx` (replaces `src/app/(marketing)/page.tsx`)
+  - `src/lib/fonts.ts` and `src/app/global-not-found.tsx` (replaces single `src/app/layout.tsx` per `design-system-contract.md` and `ADR-0014`)
   - `src/styles/globals.css` (add `@keyframes marquee` reduced-motion-safe animation utility alongside design-system tokens)
-  - `src/features/marketing/components/help-center.tsx` (add `#editor` and `#google-maps` section IDs)
-  - `src/features/auth/components/onboarding-wizard.tsx` (link `/terms` and `/privacy` in registration consent)
+  - `src/features/marketing/components/help-center.tsx` (add `#editor` and `#google-maps` section IDs and bilingual `next-intl` copy)
+  - `src/features/auth/components/onboarding-wizard.tsx` (link localized legal routes `/terms` and `/privacy` or `/en/...` in registration consent)
 - **Tests to update or add**:
-  - `src/features/marketing/components/marketing.spec.tsx` (renders all 9 sections, verifies `PLAN_DEFINITIONS` prices and caps render dynamically, verifies `@base-ui/react/accordion` single-expand keyboard interaction, verifies `ThemesMarquee` pause toggle `aria-pressed` and `aria-hidden` duplicated loop track, verifies zero third-party merchant marks or `"8 themes"` claims, and verifies mobile drawer trigger `aria-label`)
-  - `tests/integration/marketing/public-routes.spec.ts` (verifies `/`, `/help`, `/terms`, and `/privacy` render cleanly without auth session cookies and comply with static `cacheComponents` rules)
+  - `src/features/marketing/components/marketing.spec.tsx` (renders all 9 sections in `'id'` and `'en'`, verifies `PLAN_DEFINITIONS` prices and caps render dynamically, verifies `@base-ui/react/accordion` single-expand keyboard interaction, verifies `ThemesMarquee` pause toggle `aria-pressed` and `aria-hidden` duplicated loop track, verifies `ID | EN` switcher behavior, verifies zero third-party merchant marks or `"8 themes"` claims, and verifies mobile drawer trigger `aria-label`)
+  - `tests/integration/marketing/public-routes.spec.ts` (verifies `/`, `/help`, `/terms`, `/privacy` and `/en`, `/en/help`, `/en/terms`, `/en/privacy` render cleanly without auth session cookies and comply with static `cacheComponents` rules)

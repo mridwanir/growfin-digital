@@ -1,8 +1,8 @@
 # Subscription tier architecture, Midtrans billing, and Settings specification
 
-> Status: Accepted specification (Wayfinder ticket #58; companions `ADR-0007`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0011`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, and `docs/specs/storefront-engine-and-editor.md`; folds in `#19` and `#20`)
+> Status: Accepted specification (Wayfinder ticket #58, reconciled under #66; companions `ADR-0007`, `ADR-0008`, `ADR-0010`, `ADR-0011`, `ADR-0014`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, and `docs/specs/i18n-and-localization.md`; folds in `#19` and `#20`)
 
-This specification defines the clean-slate `Subscription Tier` entitlement engine, capability flag matrix, lifetime and optional expiry policy, `subscription_payments` Drizzle schema, server-authoritative Midtrans Snap checkout and webhook verification contract, English `Platform UI` invoice emails, Dashboard `Settings` (`?tab=general|hours|billing|domain`) and standalone `Help & Docs` (`/help`) interfaces, and FigCraft pricing/settings reconciliation items.
+This specification defines the clean-slate `Subscription Tier` entitlement engine, capability flag matrix, lifetime and optional expiry policy, `subscription_payments` Drizzle schema, server-authoritative Midtrans Snap checkout and webhook verification contract, bilingual Indonesian (`id`, default) and English (`en`) `Platform UI` invoice emails, Dashboard `Settings` (`?tab=general|hours|billing|domain`) and standalone `Help & Docs` (`/help`) interfaces, and FigCraft pricing/settings reconciliation items.
 
 ## Overview and scope
 
@@ -210,7 +210,7 @@ Inside `activateSubscriptionPayment({ paymentId, grossAmount, paymentGatewayRef,
 ### Invoice email fix (`src/features/billing/invoice.ts`, `#20`)
 
 - Replace `userInNeonAuth` query with `db.select({ email: user.email, name: user.name }).from(user).where(eq(user.id, params.userId))` from `public.user` (`src/db/schema/auth.ts`).
-- Standardize copy to English `Platform UI` (`ADR-0009`) with `MeracikWeb` branding, `env.EMAIL_FROM` (updating default in `src/lib/env.ts` to `'MeracikWeb <noreply@meracikweb.id>'` per `#63`), `${slug}.${baseDomain}` (`meracikweb.id`), `formatCurrency(amount, { locale: 'en-ID', currency: 'IDR' })`, and canonical `Subscription Tier` names (`Starter`, `Growth`, `Scale`, `Enterprise`).
+- Render bilingual `'id' | 'en'` `Platform UI` invoice emails (`ADR-0014`) via `use-intl/core` (`createTranslator` and `createFormatter` with `src/lib/i18n/messages/{id,en}/billing.json`). Resolve the email locale from the `Tenant`'s `defaultLocale` (or active merchant locale, defaulting to `'id'`), keeping `MeracikWeb` branding, `env.EMAIL_FROM` (`'MeracikWeb <noreply@meracikweb.id>'` per `#63`), `${slug}.${baseDomain}` (`meracikweb.id`), `formatCurrency(amount)` preserving `Rp 299.000` dot-separated IDR formatting (`src/lib/i18n/format.ts`), locale-aware `WIB` date formatting (`id-ID` or `en-ID` in `Asia/Jakarta`), and canonical `Subscription Tier` names (`Starter`, `Growth`, `Scale`, `Enterprise`).
 
 ---
 
@@ -222,16 +222,17 @@ FigCraft `Platform/DashboardSidebar` keeps `Settings` (`sliders-horizontal` icon
 
 ### `/dashboard/settings` (`src/app/(dashboard)/dashboard/settings/page.tsx` and `src/features/dashboard/components/settings-client.tsx`)
 
-Render inside the standard `Dashboard` shell with URL-persisted tabs synced to `?tab=general|hours|billing|domain` (defaulting to `general`). All copy uses English `Platform UI` messages (`src/lib/i18n/messages/en/`) and MeracikWeb design tokens (`docs/specs/design-system-contract.md`, removing dark classes and shadcn colors).
+Render inside the standard `Dashboard` shell with URL-persisted tabs synced to `?tab=general|hours|billing|domain` (defaulting to `general`). All copy uses bilingual Indonesian (`id`, default) and English (`en`) `Platform UI` messages from `src/lib/i18n/messages/{id,en}/billing.json` and `common.json` via `next-intl` (driven by the `NEXT_LOCALE` cookie in `src/app/(dashboard)/layout.tsx`) and MeracikWeb design tokens (`docs/specs/design-system-contract.md`, removing dark classes and shadcn colors).
 
 #### Tab 1: `General` (`?tab=general`)
 
 Reconciles post-onboarding `Tenant` attributes from `#56`:
 
-- **Business profile**: `Business name` (`organization.name`), read-only `Storefront web address` (`https://<slug>.meracikweb.id` plus draft/live status pill), `Business Type` and `Category` selector (5 groups plus ungrouped `Other` matching `#56`), and `Transaction Intent` (`direct_order`, `appointment_booking`, `inquiry_quote`, `reservation`).
+- **Business profile**: `Business name` (`organization.name`), read-only `Storefront web address` (`https://<slug>.meracikweb.id` plus draft/live status pill), `Business Type` and `Category` selector (5 groups plus ungrouped `Other` matching `#56`), `Transaction Intent` (`direct_order`, `appointment_booking`, `inquiry_quote`, `reservation`), and **`Storefront language`** (`organization.defaultLocale`: `Indonesian (id)` default or `English (en)`).
+- **`Storefront language` scope**: Updating `organization.defaultLocale` controls `<html lang>`, `Storefront Chrome`, WhatsApp `Order Summary`, `seo.ts` metadata, and invoice email locale for the `Tenant`. It never translates existing `Merchant Content` (`organization`, `categories`, `products`, or `storefront_configs` text).
 - **Contact and location**: `Phone number` (static `+62` mobile prefix validating Indonesian `628...` numbers for WhatsApp `Order Summary`), `Address`, and `City`.
 - **Omissions**: Remove the legacy `Media Sosial & WhatsApp` card from `Settings` because `Storefront Editor` (`storefront_footer` block) owns storefront social links, preventing dual sources of truth.
-- **Persistence**: Server Action `updateTenantSettingsAction` (returning `ActionResult<TenantSettings>`) updates `organization` fields and revalidates `/dashboard`, `/dashboard/settings`, and `/site/${slug}`.
+- **Persistence**: Server Action `updateTenantSettingsAction` (returning `ActionResult<TenantSettings>`) validates `defaultLocale` (`'id' | 'en'`), updates `organization` fields, and revalidates `/dashboard`, `/dashboard/settings`, `/site/${slug}`, and `/preview/${slug}`.
 
 #### Tab 2: `Operating Hours` (`?tab=hours`)
 
@@ -240,10 +241,10 @@ Reconciles post-onboarding `Tenant` attributes from `#56`:
 #### Tab 3: `Plan & Billing` (`?tab=billing`)
 
 - **Unpaid `draft` banner**: When `entitlements.isDraftPreview`, displays an info/accent callout: `"Your storefront is in Draft Preview. Choose a plan to publish <slug>.meracikweb.id live."`
-- **Current plan summary card**: Plan name (`Draft Preview`, `Starter`, `Growth`, `Scale`, `Enterprise`), `TenantStatusBadge` (`Draft`, `Live`, `Expired`, `Locked`), `TenantTierBadge` (updated to English `Draft`, `Starter`, `Growth`, `Scale`, `Enterprise`), live catalog quota bars (`Products: X / cap`, `Categories: Y / cap`), and `siteActiveUntil` (`Lifetime` or expiration date when set).
+- **Current plan summary card**: Plan name (`Draft Preview`, `Starter`, `Growth`, `Scale`, `Enterprise`), `TenantStatusBadge` (`Draft`, `Live`, `Expired`, `Locked`), `TenantTierBadge` (localized via `messages/{id,en}/billing.json` for `Draft`, `Starter`, `Growth`, `Scale`, `Enterprise`), live catalog quota bars (`Products: X / cap`, `Categories: Y / cap`), and `siteActiveUntil` (`Lifetime` or expiration date when set).
 - **Upgrade plan grid**:
   - Cards for `Starter` (`Rp 299.000`), `Growth` (`Rp 999.000`), `Scale` (`Rp 2.460.000`, featured badge), and `Enterprise` (`Custom` -> pre-filled WhatsApp sales link).
-  - For active lifetime tiers (`Starter` or `Growth`), higher cards show the exact server-computed upgrade delta (`"Upgrade for Rp 700.000"`, `"Upgrade for Rp 1.461.000"`), current tier shows `"Current plan"`, and lower tiers show `"Included in your plan"`.
+  - For active lifetime tiers (`Starter` or `Growth`), higher cards show the exact server-computed upgrade delta (`"Upgrade for Rp 700.000"`, `"Upgrade for Rp 1.461.000"` or Indonesian equivalents with dot-separated `Rp` formatting), current tier shows `"Current plan"`, and lower tiers show `"Included in your plan"`.
   - Clicking a self-serve CTA calls `POST /api/checkout`, loads Midtrans Snap (`window.snap.pay(token)` using `NEXT_PUBLIC_MIDTRANS_CLIENT_KEY` and `env.MIDTRANS_IS_PRODUCTION` Snap script URL), and polls `POST /api/checkout/verify` on `onSuccess` / `onPending` callbacks before refreshing server data (`router.refresh()`).
 - **`Subscription Payment` history table**: Lists the tenant's `subscription_payments` rows (`Date`, `Plan & Type`, `Method`, `Amount` in `IDR`, `Status` badge: `Paid`, `Pending`, `Failed`, `Expired`, and gateway reference ID).
 
@@ -257,7 +258,7 @@ Reconciles post-onboarding `Tenant` attributes from `#56`:
 
 Shared boundary with `#60` (detailed in `docs/specs/dashboard-and-analytics.md`):
 
-- Implements `/help` outside `DashboardShell` under `src/app/(marketing)/help/page.tsx` with MeracikWeb design tokens (`bg-card`, `border-subtle`, `rounded-lg`) and public navigation (`Back to Dashboard` when authenticated).
+- Implements `/help` outside `DashboardShell` under `src/app/(marketing)/[locale]/help/page.tsx` (`/` + `/help` for `id`, `/en/help` for `en` per `ADR-0014` and `docs/specs/marketing-and-public-pages.md`) with MeracikWeb design tokens (`bg-card`, `border-subtle`, `rounded-lg`) and public navigation (`Back to Dashboard` when authenticated).
 - Renders five structured quick-start cards: `Google Maps import & business details`, `Products, categories & +Rp variants`, `Storefront Editor & Roast Craft blocks`, `WhatsApp Order Summary checkout`, and `Plans, Midtrans billing & custom domains`.
 - Renders an expandable troubleshooting FAQ accordion and a direct support card with `"Chat on WhatsApp"` (`https://wa.me/6289630352370`) and `"Email support"` (`mailto:support@meracikweb.id`) matching FigCraft `09 · Footer`.
 
@@ -267,7 +268,7 @@ Shared boundary with `#60` (detailed in `docs/specs/dashboard-and-analytics.md`)
 
 ### FigCraft updates (`docs/design/meracikweb-platform.figcraft`)
 
-1. **`Marketing` (`06 · Pricing`, `02 · Hero`, `07 · FAQ`, see full inventory in `docs/specs/marketing-and-public-pages.md`)**:
+1. **`Marketing` (`06 · Pricing`, `02 · Hero`, `07 · FAQ`, see full inventory in `docs/specs/marketing-and-public-pages.md`, remaining in English in FigCraft for `#64`)**:
    - Rebuild `Pricing Grid` (`id: 18022`) from 3 cards to a 4-column `1248px` grid (`4 x 294px`, `24px` gap):
      - `Card · Starter` (`Rp 299.000/lifetime`, `20` products, `5` categories, `.meracikweb.id` link, `Live storefront editor and curated themes`, WhatsApp `Order Summary`, zero commission, CTA `Choose Starter`).
      - `Card · Growth` (`Rp 999.000/lifetime`, free `.com` domain 1 year, `100` products, `20` categories, custom CTA button labels, no MeracikWeb watermark, CTA `Choose Growth`).
@@ -284,7 +285,7 @@ Shared boundary with `#60` (detailed in `docs/specs/dashboard-and-analytics.md`)
 
 ### Implementation scope boundaries
 
-- **New modules**: `src/lib/config/support.ts`, `src/features/billing/plans.ts`, `src/features/billing/policy.ts`, `src/features/billing/queries.ts`, `src/features/billing/actions.ts`, `src/db/schema/subscription-payments.ts`, `src/app/(marketing)/help/page.tsx`, `src/features/dashboard/components/settings/` (tabs and billing UI), `src/features/marketing/components/help-center.tsx`.
-- **Modified modules**: `src/db/schema/auth.ts`, `src/db/schema/relations.ts`, `src/db/schema/index.ts`, `src/lib/env.ts`, `src/features/billing/{activation.ts,checkout.ts,invoice.ts,midtrans-client.ts,types.ts,index.ts,server.ts}`, `src/app/api/checkout/route.ts`, `src/app/api/checkout/verify/route.ts`, `src/app/api/midtrans/notification/route.ts`, `src/features/dashboard/{actions.ts,queries.ts,types.ts}`, `src/features/dashboard/components/{settings-client.tsx,tenant-badges.tsx,dashboard-overview.tsx,sidebar/nav-main.tsx,sidebar/tenant-switcher.tsx}`, `src/features/catalog/{actions.ts,products/,categories/}`, `src/app/(dashboard)/dashboard/{layout.tsx,settings/page.tsx}`, `src/app/(storefront)/site/[slug]/page.tsx`, `src/features/storefront/preview/preview-client.tsx`, `src/features/editor/{actions.ts,components/inspector.tsx}`, `src/features/auth/{actions.ts,server.ts,types.ts}`, `src/proxy.ts` per `docs/specs/proxy-and-auth-boundary.md` and `#63`.
+- **New modules**: `src/lib/config/support.ts`, `src/lib/i18n/messages/{id,en}/billing.json`, `src/features/billing/plans.ts`, `src/features/billing/policy.ts`, `src/features/billing/queries.ts`, `src/features/billing/actions.ts`, `src/db/schema/subscription-payments.ts`, `src/app/(marketing)/[locale]/help/page.tsx`, `src/features/dashboard/components/settings/` (tabs and billing UI), `src/features/marketing/components/help-center.tsx`.
+- **Modified modules**: `src/db/schema/auth.ts`, `src/db/schema/relations.ts`, `src/db/schema/index.ts`, `src/lib/env.ts`, `src/features/billing/{activation.ts,checkout.ts,invoice.ts,midtrans-client.ts,types.ts,index.ts,server.ts}`, `src/app/api/checkout/route.ts`, `src/app/api/checkout/verify/route.ts`, `src/app/api/midtrans/notification/route.ts`, `src/features/dashboard/{actions.ts,queries.ts,types.ts}`, `src/features/dashboard/components/{settings-client.tsx,tenant-badges.tsx,dashboard-overview.tsx,sidebar/nav-main.tsx,sidebar/tenant-switcher.tsx}`, `src/features/catalog/{actions.ts,products/,categories/}`, `src/app/(dashboard)/dashboard/{layout.tsx,settings/page.tsx}`, `src/app/(storefront)/site/[slug]/page.tsx`, `src/app/(storefront)/preview/[tenantSlug]/page.tsx`, `src/features/storefront/preview/preview-client.tsx`, `src/features/editor/{actions.ts,components/inspector.tsx}`, `src/features/auth/{actions.ts,server.ts,types.ts}`, `src/proxy.ts` per `docs/specs/proxy-and-auth-boundary.md` and `#63`.
 - **Deleted modules**: `src/lib/site-config.ts`, `src/features/billing/tier.ts`, `src/db/schema/orders.ts`.
-- **Tests to update or add**: `src/features/billing/billing.spec.ts` (unit tests for `PLAN_DEFINITIONS`, `resolveTenantEntitlements()`, `calculateCheckoutAmount()`, `sendInvoiceEmail()` `public.user` resolution per `#20`), `src/features/dashboard/components/tenant-badges.spec.tsx`, `src/features/storefront/preview/preview-client.spec.tsx`, `src/features/editor/components/{canvas-toolbar.spec.tsx,editor.spec.tsx,editor-e2e.spec.tsx}`, `src/db/schema/organization.spec.ts`, `tests/integration/billing/midtrans-pipeline.spec.ts` (auth boundaries, server pricing, mismatch rejection per `#19`, difference upgrades, lifetime vs `siteActiveUntil` expiry, `domainActiveUntil` isolation), and `tests/integration/catalog/catalog-actions.spec.ts` (cap enforcement on `createProductAction` and `createProductCategoryAction`).
+- **Tests to update or add**: `src/features/billing/billing.spec.ts` (unit tests for `PLAN_DEFINITIONS`, `resolveTenantEntitlements()`, `calculateCheckoutAmount()`, bilingual `'id' | 'en'` `sendInvoiceEmail()` output and `WIB` date formatting with `public.user` resolution per `#20`), `src/features/dashboard/components/tenant-badges.spec.tsx`, `src/features/storefront/preview/preview-client.spec.tsx`, `src/features/editor/components/{canvas-toolbar.spec.tsx,editor.spec.tsx,editor-e2e.spec.tsx}`, `src/db/schema/organization.spec.ts`, `tests/integration/billing/midtrans-pipeline.spec.ts` (auth boundaries, server pricing, mismatch rejection per `#19`, difference upgrades, lifetime vs `siteActiveUntil` expiry, `domainActiveUntil` isolation), and `tests/integration/catalog/catalog-actions.spec.ts` (cap enforcement on `createProductAction` and `createProductCategoryAction`).

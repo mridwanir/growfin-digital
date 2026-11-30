@@ -25,15 +25,23 @@ function getStoragePublicUrl(key: string, bucket = DEFAULT_BUCKET): string {
 }
 
 /**
- * Generates an isolated, collision-free object key for an upload.
+ * Generates a tenant-scoped, collision-free object key for an upload.
  */
-export function generateStorageKey(originalFilename: string, folder = 'media'): string {
+export function generateStorageKey(
+  tenantId: string,
+  originalFilename: string,
+  folder = 'media',
+): string {
+  const cleanTenantId = tenantId.replace(/[^\w-]/g, '')
+  if (!cleanTenantId) {
+    throw new Error('Tenant ID is required to generate a storage key')
+  }
   const cleanFolder = folder.replace(/[^\w-]/g, '').toLowerCase() || 'media'
   const extMatch = originalFilename.match(/\.([a-z0-9]+)$/i)
   const rawExt = extMatch ? extMatch[1].toLowerCase() : 'png'
   const safeExt = /^[a-z0-9]+$/.test(rawExt) ? rawExt : 'png'
   const id = crypto.randomUUID()
-  return `uploads/${cleanFolder}/${id}.${safeExt}`
+  return `uploads/${cleanTenantId}/${cleanFolder}/${id}.${safeExt}`
 }
 
 export interface UploadAssetParams {

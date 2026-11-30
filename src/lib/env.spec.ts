@@ -1,0 +1,40 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+describe('Environment validation (env.ts)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('uses MeracikWeb <noreply@meracikweb.id> as the default EMAIL_FROM', async () => {
+    vi.resetModules()
+    vi.stubEnv('EMAIL_FROM', '')
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SKIP_ENV_VALIDATION', '')
+    vi.stubEnv('BETTER_AUTH_SECRET', 'production_secret_at_least_32_characters_long')
+
+    // Dynamic import required to re-evaluate createEnv after stubbing process.env.
+    const { env } = await import('./env')
+    expect(env.EMAIL_FROM).toBe('MeracikWeb <noreply@meracikweb.id>')
+  })
+
+  it('rejects missing BETTER_AUTH_SECRET in non-test environments', async () => {
+    vi.resetModules()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SKIP_ENV_VALIDATION', '')
+    vi.stubEnv('BETTER_AUTH_SECRET', '')
+
+    // Dynamic import required to re-evaluate createEnv after stubbing process.env.
+    await expect(import('./env')).rejects.toThrow()
+  })
+
+  it('rejects short BETTER_AUTH_SECRET (< 32 chars) in non-test environments', async () => {
+    vi.resetModules()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SKIP_ENV_VALIDATION', '')
+    vi.stubEnv('BETTER_AUTH_SECRET', 'too-short')
+
+    // Dynamic import required to re-evaluate createEnv after stubbing process.env.
+    await expect(import('./env')).rejects.toThrow()
+  })
+})

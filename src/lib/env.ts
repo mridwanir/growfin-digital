@@ -15,7 +15,7 @@ export const env = createEnv({
   server: {
     ANALYTICS_HASH_SECRET: z.string().min(1),
     CRON_SECRET: z.string().min(32, { message: 'CRON_SECRET must be at least 32 characters long' }),
-    EMAIL_FROM: z.string().default('Growfin Digital <auth@growfin.my.id>'),
+    EMAIL_FROM: z.string().default('MeracikWeb <noreply@meracikweb.id>'),
 
     GEMINI_API_KEY: z.string().min(1),
     GOOGLE_CLIENT_ID: z.string().optional(),
@@ -36,8 +36,7 @@ export const env = createEnv({
     NEON_AUTH_COOKIE_SECRET: z.string().optional(),
     BETTER_AUTH_SECRET: z
       .string()
-      .min(32, { message: 'BETTER_AUTH_SECRET must be at least 32 characters long' })
-      .default('test_better_auth_secret_at_least_32_characters_long'),
+      .min(32, { message: 'BETTER_AUTH_SECRET must be at least 32 characters long' }),
 
     MIDTRANS_CLIENT_KEY: z.string().min(1),
     MIDTRANS_IS_PRODUCTION: z.stringbool().default(false),

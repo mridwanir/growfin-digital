@@ -10,6 +10,7 @@ import { user } from '@/db/schema/auth'
 import { authClient } from '@/lib/auth/client'
 import { auth } from '@/lib/auth/server'
 import { resend } from '@/lib/email/resend'
+import { env } from '@/lib/env'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -88,6 +89,9 @@ describe('Self-Managed Better Auth Core Flow', () => {
 
     expect(resendSpy).toHaveBeenCalledWith(
       expect.objectContaining({
+        from: 'MeracikWeb <noreply@meracikweb.id>',
+        html: expect.stringContaining('MeracikWeb'),
+        subject: 'Verifikasi alamat email Anda - MeracikWeb',
         to: testEmail,
       }),
     )
@@ -139,9 +143,117 @@ describe('Self-Managed Better Auth Core Flow', () => {
 
     expect(resendSpy).toHaveBeenCalledWith(
       expect.objectContaining({
+        from: 'MeracikWeb <noreply@meracikweb.id>',
+        html: expect.stringContaining('MeracikWeb'),
+        subject: 'Reset kata sandi Anda - MeracikWeb',
         to: testEmail,
       }),
     )
+  })
+
+  it('dispatches English verification and password reset emails when NEXT_LOCALE=en cookie is present', async () => {
+    const enEmail = `merchant-en-${Date.now()}@growfin.test`
+    const resendSpy = vi.spyOn(resend.emails, 'send').mockResolvedValue({
+      data: { id: 'en_email_123' },
+      error: null,
+      headers: null,
+    })
+
+    try {
+      const signUpReq = new Request('http://localhost:3000/api/auth/sign-up/email', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'English Merchant',
+          email: enEmail,
+          password: testPassword,
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: 'NEXT_LOCALE=en',
+        },
+      })
+      const signUpRes = await POST(signUpReq)
+      expect(signUpRes.status).toBe(200)
+
+      expect(resendSpy).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          from: 'MeracikWeb <noreply@meracikweb.id>',
+          html: expect.stringContaining('Verify Email'),
+          subject: 'Verify your email address - MeracikWeb',
+          to: enEmail,
+        }),
+      )
+
+      const resetReq = new Request('http://localhost:3000/api/auth/request-password-reset', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: enEmail,
+        }),
+        headers: {
+          'Content-Type': 'application/json',
+          cookie: 'NEXT_LOCALE=en',
+        },
+      })
+      const resetRes = await POST(resetReq)
+      expect(resetRes.status).toBe(200)
+
+      expect(resendSpy).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          from: 'MeracikWeb <noreply@meracikweb.id>',
+          html: expect.stringContaining('Reset Password'),
+          subject: 'Reset your password - MeracikWeb',
+          to: enEmail,
+        }),
+      )
+    } finally {
+      await db.delete(user).where(eq(user.email, enEmail))
+    }
+  })
+
+  it('configures trustedOrigins and organization additionalFields on Better Auth', () => {
+    const expectedBaseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
+    expect(auth.options.trustedOrigins).toEqual(
+      expect.arrayContaining([
+        'http://localhost:3000',
+        `https://${expectedBaseDomain}`,
+        `https://www.${expectedBaseDomain}`,
+      ]),
+    )
+
+    const orgPlugin = auth.options.plugins?.find(plugin => plugin.id === 'organization') as
+      | {
+          options?: {
+            schema?: {
+              organization?: {
+                additionalFields?: Record<
+                  string,
+                  { type?: string; defaultValue?: unknown; required?: boolean }
+                >
+              }
+            }
+          }
+        }
+      | undefined
+
+    const additionalFields = orgPlugin?.options?.schema?.organization?.additionalFields
+    expect(additionalFields).toBeDefined()
+    expect(additionalFields?.businessType).toEqual({ type: 'string', required: false })
+    expect(additionalFields?.googlePlaceId).toEqual({ type: 'string', required: false })
+    expect(additionalFields?.googlePlaceTypes).toEqual({ type: 'json', required: false })
+    expect(additionalFields?.transactionIntent).toEqual({
+      type: 'string',
+      defaultValue: 'direct_order',
+      required: false,
+    })
+    expect(additionalFields?.defaultLocale).toEqual({
+      type: 'string',
+      defaultValue: 'id',
+      required: false,
+    })
+    expect(additionalFields?.packageTier).toEqual({ type: 'string', required: false })
+    expect(additionalFields?.packageTier?.defaultValue).toBeUndefined()
   })
 
   it('retrieves valid session via auth.api.getSession and server getSession helper', async () => {

@@ -76,7 +76,7 @@ export function buildInvoiceEmailPayload(
   const formattedAmount = formatCurrency(params.amount)
   const tierName = formatTierTitle(params.packageTier)
   const formattedDate = formatDate(params.paidAt)
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'
+  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
   const siteUrl = `https://${params.slug}.${baseDomain}`
 
   const html = `
@@ -124,7 +124,7 @@ export function buildInvoiceEmailPayload(
   `
 
   return {
-    from: 'MeracikWeb Billing <noreply@growfin.my.id>',
+    from: env.EMAIL_FROM,
     html,
     subject: `[Lunas] Bukti Pembayaran Website ${params.businessName} (${params.orderId})`,
     to,

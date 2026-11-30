@@ -39,7 +39,7 @@ function resolveStorefrontUrls(
   ogImageUrl: string
   siteUrl: string
 } {
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'
+  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
   const siteUrl = tenant.customDomain
     ? `https://${tenant.customDomain}`
     : `https://${baseDomain}/${tenant.slug}`

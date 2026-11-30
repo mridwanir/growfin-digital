@@ -1,6 +1,7 @@
 'use server'
 
 import type { Tenant } from './types'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -12,6 +13,7 @@ import { member, organization, session as sessionTable } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 import { auth, getSessionCookieDomain } from '@/lib/auth/server'
+import { NEXT_LOCALE_COOKIE, resolveSupportedLocale, SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 
 import 'server-only'
 
@@ -21,6 +23,7 @@ export type ActionResult<T> =
 
 export interface CreateStoreOnboardingInput {
   category: string
+  locale?: AppLocale
   name: string
   phone: string
   slug: string
@@ -42,6 +45,7 @@ const createStoreOnboardingSchema = z.object({
     .min(1, 'Nama toko wajib diisi')
     .max(100, 'Nama toko maksimal 100 karakter'),
   category: z.string().trim().min(1, 'Kategori usaha wajib diisi'),
+  locale: z.enum(SUPPORTED_LOCALES).optional(),
   phone: z
     .string()
     .trim()
@@ -79,8 +83,20 @@ export async function createStoreOnboardingAction(
     }
   }
 
-  const { category, name, phone, slug } = parsed.data
+  const { category, locale, name, phone, slug } = parsed.data
   const normalizedSlug = slug.toLowerCase()
+
+  let activeLocale: AppLocale
+  if (locale) {
+    activeLocale = locale
+  } else {
+    try {
+      const cookieStore = await cookies()
+      activeLocale = resolveSupportedLocale(cookieStore.get(NEXT_LOCALE_COOKIE)?.value)
+    } catch {
+      activeLocale = resolveSupportedLocale(undefined)
+    }
+  }
 
   // 3. Validate slug uniqueness
   const [existingOrg] = await db
@@ -107,6 +123,7 @@ export async function createStoreOnboardingAction(
         .values({
           name,
           category,
+          defaultLocale: activeLocale,
           packageTier: 'free',
           phone,
           slug: normalizedSlug,

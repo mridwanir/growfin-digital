@@ -1,9 +1,12 @@
+import type { StorefrontGalleryLabels } from '../i18n'
 /* oxlint-disable next/no-img-element -- Dynamic storefront images require raw img elements for CDN URLs */
 import type { Tenant } from '@/db/schema/auth'
 import type { BrandingContent, GallerySectionContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { Camera } from 'lucide-react'
+
+import { DEFAULT_GALLERY_LABELS, formatChromeTemplate } from '../i18n'
 
 export interface GallerySectionProps {
   tenant: Tenant
@@ -12,6 +15,7 @@ export interface GallerySectionProps {
   description?: string
   images?: string[]
   variant?: 'grid' | 'masonry' | 'compact'
+  labels?: Partial<StorefrontGalleryLabels>
   className?: string
 }
 
@@ -32,6 +36,7 @@ function resolveGalleryItems(
   explicitImages?: string[],
   contentImages?: Array<string | { caption?: string; imageUrl: string }>,
   branding: BrandingContent = {},
+  defaultCaptionTemplate: string = DEFAULT_GALLERY_LABELS.defaultCaption,
 ): LookbookItemData[] {
   if (explicitImages && explicitImages.length > 0) {
     return explicitImages.map(url => ({ imageUrl: url }))
@@ -70,7 +75,7 @@ function resolveGalleryItems(
   }
 
   return DEFAULT_GALLERY_IMAGES.map((url, i) => ({
-    caption: `Dokumentasi suasana ${i + 1}`,
+    caption: formatChromeTemplate(defaultCaptionTemplate, { index: i + 1 }),
     imageUrl: url,
   }))
 }
@@ -81,21 +86,28 @@ export function Gallery({
   title,
   description,
   images: explicitImages,
+  labels,
   variant = 'grid',
   className,
 }: GallerySectionProps) {
+  const resolvedLabels = { ...DEFAULT_GALLERY_LABELS, ...labels }
   const branding =
     'brandingContent' in tenant ? (tenant.brandingContent as BrandingContent) || {} : {}
 
-  const sectionTitle = title || content?.title || branding.galleryTitle || 'Galeri Foto'
+  const sectionTitle =
+    title || content?.title || branding.galleryTitle || resolvedLabels.defaultTitle
   const sectionDescription =
     description ||
     content?.description ||
     branding.galleryDescription ||
-    'Suasana dan dokumentasi terbaik dari tempat kami.'
+    resolvedLabels.defaultDescription
   const effectiveVariant = content?.variant || variant
-  const displayItems = resolveGalleryItems(explicitImages, content?.images, branding)
-
+  const displayItems = resolveGalleryItems(
+    explicitImages,
+    content?.images,
+    branding,
+    resolvedLabels.defaultCaption,
+  )
   return (
     <section
       className={cn('w-full py-12 md:py-20', className)}
@@ -106,7 +118,7 @@ export function Gallery({
         <div className="mb-10 text-center">
           <div className="text-accent-text inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
             <Camera className="size-3.5" />
-            <span>Dokumentasi & Suasana</span>
+            <span>{resolvedLabels.badge}</span>
           </div>
           <h2 className="text-primary mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {sectionTitle}
@@ -129,10 +141,13 @@ export function Gallery({
                 )}
               >
                 <img
-                  alt={item.caption || `Foto galeri ${idx + 1}`}
                   className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"
                   src={item.imageUrl}
+                  alt={
+                    item.caption ||
+                    formatChromeTemplate(resolvedLabels.photoAlt, { index: idx + 1 })
+                  }
                 />
                 {item.caption && (
                   <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 via-black/30 to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
@@ -150,10 +165,13 @@ export function Gallery({
                 className="group bg-sunken outline-image-outline shadow-raised relative aspect-square overflow-hidden rounded-xl outline-1 -outline-offset-1"
               >
                 <img
-                  alt={item.caption || `Foto galeri ${idx + 1}`}
                   className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
                   loading="lazy"
                   src={item.imageUrl}
+                  alt={
+                    item.caption ||
+                    formatChromeTemplate(resolvedLabels.photoAlt, { index: idx + 1 })
+                  }
                 />
               </div>
             ))}
@@ -166,10 +184,13 @@ export function Gallery({
                 className="group bg-sunken outline-image-outline shadow-raised hover:shadow-floating relative aspect-4/3 overflow-hidden rounded-2xl outline-1 -outline-offset-1 transition-all duration-300"
               >
                 <img
-                  alt={item.caption || `Foto galeri ${idx + 1}`}
                   className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                   loading="lazy"
                   src={item.imageUrl}
+                  alt={
+                    item.caption ||
+                    formatChromeTemplate(resolvedLabels.photoAlt, { index: idx + 1 })
+                  }
                 />
                 {item.caption && (
                   <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 via-black/20 to-transparent p-4">

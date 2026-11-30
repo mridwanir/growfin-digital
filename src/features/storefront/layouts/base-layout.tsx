@@ -13,8 +13,8 @@ import { cn } from 'cn'
 import { isSectionVisible } from '@/lib/section-utils'
 
 import { ProductCatalog } from '../catalog'
+import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { Footer, Gallery, Hero, OperatingHours, Reviews } from '../sections'
-import { resolveArchetype } from '../utils/archetype'
 import { DynamicThemeProvider } from './dynamic-theme-provider'
 
 export function BaseStorefrontLayout({
@@ -22,6 +22,7 @@ export function BaseStorefrontLayout({
   config,
   categories = [],
   products = [],
+  chrome,
   children,
   fontFamily = 'font-sans',
   cardRadius = 'default',
@@ -49,12 +50,11 @@ export function BaseStorefrontLayout({
 
   const resolvedFontFamily = config?.theme?.fontFamily || fontFamily
   const resolvedThemeColor = config?.theme?.themeColor
+  const catalogLabels = { ...DEFAULT_CATALOG_LABELS, ...chrome?.catalog }
   const renderCatalog = (id: string, catalogContent?: CatalogSectionContent) => {
-    const title =
-      catalogContent?.title ||
-      (resolveArchetype(tenant.category) === 'retail' ? 'Katalog Produk' : 'Menu Pilihan')
+    const title = catalogContent?.title || catalogLabels.defaultTitle
     const description = catalogContent?.description
-    const placeholder = catalogContent?.searchPlaceholder || 'Cari produk / menu...'
+    const placeholder = catalogContent?.searchPlaceholder || catalogLabels.searchPlaceholder
     const activeCategoryVariant = catalogContent?.categoryVariant || categoryVariant
     const activeCardDensity = catalogContent?.cardDensity || cardDensity
     const activeCardRadius = catalogContent?.cardRadius || cardRadius
@@ -65,7 +65,11 @@ export function BaseStorefrontLayout({
     return (
       <section key={id} className="w-full py-12 md:py-20" data-slot="catalog-section" id="catalog">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <ProductCatalog.Root categories={categories} products={products}>
+          <ProductCatalog.Root
+            allCategoryLabel={catalogLabels.allCategory}
+            categories={categories}
+            products={products}
+          >
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-primary text-2xl font-extrabold tracking-tight sm:text-3xl">
@@ -73,23 +77,32 @@ export function BaseStorefrontLayout({
                 </h2>
                 {description && <p className="text-secondary mt-1 text-sm">{description}</p>}
               </div>
-              <ProductCatalog.SearchInput placeholder={placeholder} />
+              <ProductCatalog.SearchInput
+                clearSearchLabel={catalogLabels.clearSearch}
+                placeholder={placeholder}
+              />
             </div>
             <ProductCatalog.CategoryBar
-              allLabel="Semua"
+              allLabel={catalogLabels.allCategory}
               className="mb-8"
               variant={activeCategoryVariant}
             />
 
             <ProductCatalog.Grid
+              addLabel={catalogLabels.add}
               cardDensity={activeCardDensity}
               cardRadius={activeCardRadius}
               cardVariant={activeCardVariant}
               cols={activeGridCols}
+              customizeLabel={catalogLabels.chooseOptions}
               gap={activeGridGap}
             />
 
-            <ProductCatalog.Empty />
+            <ProductCatalog.Empty
+              actionLabel={catalogLabels.emptyAction}
+              description={catalogLabels.emptyDescription}
+              title={catalogLabels.emptyTitle}
+            />
           </ProductCatalog.Root>
         </div>
       </section>
@@ -101,7 +114,7 @@ export function BaseStorefrontLayout({
 
     switch (id) {
       case 'hero':
-        return <Hero key={id} tenant={tenant} variant={heroVariant} />
+        return <Hero key={id} labels={chrome?.hero} tenant={tenant} variant={heroVariant} />
 
       case 'menu':
       case 'katalog':
@@ -111,19 +124,23 @@ export function BaseStorefrontLayout({
 
       case 'gallery':
       case 'lookbook':
-        return <Gallery key={id} tenant={tenant} variant={galleryVariant} />
+        return (
+          <Gallery key={id} labels={chrome?.gallery} tenant={tenant} variant={galleryVariant} />
+        )
 
       case 'reviews':
       case 'testimoni':
-        return <Reviews key={id} tenant={tenant} variant={reviewsVariant} />
+        return (
+          <Reviews key={id} labels={chrome?.reviews} tenant={tenant} variant={reviewsVariant} />
+        )
 
       case 'hours':
       case 'operatingHours':
       case 'operating-hours':
-        return <OperatingHours key={id} tenant={tenant} />
+        return <OperatingHours key={id} labels={chrome?.operatingHours} tenant={tenant} />
 
       case 'footer':
-        return <Footer key={id} tenant={tenant} />
+        return <Footer key={id} labels={chrome?.footer} tenant={tenant} />
 
       default:
         return null
@@ -150,6 +167,7 @@ export function BaseStorefrontLayout({
             <Hero
               key={section.id}
               content={section.content as HeroSectionContent}
+              labels={chrome?.hero}
               tenant={tenant}
               variant={heroVariant}
             />
@@ -163,6 +181,7 @@ export function BaseStorefrontLayout({
             <Gallery
               key={section.id}
               content={section.content as GallerySectionContent}
+              labels={chrome?.gallery}
               tenant={tenant}
               variant={(section.content as GallerySectionContent)?.variant || galleryVariant}
             />
@@ -173,6 +192,7 @@ export function BaseStorefrontLayout({
             <Reviews
               key={section.id}
               content={section.content as ReviewsSectionContent}
+              labels={chrome?.reviews}
               tenant={tenant}
               variant={(section.content as ReviewsSectionContent)?.variant || reviewsVariant}
             />
@@ -183,6 +203,7 @@ export function BaseStorefrontLayout({
             <OperatingHours
               key={section.id}
               content={section.content as OperatingHoursSectionContent}
+              labels={chrome?.operatingHours}
               tenant={tenant}
             />
           )
@@ -192,6 +213,7 @@ export function BaseStorefrontLayout({
             <Footer
               key={section.id}
               content={section.content as FooterSectionContent}
+              labels={chrome?.footer}
               tenant={tenant}
             />
           )
@@ -219,7 +241,9 @@ export function BaseStorefrontLayout({
       >
         <main className="flex-1">{mainContent}</main>
 
-        {shouldRenderFooter && <Footer content={footerSectionContent} tenant={tenant} />}
+        {shouldRenderFooter && (
+          <Footer content={footerSectionContent} labels={chrome?.footer} tenant={tenant} />
+        )}
 
         {children}
       </div>

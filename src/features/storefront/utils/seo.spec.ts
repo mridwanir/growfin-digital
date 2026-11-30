@@ -19,6 +19,7 @@ const baseMockTenant: Tenant = {
   city: 'Jakarta',
   createdAt: new Date('2025-01-01T00:00:00Z'),
   customDomain: null,
+  defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: 'https://maps.google.com/?q=test',
   logo: null,

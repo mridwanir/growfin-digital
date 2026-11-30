@@ -9,13 +9,15 @@ import {
   buildLocalBusinessJsonLd,
   buildSiteMetadata,
   ExpiredSiteScreen,
+  formatChromeTemplate,
   getStorefrontLayout,
   MeracikWatermark,
   resolveArchetype,
   StorefrontCartProvider,
   StorefrontClientIslands,
 } from '@/features/storefront'
-import { getStorefrontDataBySlug } from '@/features/storefront/server'
+import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { PACKAGE_LIMITS } from '@/lib/site-config'
 // oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
 export const instant = false
@@ -35,16 +37,20 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
   }
 
   const { config, tenant } = data
+  const tenantLocale = resolveSupportedLocale(
+    'defaultLocale' in tenant ? tenant.defaultLocale : undefined,
+  )
   const now = new Date()
   const isLockedOrExpired =
     tenant.status === 'locked' ||
     (Boolean(tenant.siteActiveUntil) && new Date(tenant.siteActiveUntil!) < now)
 
   if (isLockedOrExpired) {
+    const chrome = getStorefrontChromeLabels(tenantLocale)
     return {
-      description: `Website resmi ${tenant.name} sedang dalam masa pembaruan layanan.`,
+      description: formatChromeTemplate(chrome.expired.description, { businessName: tenant.name }),
       robots: { follow: false, index: false },
-      title: `${tenant.name} - Masa Pembaruan Layanan`,
+      title: `${tenant.name} - ${chrome.expired.heading}`,
     }
   }
 
@@ -52,7 +58,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
     return { title: 'Site Not Found' }
   }
 
-  return buildSiteMetadata(tenant, config)
+  return buildSiteMetadata(tenant, config, { locale: tenantLocale })
 }
 
 export default async function SitePage({ params }: SitePageProps) {
@@ -64,14 +70,17 @@ export default async function SitePage({ params }: SitePageProps) {
   }
 
   const { categories, config, products, tenant } = data
+  const tenantLocale = resolveSupportedLocale(
+    'defaultLocale' in tenant ? tenant.defaultLocale : undefined,
+  )
+  const chrome = getStorefrontChromeLabels(tenantLocale)
   const now = new Date()
   const isLocked = tenant.status === 'locked'
   const isExpired = Boolean(tenant.siteActiveUntil && new Date(tenant.siteActiveUntil) < now)
 
   if (isLocked || isExpired) {
-    return <ExpiredSiteScreen businessName={tenant.name} />
+    return <ExpiredSiteScreen businessName={tenant.name} labels={chrome.expired} />
   }
-
   if (tenant.status !== 'published') {
     notFound()
   }
@@ -81,7 +90,7 @@ export default async function SitePage({ params }: SitePageProps) {
   const activeTier: PackageTier = (tenant.packageTier as PackageTier) || 'instan'
   const tierLimits = PACKAGE_LIMITS[activeTier] || PACKAGE_LIMITS.instan
 
-  const jsonLd = buildLocalBusinessJsonLd(tenant, archetype, config)
+  const jsonLd = buildLocalBusinessJsonLd(tenant, archetype, config, { locale: tenantLocale })
   return (
     <StorefrontCartProvider tenantId={tenant.id}>
       <script
@@ -96,9 +105,9 @@ export default async function SitePage({ params }: SitePageProps) {
               : undefined),
           archetype,
         ),
-        { categories, config, products, tenant },
-        <StorefrontClientIslands tenant={tenant} />,
-        !tierLimits.removeBranding && <MeracikWatermark />,
+        { categories, chrome, config, locale: tenantLocale, products, tenant },
+        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />,
+        !tierLimits.removeBranding && <MeracikWatermark labels={chrome.watermark} />,
       )}
     </StorefrontCartProvider>
   )

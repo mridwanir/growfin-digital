@@ -30,6 +30,7 @@ const mockFnbTenant: Tenant = {
   city: 'Bandung',
   createdAt: new Date(),
   customDomain: null,
+  defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: 'https://maps.google.com/?cid=123',
   logo: null,

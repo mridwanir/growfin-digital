@@ -15,6 +15,7 @@ const mockTenant: Tenant = {
   city: null,
   createdAt: new Date(),
   customDomain: null,
+  defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: null,
   logo: null,

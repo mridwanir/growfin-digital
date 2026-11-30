@@ -76,6 +76,7 @@ function handleRootDomainRequest(request: NextRequest, pathname: string, search:
   if (pathname === '/preview' || pathname.startsWith('/preview/')) {
     const response = NextResponse.next()
     response.headers.set('Content-Security-Policy', "frame-ancestors 'self'")
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
     return response
   }
 

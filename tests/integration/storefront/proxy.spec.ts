@@ -86,47 +86,197 @@ describe('Next.js Proxy Authentication Route Protection', () => {
     })
   })
 
-  it('redirects unauthenticated requests to /dashboard and /dashboard/products to /login', async () => {
-    for (const path of ['/dashboard', '/dashboard/products']) {
-      const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+  describe('dashboard optimistic edge gate', () => {
+    it('redirects unauthenticated requests to /dashboard and /dashboard/products to /login without invoking next-intl', async () => {
+      for (const path of ['/dashboard', '/dashboard/products']) {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
 
-      expect(response.status).toBeGreaterThanOrEqual(300)
-      expect(response.status).toBeLessThan(400)
-      expect(response.headers.get('location')).toContain('/login')
-    }
-  })
-
-  it('allows /dashboard requests when Better Auth session cookie is present', async () => {
-    const request = new NextRequest('http://localhost:3000/dashboard', {
-      headers: {
-        cookie: 'better-auth.session_token=test-token',
-      },
+        expect(response.status).toBeGreaterThanOrEqual(300)
+        expect(response.status).toBeLessThan(400)
+        expect(response.headers.get('location')).toBe('http://localhost:3000/login')
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+      }
     })
-    const response = await proxy(request)
 
-    expect(response.status).toBe(200)
-    expect(response.headers.get('location')).toBeNull()
-  })
+    it('passes /dashboard and /dashboard/products through without next-intl when Better Auth session cookie is present', async () => {
+      for (const path of ['/dashboard', '/dashboard/products']) {
+        const request = new NextRequest(`http://localhost:3000${path}`, {
+          headers: {
+            cookie: 'better-auth.session_token=test-token',
+          },
+        })
+        const response = await proxy(request)
 
-  it('does not rewrite reserved /admin to /site/admin and does not redirect to /login', async () => {
-    const response = await proxy(new NextRequest('http://localhost:3000/admin'))
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+      }
+    })
 
-    expect(response.status).toBe(200)
-    expect(response.headers.get('location')).toBeNull()
-    expect(response.headers.get('x-middleware-rewrite')).toBeNull()
-  })
+    it('does not treat /dashboard-store as a /dashboard prefix and rewrites it to /site/dashboard-store', async () => {
+      const response = await proxy(new NextRequest('http://localhost:3000/dashboard-store'))
 
-  it('allows access to public routes like /, /login, /register, /onboarding, and sets CSP on /preview/*', async () => {
-    for (const path of ['/login', '/register', '/onboarding', '/']) {
-      const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
       expect(response.status).toBe(200)
       expect(response.headers.get('location')).toBeNull()
-    }
+      expect(response.headers.get('x-middleware-rewrite')).toBe(
+        'http://localhost:3000/site/dashboard-store',
+      )
+      expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+    })
+  })
 
-    const previewResponse = await proxy(
-      new NextRequest('http://localhost:3000/preview/kopi-artisan'),
+  describe('preview framing and indexing headers', () => {
+    it.each(['/preview', '/preview/kopi-artisan'])(
+      'passes %s through with CSP frame-ancestors, X-Robots-Tag noindex, and no next-intl or /site rewrite',
+      async path => {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+        expect(response.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'self'")
+        expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
+      },
     )
-    expect(previewResponse.status).toBe(200)
-    expect(previewResponse.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'self'")
+
+    it('rewrites /preview-store to /site/preview-store without preview security headers', async () => {
+      const response = await proxy(new NextRequest('http://localhost:3000/preview-store'))
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('x-middleware-rewrite')).toBe(
+        'http://localhost:3000/site/preview-store',
+      )
+      expect(response.headers.get('Content-Security-Policy')).toBeNull()
+      expect(response.headers.get('X-Robots-Tag')).toBeNull()
+    })
+  })
+
+  describe('bilingual marketing routing via next-intl', () => {
+    it.each([
+      { expectedRewritePath: '/id', path: '/' },
+      { expectedRewritePath: '/id/help', path: '/help' },
+      { expectedRewritePath: '/id/terms', path: '/terms' },
+      { expectedRewritePath: '/id/privacy', path: '/privacy' },
+    ])(
+      'rewrites $path to $expectedRewritePath with localeDetection disabled and bidirectional hreflang headers',
+      async ({ expectedRewritePath, path }) => {
+        const response = await proxy(
+          new NextRequest(`http://localhost:3000${path}`, {
+            headers: {
+              'accept-language': 'en-US,en;q=0.9',
+              cookie: 'NEXT_LOCALE=en',
+            },
+          }),
+        )
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBe(
+          `http://localhost:3000${expectedRewritePath}`,
+        )
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe('id')
+
+        const linkHeader = response.headers.get('link')
+        expect(linkHeader).toContain('hreflang="id"')
+        expect(linkHeader).toContain('hreflang="en"')
+      },
+    )
+
+    it.each(['/en', '/en/help', '/en/terms', '/en/privacy'])(
+      'passes %s through with bidirectional hreflang headers and no rewrite',
+      async path => {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBe('en')
+
+        const linkHeader = response.headers.get('link')
+        expect(linkHeader).toContain('hreflang="id"')
+        expect(linkHeader).toContain('hreflang="en"')
+      },
+    )
+
+    it.each([
+      { expectedLocationPath: '/', path: '/id' },
+      { expectedLocationPath: '/help', path: '/id/help' },
+      { expectedLocationPath: '/terms', path: '/id/terms' },
+      { expectedLocationPath: '/privacy', path: '/id/privacy' },
+    ])(
+      'redirects explicit $path to unprefixed $expectedLocationPath with status 307',
+      async ({ expectedLocationPath, path }) => {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+        expect(response.status).toBe(307)
+        expect(response.headers.get('location')).toBe(
+          `http://localhost:3000${expectedLocationPath}`,
+        )
+      },
+    )
+  })
+
+  describe('flat platform routes and single-segment tenant slugs', () => {
+    it.each(['/login', '/register', '/onboarding', '/site/kopi-senja'])(
+      'passes platform route %s through without rewrite or next-intl invocation',
+      async path => {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+      },
+    )
+
+    it.each([
+      { expectedRewrite: '/site/kopi-senja?ref=ig', path: '/kopi-senja?ref=ig' },
+      { expectedRewrite: '/site/id-kopi', path: '/id-kopi' },
+      { expectedRewrite: '/site/en-kopi', path: '/en-kopi' },
+    ])(
+      'rewrites single-segment slug $path to $expectedRewrite while bypassing next-intl',
+      async ({ expectedRewrite, path }) => {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBe(
+          `http://localhost:3000${expectedRewrite}`,
+        )
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+      },
+    )
+
+    it.each(['/id', '/en'])('never rewrites reserved locale segment %s to /site/*', async path => {
+      const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+      expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+    })
+  })
+
+  describe('unknown multi-segment and reserved root paths', () => {
+    it.each([
+      '/unknown/nested',
+      '/UpperCase',
+      '/en/unknown',
+      '/en/dashboard',
+      '/admin',
+      '/auth',
+      '/www',
+      '/static',
+    ])(
+      'passes %s through via NextResponse.next() without rewrite, redirect, or next-intl headers',
+      async path => {
+        const response = await proxy(new NextRequest(`http://localhost:3000${path}`))
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('location')).toBeNull()
+        expect(response.headers.get('x-middleware-rewrite')).toBeNull()
+        expect(response.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+      },
+    )
   })
 })

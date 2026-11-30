@@ -42,16 +42,16 @@ const mockFnbCategories = [
   {
     id: 'cat-fnb-1',
     name: 'Kopi & Minuman',
+    organizationId: 'fnb-tenant-123',
     slug: 'kopi-dan-minuman',
     sortOrder: 1,
-    tenantId: 'fnb-tenant-123',
   },
   {
     id: 'cat-fnb-2',
     name: 'Makanan & Snack',
+    organizationId: 'fnb-tenant-123',
     slug: 'makanan-dan-snack',
     sortOrder: 2,
-    tenantId: 'fnb-tenant-123',
   },
 ]
 
@@ -134,9 +134,9 @@ const initialSections: StorefrontSection[] = [
 
 const initialConfig: StorefrontConfig = {
   id: 'cfg-e2e-test',
+  organizationId: mockTenant.id,
   sections: initialSections,
   status: 'draft',
-  tenantId: mockTenant.id,
   updatedAt: new Date(),
   theme: {
     fontFamily: 'font-sans',

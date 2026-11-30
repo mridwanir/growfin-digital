@@ -1,9 +1,7 @@
-import type { SubscriptionTier } from './plans'
 import type {
   CreateCheckoutSessionParams,
   CreateCheckoutSessionResult,
   MidtransNotificationResult,
-  ServerCheckoutPricingResult,
   VerifyCheckoutResult,
 } from './types'
 import type { TenantContextResult } from '@/features/auth'
@@ -21,93 +19,11 @@ import {
   isSettlementOrAccept,
   verifyMidtransSignature,
 } from './midtrans-client'
-import { PLAN_DEFINITIONS } from './plans'
+import { calculateCheckoutAmount } from './policy'
 import { midtransNotificationSchema, orderUuidSchema } from './schemas'
 import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
-
-const SELF_SERVE_CHECKOUT_PRICING: Record<
-  string,
-  { amount: number; pricingId: string; targetTier: SubscriptionTier }
-> = {
-  growth: {
-    amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
-    pricingId: 'growth',
-    targetTier: 'growth',
-  },
-  instan: {
-    amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
-    pricingId: 'instan',
-    targetTier: 'starter',
-  },
-  instant: {
-    amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
-    pricingId: 'instan',
-    targetTier: 'starter',
-  },
-  pro: {
-    amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
-    pricingId: 'pro-basic',
-    targetTier: 'growth',
-  },
-  'pro-advanced': {
-    amount: 2490000,
-    pricingId: 'pro-advanced',
-    targetTier: 'scale',
-  },
-  'pro-basic': {
-    amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
-    pricingId: 'pro-basic',
-    targetTier: 'growth',
-  },
-  scale: {
-    amount: PLAN_DEFINITIONS.scale.priceIdr ?? 2460000,
-    pricingId: 'scale',
-    targetTier: 'scale',
-  },
-  starter: {
-    amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
-    pricingId: 'starter',
-    targetTier: 'starter',
-  },
-}
-
-export function resolveServerCheckoutPricing(
-  packageTier?: string | null,
-): ServerCheckoutPricingResult {
-  if (typeof packageTier !== 'string' || !packageTier.trim()) {
-    return {
-      error: 'Package tier is required',
-      success: false,
-    }
-  }
-
-  const normalizedInput = packageTier.trim()
-  if (normalizedInput === 'enterprise') {
-    return {
-      error: 'Enterprise tier is not available for self-serve checkout',
-      success: false,
-    }
-  }
-
-  const matched = Object.hasOwn(SELF_SERVE_CHECKOUT_PRICING, normalizedInput)
-    ? SELF_SERVE_CHECKOUT_PRICING[normalizedInput]
-    : undefined
-  if (!matched) {
-    return {
-      error: `Unsupported package tier: ${normalizedInput}`,
-      success: false,
-    }
-  }
-
-  return {
-    amount: Math.round(matched.amount),
-    pricingId: matched.pricingId,
-    success: true,
-    targetTier: matched.targetTier,
-  }
-}
 
 export async function createCheckoutSession(
   params: CreateCheckoutSessionParams,
@@ -132,30 +48,22 @@ export async function createCheckoutSession(
 
   const { currentTenant, session } = tenantContext
 
-  if (params.slug !== undefined && params.slug !== currentTenant.slug) {
-    return {
-      error: 'Tenant not found or forbidden',
-      status: 403,
-      success: false,
-    }
-  }
-
-  const pricingResult = resolveServerCheckoutPricing(params.packageTier)
+  const pricingResult = calculateCheckoutAmount(currentTenant, params.packageTier)
   if (!pricingResult.success) {
     return {
       error: pricingResult.error,
-      status: 400,
+      status: pricingResult.status,
       success: false,
     }
   }
 
-  const [newOrder] = await db
+  const [newPayment] = await db
     .insert(subscriptionPayments)
     .values({
-      amount: pricingResult.amount,
-      fromTier: currentTenant.packageTier,
+      amount: pricingResult.amountIdr,
+      fromTier: pricingResult.fromTier,
       organizationId: currentTenant.id,
-      paymentKind: currentTenant.packageTier ? 'tier_upgrade' : 'tier_activation',
+      paymentKind: pricingResult.paymentKind,
       snapshotTier: pricingResult.targetTier,
       status: 'pending',
       userId: session.user.id,
@@ -163,16 +71,16 @@ export async function createCheckoutSession(
     .returning()
 
   const snapResult = await createSnapTransaction({
-    grossAmount: pricingResult.amount,
-    orderId: newOrder.id,
+    grossAmount: pricingResult.amountIdr,
+    orderId: newPayment.id,
     customerDetails: {
       firstName: currentTenant.name,
     },
   })
 
   return {
-    amount: pricingResult.amount,
-    orderId: newOrder.id,
+    amount: pricingResult.amountIdr,
+    paymentId: newPayment.id,
     redirectUrl: snapResult.redirectUrl,
     success: true,
     token: snapResult.token,

@@ -54,7 +54,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ package_tier: 'starter' }),
+        body: JSON.stringify({ packageTier: 'starter' }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
@@ -70,36 +70,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ package_tier: 'starter' }),
+        body: JSON.stringify({ packageTier: 'starter' }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
-      })
-
-      const res = await checkoutHandler(req)
-      expect(res.status).toBe(403)
-      const data = await res.json()
-      expect(data).toEqual({ error: 'Tenant not found or forbidden' })
-    })
-
-    it('returns 403 when client passes a mismatched slug', async () => {
-      const userId = crypto.randomUUID()
-      const fixture = await createTestTenant({
-        name: 'Toko Kopi Auth',
-        category: 'Cafe & Coffee Shop',
-        packageTier: null,
-        status: 'draft',
-        userId,
-      })
-      activeFixtures.push(fixture)
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
-
-      const req = new NextRequest('http://localhost:3000/api/checkout', {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-        body: JSON.stringify({
-          package_tier: 'starter',
-          slug: 'other-tenant-slug',
-        }),
       })
 
       const res = await checkoutHandler(req)
@@ -131,10 +104,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(await res.json()).toEqual({ error: 'Invalid JSON request body' })
     })
 
-    it('returns 400 with fieldErrors when client supplies userId or extra keys', async () => {
+    it('returns 400 with fieldErrors and inserts zero rows when client supplies amount, slug, userId, or legacy package_tier', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
-        name: 'Toko Extra Keys Checkout',
+        name: 'Toko Anti Tamper Strict',
         category: 'Cafe & Coffee Shop',
         packageTier: null,
         status: 'draft',
@@ -143,8 +116,12 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(fixture)
 
       for (const payload of [
-        { package_tier: 'starter', userId: 'attacker-id' },
-        { package_tier: 'starter', user_id: 'attacker-id' },
+        { amount: 100, packageTier: 'starter' },
+        { packageTier: 'starter', slug: fixture.tenant.slug },
+        { packageTier: 'starter', slug: 'other-tenant-slug' },
+        { packageTier: 'starter', userId: 'attacker-id' },
+        { packageTier: 'starter', user_id: 'attacker-id' },
+        { package_tier: 'starter' },
       ]) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
         const req = new NextRequest('http://localhost:3000/api/checkout', {
@@ -158,42 +135,15 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         expect(data.error).toBeDefined()
         expect(data.fieldErrors).toBeDefined()
       }
-    })
 
-    it('returns 400 when client supplies amount in request body', async () => {
-      const userId = crypto.randomUUID()
-      const fixture = await createTestTenant({
-        name: 'Toko Anti Tamper',
-        category: 'Cafe & Coffee Shop',
-        packageTier: null,
-        status: 'draft',
-        userId,
-      })
-      activeFixtures.push(fixture)
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
-
-      const req = new NextRequest('http://localhost:3000/api/checkout', {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-        body: JSON.stringify({
-          amount: 100,
-          package_tier: 'starter',
-        }),
-      })
-
-      const res = await checkoutHandler(req)
-      expect(res.status).toBe(400)
-      const data = await res.json()
-      expect(data.error).toBeDefined()
-      expect(data.fieldErrors).toBeDefined()
-      const tenantOrders = await db
+      const tenantPayments = await db
         .select()
         .from(subscriptionPayments)
         .where(eq(subscriptionPayments.organizationId, fixture.tenant.id))
-      expect(tenantOrders).toHaveLength(0)
+      expect(tenantPayments).toHaveLength(0)
     })
 
-    it('returns 400 when package tier is missing, unknown, or enterprise', async () => {
+    it('returns 400 with fieldErrors when packageTier is missing, legacy, unknown, or enterprise', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Tier Validation',
@@ -206,8 +156,11 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
 
       for (const payload of [
         {},
-        { package_tier: 'unknown-tier' },
-        { package_tier: 'enterprise' },
+        { packageTier: 'unknown-tier' },
+        { packageTier: 'enterprise' },
+        { packageTier: 'instan' },
+        { packageTier: 'pro-basic' },
+        { packageTier: 'pro-advanced' },
       ]) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
         const req = new NextRequest('http://localhost:3000/api/checkout', {
@@ -221,9 +174,47 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         expect(data.error).toBeDefined()
         expect(data.fieldErrors).toBeDefined()
       }
+
+      const tenantPayments = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.organizationId, fixture.tenant.id))
+      expect(tenantPayments).toHaveLength(0)
     })
 
-    it('inserts a pending order with server-calculated pricing and returns Midtrans Snap token on valid request', async () => {
+    it('returns 400 and inserts zero rows on same-tier or downgrade checkout attempts', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Growth Downgrade Guard',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        status: 'published',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      for (const packageTier of ['growth', 'starter'] as const) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const req = new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        })
+        const res = await checkoutHandler(req)
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+      }
+
+      const tenantPayments = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.organizationId, fixture.tenant.id))
+      expect(tenantPayments).toHaveLength(0)
+    })
+
+    it('inserts pending tier_activation subscription_payments rows and returns Snap payload for draft tenants', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Kopi Test',
@@ -233,82 +224,173 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         userId,
       })
       activeFixtures.push(fixture)
-      const testTenant = fixture.tenant
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
 
-      const req = new NextRequest('http://localhost:3000/api/checkout', {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-        body: JSON.stringify({
-          package_tier: 'starter',
-        }),
-      })
+      const capturedSnapPayloads: Array<{
+        transaction_details?: { gross_amount?: number; order_id?: string }
+      }> = []
+      server.use(
+        http.post(
+          /^https:\/\/app\.(?:sandbox\.)?midtrans\.com\/snap\/v1\/transactions$/,
+          async ({ request }) => {
+            const body = (await request.json()) as {
+              transaction_details?: { gross_amount?: number; order_id?: string }
+            }
+            capturedSnapPayloads.push(body)
+            return HttpResponse.json({
+              redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-mock-12345',
+              token: 'snap-token-mock-12345',
+            })
+          },
+        ),
+      )
 
-      const res = await checkoutHandler(req)
-      expect(res.status).toBe(200)
-      const data = await res.json()
+      for (const [packageTier, expectedAmount] of [
+        ['starter', 299000],
+        ['growth', 999000],
+        ['scale', 2460000],
+      ] as const) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const res = await checkoutHandler(
+          new NextRequest('http://localhost:3000/api/checkout', {
+            body: JSON.stringify({ packageTier }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(200)
+        const data = await res.json()
 
-      expect(data.token).toBe('snap-token-mock-12345')
-      expect(data.orderId).toBeDefined()
+        expect(data).toEqual({
+          amount: expectedAmount,
+          paymentId: expect.any(String),
+          redirectUrl: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-token-mock-12345',
+          token: 'snap-token-mock-12345',
+        })
+        expect(capturedSnapPayloads.at(-1)?.transaction_details).toEqual({
+          gross_amount: expectedAmount,
+          order_id: data.paymentId,
+        })
 
-      // Verify pending order exists in database
-      const [savedOrder] = await db
-        .select()
-        .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, data.orderId))
+        const [savedPayment] = await db
+          .select()
+          .from(subscriptionPayments)
+          .where(eq(subscriptionPayments.id, data.paymentId))
 
-      expect(savedOrder).toBeDefined()
-      expect(savedOrder.status).toBe('pending')
-      expect(savedOrder.organizationId).toBe(testTenant.id)
-      expect(savedOrder.userId).toBe(userId)
-      expect(savedOrder.amount).toBe(299000)
-      expect(savedOrder.snapshotTier).toBe('starter')
+        expect(savedPayment).toBeDefined()
+        expect(savedPayment.status).toBe('pending')
+        expect(savedPayment.organizationId).toBe(fixture.tenant.id)
+        expect(savedPayment.userId).toBe(userId)
+        expect(savedPayment.amount).toBe(expectedAmount)
+        expect(savedPayment.fromTier).toBeNull()
+        expect(savedPayment.paymentKind).toBe('tier_activation')
+        expect(savedPayment.snapshotTier).toBe(packageTier)
+      }
     })
 
-    it('computes server-side amounts for pro-basic and pro-advanced tiers', async () => {
-      const userId = crypto.randomUUID()
-      const fixture = await createTestTenant({
-        name: 'Toko Pro Tiers',
+    it('computes difference-based tier_upgrade payments for active lifetime plans and full tier_activation for timed plans', async () => {
+      const starterUserId = crypto.randomUUID()
+      const starterFixture = await createTestTenant({
+        name: 'Toko Starter Lifetime',
         category: 'Cafe & Coffee Shop',
-        packageTier: null,
-        status: 'draft',
-        userId,
+        packageTier: 'starter',
+        siteActiveUntil: null,
+        status: 'published',
+        userId: starterUserId,
       })
-      activeFixtures.push(fixture)
+      activeFixtures.push(starterFixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
-      const proBasicRes = await checkoutHandler(
-        new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'growth' }),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'POST',
-        }),
+      for (const [targetTier, expectedDelta] of [
+        ['growth', 700000],
+        ['scale', 2161000],
+      ] as const) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: starterUserId }),
+        )
+        const res = await checkoutHandler(
+          new NextRequest('http://localhost:3000/api/checkout', {
+            body: JSON.stringify({ packageTier: targetTier }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(200)
+        const data = await res.json()
+        expect(data.amount).toBe(expectedDelta)
+        expect(data.paymentId).toBeDefined()
+
+        const [savedPayment] = await db
+          .select()
+          .from(subscriptionPayments)
+          .where(eq(subscriptionPayments.id, data.paymentId))
+        expect(savedPayment.amount).toBe(expectedDelta)
+        expect(savedPayment.fromTier).toBe('starter')
+        expect(savedPayment.paymentKind).toBe('tier_upgrade')
+        expect(savedPayment.snapshotTier).toBe(targetTier)
+      }
+
+      const growthUserId = crypto.randomUUID()
+      const growthFixture = await createTestTenant({
+        name: 'Toko Growth Lifetime',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        status: 'published',
+        userId: growthUserId,
+      })
+      activeFixtures.push(growthFixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: growthUserId }),
       )
-      expect(proBasicRes.status).toBe(200)
-      const proBasicData = await proBasicRes.json()
-      const [proBasicOrder] = await db
-        .select()
-        .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, proBasicData.orderId))
-      expect(proBasicOrder.amount).toBe(999000)
-      expect(proBasicOrder.snapshotTier).toBe('growth')
-
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
-      const proAdvRes = await checkoutHandler(
+      const growthUpgradeRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
           body: JSON.stringify({ packageTier: 'scale' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
       )
-      expect(proAdvRes.status).toBe(200)
-      const proAdvData = await proAdvRes.json()
-      const [proAdvOrder] = await db
+      expect(growthUpgradeRes.status).toBe(200)
+      const growthUpgradeData = await growthUpgradeRes.json()
+      expect(growthUpgradeData.amount).toBe(1461000)
+      const [growthUpgradePayment] = await db
         .select()
         .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, proAdvData.orderId))
-      expect(proAdvOrder.amount).toBe(2460000)
-      expect(proAdvOrder.snapshotTier).toBe('scale')
+        .where(eq(subscriptionPayments.id, growthUpgradeData.paymentId))
+      expect(growthUpgradePayment.fromTier).toBe('growth')
+      expect(growthUpgradePayment.paymentKind).toBe('tier_upgrade')
+      expect(growthUpgradePayment.snapshotTier).toBe('scale')
+
+      const timedUserId = crypto.randomUUID()
+      const timedFixture = await createTestTenant({
+        name: 'Toko Timed Promo',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'starter',
+        siteActiveUntil: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+        status: 'published',
+        userId: timedUserId,
+      })
+      activeFixtures.push(timedFixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: timedUserId }),
+      )
+      const timedRes = await checkoutHandler(
+        new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier: 'growth' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(timedRes.status).toBe(200)
+      const timedData = await timedRes.json()
+      expect(timedData.amount).toBe(999000)
+      const [timedPayment] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, timedData.paymentId))
+      expect(timedPayment.fromTier).toBe('starter')
+      expect(timedPayment.paymentKind).toBe('tier_activation')
+      expect(timedPayment.snapshotTier).toBe('growth')
     })
   })
 

@@ -9,6 +9,7 @@ import {
   SUPPORT_WHATSAPP_NUMBER,
 } from '@/lib/config/support'
 
+import { calculateCheckoutAmount as calculateCheckoutAmountFromIndex } from './index'
 import {
   DRAFT_PREVIEW_CAPABILITIES,
   isSubscriptionTier,
@@ -16,6 +17,7 @@ import {
   SUBSCRIPTION_TIERS,
 } from './plans'
 import {
+  calculateCheckoutAmount,
   canCreateCategory,
   canCreateProduct,
   getSelectableUpgradeTiers,
@@ -25,7 +27,6 @@ import {
   buildInvoiceEmailPayload,
   isSettlementOrAccept,
   PaymentAmountMismatchError,
-  resolveServerCheckoutPricing,
   verifyMidtransSignature,
 } from './server'
 
@@ -604,71 +605,178 @@ describe('Billing feature slice - domain unit logic', () => {
     })
   })
 
-  describe('resolveServerCheckoutPricing', () => {
-    it('resolves self-serve pricing from PLAN_DEFINITIONS for canonical and legacy tiers', () => {
-      expect(resolveServerCheckoutPricing('instan')).toEqual({
-        amount: 299000,
-        pricingId: 'instan',
+  describe('calculateCheckoutAmount', () => {
+    const now = new Date('2026-11-30T12:00:00.000Z')
+
+    it('computes full tier_activation amounts for unpaid draft tenants and rejects enterprise or unknown tiers', () => {
+      const draftTenant = {
+        customDomain: null,
+        domainActiveUntil: null,
+        packageTier: null,
+        siteActiveUntil: null,
+        status: 'draft' as const,
+      }
+
+      expect(calculateCheckoutAmount(draftTenant, 'starter', now)).toEqual({
+        amountIdr: 299000,
+        fromTier: null,
+        paymentKind: 'tier_activation',
         success: true,
         targetTier: 'starter',
       })
-      expect(resolveServerCheckoutPricing('instant')).toEqual({
-        amount: 299000,
-        pricingId: 'instan',
-        success: true,
-        targetTier: 'starter',
-      })
-      expect(resolveServerCheckoutPricing('pro-basic')).toEqual({
-        amount: 999000,
-        pricingId: 'pro-basic',
+      expect(calculateCheckoutAmount(draftTenant, 'growth', now)).toEqual({
+        amountIdr: 999000,
+        fromTier: null,
+        paymentKind: 'tier_activation',
         success: true,
         targetTier: 'growth',
       })
-      expect(resolveServerCheckoutPricing('pro')).toEqual({
-        amount: 999000,
-        pricingId: 'pro-basic',
-        success: true,
-        targetTier: 'growth',
-      })
-      expect(resolveServerCheckoutPricing('pro-advanced')).toEqual({
-        amount: 2490000,
-        pricingId: 'pro-advanced',
+      expect(calculateCheckoutAmount(draftTenant, 'scale', now)).toEqual({
+        amountIdr: 2460000,
+        fromTier: null,
+        paymentKind: 'tier_activation',
         success: true,
         targetTier: 'scale',
       })
-      expect(resolveServerCheckoutPricing('starter')).toEqual({
-        amount: 299000,
-        pricingId: 'starter',
-        success: true,
-        targetTier: 'starter',
-      })
-      expect(resolveServerCheckoutPricing('growth')).toEqual({
-        amount: 999000,
-        pricingId: 'growth',
+
+      for (const invalidTier of [
+        'enterprise',
+        '',
+        '   ',
+        'free',
+        'instan',
+        'instant',
+        'pro',
+        'pro-basic',
+        'pro-advanced',
+        'unknown-tier',
+        'toString',
+      ]) {
+        const result = calculateCheckoutAmount(draftTenant, invalidTier, now)
+        expect(result).toEqual({
+          error: expect.any(String),
+          status: 400,
+          success: false,
+        })
+      }
+    })
+
+    it('charges full tier_activation amount when tenant is on an active or expired timed plan', () => {
+      const activeTimedStarter = {
+        customDomain: null,
+        domainActiveUntil: null,
+        packageTier: 'starter' as const,
+        siteActiveUntil: new Date('2026-12-30T12:00:00.000Z'),
+        status: 'published' as const,
+      }
+      const expiredTimedGrowth = {
+        customDomain: null,
+        domainActiveUntil: null,
+        packageTier: 'growth' as const,
+        siteActiveUntil: new Date('2026-11-01T12:00:00.000Z'),
+        status: 'published' as const,
+      }
+
+      expect(calculateCheckoutAmount(activeTimedStarter, 'growth', now)).toEqual({
+        amountIdr: 999000,
+        fromTier: 'starter',
+        paymentKind: 'tier_activation',
         success: true,
         targetTier: 'growth',
       })
-      expect(resolveServerCheckoutPricing('scale')).toEqual({
-        amount: 2460000,
-        pricingId: 'scale',
+      expect(calculateCheckoutAmount(activeTimedStarter, 'starter', now)).toEqual({
+        amountIdr: 299000,
+        fromTier: 'starter',
+        paymentKind: 'tier_activation',
         success: true,
-        targetTier: 'scale',
+        targetTier: 'starter',
+      })
+      expect(calculateCheckoutAmount(expiredTimedGrowth, 'growth', now)).toEqual({
+        amountIdr: 999000,
+        fromTier: 'growth',
+        paymentKind: 'tier_activation',
+        success: true,
+        targetTier: 'growth',
+      })
+      expect(calculateCheckoutAmount(expiredTimedGrowth, 'starter', now)).toEqual({
+        amountIdr: 299000,
+        fromTier: 'growth',
+        paymentKind: 'tier_activation',
+        success: true,
+        targetTier: 'starter',
       })
     })
 
-    it('rejects enterprise self-serve checkout attempts', () => {
-      const result = resolveServerCheckoutPricing('enterprise')
-      expect(result.success).toBe(false)
-    })
+    it('computes exact IDR difference deltas for active lifetime upgrades and rejects same-tier or downgrades', () => {
+      const lifetimeStarter = {
+        customDomain: null,
+        domainActiveUntil: null,
+        packageTier: 'starter' as const,
+        siteActiveUntil: null,
+        status: 'published' as const,
+      }
+      const lifetimeGrowth = {
+        customDomain: 'kopi.com',
+        domainActiveUntil: '2027-11-30T00:00:00.000Z',
+        packageTier: 'growth' as const,
+        siteActiveUntil: null,
+        status: 'published' as const,
+      }
+      const lifetimeScale = {
+        customDomain: 'kopi.id',
+        domainActiveUntil: '2027-11-30T00:00:00.000Z',
+        packageTier: 'scale' as const,
+        siteActiveUntil: null,
+        status: 'published' as const,
+      }
+      const lifetimeEnterprise = {
+        customDomain: 'brand.co.id',
+        domainActiveUntil: null,
+        packageTier: 'enterprise' as const,
+        siteActiveUntil: null,
+        status: 'published' as const,
+      }
 
-    it('rejects missing, free, or unknown tiers without silently defaulting to 299000', () => {
-      expect(resolveServerCheckoutPricing(undefined).success).toBe(false)
-      expect(resolveServerCheckoutPricing(null).success).toBe(false)
-      expect(resolveServerCheckoutPricing('').success).toBe(false)
-      expect(resolveServerCheckoutPricing('   ').success).toBe(false)
-      expect(resolveServerCheckoutPricing('free').success).toBe(false)
-      expect(resolveServerCheckoutPricing('unknown-tier').success).toBe(false)
-      expect(resolveServerCheckoutPricing('toString').success).toBe(false)
+      expect(calculateCheckoutAmountFromIndex(lifetimeStarter, 'growth', now)).toEqual({
+        amountIdr: 700000,
+        fromTier: 'starter',
+        paymentKind: 'tier_upgrade',
+        success: true,
+        targetTier: 'growth',
+      })
+      expect(calculateCheckoutAmount(lifetimeGrowth, 'scale', now)).toEqual({
+        amountIdr: 1461000,
+        fromTier: 'growth',
+        paymentKind: 'tier_upgrade',
+        success: true,
+        targetTier: 'scale',
+      })
+      expect(calculateCheckoutAmount(lifetimeStarter, 'scale', now)).toEqual({
+        amountIdr: 2161000,
+        fromTier: 'starter',
+        paymentKind: 'tier_upgrade',
+        success: true,
+        targetTier: 'scale',
+      })
+
+      for (const [tenant, targetTier] of [
+        [lifetimeStarter, 'starter'],
+        [lifetimeGrowth, 'growth'],
+        [lifetimeGrowth, 'starter'],
+        [lifetimeScale, 'scale'],
+        [lifetimeScale, 'growth'],
+        [lifetimeScale, 'starter'],
+        [lifetimeEnterprise, 'scale'],
+        [lifetimeEnterprise, 'growth'],
+        [lifetimeEnterprise, 'starter'],
+      ] as const) {
+        const result = calculateCheckoutAmount(tenant, targetTier, now)
+        expect(result).toEqual({
+          error: expect.any(String),
+          status: 400,
+          success: false,
+        })
+      }
     })
   })
 

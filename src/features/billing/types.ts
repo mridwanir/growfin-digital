@@ -81,28 +81,15 @@ export interface InvoiceEmailParams {
   slug: string
 }
 
-export type ServerCheckoutPricingResult =
-  | {
-      amount: number
-      pricingId: string
-      success: true
-      targetTier: SubscriptionTier
-    }
-  | {
-      error: string
-      success: false
-    }
-
 export interface CreateCheckoutSessionParams {
-  slug?: string
-  packageTier?: string
+  packageTier: string
   tenantContext?: TenantContextResult
 }
 
 export type CreateCheckoutSessionResult =
   | {
       amount: number
-      orderId: string
+      paymentId: string
       redirectUrl: string
       success: true
       token: string

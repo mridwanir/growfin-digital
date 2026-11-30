@@ -1,34 +1,14 @@
 import { z } from 'zod'
 
-export const SELF_SERVE_TIERS = [
-  'starter',
-  'growth',
-  'scale',
-  'instan',
-  'instant',
-  'pro',
-  'pro-basic',
-  'pro-advanced',
-] as const
+export const SELF_SERVE_TIERS = ['starter', 'growth', 'scale'] as const
 
 export const orderUuidSchema = z.string().uuid('Invalid order ID format')
 
 export const checkoutRequestSchema = z
   .object({
-    package_tier: z.enum(SELF_SERVE_TIERS).optional(),
-    packageTier: z.enum(SELF_SERVE_TIERS).optional(),
-    slug: z.string().trim().min(1).optional(),
+    packageTier: z.enum(SELF_SERVE_TIERS),
   })
   .strict()
-  .superRefine((data, ctx) => {
-    if (!data.packageTier && !data.package_tier) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Package tier is required',
-        path: ['packageTier'],
-      })
-    }
-  })
 
 const verifyOrderIdBaseSchema = z.object({
   order_id: orderUuidSchema.optional(),

@@ -1,3 +1,9 @@
+export { DEFAULT_CSV_COLUMN_GROUPS, sanitizeCsvCell, serializeProductsToCsv } from './csv'
+export type {
+  CatalogCsvColumnGroup,
+  ExportCatalogScope,
+  SerializeProductsToCsvOptions,
+} from './csv'
 export {
   buildCatalogSearchParams,
   computeCatalogKpis,
@@ -12,10 +18,16 @@ export type {
   NormalizedCatalogFilterState,
   ProductStockState,
 } from './kpis'
+export { BulkActionsBar, type BulkActionsBarProps } from './products/bulk-actions-bar'
+export {
+  ExportCatalogDialog,
+  type ExportCatalogDialogProps,
+} from './products/export-catalog-dialog'
 export { KpiSummaryRow, type KpiSummaryRowProps } from './products/kpi-summary-row'
 export { ProductsTable, type ProductsTableProps } from './products/products-table'
 export { ProductsWorkspace, type ProductsWorkspaceProps } from './products/products-workspace'
 export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-filters'
+export { UpdateStockDialog, type UpdateStockDialogProps } from './products/update-stock-dialog'
 export {
   bulkDeleteProductsSchema,
   bulkUpdateOperationSchema,

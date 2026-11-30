@@ -30,9 +30,12 @@ import {
   filterAndSortCatalogProducts,
   parseCatalogSearchParams,
 } from '../kpis'
+import { BulkActionsBar } from './bulk-actions-bar'
+import { ExportCatalogDialog } from './export-catalog-dialog'
 import { KpiSummaryRow } from './kpi-summary-row'
 import { ProductsTable } from './products-table'
 import { ToolbarFilters } from './toolbar-filters'
+import { UpdateStockDialog } from './update-stock-dialog'
 
 export interface ProductsWorkspaceProps {
   initialCategories: SerializedCategory[]
@@ -72,6 +75,8 @@ export function ProductsWorkspace({
   const [filterState, setFilterState] = useState<NormalizedCatalogFilterState>(() =>
     parseCatalogSearchParams(initialSearchParams ?? {}),
   )
+  const [stockDialogProducts, setStockDialogProducts] = useState<SerializedProduct[]>([])
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
 
   const initialParamsKey = buildCatalogSearchParams(
     parseCatalogSearchParams(initialSearchParams ?? {}),
@@ -175,6 +180,26 @@ export function ProductsWorkspace({
 
   const clearSelection = () => setSelectedIds(new Set())
 
+  const handleOpenExport = () => {
+    if (onExportClick) {
+      onExportClick({ filteredProducts, kpis, products })
+      return
+    }
+    setIsExportDialogOpen(true)
+  }
+
+  const handleOpenUpdateStock = (targetProducts: SerializedProduct[]) => {
+    if (onUpdateStockClick) {
+      onUpdateStockClick(targetProducts)
+      return
+    }
+    setStockDialogProducts(targetProducts)
+  }
+
+  const handleOpenDelete = (targetProducts: SerializedProduct[]) => {
+    onDeleteProductsClick?.(targetProducts)
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -229,12 +254,7 @@ export function ProductsWorkspace({
             {t('actions.manageCategories')}
           </Link>
 
-          <Button
-            size="md"
-            type="button"
-            variant="outline"
-            onClick={() => onExportClick?.({ filteredProducts, kpis, products })}
-          >
+          <Button size="md" type="button" variant="outline" onClick={handleOpenExport}>
             <DownloadIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.exportCatalog')}
           </Button>
@@ -270,18 +290,13 @@ export function ProductsWorkspace({
         (renderBulkActionsBar ? (
           renderBulkActionsBar({ clearSelection, selectedProducts })
         ) : (
-          <div
-            aria-live="polite"
-            className="border-accent-border bg-accent-subtle flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-2.5"
-            role="status"
-          >
-            <span className="text-primary text-sm font-medium tabular-nums">
-              {t('workspace.selectedCount', { count: formatter.number(selectedProducts.length) })}
-            </span>
-            <Button size="sm" type="button" variant="ghost" onClick={clearSelection}>
-              {t('workspace.clearSelection')}
-            </Button>
-          </div>
+          <BulkActionsBar
+            categories={initialCategories}
+            selectedProducts={selectedProducts}
+            onClearSelection={clearSelection}
+            onOpenDelete={handleOpenDelete}
+            onOpenUpdateStock={handleOpenUpdateStock}
+          />
         ))}
 
       {products.length === 0 ? (
@@ -342,13 +357,31 @@ export function ProductsWorkspace({
           selectedIds={selectedIds}
           totalFiltered={totalFiltered}
           totalPages={totalPages}
-          onDeleteProduct={product => onDeleteProductsClick?.([product])}
+          onDeleteProduct={product => handleOpenDelete([product])}
           onPageChange={handlePageChange}
           onToggleSelectAllOnPage={handleToggleSelectAllOnPage}
           onToggleSelectProduct={handleToggleSelectProduct}
-          onUpdateStock={product => onUpdateStockClick?.([product])}
+          onUpdateStock={product => handleOpenUpdateStock([product])}
         />
       )}
+
+      <UpdateStockDialog
+        open={stockDialogProducts.length > 0}
+        products={stockDialogProducts}
+        onOpenChange={open => {
+          if (!open) {
+            setStockDialogProducts([])
+          }
+        }}
+        onUpdated={clearSelection}
+      />
+
+      <ExportCatalogDialog
+        filteredProducts={filteredProducts}
+        open={isExportDialogOpen}
+        products={products}
+        onOpenChange={setIsExportDialogOpen}
+      />
     </div>
   )
 }

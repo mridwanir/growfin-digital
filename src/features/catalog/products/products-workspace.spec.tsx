@@ -23,6 +23,13 @@ vi.mock('next/navigation', () => ({
   }),
 }))
 
+vi.mock('../actions', () => ({
+  bulkDeleteProductsAction: vi.fn(),
+  bulkUpdateProductsAction: vi.fn(),
+  deleteProductAction: vi.fn(),
+  updateStockAction: vi.fn(),
+}))
+
 function createProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
   return {
     id: overrides.id ?? '11111111-1111-4111-8111-111111111111',
@@ -317,5 +324,39 @@ describe('ProductsWorkspace', () => {
     // Clicking non-interactive cell navigates to edit
     await page.getByText('8 in stock').click()
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products/prod-123/edit')
+  })
+
+  it('opens BulkActionsBar, UpdateStockDialog, and ExportCatalogDialog from workspace triggers', async () => {
+    const product = createProduct({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Kopi Tubruk',
+      lowStockThreshold: 15,
+      stock: 10,
+    })
+
+    await renderWorkspace({
+      initialProducts: [product],
+      maxProducts: 20,
+    })
+
+    // Select row -> BulkActionsBar actions appear
+    await page.getByRole('checkbox', { name: 'Select Kopi Tubruk' }).click()
+    await expect.element(page.getByText('1 selected')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Set status' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Set category' })).toBeVisible()
+
+    // Bulk Update stock opens UpdateStockDialog
+    await page.getByRole('button', { name: 'Update stock' }).click()
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByText('10 units -> 10 units')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+
+    // Export catalog opens ExportCatalogDialog
+    await page.getByRole('button', { name: 'Export catalog' }).click()
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByText('All 1 products')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
   })
 })

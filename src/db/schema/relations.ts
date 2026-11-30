@@ -3,8 +3,8 @@ import { defineRelations } from 'drizzle-orm'
 import { analyticsEvents } from './analytics'
 import { account, invitation, member, organization, session, user } from './auth'
 import { categories, products, productVariants, variantOptions } from './catalog'
-import { orders } from './orders'
 import { storefrontConfigs } from './storefront'
+import { subscriptionPayments } from './subscription-payments'
 
 export const relations = defineRelations(
   {
@@ -13,12 +13,12 @@ export const relations = defineRelations(
     categories,
     invitation,
     member,
-    orders,
     organization,
     products,
     productVariants,
     session,
     storefrontConfigs,
+    subscriptionPayments,
     user,
     variantOptions,
   },
@@ -62,25 +62,15 @@ export const relations = defineRelations(
         to: r.user.id,
       }),
     },
-    orders: {
-      organization: r.one.organization({
-        from: r.orders.organizationId,
-        to: r.organization.id,
-      }),
-      user: r.one.user({
-        from: r.orders.userId,
-        to: r.user.id,
-      }),
-    },
     organization: {
       analyticsEvents: r.many.analyticsEvents(),
       categories: r.many.categories(),
       invitations: r.many.invitation(),
       members: r.many.member(),
-      orders: r.many.orders(),
       products: r.many.products(),
       sessions: r.many.session(),
       storefrontConfigs: r.many.storefrontConfigs(),
+      subscriptionPayments: r.many.subscriptionPayments(),
     },
     products: {
       variants: r.many.productVariants(),
@@ -116,12 +106,22 @@ export const relations = defineRelations(
         to: r.organization.id,
       }),
     },
+    subscriptionPayments: {
+      organization: r.one.organization({
+        from: r.subscriptionPayments.organizationId,
+        to: r.organization.id,
+      }),
+      user: r.one.user({
+        from: r.subscriptionPayments.userId,
+        to: r.user.id,
+      }),
+    },
     user: {
       accounts: r.many.account(),
       invitationsSent: r.many.invitation(),
       memberships: r.many.member(),
-      orders: r.many.orders(),
       sessions: r.many.session(),
+      subscriptionPayments: r.many.subscriptionPayments(),
     },
     variantOptions: {
       variant: r.one.productVariants({

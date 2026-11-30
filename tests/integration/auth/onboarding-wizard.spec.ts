@@ -258,8 +258,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(org.slug).toBe(slug)
       expect(org.category).toBe(category)
       expect(org.phone).toBe(phone)
-      expect(org.packageTier).toBe('free')
-      expect(org.status).toBe('published')
+      expect(org.packageTier).toBeNull()
+      expect(org.status).toBe('draft')
 
       // Assert merchant added to member table as 'owner'
       const [ownerMember] = await db

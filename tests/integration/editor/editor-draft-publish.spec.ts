@@ -99,7 +99,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       name: 'Editor Integration Store',
       draftSections: baselineSections,
       draftTheme: baselineTheme,
-      packageTier: 'pro',
+      packageTier: 'growth',
       sections: baselineSections,
       theme: baselineTheme,
       userId: merchantUserId,
@@ -467,7 +467,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
     const starterFixture = await createTestTenant({
       name: 'Starter Store',
-      packageTier: 'instant',
+      packageTier: 'starter',
       status: 'published',
       userId: starterOwnerId,
     })

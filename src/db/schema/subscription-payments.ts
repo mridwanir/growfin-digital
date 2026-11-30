@@ -1,0 +1,36 @@
+import type { SubscriptionTier } from '@/features/billing/plans'
+
+import { bigint, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+import { organization, user } from './auth'
+
+export type PaymentKind = 'tier_activation' | 'tier_upgrade' | 'domain_renewal'
+export type SubscriptionPaymentStatus = 'pending' | 'paid' | 'failed' | 'expired'
+
+export const subscriptionPayments = pgTable(
+  'subscription_payments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+    fromTier: text('from_tier').$type<SubscriptionTier | null>(),
+    paidAt: timestamp('paid_at', { mode: 'date', withTimezone: true }),
+    paymentGatewayRef: text('payment_gateway_ref'),
+    paymentKind: text('payment_kind').$type<PaymentKind>().notNull().default('tier_activation'),
+    paymentMethod: text('payment_method'),
+    snapshotTier: text('snapshot_tier').$type<SubscriptionTier>().notNull(),
+    status: text('status').$type<SubscriptionPaymentStatus>().notNull().default('pending'),
+    updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+  },
+  table => [
+    index('subscription_payments_organization_id_idx').on(table.organizationId),
+    index('subscription_payments_user_id_idx').on(table.userId),
+  ],
+)
+
+export type SubscriptionPayment = typeof subscriptionPayments.$inferSelect
+export type NewSubscriptionPayment = typeof subscriptionPayments.$inferInsert

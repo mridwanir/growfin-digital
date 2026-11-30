@@ -149,10 +149,10 @@ export async function createStoreOnboardingAction(
           name,
           category,
           defaultLocale: resolvedLocale,
-          packageTier: 'free',
+          packageTier: null,
           phone,
           slug: normalizedSlug,
-          status: 'published',
+          status: 'draft',
         })
         .returning()
 

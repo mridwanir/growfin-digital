@@ -39,7 +39,7 @@ describe('sendInvoiceEmail (integration)', () => {
       amount: 299000,
       businessName: 'Warung Maju',
       orderId: 'ORD-BA-123',
-      packageTier: 'instant',
+      packageTier: 'starter',
       paidAt: new Date('2026-11-30T07:00:00.000Z'),
       paymentMethod: 'BCA VA',
       slug: 'warung-maju',
@@ -54,7 +54,7 @@ describe('sendInvoiceEmail (integration)', () => {
       to: email,
     })
     expect('html' in sentPayload! ? sentPayload.html : '').toContain('Rp 299.000')
-    expect('html' in sentPayload! ? sentPayload.html : '').toContain('Paket Instan')
+    expect('html' in sentPayload! ? sentPayload.html : '').toContain('Paket Starter')
     expect(result).toEqual({
       data: { id: 'email_integration_1' },
       error: null,
@@ -70,7 +70,7 @@ describe('sendInvoiceEmail (integration)', () => {
       amount: 999000,
       businessName: 'Ghost Store',
       orderId: 'ORD-MISSING-404',
-      packageTier: 'pro',
+      packageTier: 'growth',
       slug: 'ghost-store',
       userId: 'user_missing_non_uuid_999',
     })

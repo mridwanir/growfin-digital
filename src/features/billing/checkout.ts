@@ -1,3 +1,4 @@
+import type { SubscriptionTier } from './plans'
 import type {
   CreateCheckoutSessionParams,
   CreateCheckoutSessionResult,
@@ -5,13 +6,12 @@ import type {
   ServerCheckoutPricingResult,
   VerifyCheckoutResult,
 } from './types'
-import type { PackageTier } from '@/db/schema/auth'
 import type { TenantContextResult } from '@/features/auth'
 
 import { and, eq } from 'drizzle-orm'
 
 import { db } from '@/db'
-import { orders } from '@/db/schema/orders'
+import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { resolveActiveTenantContext } from '@/features/auth/server'
 
 import { activateOrderAndTenant, markOrderFailedOrExpired } from './activation'
@@ -29,47 +29,47 @@ import 'server-only'
 
 const SELF_SERVE_CHECKOUT_PRICING: Record<
   string,
-  { amount: number; pricingId: string; targetTier: PackageTier }
+  { amount: number; pricingId: string; targetTier: SubscriptionTier }
 > = {
   growth: {
     amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
     pricingId: 'growth',
-    targetTier: 'pro',
+    targetTier: 'growth',
   },
   instan: {
     amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
     pricingId: 'instan',
-    targetTier: 'instant',
+    targetTier: 'starter',
   },
   instant: {
     amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
     pricingId: 'instan',
-    targetTier: 'instant',
+    targetTier: 'starter',
   },
   pro: {
     amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
     pricingId: 'pro-basic',
-    targetTier: 'pro',
+    targetTier: 'growth',
   },
   'pro-advanced': {
     amount: 2490000,
     pricingId: 'pro-advanced',
-    targetTier: 'pro',
+    targetTier: 'scale',
   },
   'pro-basic': {
     amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
     pricingId: 'pro-basic',
-    targetTier: 'pro',
+    targetTier: 'growth',
   },
   scale: {
     amount: PLAN_DEFINITIONS.scale.priceIdr ?? 2460000,
     pricingId: 'scale',
-    targetTier: 'pro',
+    targetTier: 'scale',
   },
   starter: {
     amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
     pricingId: 'starter',
-    targetTier: 'instant',
+    targetTier: 'starter',
   },
 }
 
@@ -150,10 +150,12 @@ export async function createCheckoutSession(
   }
 
   const [newOrder] = await db
-    .insert(orders)
+    .insert(subscriptionPayments)
     .values({
       amount: pricingResult.amount,
+      fromTier: currentTenant.packageTier,
       organizationId: currentTenant.id,
+      paymentKind: currentTenant.packageTier ? 'tier_upgrade' : 'tier_activation',
       snapshotTier: pricingResult.targetTier,
       status: 'pending',
       userId: session.user.id,
@@ -219,8 +221,13 @@ export async function getCheckoutOrderStatus(
 
   const [order] = await db
     .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.organizationId, currentTenant.id)))
+    .from(subscriptionPayments)
+    .where(
+      and(
+        eq(subscriptionPayments.id, orderId),
+        eq(subscriptionPayments.organizationId, currentTenant.id),
+      ),
+    )
 
   if (!order) {
     return {
@@ -297,8 +304,13 @@ export async function verifyCheckoutOrder({
 
   const [order] = await db
     .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.organizationId, currentTenant.id)))
+    .from(subscriptionPayments)
+    .where(
+      and(
+        eq(subscriptionPayments.id, orderId),
+        eq(subscriptionPayments.organizationId, currentTenant.id),
+      ),
+    )
 
   if (!order) {
     return {
@@ -437,7 +449,10 @@ export async function handleMidtransNotification(
     }
   }
 
-  const [order] = await db.select().from(orders).where(eq(orders.id, orderIdParsed.data))
+  const [order] = await db
+    .select()
+    .from(subscriptionPayments)
+    .where(eq(subscriptionPayments.id, orderIdParsed.data))
   if (!order) {
     return {
       error: 'Order not found',

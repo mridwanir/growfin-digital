@@ -1,32 +1,25 @@
+import type { SubscriptionTier } from './plans'
 import type { ActivateOrderAndTenantParams, ActivationResult } from './types'
-import type { PackageTier } from '@/db/schema/auth'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
-import { orders } from '@/db/schema/orders'
+import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { tenants } from '@/features/auth/server'
 
 import { sendInvoiceEmail } from './invoice'
+import { isSubscriptionTier, PLAN_DEFINITIONS } from './plans'
 import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
 
-function toLegacyPackageTier(tier?: string | null): PackageTier {
-  if (!tier) return 'instant'
-  if (
-    tier === 'pro' ||
-    tier.startsWith('pro') ||
-    tier === 'growth' ||
-    tier === 'scale' ||
-    tier === 'enterprise'
-  ) {
-    return 'pro'
-  }
-  if (tier === 'free' || tier === 'free_trial') return 'free'
-  return 'instant'
+function resolveSubscriptionTier(tier?: string | null): SubscriptionTier {
+  if (isSubscriptionTier(tier)) return tier
+  if (tier === 'pro-advanced') return 'scale'
+  if (tier === 'pro' || tier === 'pro-basic') return 'growth'
+  return 'starter'
 }
 
 export { PaymentAmountMismatchError }
@@ -38,7 +31,10 @@ export async function activateOrderAndTenant({
   paymentMethod,
 }: ActivateOrderAndTenantParams): Promise<ActivationResult> {
   const result = await db.transaction(async tx => {
-    const [existingOrder] = await tx.select().from(orders).where(eq(orders.id, orderId))
+    const [existingOrder] = await tx
+      .select()
+      .from(subscriptionPayments)
+      .where(eq(subscriptionPayments.id, orderId))
 
     if (!existingOrder) {
       throw new Error(`Order ${orderId} not found`)
@@ -86,9 +82,9 @@ export async function activateOrderAndTenant({
       siteActiveUntil = oneYearFromNow
     }
 
-    const tier = toLegacyPackageTier(existingOrder.snapshotTier || existingTenant.packageTier)
+    const tier = resolveSubscriptionTier(existingOrder.snapshotTier || existingTenant.packageTier)
     let domainActiveUntil: Date | null = null
-    if (tier === 'pro') {
+    if (PLAN_DEFINITIONS[tier].includedDomainYears !== null) {
       if (existingTenant.domainActiveUntil && new Date(existingTenant.domainActiveUntil) > now) {
         domainActiveUntil = new Date(
           new Date(existingTenant.domainActiveUntil).getTime() + 365 * 24 * 60 * 60 * 1000,
@@ -99,7 +95,7 @@ export async function activateOrderAndTenant({
     }
 
     const [updatedOrder] = await tx
-      .update(orders)
+      .update(subscriptionPayments)
       .set({
         paidAt: now,
         paymentGatewayRef: paymentGatewayRef ?? existingOrder.paymentGatewayRef,
@@ -107,7 +103,7 @@ export async function activateOrderAndTenant({
         status: 'paid',
         updatedAt: now,
       })
-      .where(eq(orders.id, orderId))
+      .where(eq(subscriptionPayments.id, orderId))
       .returning()
 
     if (existingOrder.userId) {
@@ -186,12 +182,12 @@ export async function markOrderFailedOrExpired({
   status: 'failed' | 'expired'
 }) {
   const [updatedOrder] = await db
-    .update(orders)
+    .update(subscriptionPayments)
     .set({
       status,
       updatedAt: new Date(),
     })
-    .where(eq(orders.id, orderId))
+    .where(eq(subscriptionPayments.id, orderId))
     .returning()
 
   return updatedOrder

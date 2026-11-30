@@ -157,7 +157,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ status: 'published' })
+        .set({ packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const meta = await generateSiteMetadata({
@@ -210,6 +210,24 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       ).rejects.toThrow('NEXT_NOT_FOUND')
     })
 
+    it('triggers notFound() on SitePage when packageTier is null even if status is published (draft preview)', async () => {
+      const persisted = await persistGeneratedWebsite(mockWebsiteData)
+      createdTenantIds.push(persisted.tenant.id)
+      await db
+        .update(tenants)
+        .set({ packageTier: null, status: 'published' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const meta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      expect(meta.title).toBe('Site Not Found')
+
+      await expect(
+        SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) }),
+      ).rejects.toThrow('NEXT_NOT_FOUND')
+    })
+
     it('renders ExpiredSiteScreen on SitePage when tenant is locked', async () => {
       const persisted = await persistGeneratedWebsite(mockWebsiteData)
       createdTenantIds.push(persisted.tenant.id)
@@ -226,7 +244,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
       await db
         .update(tenants)
-        .set({ siteActiveUntil: pastDate, status: 'published' })
+        .set({ packageTier: 'starter', siteActiveUntil: pastDate, status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
@@ -239,7 +257,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ status: 'published' })
+        .set({ packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
@@ -264,7 +282,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .set({
           customDomain,
           domainActiveUntil: pastDate,
-          packageTier: 'pro',
+          packageTier: 'growth',
           siteActiveUntil: null,
           status: 'published',
         })
@@ -289,7 +307,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
 
       await db
         .update(tenants)
-        .set({ packageTier: 'instant' })
+        .set({ packageTier: 'starter' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const starterElement = await SitePage({
@@ -315,7 +333,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ status: 'published' })
+        .set({ packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const meta = await generateSiteMetadata({

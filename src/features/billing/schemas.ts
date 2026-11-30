@@ -1,6 +1,15 @@
 import { z } from 'zod'
 
-export const SELF_SERVE_TIERS = ['instan', 'instant', 'pro', 'pro-basic', 'pro-advanced'] as const
+export const SELF_SERVE_TIERS = [
+  'starter',
+  'growth',
+  'scale',
+  'instan',
+  'instant',
+  'pro',
+  'pro-basic',
+  'pro-advanced',
+] as const
 
 export const orderUuidSchema = z.string().uuid('Invalid order ID format')
 

@@ -12,7 +12,7 @@ import { GET as verifyGetHandler, POST as verifyPostHandler } from '@/app/api/ch
 import { POST as notificationHandler } from '@/app/api/midtrans/notification/route'
 import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
-import { orders } from '@/db/schema/orders'
+import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { ExpiredSiteScreen } from '@/features/storefront'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
@@ -54,7 +54,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ package_tier: 'instan' }),
+        body: JSON.stringify({ package_tier: 'starter' }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
@@ -70,7 +70,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ package_tier: 'instan' }),
+        body: JSON.stringify({ package_tier: 'starter' }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
@@ -86,7 +86,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Kopi Auth',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -97,7 +97,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify({
-          package_tier: 'instan',
+          package_tier: 'starter',
           slug: 'other-tenant-slug',
         }),
       })
@@ -113,7 +113,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Bad JSON Checkout',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -136,15 +136,15 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Extra Keys Checkout',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
       activeFixtures.push(fixture)
 
       for (const payload of [
-        { package_tier: 'instan', userId: 'attacker-id' },
-        { package_tier: 'instan', user_id: 'attacker-id' },
+        { package_tier: 'starter', userId: 'attacker-id' },
+        { package_tier: 'starter', user_id: 'attacker-id' },
       ]) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
         const req = new NextRequest('http://localhost:3000/api/checkout', {
@@ -165,7 +165,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Anti Tamper',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -177,7 +177,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         method: 'POST',
         body: JSON.stringify({
           amount: 100,
-          package_tier: 'instan',
+          package_tier: 'starter',
         }),
       })
 
@@ -188,8 +188,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(data.fieldErrors).toBeDefined()
       const tenantOrders = await db
         .select()
-        .from(orders)
-        .where(eq(orders.organizationId, fixture.tenant.id))
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.organizationId, fixture.tenant.id))
       expect(tenantOrders).toHaveLength(0)
     })
 
@@ -198,7 +198,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Tier Validation',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -228,7 +228,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Kopi Test',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -240,7 +240,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify({
-          package_tier: 'instan',
+          package_tier: 'starter',
         }),
       })
 
@@ -252,14 +252,17 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(data.orderId).toBeDefined()
 
       // Verify pending order exists in database
-      const [savedOrder] = await db.select().from(orders).where(eq(orders.id, data.orderId))
+      const [savedOrder] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, data.orderId))
 
       expect(savedOrder).toBeDefined()
       expect(savedOrder.status).toBe('pending')
       expect(savedOrder.organizationId).toBe(testTenant.id)
       expect(savedOrder.userId).toBe(userId)
       expect(savedOrder.amount).toBe(299000)
-      expect(savedOrder.snapshotTier).toBe('instant')
+      expect(savedOrder.snapshotTier).toBe('starter')
     })
 
     it('computes server-side amounts for pro-basic and pro-advanced tiers', async () => {
@@ -267,7 +270,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Pro Tiers',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -276,7 +279,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const proBasicRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'pro-basic' }),
+          body: JSON.stringify({ packageTier: 'growth' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -285,24 +288,27 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const proBasicData = await proBasicRes.json()
       const [proBasicOrder] = await db
         .select()
-        .from(orders)
-        .where(eq(orders.id, proBasicData.orderId))
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, proBasicData.orderId))
       expect(proBasicOrder.amount).toBe(999000)
-      expect(proBasicOrder.snapshotTier).toBe('pro')
+      expect(proBasicOrder.snapshotTier).toBe('growth')
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const proAdvRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'pro-advanced' }),
+          body: JSON.stringify({ packageTier: 'scale' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
       )
       expect(proAdvRes.status).toBe(200)
       const proAdvData = await proAdvRes.json()
-      const [proAdvOrder] = await db.select().from(orders).where(eq(orders.id, proAdvData.orderId))
-      expect(proAdvOrder.amount).toBe(2490000)
-      expect(proAdvOrder.snapshotTier).toBe('pro')
+      const [proAdvOrder] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, proAdvData.orderId))
+      expect(proAdvOrder.amount).toBe(2460000)
+      expect(proAdvOrder.snapshotTier).toBe('scale')
     })
   })
 
@@ -407,18 +413,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Warung Barokah',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
       })
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -445,7 +451,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(200)
 
       // Verify order is updated to paid with audit trail
-      const [updatedOrder] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [updatedOrder] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
 
       expect(updatedOrder.status).toBe('paid')
       expect(updatedOrder.paidAt).not.toBeNull()
@@ -456,7 +465,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
 
       expect(updatedTenant.status).toBe('published')
-      expect(updatedTenant.packageTier).toBe('instant')
+      expect(updatedTenant.packageTier).toBe('starter')
       expect(updatedTenant.siteActiveUntil).not.toBeNull()
       const diffDays =
         (new Date(updatedTenant.siteActiveUntil!).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
@@ -468,18 +477,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Warung Idempotent',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
       })
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -507,7 +516,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res1 = await notificationHandler(createPayload())
       expect(res1.status).toBe(200)
 
-      const [orderAfterFirst] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [orderAfterFirst] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       const [tenantAfterFirst] = await db
         .select()
         .from(tenants)
@@ -517,7 +529,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res2 = await notificationHandler(createPayload())
       expect(res2.status).toBe(200)
 
-      const [orderAfterSecond] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [orderAfterSecond] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       const [tenantAfterSecond] = await db
         .select()
         .from(tenants)
@@ -535,18 +550,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Warung Expired',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
       })
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -571,7 +586,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res = await notificationHandler(req)
       expect(res.status).toBe(200)
 
-      const [updatedOrder] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [updatedOrder] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
 
       expect(updatedOrder.status).toBe('expired')
@@ -582,18 +600,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Warung Tamper Webhook',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
       })
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -626,13 +644,16 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(400)
       const data = await res.json()
       expect(data).toEqual({ error: 'Payment amount mismatch' })
-      const [unchangedOrder] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [unchangedOrder] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       const [unchangedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
 
       expect(unchangedOrder.status).toBe('pending')
       expect(unchangedOrder.paidAt).toBeNull()
       expect(unchangedTenant.status).toBe('draft')
-      expect(unchangedTenant.packageTier).toBe('free')
+      expect(unchangedTenant.packageTier).toBeNull()
     })
   })
 
@@ -786,11 +807,11 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(ownerFixture, otherFixture)
 
       const [ownerOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: ownerFixture.tenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -828,11 +849,12 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
           paidAt: new Date(),
+          snapshotTier: 'starter',
           status: 'paid',
         })
         .returning()
@@ -853,7 +875,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Post Verify Mismatch',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'free',
+        packageTier: null,
         status: 'draft',
         userId,
       })
@@ -861,11 +883,11 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -899,14 +921,17 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(mismatchRes.status).toBe(400)
       expect(await mismatchRes.json()).toEqual({ error: 'Payment amount mismatch' })
 
-      const [orderAfterMismatch] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [orderAfterMismatch] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       const [tenantAfterMismatch] = await db
         .select()
         .from(tenants)
         .where(eq(tenants.id, testTenant.id))
       expect(orderAfterMismatch.status).toBe('pending')
       expect(tenantAfterMismatch.status).toBe('draft')
-      expect(tenantAfterMismatch.packageTier).toBe('free')
+      expect(tenantAfterMismatch.packageTier).toBeNull()
 
       server.use(
         http.get(
@@ -936,7 +961,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(missingRes.status).toBe(400)
       expect(await missingRes.json()).toEqual({ error: 'Payment amount mismatch' })
 
-      const [orderAfterMissing] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [orderAfterMissing] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       expect(orderAfterMissing.status).toBe('pending')
     })
 
@@ -952,11 +980,11 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const testTenant = fixture.tenant
 
       const [testOrder] = await db
-        .insert(orders)
+        .insert(subscriptionPayments)
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'instan',
+          snapshotTier: 'starter',
           status: 'pending',
         })
         .returning()
@@ -973,7 +1001,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res = await verifyPostHandler(req)
       expect(res.status).toBe(200)
 
-      const [updatedOrder] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [updatedOrder] = await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.id, testOrder.id))
       const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
 
       expect(updatedOrder.status).toBe('paid')
@@ -988,7 +1019,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Resto Sukses Berbayar',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'instant',
+        packageTier: 'starter',
         siteActiveUntil: oneYearFuture,
         status: 'published',
         brandingContent: {
@@ -1017,7 +1048,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Resto Kadaluarsa',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'instant',
+        packageTier: 'starter',
         siteActiveUntil: pastDate,
         status: 'published',
       })

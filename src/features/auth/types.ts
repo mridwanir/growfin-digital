@@ -1,4 +1,4 @@
-import type { organization, StoreStatus } from '@/db/schema/auth'
+import type { organization, StoreStatus, SubscriptionTier } from '@/db/schema/auth'
 import type { SessionPayload } from '@/lib/auth/server'
 
 export type Tenant = typeof organization.$inferSelect
@@ -13,7 +13,7 @@ export interface MerchantTenantSummary {
   city: string | null
   createdAt: Date
   customDomain: string | null
-  packageTier: string
+  packageTier: SubscriptionTier | null
   phone: string | null
   siteActiveUntil: Date | null
   slug: string

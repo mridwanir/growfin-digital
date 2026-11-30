@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { createElement } from 'react'
 
-import { resolveTenantEntitlements, toEntitlementInput } from '@/features/billing'
+import { resolveTenantEntitlements } from '@/features/billing'
 import {
   buildLocalBusinessJsonLd,
   buildSiteMetadata,
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
 
   const { config, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const entitlements = resolveTenantEntitlements(toEntitlementInput(tenant))
+  const entitlements = resolveTenantEntitlements(tenant)
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
     const chrome = getStorefrontChromeLabels(tenantLocale)
@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
     }
   }
 
-  if (!entitlements.isPublished) {
+  if (!entitlements.isPublished || entitlements.isDraftPreview) {
     return { title: 'Site Not Found' }
   }
 
@@ -76,12 +76,12 @@ export default async function SitePage({ params }: SitePageProps) {
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale)
-  const entitlements = resolveTenantEntitlements(toEntitlementInput(tenant))
+  const entitlements = resolveTenantEntitlements(tenant)
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
     return <ExpiredSiteScreen businessName={tenant.name} labels={chrome.expired} />
   }
-  if (!entitlements.isPublished) {
+  if (!entitlements.isPublished || entitlements.isDraftPreview) {
     notFound()
   }
 

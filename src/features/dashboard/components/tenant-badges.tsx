@@ -23,6 +23,14 @@ export interface TenantTierBadgeProps {
 
 export function TenantTierBadge({ tier }: TenantTierBadgeProps): ReactElement {
   switch (tier) {
+    case 'enterprise':
+      return <Badge tone="spark">ENTERPRISE</Badge>
+    case 'scale':
+      return <Badge tone="spark">SCALE</Badge>
+    case 'growth':
+      return <Badge tone="spark">GROWTH</Badge>
+    case 'starter':
+      return <Badge tone="accent">STARTER</Badge>
     case 'pro':
       return <Badge tone="spark">PRO</Badge>
     case 'instant':

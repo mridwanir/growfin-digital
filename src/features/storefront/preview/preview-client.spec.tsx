@@ -60,7 +60,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     googleMapsUrl: null,
     operatingHours: {},
     organizationId: null,
-    packageTier: 'free',
+    packageTier: null,
     siteActiveUntil: null,
     slug: 'kopi-artisan-senopati',
     status: 'draft',

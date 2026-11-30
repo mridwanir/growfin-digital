@@ -123,13 +123,14 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     expect(result.slug).toMatch(/^kopi-senja-utama-/)
     expect(result.previewUrl).toContain(result.slug)
 
-    // Assert Tenant record created with status 'draft' and packageTier 'free'
+    // Assert Tenant record created with status 'draft' and packageTier null
     const [persistedTenant] = await db.select().from(tenants).where(eq(tenants.slug, result.slug))
     expect(persistedTenant).toBeDefined()
     expect(persistedTenant.name).toBe('Kopi Senja Utama')
     expect(persistedTenant.category).toBe('Cafe & Coffee Shop')
     expect(persistedTenant.status).toBe('draft')
-    expect(persistedTenant.packageTier).toBe('free')
+    expect(persistedTenant.packageTier).toBeNull()
+    expect(persistedTenant.siteActiveUntil).toBeNull()
     expect(persistedTenant.googleMapsUrl).toBe('https://maps.google.com/?cid=123456789')
     const persistedConfigs = await db
       .select()

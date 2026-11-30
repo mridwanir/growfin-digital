@@ -17,7 +17,7 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { resolveTenantEntitlements, toEntitlementInput } from '@/features/billing'
+import { resolveTenantEntitlements } from '@/features/billing'
 
 import { useStorefrontEditor } from './context'
 
@@ -83,7 +83,7 @@ export interface StorefrontEditorInspectorProps {
 
 export function StorefrontEditorInspector({ className }: StorefrontEditorInspectorProps) {
   const { sections, selectedSectionId, tenant, updateSectionContent } = useStorefrontEditor()
-  const entitlements = resolveTenantEntitlements(toEntitlementInput(tenant))
+  const entitlements = resolveTenantEntitlements(tenant)
   const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
 
   const selectedSection = sections.find(s => s.id === selectedSectionId)

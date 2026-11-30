@@ -1,5 +1,6 @@
-import type { PackageTier, Tenant } from '@/db/schema/auth'
-import type { orders } from '@/db/schema/orders'
+import type { SubscriptionTier } from './plans'
+import type { Tenant } from '@/db/schema/auth'
+import type { subscriptionPayments } from '@/db/schema/subscription-payments'
 import type { TenantContextResult } from '@/features/auth'
 
 export class PaymentAmountMismatchError extends Error {
@@ -63,7 +64,7 @@ export interface ActivateOrderAndTenantParams {
 }
 
 export interface ActivationResult {
-  order: typeof orders.$inferSelect
+  order: typeof subscriptionPayments.$inferSelect
   tenant: Tenant
   alreadyPaid: boolean
 }
@@ -85,7 +86,7 @@ export type ServerCheckoutPricingResult =
       amount: number
       pricingId: string
       success: true
-      targetTier: PackageTier
+      targetTier: SubscriptionTier
     }
   | {
       error: string
@@ -149,4 +150,4 @@ export interface MidtransNotificationResult {
   status: number
 }
 
-export type { PackageTier }
+export type { SubscriptionTier }

@@ -610,49 +610,49 @@ describe('Billing feature slice - domain unit logic', () => {
         amount: 299000,
         pricingId: 'instan',
         success: true,
-        targetTier: 'instant',
+        targetTier: 'starter',
       })
       expect(resolveServerCheckoutPricing('instant')).toEqual({
         amount: 299000,
         pricingId: 'instan',
         success: true,
-        targetTier: 'instant',
+        targetTier: 'starter',
       })
       expect(resolveServerCheckoutPricing('pro-basic')).toEqual({
         amount: 999000,
         pricingId: 'pro-basic',
         success: true,
-        targetTier: 'pro',
+        targetTier: 'growth',
       })
       expect(resolveServerCheckoutPricing('pro')).toEqual({
         amount: 999000,
         pricingId: 'pro-basic',
         success: true,
-        targetTier: 'pro',
+        targetTier: 'growth',
       })
       expect(resolveServerCheckoutPricing('pro-advanced')).toEqual({
         amount: 2490000,
         pricingId: 'pro-advanced',
         success: true,
-        targetTier: 'pro',
+        targetTier: 'scale',
       })
       expect(resolveServerCheckoutPricing('starter')).toEqual({
         amount: 299000,
         pricingId: 'starter',
         success: true,
-        targetTier: 'instant',
+        targetTier: 'starter',
       })
       expect(resolveServerCheckoutPricing('growth')).toEqual({
         amount: 999000,
         pricingId: 'growth',
         success: true,
-        targetTier: 'pro',
+        targetTier: 'growth',
       })
       expect(resolveServerCheckoutPricing('scale')).toEqual({
         amount: 2460000,
         pricingId: 'scale',
         success: true,
-        targetTier: 'pro',
+        targetTier: 'scale',
       })
     })
 

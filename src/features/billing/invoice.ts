@@ -13,6 +13,12 @@ import 'server-only'
 
 function formatTierTitle(tier?: string | null): string {
   switch (tier) {
+    case 'starter':
+      return 'Paket Starter'
+    case 'growth':
+      return 'Paket Growth'
+    case 'scale':
+      return 'Paket Scale'
     case 'instant':
       return 'Paket Instan'
     case 'pro':

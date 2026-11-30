@@ -30,7 +30,7 @@ const mockTenant: Tenant = {
   googleMapsUrl: null,
   operatingHours: {},
   organizationId: null,
-  packageTier: 'pro',
+  packageTier: 'growth',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',

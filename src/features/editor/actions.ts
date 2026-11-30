@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
-import { resolveTenantEntitlements, toEntitlementInput } from '@/features/billing'
+import { resolveTenantEntitlements } from '@/features/billing'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 
 import 'server-only'
@@ -141,7 +141,7 @@ export async function saveStorefrontDraftAction(
       return validation
     }
 
-    const entitlements = resolveTenantEntitlements(toEntitlementInput(auth.tenant))
+    const entitlements = resolveTenantEntitlements(auth.tenant)
     const sanitizedSections =
       validation.data.sections !== undefined
         ? entitlements.capabilities.customCtaLabels

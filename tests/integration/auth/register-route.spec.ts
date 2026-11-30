@@ -172,7 +172,11 @@ describe('Auth registration and onboarding route gating', () => {
       })
       const html = renderWithAuthIntl(element, 'id')
 
-      expect(html).toContain('Atur Toko Online Anda')
+      expect(html).toContain('Langkah 1 dari 2')
+      expect(html).toContain('Siapkan usaha Anda')
+      expect(html).toContain('Impor dari Google Maps')
+      expect(html).toContain('Isi detail usaha secara manual')
+      expect(html).not.toContain('Buat Akun MeracikWeb')
     })
 
     it('redirects authenticated users with an existing Tenant to /dashboard', async () => {

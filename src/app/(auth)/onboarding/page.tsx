@@ -29,7 +29,7 @@ export default async function OnboardingPage({
 
     return (
       <OnboardingWizard
-        initialStep={2}
+        initialStep={1}
         userEmail={session.user.email}
         userName={session.user.name}
       />

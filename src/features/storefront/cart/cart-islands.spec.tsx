@@ -1,8 +1,9 @@
 import type { CartStore } from './index'
 
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import {
   mockFnbProduct,
@@ -16,6 +17,8 @@ import {
   StorefrontCartDrawer,
   StorefrontCartProvider,
 } from './index'
+
+import '@/styles/globals.css'
 
 describe('Storefront Client Islands Browser Mode Tests', () => {
   let cartStore: CartStore
@@ -283,6 +286,71 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
       await page.getByRole('button', { name: 'Tutup dialog kustomisasi' }).click()
       expect(onOpenChange).toHaveBeenCalledWith(false)
     })
+
+    it('uses Base UI Dialog with scrim, overscroll-contain, 44px close target, inset image outline, focus trap, Escape dismissal, and focus restoration', async () => {
+      function StatefulDialogHarness() {
+        const [open, setOpen] = useState(false)
+        return (
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <button type="button" onClick={() => setOpen(true)}>
+              Pilih Produk
+            </button>
+            <ProductCustomizationDialog
+              open={open}
+              product={mockFnbProduct}
+              onOpenChange={setOpen}
+            />
+          </StorefrontCartProvider>
+        )
+      }
+
+      await render(<StatefulDialogHarness />)
+
+      const trigger = page.getByRole('button', { name: 'Pilih Produk' })
+      await trigger.click()
+
+      const dialog = page.getByRole('dialog')
+      await expect.element(dialog).toBeVisible()
+      await expect.element(dialog).toHaveAttribute('data-slot', 'customization-dialog')
+      await expect
+        .element(dialog)
+        .toHaveClass('bg-raised', 'rounded-lg', 'border-subtle', 'shadow-floating')
+
+      const backdrop = document.querySelector('[data-slot="dialog-overlay"]')
+      expect(backdrop).not.toBeNull()
+      expect(backdrop?.className).toContain('bg-scrim')
+
+      const body = document.querySelector('[data-slot="dialog-body"]') as HTMLElement | null
+      expect(body).not.toBeNull()
+      expect(body?.className).toContain('overscroll-contain')
+      expect(window.getComputedStyle(body!).overscrollBehavior).toBe('contain')
+
+      const closeBtn = page.getByRole('button', { name: 'Tutup dialog kustomisasi' })
+      await expect.element(closeBtn).toHaveAttribute('data-slot', 'customization-close-button')
+      await vi.waitFor(() => {
+        const afterStyle = window.getComputedStyle(closeBtn.element(), '::after')
+        expect(Number.parseFloat(afterStyle.width)).toBe(44)
+        expect(Number.parseFloat(afterStyle.height)).toBe(44)
+      })
+
+      const photoContainer = document.querySelector('[data-slot="customization-product-image"]')
+      expect(photoContainer).not.toBeNull()
+      expect(photoContainer?.className).toContain('outline-image-outline')
+      expect(photoContainer?.className).toContain('-outline-offset-1')
+
+      // Focus remains inside dialog while tabbing
+      const dialogEl = dialog.element()
+      expect(dialogEl.contains(document.activeElement)).toBe(true)
+      for (let i = 0; i < 6; i++) {
+        await userEvent.tab()
+        expect(dialogEl.contains(document.activeElement)).toBe(true)
+      }
+
+      // Escape closes and restores focus to trigger
+      await userEvent.keyboard('{Escape}')
+      await expect.element(dialog).not.toBeInTheDocument()
+      await expect.element(trigger).toHaveFocus()
+    })
   })
 
   // =========================================================================
@@ -487,6 +555,97 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
       expect(decodedText).toContain('- Metode: Takeaway (Bungkus)')
       expect(decodedText).toContain('- Preferensi: Ambil jam 15.00 sore')
     })
+
+    it('uses Base UI Sheet with scrim, dividers, overscroll-contain, 44px close target, focus trap, Escape dismissal, and focus restoration', async () => {
+      cartStore.getState().addItem({
+        name: 'Kopi Susu Gula Aren',
+        basePrice: 20000,
+        productId: 'prod-coffee-1',
+        quantity: 1,
+        subtotal: 20000,
+        unitPrice: 20000,
+      })
+
+      function StatefulDrawerHarness() {
+        const [open, setOpen] = useState(false)
+        return (
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <button type="button" onClick={() => setOpen(true)}>
+              Buka Keranjang Uji
+            </button>
+            <StorefrontCartDrawer
+              open={open}
+              tenant={mockStorefrontTenant}
+              onOpenChange={setOpen}
+            />
+          </StorefrontCartProvider>
+        )
+      }
+
+      await render(<StatefulDrawerHarness />)
+
+      const trigger = page.getByRole('button', { name: 'Buka Keranjang Uji' })
+      await trigger.click()
+
+      const drawer = page.getByRole('dialog')
+      await expect.element(drawer).toBeVisible()
+      await expect.element(drawer).toHaveAttribute('data-slot', 'cart-drawer')
+      await expect.element(drawer).toHaveAttribute('data-side', 'right')
+      await expect.element(drawer).toHaveClass('bg-raised', 'border-subtle', 'shadow-floating')
+
+      const backdrop = document.querySelector('[data-slot="sheet-overlay"]')
+      expect(backdrop).not.toBeNull()
+      expect(backdrop?.className).toContain('bg-scrim')
+
+      const header = document.querySelector('[data-slot="sheet-header"]')
+      const footer = document.querySelector('[data-slot="sheet-footer"]')
+      const body = document.querySelector('[data-slot="sheet-body"]') as HTMLElement | null
+      expect(header?.className).toContain('border-b')
+      expect(header?.className).toContain('border-separator')
+      expect(footer?.className).toContain('border-t')
+      expect(footer?.className).toContain('border-separator')
+      expect(body?.className).toContain('overscroll-contain')
+      expect(window.getComputedStyle(body!).overscrollBehavior).toBe('contain')
+
+      const closeBtn = page.getByRole('button', { name: 'Tutup keranjang belanja' })
+      await expect.element(closeBtn).toHaveAttribute('data-slot', 'cart-close-button')
+      await vi.waitFor(() => {
+        const afterStyle = window.getComputedStyle(closeBtn.element(), '::after')
+        expect(Number.parseFloat(afterStyle.width)).toBe(44)
+        expect(Number.parseFloat(afterStyle.height)).toBe(44)
+      })
+
+      const drawerEl = drawer.element()
+      expect(drawerEl.contains(document.activeElement)).toBe(true)
+      for (let i = 0; i < 6; i++) {
+        await userEvent.tab()
+        expect(drawerEl.contains(document.activeElement)).toBe(true)
+      }
+
+      await userEvent.keyboard('{Escape}')
+      await expect.element(drawer).not.toBeInTheDocument()
+      await expect.element(trigger).toHaveFocus()
+    })
+    it('renders CartDrawer with max-w-md (448px) overriding SheetContent default sm:max-w-sm (384px)', async () => {
+      await page.viewport(1024, 768)
+      try {
+        render(
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <StorefrontCartDrawer
+              open={true}
+              tenant={mockStorefrontTenant}
+              onOpenChange={vi.fn()}
+            />
+          </StorefrontCartProvider>,
+        )
+
+        const drawer = page.getByRole('dialog')
+        await expect.element(drawer).toBeVisible()
+        expect(window.getComputedStyle(drawer.element()).maxWidth).toBe('448px')
+      } finally {
+        await page.viewport(414, 896)
+      }
+    })
   })
 
   // =========================================================================
@@ -545,6 +704,31 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
 
       await page.getByRole('button', { name: /Buka keranjang belanja/i }).click()
       expect(onOpenCart).toHaveBeenCalledTimes(1)
+    })
+
+    it('applies bottom safe-area inset clearance and MeracikWeb accent tokens', async () => {
+      cartStore.getState().addItem({
+        name: 'Item Test',
+        basePrice: 20000,
+        productId: 'prod-1',
+        quantity: 1,
+        subtotal: 20000,
+      })
+
+      await render(
+        <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+          <MobileCartBar onOpenCart={vi.fn()} />
+        </StorefrontCartProvider>,
+      )
+
+      const wrapper = document.querySelector('[data-slot="mobile-cart-bar"]')
+      expect(wrapper).not.toBeNull()
+      expect(wrapper?.className).toContain('pb-[calc(1rem+env(safe-area-inset-bottom))]')
+
+      const button = document.querySelector('[data-slot="mobile-cart-open"]')
+      expect(button?.className).toContain('bg-accent-solid')
+      expect(button?.className).toContain('text-on-accent')
+      expect(button?.className).not.toContain('bg-primary')
     })
   })
 })

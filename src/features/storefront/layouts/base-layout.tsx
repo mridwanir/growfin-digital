@@ -68,10 +68,10 @@ export function BaseStorefrontLayout({
           <ProductCatalog.Root categories={categories} products={products}>
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-foreground text-2xl font-extrabold tracking-tight sm:text-3xl">
+                <h2 className="text-primary text-2xl font-extrabold tracking-tight sm:text-3xl">
                   {title}
                 </h2>
-                {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
+                {description && <p className="text-secondary mt-1 text-sm">{description}</p>}
               </div>
               <ProductCatalog.SearchInput placeholder={placeholder} />
             </div>
@@ -213,7 +213,7 @@ export function BaseStorefrontLayout({
       <div
         data-slot="storefront-layout-shell"
         className={cn(
-          'bg-background text-foreground relative flex min-h-screen flex-col overflow-x-hidden antialiased',
+          'bg-page text-body relative flex min-h-screen flex-col overflow-x-hidden antialiased',
           containerClassName,
         )}
       >

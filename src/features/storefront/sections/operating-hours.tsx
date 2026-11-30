@@ -59,75 +59,67 @@ export function OperatingHours({
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 text-center">
-          <div className="text-primary inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+          <div className="text-accent-text inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
             <Clock className="size-3.5" />
             <span>Waktu Operasional</span>
           </div>
-          <h2 className="text-foreground mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h2 className="text-primary mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {sectionTitle}
           </h2>
           {sectionDescription && (
-            <p className="text-muted-foreground mx-auto mt-2 max-w-2xl text-base">
-              {sectionDescription}
-            </p>
+            <p className="text-secondary mx-auto mt-2 max-w-2xl text-base">{sectionDescription}</p>
           )}
         </div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Weekly Hours Card */}
-          <div className="border-border/60 bg-card text-card-foreground rounded-3xl border p-6 shadow-sm sm:p-8 lg:col-span-7">
-            <div className="border-border/60 mb-6 flex flex-wrap items-center justify-between gap-4 border-b pb-6">
+          <div className="border-subtle bg-card text-body shadow-raised rounded-3xl border p-6 sm:p-8 lg:col-span-7">
+            <div className="border-separator mb-6 flex flex-wrap items-center justify-between gap-4 border-b pb-6">
               <div className="flex items-center gap-3">
-                <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl font-bold">
+                <div className="bg-accent-subtle text-accent-text flex size-10 items-center justify-center rounded-xl font-bold">
                   <Calendar className="size-5" />
                 </div>
                 <div>
-                  <h3 className="text-foreground text-lg font-bold">Jadwal Mingguan</h3>
-                  <p className="text-muted-foreground text-xs">Waktu Indonesia Barat (WIB)</p>
+                  <h3 className="text-primary text-lg font-bold">Jadwal Mingguan</h3>
+                  <p className="text-secondary text-xs">Waktu Indonesia Barat (WIB)</p>
                 </div>
               </div>
 
               {/* Status Badge */}
               <div
-                className="border-border/60 bg-muted/60 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold"
+                className="border-subtle bg-sunken inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold"
                 data-slot="operational-badge"
               >
                 <span className="relative flex size-2">
                   {isOpen && (
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
                   )}
                   <span
                     className={cn(
                       'relative inline-flex size-2 rounded-full',
-                      isOpen ? 'bg-emerald-500' : 'bg-rose-500',
+                      isOpen ? 'bg-success-solid' : 'bg-danger-solid',
                     )}
                   />
                 </span>
-                <span
-                  className={
-                    isOpen
-                      ? 'text-emerald-700 dark:text-emerald-400'
-                      : 'text-rose-600 dark:text-rose-400'
-                  }
-                >
+                <span className={isOpen ? 'text-success-text' : 'text-danger-text'}>
                   {isOpen ? 'Buka Sekarang' : 'Sedang Tutup'}
                 </span>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
               {schedules.map(schedule => (
                 <div
                   key={schedule.day}
-                  className="hover:bg-muted/50 flex items-center justify-between rounded-xl px-3 py-2.5 text-sm transition-colors"
+                  className="hover:bg-sunken flex items-center justify-between rounded-xl px-3 py-2.5 text-sm transition-colors"
                 >
-                  <span className="text-foreground font-semibold">{schedule.day}</span>
+                  <span className="text-primary font-semibold">{schedule.day}</span>
                   {schedule.closed ? (
-                    <span className="text-muted-foreground bg-muted rounded-md px-2 py-0.5 text-xs font-medium">
+                    <span className="text-secondary bg-sunken rounded-md px-2 py-0.5 text-xs font-medium">
                       Tutup
                     </span>
                   ) : (
-                    <span className="text-foreground font-mono text-xs font-medium sm:text-sm">
+                    <span className="text-primary font-mono text-xs font-medium sm:text-sm">
                       {schedule.open && schedule.close
                         ? `${schedule.open} - ${schedule.close}`
                         : defaultHours}
@@ -139,24 +131,24 @@ export function OperatingHours({
           </div>
 
           {/* Location & Contact Info Card */}
-          <div className="border-border/60 bg-card text-card-foreground flex flex-col justify-between rounded-3xl border p-6 shadow-sm sm:p-8 lg:col-span-5">
-            <div className="space-y-6">
-              <div className="border-border/60 flex items-center gap-3 border-b pb-6">
-                <div className="bg-primary/10 text-primary flex size-10 items-center justify-center rounded-xl font-bold">
+          <div className="border-subtle bg-card text-body shadow-raised flex flex-col justify-between rounded-3xl border p-6 sm:p-8 lg:col-span-5">
+            <div className="flex flex-col gap-6">
+              <div className="border-separator flex items-center gap-3 border-b pb-6">
+                <div className="bg-accent-subtle text-accent-text flex size-10 items-center justify-center rounded-xl font-bold">
                   <MapPin className="size-5" />
                 </div>
                 <div>
-                  <h3 className="text-foreground text-lg font-bold">Lokasi & Kontak</h3>
-                  <p className="text-muted-foreground text-xs">{tenant.name}</p>
+                  <h3 className="text-primary text-lg font-bold">Lokasi & Kontak</h3>
+                  <p className="text-secondary text-xs">{tenant.name}</p>
                 </div>
               </div>
 
               {address && (
-                <div className="space-y-1">
-                  <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                <div className="flex flex-col gap-1">
+                  <span className="text-secondary text-xs font-semibold tracking-wider uppercase">
                     Alamat Lengkap
                   </span>
-                  <p className="text-foreground text-sm leading-relaxed font-medium">
+                  <p className="text-primary text-sm leading-relaxed font-medium">
                     {address}
                     {city ? `, ${city}` : ''}
                   </p>
@@ -164,12 +156,12 @@ export function OperatingHours({
               )}
 
               {phone && (
-                <div className="space-y-1">
-                  <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                <div className="flex flex-col gap-1">
+                  <span className="text-secondary text-xs font-semibold tracking-wider uppercase">
                     Nomor Telepon
                   </span>
-                  <p className="text-foreground flex items-center gap-2 text-sm font-semibold">
-                    <Phone className="text-muted-foreground size-4" />
+                  <p className="text-primary flex items-center gap-2 text-sm font-semibold">
+                    <Phone className="text-secondary size-4" />
                     <span>{phone}</span>
                   </p>
                 </div>
@@ -179,7 +171,7 @@ export function OperatingHours({
             {googleMapsUrl && (
               <div className="pt-6">
                 <a
-                  className="bg-primary text-primary-foreground inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold shadow-xs transition-all hover:opacity-90"
+                  className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-raised inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-all"
                   href={googleMapsUrl}
                   rel="noopener noreferrer"
                   target="_blank"

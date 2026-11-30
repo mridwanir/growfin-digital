@@ -77,21 +77,18 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
 
   return (
     <footer
+      className={cn('border-separator bg-sunken text-secondary border-t py-12 sm:py-16', className)}
       data-slot="storefront-footer"
       id="footer"
-      className={cn(
-        'border-border/60 bg-muted/30 text-muted-foreground border-t py-12 sm:py-16',
-        className,
-      )}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 pb-12 sm:grid-cols-2 md:grid-cols-12 md:gap-8">
-          <div className="space-y-4 md:col-span-5">
-            <h3 className="text-foreground text-xl font-extrabold tracking-tight sm:text-2xl">
+          <div className="flex flex-col gap-4 md:col-span-5">
+            <h3 className="text-primary text-xl font-extrabold tracking-tight sm:text-2xl">
               {name}
             </h3>
             {tagline && (
-              <p className="text-muted-foreground max-w-md text-sm leading-relaxed">{tagline}</p>
+              <p className="text-secondary max-w-md text-sm leading-relaxed">{tagline}</p>
             )}
 
             {hasSocials && (
@@ -99,7 +96,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                 {instagramUrl && (
                   <a
                     aria-label="Instagram"
-                    className="border-border/60 bg-card hover:bg-accent text-foreground hover:text-primary flex size-10 items-center justify-center rounded-xl border shadow-xs transition-colors"
+                    className="border-subtle bg-card hover:bg-sunken text-primary hover:text-accent-text focus-visible:outline-focus shadow-raised flex size-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     href={instagramUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -111,7 +108,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                 {waUrl && (
                   <a
                     aria-label="WhatsApp"
-                    className="border-border/60 bg-card hover:bg-accent text-foreground flex size-10 items-center justify-center rounded-xl border shadow-xs transition-colors hover:text-emerald-600"
+                    className="border-subtle bg-card hover:bg-sunken text-primary hover:text-success-text focus-visible:outline-focus shadow-raised flex size-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     href={waUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -123,7 +120,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                 {googleMapsUrl && (
                   <a
                     aria-label="Google Maps"
-                    className="border-border/60 bg-card hover:bg-accent text-foreground flex size-10 items-center justify-center rounded-xl border shadow-xs transition-colors hover:text-blue-600"
+                    className="border-subtle bg-card hover:bg-sunken text-primary hover:text-accent-text focus-visible:outline-focus shadow-raised flex size-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     href={googleMapsUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -135,7 +132,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                 {facebookUrl && (
                   <a
                     aria-label="Facebook"
-                    className="border-border/60 bg-card hover:bg-accent text-foreground hover:text-primary flex size-10 items-center justify-center rounded-xl border shadow-xs transition-colors"
+                    className="border-subtle bg-card hover:bg-sunken text-primary hover:text-accent-text focus-visible:outline-focus shadow-raised flex size-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     href={facebookUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -147,7 +144,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                 {tiktokUrl && (
                   <a
                     aria-label="TikTok"
-                    className="border-border/60 bg-card hover:bg-accent text-foreground hover:text-primary flex size-10 items-center justify-center rounded-xl border shadow-xs transition-colors"
+                    className="border-subtle bg-card hover:bg-sunken text-primary hover:text-accent-text focus-visible:outline-focus shadow-raised flex size-10 items-center justify-center rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     href={tiktokUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -159,15 +156,15 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
             )}
           </div>
 
-          <div className="space-y-3 md:col-span-3">
-            <h4 className="text-foreground text-xs font-bold tracking-wider uppercase">
+          <div className="flex flex-col gap-3 md:col-span-3">
+            <h4 className="text-primary text-xs font-bold tracking-wider uppercase">
               Navigasi Halaman
             </h4>
-            <ul className="space-y-2 text-sm">
+            <ul className="flex flex-col gap-2 text-sm">
               {content?.navigation && content.navigation.length > 0 ? (
                 content.navigation.map(nav => (
                   <li key={nav.href}>
-                    <a className="hover:text-foreground transition-colors" href={nav.href}>
+                    <a className="hover:text-primary transition-colors" href={nav.href}>
                       {nav.label}
                     </a>
                   </li>
@@ -175,27 +172,27 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
               ) : (
                 <>
                   <li>
-                    <a className="hover:text-foreground transition-colors" href="#hero">
+                    <a className="hover:text-primary transition-colors" href="#hero">
                       Beranda
                     </a>
                   </li>
                   <li>
-                    <a className="hover:text-foreground transition-colors" href="#catalog">
+                    <a className="hover:text-primary transition-colors" href="#catalog">
                       Katalog & Menu
                     </a>
                   </li>
                   <li>
-                    <a className="hover:text-foreground transition-colors" href="#gallery">
+                    <a className="hover:text-primary transition-colors" href="#gallery">
                       Galeri Foto
                     </a>
                   </li>
                   <li>
-                    <a className="hover:text-foreground transition-colors" href="#reviews">
+                    <a className="hover:text-primary transition-colors" href="#reviews">
                       Ulasan Pelanggan
                     </a>
                   </li>
                   <li>
-                    <a className="hover:text-foreground transition-colors" href="#operating-hours">
+                    <a className="hover:text-primary transition-colors" href="#operating-hours">
                       Jam Operasional
                     </a>
                   </li>
@@ -204,14 +201,14 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
             </ul>
           </div>
 
-          <div className="space-y-3 md:col-span-4">
-            <h4 className="text-foreground text-xs font-bold tracking-wider uppercase">
+          <div className="flex flex-col gap-3 md:col-span-4">
+            <h4 className="text-primary text-xs font-bold tracking-wider uppercase">
               Alamat & Kontak
             </h4>
-            <div className="space-y-2 text-sm leading-relaxed">
+            <div className="flex flex-col gap-2 text-sm leading-relaxed">
               {address && (
                 <p className="flex items-start gap-2">
-                  <MapPin className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                  <MapPin className="text-secondary mt-0.5 size-4 shrink-0" />
                   <span>
                     {address}
                     {city ? `, ${city}` : ''}
@@ -220,14 +217,14 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
               )}
               {phone && (
                 <p className="flex items-center gap-2">
-                  <Phone className="text-muted-foreground size-4 shrink-0" />
+                  <Phone className="text-secondary size-4 shrink-0" />
                   <span>{phone}</span>
                 </p>
               )}
               {googleMapsUrl && (
                 <div className="pt-2">
                   <a
-                    className="text-primary hover:text-primary/80 inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                    className="text-accent-text hover:text-accent-text-active inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                     href={googleMapsUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -241,11 +238,11 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
           </div>
         </div>
 
-        <div className="border-border/60 flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row">
+        <div className="border-separator flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row">
           <p>
             © {CURRENT_YEAR} {name}. All rights reserved.
           </p>
-          <p className="text-muted-foreground/80">Powered by MeracikWeb</p>
+          <p className="text-secondary">Powered by MeracikWeb</p>
         </div>
       </div>
     </footer>

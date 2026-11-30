@@ -21,10 +21,22 @@ import Image from 'next/image'
 import { useState, useTransition } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field'
+import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 
 import {
   createProductAction,
@@ -81,6 +93,14 @@ export interface ProductsClientProps {
   initialProducts: ProductItem[]
   tenantId: string
   tenantSlug?: string
+}
+
+function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
+  const hasError = Boolean(errors?.length)
+  return {
+    'aria-describedby': hasError ? errorId : undefined,
+    'aria-invalid': hasError,
+  }
 }
 
 export function ProductsClient({
@@ -506,14 +526,15 @@ export function ProductsClient({
   })
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-8">
       {/* Global Feedback Alert */}
       {feedback && (
         <Alert
+          variant={feedback.type === 'error' ? 'destructive' : 'default'}
           className={
             feedback.type === 'success'
-              ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-              : 'border-destructive bg-destructive/10 text-destructive'
+              ? 'border-success-border bg-success-subtle text-success-text'
+              : undefined
           }
         >
           {feedback.type === 'success' ? (
@@ -532,7 +553,7 @@ export function ProductsClient({
       <Card>
         <CardHeader>
           <div className="flex items-center gap-2">
-            <Tag className="text-primary size-5" />
+            <Tag className="text-accent-text size-5" />
             <CardTitle>Kategori Produk</CardTitle>
           </div>
           <CardDescription>
@@ -540,7 +561,7 @@ export function ProductsClient({
             Pakaian, Aksesoris).
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="flex flex-col gap-4">
           <form className="flex gap-2" onSubmit={handleAddCategory}>
             <Input
               className="max-w-md"
@@ -548,6 +569,7 @@ export function ProductsClient({
               placeholder="Nama Kategori Baru..."
               value={newCategoryName}
               onChange={e => setNewCategoryName(e.target.value)}
+              {...getFieldErrorProps(categoryFieldErrors.name, 'new-category-name-error')}
             />
             <Button disabled={isCategoryPending || !newCategoryName.trim()} type="submit">
               {isCategoryPending && !activeCategoryId ? (
@@ -558,13 +580,13 @@ export function ProductsClient({
               Tambah Kategori
             </Button>
           </form>
-          {categoryFieldErrors.name && (
-            <p className="text-destructive text-xs">{categoryFieldErrors.name.join(', ')}</p>
-          )}
+          <FieldError id="new-category-name-error">
+            {categoryFieldErrors.name?.join(', ')}
+          </FieldError>
 
           <div className="flex flex-wrap gap-2 pt-2">
             {categories.length === 0 ? (
-              <span className="text-muted-foreground text-sm italic">
+              <span className="text-secondary text-sm italic">
                 Belum ada kategori. Buat kategori pertama toko Anda di atas.
               </span>
             ) : (
@@ -573,17 +595,17 @@ export function ProductsClient({
                   return (
                     <div
                       key={cat.id}
-                      className="bg-background border-primary flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm shadow-xs"
+                      className="bg-card border-accent-solid shadow-raised flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm"
                     >
                       <Input
                         autoFocus
-                        className="h-7 w-32 px-2 text-xs"
+                        className="h-9 w-36 px-2.5"
                         disabled={isCategoryPending && activeCategoryId === cat.id}
                         value={editingCategoryName}
                         onChange={e => setEditingCategoryName(e.target.value)}
                       />
                       <button
-                        className="text-primary hover:text-primary/80 p-0.5 disabled:opacity-50"
+                        className="text-accent-text hover:text-accent-text-active p-0.5 disabled:opacity-45"
                         disabled={isCategoryPending || !editingCategoryName.trim()}
                         title="Simpan Kategori"
                         type="button"
@@ -596,7 +618,7 @@ export function ProductsClient({
                         )}
                       </button>
                       <button
-                        className="text-muted-foreground hover:text-foreground p-0.5 disabled:opacity-50"
+                        className="text-secondary hover:text-primary p-0.5 disabled:opacity-45"
                         disabled={isCategoryPending}
                         title="Batal"
                         type="button"
@@ -614,11 +636,11 @@ export function ProductsClient({
                 return (
                   <div
                     key={cat.id}
-                    className="bg-muted border-border flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
+                    className="bg-sunken border-subtle text-primary flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
                   >
                     <span className="font-medium">{cat.name}</span>
                     <button
-                      className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                      className="text-secondary hover:text-primary transition-colors disabled:opacity-45"
                       disabled={isCategoryPending}
                       title="Edit Nama Kategori"
                       type="button"
@@ -627,7 +649,7 @@ export function ProductsClient({
                       <Edit2 className="size-3" />
                     </button>
                     <button
-                      className="text-muted-foreground hover:text-destructive transition-colors disabled:opacity-50"
+                      className="text-secondary hover:text-danger-text transition-colors disabled:opacity-45"
                       disabled={isCategoryPending}
                       title="Hapus Kategori"
                       type="button"
@@ -648,11 +670,13 @@ export function ProductsClient({
       </Card>
 
       {/* Section 2: Products Catalog List */}
-      <div className="space-y-4">
+      <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-heading text-xl font-bold tracking-tight">Katalog Produk</h2>
-            <p className="text-muted-foreground text-sm">
+            <h2 className="font-heading text-primary text-xl font-bold tracking-tight">
+              Katalog Produk
+            </h2>
+            <p className="text-secondary text-sm">
               Kelola daftar produk, stok, harga, dan variasi pilihan untuk pembeli.
             </p>
           </div>
@@ -666,7 +690,7 @@ export function ProductsClient({
         {/* Filter & Search Bar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" />
+            <Search className="text-secondary absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
               className="pl-9"
               placeholder="Cari nama produk..."
@@ -676,9 +700,9 @@ export function ProductsClient({
           </div>
 
           <div className="flex items-center gap-2 sm:w-64">
-            <Filter className="text-muted-foreground size-4" />
+            <Filter className="text-secondary size-4" />
             <select
-              className="bg-background border-input h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus:outline-none"
+              className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
               value={selectedCategoryFilter}
               onChange={e => setSelectedCategoryFilter(e.target.value)}
             >
@@ -698,9 +722,11 @@ export function ProductsClient({
         {/* Products Grid */}
         {filteredProducts.length === 0 ? (
           <Card className="flex flex-col items-center justify-center p-12 text-center">
-            <Package className="text-muted-foreground size-12 stroke-1" />
-            <h3 className="font-heading mt-4 text-base font-semibold">Tidak Ada Produk</h3>
-            <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+            <Package className="text-secondary size-12 stroke-1" />
+            <h3 className="font-heading text-primary mt-4 text-base font-semibold">
+              Tidak Ada Produk
+            </h3>
+            <p className="text-secondary mt-1 max-w-sm text-sm">
               {searchQuery || selectedCategoryFilter !== 'all'
                 ? 'Tidak ada produk yang cocok dengan pencarian atau filter kategori Anda.'
                 : 'Belum ada produk yang ditambahkan ke toko ini.'}
@@ -717,58 +743,52 @@ export function ProductsClient({
             {filteredProducts.map(prod => {
               const categoryObj = categories.find(c => c.id === prod.categoryId)
               return (
-                <Card
-                  key={prod.id}
-                  className="flex flex-col justify-between overflow-hidden shadow-sm"
-                >
+                <Card key={prod.id} className="flex flex-col justify-between overflow-hidden">
                   <div>
                     {prod.imageUrl ? (
-                      <div className="bg-muted relative h-44 w-full">
-                        <Image fill alt={prod.name} className="object-cover" src={prod.imageUrl} />
+                      <div className="bg-sunken relative h-44 w-full">
+                        <Image
+                          fill
+                          alt={prod.name}
+                          className="outline-image-outline object-cover outline-1 -outline-offset-1"
+                          src={prod.imageUrl}
+                        />
                       </div>
                     ) : (
-                      <div className="bg-muted text-muted-foreground flex h-32 w-full items-center justify-center">
+                      <div className="bg-sunken text-secondary flex h-32 w-full items-center justify-center">
                         <ImageIcon className="size-8 stroke-1" />
                       </div>
                     )}
 
-                    <div className="space-y-2 p-4">
+                    <div className="flex flex-col gap-2 p-4">
                       <div className="flex items-center justify-between gap-2">
                         {categoryObj ? (
-                          <span className="bg-primary/10 text-primary inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium">
+                          <Badge size="sm" tone="accent">
                             {categoryObj.name}
-                          </span>
+                          </Badge>
                         ) : (
-                          <span className="text-muted-foreground text-xs">Tanpa Kategori</span>
+                          <span className="text-secondary text-xs">Tanpa Kategori</span>
                         )}
 
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            prod.isActive
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-muted text-muted-foreground'
-                          }`}
-                        >
+                        <Badge size="sm" tone={prod.isActive ? 'success' : 'neutral'}>
                           {prod.isActive ? 'Aktif' : 'Nonaktif'}
-                        </span>
+                        </Badge>
                       </div>
 
-                      <h4 className="font-heading line-clamp-1 text-base leading-snug font-semibold">
+                      <h4 className="font-heading text-primary line-clamp-1 text-base leading-snug font-semibold">
                         {prod.name}
                       </h4>
 
                       {prod.description && (
-                        <p className="text-muted-foreground line-clamp-2 text-xs">
-                          {prod.description}
-                        </p>
+                        <p className="text-secondary line-clamp-2 text-xs">{prod.description}</p>
                       )}
 
                       <div className="flex items-baseline gap-2 pt-1">
-                        <span className="text-primary text-base font-bold">
+                        <span className="text-accent-text text-base font-bold tabular-nums">
                           Rp {prod.basePrice.toLocaleString('id-ID')}
                         </span>
                         {prod.originalPrice && prod.originalPrice > prod.basePrice && (
-                          <span className="text-muted-foreground text-xs line-through">
+                          <span className="text-secondary text-xs tabular-nums line-through">
                             Rp {prod.originalPrice.toLocaleString('id-ID')}
                           </span>
                         )}
@@ -776,15 +796,15 @@ export function ProductsClient({
 
                       {/* Variants pill summary */}
                       {prod.variants.length > 0 && (
-                        <div className="space-y-1 pt-1 text-xs">
-                          <span className="text-muted-foreground text-[11px] font-medium">
+                        <div className="flex flex-col gap-1 pt-1 text-xs">
+                          <span className="text-secondary text-[11px] font-medium">
                             Varian ({prod.variants.length}):
                           </span>
                           <div className="flex flex-wrap gap-1">
                             {prod.variants.map((v, i) => (
                               <span
                                 key={`${prod.id}-var-${v.name}-${v.id || i}`}
-                                className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px]"
+                                className="bg-sunken text-secondary rounded px-1.5 py-0.5 text-[10px]"
                               >
                                 {v.name} ({v.options.length} pilihan)
                               </span>
@@ -795,8 +815,8 @@ export function ProductsClient({
                     </div>
                   </div>
 
-                  <div className="bg-muted/30 flex items-center justify-between border-t p-3">
-                    <span className="text-muted-foreground text-xs">
+                  <div className="bg-sunken border-separator flex items-center justify-between border-t p-3">
+                    <span className="text-secondary text-xs tabular-nums">
                       {prod.stock !== null ? `Stok: ${prod.stock}` : 'Stok tak terbatas'}
                     </span>
 
@@ -811,7 +831,7 @@ export function ProductsClient({
                         Edit
                       </Button>
                       <Button
-                        className="text-destructive hover:bg-destructive/10"
+                        className="text-danger-text hover:bg-danger-subtle"
                         disabled={isProductPending}
                         size="sm"
                         title="Hapus Produk"
@@ -833,31 +853,20 @@ export function ProductsClient({
         )}
       </div>
 
-      {/* Section 3: Add / Edit Product Modal Drawer */}
-      {isFormOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-          <div className="bg-background border-border my-8 w-full max-w-2xl space-y-6 rounded-xl border p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-4">
-              <div>
-                <h3 className="font-heading text-lg font-bold">
-                  {editingProductId ? 'Edit Produk' : 'Tambah Produk Baru'}
-                </h3>
-                <p className="text-muted-foreground text-xs">
-                  Targeted updates disimpan secara aman ke database Postgres tanpa menimpa data toko
-                  lain.
-                </p>
-              </div>
-              <button
-                className="text-muted-foreground hover:text-foreground"
-                type="button"
-                onClick={() => setIsFormOpen(false)}
-              >
-                <X className="size-5" />
-              </button>
-            </div>
+      {/* Section 3: Add / Edit Product Modal Dialog */}
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent className="max-w-2xl" closeLabel="Tutup dialog produk">
+          <DialogHeader>
+            <DialogTitle>{editingProductId ? 'Edit Produk' : 'Tambah Produk Baru'}</DialogTitle>
+            <DialogDescription>
+              Targeted updates disimpan secara aman ke database Postgres tanpa menimpa data toko
+              lain.
+            </DialogDescription>
+          </DialogHeader>
 
-            <form className="space-y-5" onSubmit={handleSaveProduct}>
-              <div className="space-y-2">
+          <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSaveProduct}>
+            <DialogBody className="flex flex-col gap-5">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="prodName">Nama Produk *</Label>
                 <Input
                   required
@@ -865,20 +874,20 @@ export function ProductsClient({
                   placeholder="Misal: Kemeja Linen Casual / Kopi Susu Aren"
                   value={name}
                   onChange={e => setName(e.target.value)}
+                  {...getFieldErrorProps(productFieldErrors.name, 'prodName-error')}
                 />
-                {productFieldErrors.name && (
-                  <p className="text-destructive text-xs">{productFieldErrors.name.join(', ')}</p>
-                )}
+                <FieldError id="prodName-error">{productFieldErrors.name?.join(', ')}</FieldError>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="prodCategory">Kategori</Label>
                   <select
-                    className="bg-background border-input h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus:outline-none"
+                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus aria-invalid:border-danger-solid h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     id="prodCategory"
                     value={categoryId}
                     onChange={e => setCategoryId(e.target.value)}
+                    {...getFieldErrorProps(productFieldErrors.categoryId, 'prodCategory-error')}
                   >
                     <option value="">-- Pilih Kategori --</option>
                     {categories.map(c => (
@@ -887,14 +896,12 @@ export function ProductsClient({
                       </option>
                     ))}
                   </select>
-                  {productFieldErrors.categoryId && (
-                    <p className="text-destructive text-xs">
-                      {productFieldErrors.categoryId.join(', ')}
-                    </p>
-                  )}
+                  <FieldError id="prodCategory-error">
+                    {productFieldErrors.categoryId?.join(', ')}
+                  </FieldError>
                 </div>
 
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="prodStock">Stok Barang (Opsional)</Label>
                   <Input
                     id="prodStock"
@@ -903,73 +910,77 @@ export function ProductsClient({
                     type="number"
                     value={stock}
                     onChange={e => setStock(e.target.value)}
+                    {...getFieldErrorProps(productFieldErrors.stock, 'prodStock-error')}
                   />
-                  {productFieldErrors.stock && (
-                    <p className="text-destructive text-xs">
-                      {productFieldErrors.stock.join(', ')}
-                    </p>
-                  )}
+                  <FieldError id="prodStock-error">
+                    {productFieldErrors.stock?.join(', ')}
+                  </FieldError>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="basePrice">Harga Dasar (IDR) *</Label>
-                  <Input
-                    required
-                    id="basePrice"
-                    min="0"
-                    placeholder="Contoh: 75000"
-                    type="number"
-                    value={basePrice}
-                    onChange={e => setBasePrice(e.target.value)}
-                  />
-                  {productFieldErrors.basePrice && (
-                    <p className="text-destructive text-xs">
-                      {productFieldErrors.basePrice.join(', ')}
-                    </p>
-                  )}
+                  <InputGroup>
+                    <InputPrefix>Rp</InputPrefix>
+                    <Input
+                      required
+                      id="basePrice"
+                      min="0"
+                      placeholder="Contoh: 75000"
+                      type="number"
+                      value={basePrice}
+                      onChange={e => setBasePrice(e.target.value)}
+                      {...getFieldErrorProps(productFieldErrors.basePrice, 'basePrice-error')}
+                    />
+                  </InputGroup>
+                  <FieldError id="basePrice-error">
+                    {productFieldErrors.basePrice?.join(', ')}
+                  </FieldError>
                 </div>
 
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="originalPrice">Harga Coret / Asli (IDR)</Label>
-                  <Input
-                    id="originalPrice"
-                    min="0"
-                    placeholder="Contoh: 95000"
-                    type="number"
-                    value={originalPrice}
-                    onChange={e => setOriginalPrice(e.target.value)}
-                  />
-                  {productFieldErrors.originalPrice && (
-                    <p className="text-destructive text-xs">
-                      {productFieldErrors.originalPrice.join(', ')}
-                    </p>
-                  )}
+                  <InputGroup>
+                    <InputPrefix>Rp</InputPrefix>
+                    <Input
+                      id="originalPrice"
+                      min="0"
+                      placeholder="Contoh: 95000"
+                      type="number"
+                      value={originalPrice}
+                      onChange={e => setOriginalPrice(e.target.value)}
+                      {...getFieldErrorProps(
+                        productFieldErrors.originalPrice,
+                        'originalPrice-error',
+                      )}
+                    />
+                  </InputGroup>
+                  <FieldError id="originalPrice-error">
+                    {productFieldErrors.originalPrice?.join(', ')}
+                  </FieldError>
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="prodDesc">Deskripsi Produk</Label>
-                <textarea
-                  className="bg-background border-input w-full rounded-md border p-2 text-sm shadow-sm focus:outline-none"
+                <Textarea
                   id="prodDesc"
                   placeholder="Deskripsikan keunggulan, bahan, atau porsi produk Anda..."
                   rows={3}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
+                  {...getFieldErrorProps(productFieldErrors.description, 'prodDesc-error')}
                 />
-                {productFieldErrors.description && (
-                  <p className="text-destructive text-xs">
-                    {productFieldErrors.description.join(', ')}
-                  </p>
-                )}
+                <FieldError id="prodDesc-error">
+                  {productFieldErrors.description?.join(', ')}
+                </FieldError>
               </div>
 
               <div className="flex items-center gap-2">
                 <input
                   checked={isActive}
-                  className="text-primary size-4 rounded border-gray-300"
+                  className="border-control accent-accent-solid focus-visible:outline-focus size-4 rounded focus-visible:outline-2 focus-visible:outline-offset-2"
                   id="isActiveToggle"
                   type="checkbox"
                   onChange={e => setIsActive(e.target.checked)}
@@ -980,7 +991,7 @@ export function ProductsClient({
               </div>
 
               {/* Media Uploader */}
-              <div className="bg-muted/20 space-y-2 rounded-lg border p-4">
+              <div className="bg-sunken border-subtle flex flex-col gap-2 rounded-lg border p-4">
                 <Label className="text-sm font-semibold">Foto Produk</Label>
                 <MediaUploader
                   currentImageUrl={imageUrl}
@@ -992,10 +1003,10 @@ export function ProductsClient({
                   }}
                 />
                 {imageUrl && (
-                  <div className="text-muted-foreground mt-2 flex items-center justify-between text-xs">
+                  <div className="text-secondary mt-2 flex items-center justify-between text-xs">
                     <span className="max-w-sm truncate">{imageUrl}</span>
                     <button
-                      className="text-destructive ml-2 hover:underline"
+                      className="text-danger-text ml-2 hover:underline"
                       type="button"
                       onClick={() => {
                         setImageUrl('')
@@ -1011,13 +1022,13 @@ export function ProductsClient({
               {/* ========================================================= */}
               {/* VARIANT BUILDER INTERFACE                                  */}
               {/* ========================================================= */}
-              <div className="border-primary/20 bg-primary/5 space-y-4 rounded-xl border p-4">
+              <div className="border-accent-border bg-accent-subtle flex flex-col gap-4 rounded-xl border p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="font-heading text-sm font-semibold">
+                    <h4 className="font-heading text-primary text-sm font-semibold">
                       Variant Builder (Pilihan Varian)
                     </h4>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-secondary text-xs">
                       Tambahkan variasi seperti Ukuran, Rasa, atau Warna dengan modifier harga (+ /
                       -).
                     </p>
@@ -1030,24 +1041,23 @@ export function ProductsClient({
                 </div>
 
                 {formVariants.length === 0 ? (
-                  <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-xs">
+                  <div className="text-secondary border-subtle bg-card rounded-lg border border-dashed p-4 text-center text-xs">
                     Belum ada kelompok varian untuk produk ini. Klik &quot;Tambah Varian&quot; jika
                     produk memiliki ukuran atau opsi.
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="flex flex-col gap-4">
                     {formVariants.map((variant, vIdx) => (
                       <div
                         key={variant.clientKey || `var-${vIdx}`}
-                        className="bg-background space-y-3 rounded-lg border p-4 shadow-xs"
+                        className="bg-card border-subtle shadow-raised flex flex-col gap-3 rounded-lg border p-4"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex-1 space-y-1">
+                          <div className="flex flex-1 flex-col gap-1">
                             <Label className="text-xs font-semibold">
                               Nama Varian (misal: Ukuran / Warna)
                             </Label>
                             <Input
-                              className="h-8 text-sm"
                               placeholder="Contoh: Ukuran, Warna, Es Batu"
                               value={variant.name}
                               onChange={e => handleUpdateVariantName(vIdx, e.target.value)}
@@ -1055,7 +1065,8 @@ export function ProductsClient({
                           </div>
 
                           <button
-                            className="text-destructive hover:text-destructive/80 self-end pb-1"
+                            aria-label="Hapus Kelompok Varian"
+                            className="text-danger-text hover:text-danger-solid-hover self-end pb-2"
                             title="Hapus Kelompok Varian"
                             type="button"
                             onClick={() => handleRemoveVariantGroup(vIdx)}
@@ -1067,7 +1078,7 @@ export function ProductsClient({
                         <div className="flex items-center gap-2">
                           <input
                             checked={variant.required}
-                            className="text-primary size-3.5 rounded border-gray-300"
+                            className="border-control accent-accent-solid focus-visible:outline-focus size-4 rounded focus-visible:outline-2 focus-visible:outline-offset-2"
                             id={`req-${vIdx}`}
                             type="checkbox"
                             onChange={e => handleUpdateVariantRequired(vIdx, e.target.checked)}
@@ -1078,8 +1089,8 @@ export function ProductsClient({
                         </div>
 
                         {/* Options list inside variant */}
-                        <div className="space-y-2 border-t pt-2">
-                          <div className="text-muted-foreground flex items-center justify-between text-xs">
+                        <div className="border-separator flex flex-col gap-2 border-t pt-2">
+                          <div className="text-secondary flex items-center justify-between text-xs">
                             <span>Opsi Pilihan Varian</span>
                             <span>Modifier Harga (IDR)</span>
                           </div>
@@ -1090,18 +1101,15 @@ export function ProductsClient({
                               className="flex items-center gap-2"
                             >
                               <Input
-                                className="h-8 flex-1 text-xs"
+                                className="flex-1"
                                 placeholder="Misal: Regular / XL"
                                 value={opt.label}
                                 onChange={e => handleUpdateOptionLabel(vIdx, oIdx, e.target.value)}
                               />
 
-                              <div className="relative w-36">
-                                <span className="text-muted-foreground absolute top-2 left-2.5 text-[11px]">
-                                  Rp
-                                </span>
+                              <InputGroup className="w-40">
+                                <InputPrefix>Rp</InputPrefix>
                                 <Input
-                                  className="h-8 pl-8 text-xs"
                                   placeholder="0"
                                   type="number"
                                   value={opt.priceModifier}
@@ -1109,10 +1117,11 @@ export function ProductsClient({
                                     handleUpdateOptionModifier(vIdx, oIdx, e.target.value)
                                   }
                                 />
-                              </div>
+                              </InputGroup>
 
                               <button
-                                className="text-muted-foreground hover:text-destructive"
+                                aria-label="Hapus Opsi"
+                                className="text-secondary hover:text-danger-text p-1"
                                 type="button"
                                 onClick={() => handleRemoveVariantOption(vIdx, oIdx)}
                               >
@@ -1122,7 +1131,7 @@ export function ProductsClient({
                           ))}
 
                           <Button
-                            className="text-primary mt-1 h-7 text-xs"
+                            className="text-accent-text mt-1 self-start"
                             size="sm"
                             type="button"
                             variant="ghost"
@@ -1137,34 +1146,34 @@ export function ProductsClient({
                   </div>
                 )}
               </div>
+            </DialogBody>
 
-              <div className="flex items-center justify-end gap-3 border-t pt-4">
-                <Button
-                  disabled={isProductPending}
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsFormOpen(false)}
-                >
-                  Batal
-                </Button>
-                <Button disabled={isProductPending} type="submit">
-                  {isProductPending ? (
-                    <>
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                      Menyimpan...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="mr-2 size-4" />
-                      {editingProductId ? 'Simpan Perubahan' : 'Buat Produk'}
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <DialogFooter>
+              <Button
+                disabled={isProductPending}
+                type="button"
+                variant="outline"
+                onClick={() => setIsFormOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button disabled={isProductPending} type="submit">
+                {isProductPending ? (
+                  <>
+                    <Loader2 className="mr-2 size-4 animate-spin" />
+                    Menyimpan...
+                  </>
+                ) : (
+                  <>
+                    <Save className="mr-2 size-4" />
+                    {editingProductId ? 'Simpan Perubahan' : 'Buat Produk'}
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

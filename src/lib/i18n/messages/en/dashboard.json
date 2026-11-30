@@ -1,0 +1,100 @@
+{
+  "comingSoon": {
+    "badge": "Coming Soon",
+    "description": "This workspace is planned for an upcoming release. Use your product catalog and WhatsApp ordering for daily operations.",
+    "title": "{feature} is coming soon"
+  },
+  "errors": {
+    "invalidInput": "Invalid settings data",
+    "saveFailed": "Failed to save settings",
+    "unauthorized": "Your session has expired. Please sign in again."
+  },
+  "overview": {
+    "actions": {
+      "openStorefront": "Open Storefront",
+      "products": "Products",
+      "settings": "Settings",
+      "storefrontEditor": "Storefront Editor"
+    },
+    "kpis": {
+      "checkoutCompletes": "WhatsApp Orders",
+      "checkoutCompletesHint": "Total clicks dispatching orders to WhatsApp",
+      "checkoutStarts": "Checkout Starts",
+      "checkoutStartsHint": "Visitors opening the cart drawer",
+      "conversionRate": "Conversion Rate",
+      "conversionRateHint": "Completed orders divided by storefront visits",
+      "pageViews": "Views Today",
+      "pageViewsHint": "Total storefront page visits",
+      "topSources": "Top Acquisition Sources",
+      "uniqueVisitors": "Unique Visitors",
+      "uniqueVisitorsHint": "Daily unique storefront visitors"
+    },
+    "subtitle": "Daily performance overview and quick access to manage your storefront."
+  },
+  "settings": {
+    "contact": {
+      "addressLabel": "Full Address",
+      "addressPlaceholder": "Jl. Kemang Raya No. 10",
+      "cityLabel": "City / Regency",
+      "cityPlaceholder": "South Jakarta",
+      "description": "Contact details and address displayed in your storefront header, footer, and operating hours.",
+      "phoneLabel": "Phone / WhatsApp Number",
+      "phonePlaceholder": "08123456789",
+      "title": "Contact & Business Location"
+    },
+    "customDomain": {
+      "description": "Connect your own domain so your storefront is served on your custom brand address.",
+      "label": "Custom Domain",
+      "placeholder": "yourbrand.com",
+      "title": "Custom Domain"
+    },
+    "hours": {
+      "closeTimeLabel": "Closing Time",
+      "description": "Configure the operating hours displayed on your public storefront.",
+      "isOpenLabel": "Currently open to accept orders",
+      "openTimeLabel": "Opening Time",
+      "rawLabel": "Operating Hours Summary",
+      "rawPlaceholder": "Mon–Sun, 08:00 - 21:00 WIB",
+      "title": "Operating Hours"
+    },
+    "language": {
+      "description": "Choose the language for public storefront chrome, WhatsApp order summaries, and SEO metadata.",
+      "enOption": "English",
+      "idOption": "Bahasa Indonesia",
+      "label": "Storefront Language",
+      "title": "Storefront Language"
+    },
+    "saveSuccess": "Business settings saved successfully.",
+    "social": {
+      "description": "Social media and WhatsApp links for storefront contact buttons.",
+      "facebookLabel": "Facebook",
+      "instagramLabel": "Instagram",
+      "tiktokLabel": "TikTok",
+      "title": "Social Media & WhatsApp",
+      "whatsappLabel": "WhatsApp"
+    },
+    "tabs": {
+      "billing": "Subscription & Billing",
+      "domains": "Domains",
+      "general": "General",
+      "hours": "Operating Hours"
+    }
+  },
+  "shell": {
+    "skipToContent": "Skip to main content"
+  },
+  "sidebar": {
+    "campaigns": "Campaigns",
+    "customers": "Customers",
+    "discounts": "Discounts",
+    "helpDocs": "Help & Docs",
+    "orders": "Orders",
+    "overview": "Overview",
+    "products": "Products",
+    "settings": "Settings",
+    "signOut": "Sign out",
+    "soonBadge": "Soon",
+    "storefrontEditor": "Storefront Editor",
+    "switchTenant": "Switch Tenant"
+  }
+}

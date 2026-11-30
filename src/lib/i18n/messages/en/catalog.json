@@ -1,0 +1,54 @@
+{
+  "actions": {
+    "addCategory": "Add Category",
+    "addProduct": "Add Product",
+    "archive": "Archive",
+    "bulkActions": "Bulk Actions",
+    "duplicate": "Duplicate",
+    "exportCsv": "Export CSV",
+    "publish": "Activate"
+  },
+  "category": {
+    "empty": "No product categories yet.",
+    "nameLabel": "Category Name",
+    "namePlaceholder": "Example: Cold Drinks",
+    "title": "Product Categories"
+  },
+  "product": {
+    "basePriceLabel": "Base Price (IDR)",
+    "categoryLabel": "Product Category",
+    "descriptionLabel": "Product Description",
+    "imageLabel": "Product Image",
+    "nameLabel": "Product Name",
+    "originalPriceLabel": "Original Price (Optional)",
+    "statusLabel": "Status",
+    "stockAlertLow": "Low stock ({stock} left)",
+    "stockLabel": "Stock",
+    "stockUnlimited": "Unlimited stock",
+    "uncategorized": "Uncategorized"
+  },
+  "table": {
+    "emptyDescription": "Add your first product so visitors can browse and order from your storefront.",
+    "emptyTitle": "No products yet",
+    "searchPlaceholder": "Search products..."
+  },
+  "validation": {
+    "basePriceNonNegative": "Base price must be a non-negative integer",
+    "categoryNameRequired": "Category name is required",
+    "invalidCategoryId": "Invalid category ID",
+    "invalidProductId": "Invalid product ID",
+    "optionLabelRequired": "Option label is required",
+    "productNameRequired": "Product name is required",
+    "variantNameRequired": "Variant name is required",
+    "variantOptionsMin": "Variant must have at least one option"
+  },
+  "variant": {
+    "addOption": "Add Option",
+    "addVariant": "Add Variant",
+    "nameLabel": "Variant Name",
+    "namePlaceholder": "Example: Size, Ice Level",
+    "optionLabel": "Option Label",
+    "priceModifierLabel": "Price Modifier (IDR)",
+    "requiredLabel": "Required selection"
+  }
+}

@@ -13,6 +13,7 @@ import SitePage, {
 } from '@/app/(storefront)/site/[slug]/page'
 import { db } from '@/db'
 import { member, organization as tenants, user } from '@/db/schema/auth'
+import { products } from '@/db/schema/catalog'
 import { persistGeneratedWebsite } from '@/features/generator/server'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
@@ -268,6 +269,74 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Kopi Susu Gula Aren')
       expect(markup).toContain('application/ld+json')
       expect(markup).toContain('CafeOrCoffeeShop')
+    })
+
+    it('hides draft and archived products on /site/[slug] and /preview/[tenantSlug] while rendering active products', async () => {
+      const persisted = await persistGeneratedWebsite(mockWebsiteData)
+      createdTenantIds.push(persisted.tenant.id)
+      await db
+        .update(tenants)
+        .set({ packageTier: 'starter', status: 'published' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      await db.insert(products).values([
+        {
+          name: 'Secret Draft Roast',
+          basePrice: 30000,
+          organizationId: persisted.tenant.id,
+          status: 'draft',
+        },
+        {
+          name: 'Retired Seasonal Brew',
+          basePrice: 28000,
+          organizationId: persisted.tenant.id,
+          status: 'archived',
+        },
+      ])
+
+      const siteData = await getStorefrontDataBySlug(persisted.tenant.slug)
+      expect(siteData?.products.map(p => p.name)).toEqual(['Kopi Susu Gula Aren'])
+
+      const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
+      const markup = renderToStaticMarkup(element)
+      expect(markup).toContain('Kopi Susu Gula Aren')
+      expect(markup).not.toContain('Secret Draft Roast')
+      expect(markup).not.toContain('Retired Seasonal Brew')
+
+      const ownerUserId = crypto.randomUUID()
+      createdUserIds.push(ownerUserId)
+      await db.insert(user).values({
+        id: ownerUserId,
+        name: 'Preview Owner',
+        email: `preview-owner-${ownerUserId.slice(0, 6)}@growfin.test`,
+        emailVerified: true,
+      })
+      await db.insert(member).values({
+        id: crypto.randomUUID(),
+        organizationId: persisted.tenant.id,
+        role: 'owner',
+        userId: ownerUserId,
+      })
+
+      const sessionSpy = vi.spyOn(auth, 'getSession')
+      sessionSpy.mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: persisted.tenant.id,
+          userId: ownerUserId,
+        }),
+      )
+
+      try {
+        const previewElement = await PreviewPage({
+          params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
+        })
+        const previewMarkup = renderToStaticMarkup(previewElement)
+        expect(previewMarkup).toContain('Kopi Susu Gula Aren')
+        expect(previewMarkup).not.toContain('Secret Draft Roast')
+        expect(previewMarkup).not.toContain('Retired Seasonal Brew')
+      } finally {
+        sessionSpy.mockRestore()
+      }
     })
 
     it('redirects expired custom domain requests to canonical subdomain and gates watermark by tier', async () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import type { ProductStatus } from '@/db/schema/catalog'
 import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
@@ -86,7 +87,7 @@ interface ProductItem {
   imageGallery?: string[] | null
   imageStorageKey?: string | null
   imageUrl?: string | null
-  isActive: boolean
+  status: ProductStatus
   name: string
   originalPrice?: number | null
   sortOrder: number
@@ -336,7 +337,7 @@ export function ProductsClient({
   const [originalPrice, setOriginalPrice] = useState<string>('')
   const [stock, setStock] = useState<string>('')
   const [description, setDescription] = useState('')
-  const [isActive, setIsActive] = useState(true)
+  const [status, setStatus] = useState<ProductStatus>('active')
   const [imageUrl, setImageUrl] = useState('')
   const [imageStorageKey, setImageStorageKey] = useState('')
   const [formVariants, setFormVariants] = useState<ProductVariantItem[]>([])
@@ -429,7 +430,7 @@ export function ProductsClient({
     setOriginalPrice('')
     setStock('')
     setDescription('')
-    setIsActive(true)
+    setStatus('active')
     setImageUrl('')
     setImageStorageKey('')
     setFormVariants([])
@@ -445,7 +446,7 @@ export function ProductsClient({
     setOriginalPrice(prod.originalPrice ? String(prod.originalPrice) : '')
     setStock(prod.stock !== null && prod.stock !== undefined ? String(prod.stock) : '')
     setDescription(prod.description || '')
-    setIsActive(prod.isActive)
+    setStatus(prod.status)
     setImageUrl(prod.imageUrl || '')
     setImageStorageKey(prod.imageStorageKey || '')
     setFormVariants(
@@ -570,8 +571,8 @@ export function ProductsClient({
       description: description.trim() || null,
       imageStorageKey: imageStorageKey.trim() || null,
       imageUrl: imageUrl.trim() || null,
-      isActive,
       originalPrice: parsedOrig,
+      status,
       stock: parsedStock,
       variants: cleanedVariants,
     }
@@ -931,8 +932,12 @@ export function ProductsClient({
                           <span className="text-secondary text-xs">Tanpa Kategori</span>
                         )}
 
-                        <Badge size="sm" tone={prod.isActive ? 'success' : 'neutral'}>
-                          {prod.isActive ? 'Aktif' : 'Nonaktif'}
+                        <Badge size="sm" tone={prod.status === 'active' ? 'success' : 'neutral'}>
+                          {prod.status === 'active'
+                            ? 'Aktif'
+                            : prod.status === 'draft'
+                              ? 'Draf'
+                              : 'Diarsipkan'}
                         </Badge>
                       </div>
 
@@ -1140,13 +1145,13 @@ export function ProductsClient({
 
               <div className="flex items-center gap-2">
                 <input
-                  checked={isActive}
+                  checked={status === 'active'}
                   className="border-control accent-accent-solid focus-visible:outline-focus size-4 rounded focus-visible:outline-2 focus-visible:outline-offset-2"
-                  id="isActiveToggle"
+                  id="productStatusToggle"
                   type="checkbox"
-                  onChange={e => setIsActive(e.target.checked)}
+                  onChange={e => setStatus(e.target.checked ? 'active' : 'draft')}
                 />
-                <Label className="cursor-pointer text-sm font-medium" htmlFor="isActiveToggle">
+                <Label className="cursor-pointer text-sm font-medium" htmlFor="productStatusToggle">
                   Produk Aktif (Tampilkan di Etalase Storefront)
                 </Label>
               </div>

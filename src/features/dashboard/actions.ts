@@ -22,7 +22,13 @@ import { z } from 'zod'
 
 import { db } from '@/db'
 import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
-import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
+import {
+  categories,
+  PRODUCT_STATUSES,
+  products,
+  productVariants,
+  variantOptions,
+} from '@/db/schema/catalog'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
 import { canCreateCategory, canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
 import { normalizeWaNumber } from '@/features/storefront'
@@ -380,7 +386,7 @@ function buildProductUpdateValues(input: UpdateProductInput): Record<string, unk
   if (input.imageUrl !== undefined) updateValues.imageUrl = input.imageUrl
   if (input.imageStorageKey !== undefined) updateValues.imageStorageKey = input.imageStorageKey
   if (input.imageGallery !== undefined) updateValues.imageGallery = input.imageGallery
-  if (input.isActive !== undefined) updateValues.isActive = input.isActive
+  if (input.status !== undefined) updateValues.status = input.status
   if (input.sortOrder !== undefined) updateValues.sortOrder = input.sortOrder
   if (input.duration !== undefined) updateValues.duration = input.duration
   return updateValues
@@ -409,10 +415,10 @@ export async function createProduct(
         imageGallery: input.imageGallery ?? [],
         imageStorageKey: input.imageStorageKey,
         imageUrl: input.imageUrl,
-        isActive: input.isActive ?? true,
         organizationId: tenantId,
         originalPrice: input.originalPrice,
         sortOrder: input.sortOrder ?? 0,
+        status: input.status ?? 'active',
         stock: input.stock,
       })
       .returning({ id: products.id })
@@ -558,9 +564,9 @@ const createProductSchema = z.object({
   imageGallery: z.array(z.string()).optional(),
   imageStorageKey: z.string().nullable().optional(),
   imageUrl: z.string().nullable().optional(),
-  isActive: z.boolean().optional(),
   originalPrice: z.number().int().nullable().optional(),
   sortOrder: z.number().int().optional(),
+  status: z.enum(PRODUCT_STATUSES).optional(),
   stock: z.number().int().nullable().optional(),
   variants: z.array(variantSchema).optional(),
 })
@@ -574,9 +580,9 @@ const updateProductSchema = z.object({
   imageGallery: z.array(z.string()).optional(),
   imageStorageKey: z.string().nullable().optional(),
   imageUrl: z.string().nullable().optional(),
-  isActive: z.boolean().optional(),
   originalPrice: z.number().int().nullable().optional(),
   sortOrder: z.number().int().optional(),
+  status: z.enum(PRODUCT_STATUSES).optional(),
   stock: z.number().int().nullable().optional(),
   variants: z.array(variantSchema).optional(),
 })

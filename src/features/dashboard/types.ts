@@ -1,5 +1,5 @@
 import type { BusinessType, OperatingHours, Tenant, TransactionIntent } from '@/db/schema/auth'
-import type { Category } from '@/db/schema/catalog'
+import type { Category, ProductStatus } from '@/db/schema/catalog'
 import type { MerchantTenantSummary } from '@/features/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -51,7 +51,7 @@ export interface CreateProductInput {
   imageUrl?: string | null
   imageStorageKey?: string | null
   imageGallery?: string[]
-  isActive?: boolean
+  status?: ProductStatus
   sortOrder?: number
   duration?: number | null
   variants?: ProductVariantInput[]
@@ -67,7 +67,7 @@ export interface UpdateProductInput {
   imageUrl?: string | null
   imageStorageKey?: string | null
   imageGallery?: string[]
-  isActive?: boolean
+  status?: ProductStatus
   sortOrder?: number
   duration?: number | null
   variants?: ProductVariantInput[]
@@ -84,7 +84,9 @@ export interface ProductWithVariants {
   imageUrl: string | null
   imageStorageKey: string | null
   imageGallery: string[] | null
-  isActive: boolean
+  lowStockThreshold: number | null
+  sku: string | null
+  status: ProductStatus
   sortOrder: number
   duration: number | null
   organizationId: string

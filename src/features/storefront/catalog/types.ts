@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 
-import type { Category } from '@/db/schema/catalog'
+import type { Category, ProductStatus } from '@/db/schema/catalog'
 
 interface CatalogVariantOption {
   id?: string
@@ -40,10 +40,9 @@ export interface ProductWithVariants {
   imageUrl?: string | null
   imageStorageKey?: string | null
   imageGallery?: string[] | null
-  isActive?: boolean
+  status?: ProductStatus
   sortOrder?: number
   duration?: number | null
-  tenantId?: string
   createdAt?: Date | string
   updatedAt?: Date | string
   variants?: CatalogProductVariant[]

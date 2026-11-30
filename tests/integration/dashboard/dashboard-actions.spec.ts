@@ -866,8 +866,8 @@ describe('createProductAction seam', () => {
       description: 'Enak dan lezat',
       imageStorageKey: 'products/img.jpg',
       imageUrl: 'https://example.com/img.jpg',
-      isActive: true,
       originalPrice: 35000,
+      status: 'active',
       stock: 50,
       variants: [
         {
@@ -1210,8 +1210,8 @@ describe('updateProductAction seam', () => {
       description: 'Pedas nikmat',
       imageStorageKey: 'products/img-2.jpg',
       imageUrl: 'https://example.com/img-2.jpg',
-      isActive: true,
       originalPrice: 40000,
+      status: 'active',
       stock: 30,
       variants: [
         {
@@ -1329,8 +1329,8 @@ describe('catalog cap enforcement seam', () => {
           Array.from({ length: 8 }, (_, idx) => ({
             name: `Draft Prod ${idx + 1}`,
             basePrice: 10000 + idx * 1000,
-            isActive: idx % 2 === 0,
             organizationId: draftFixture.tenantId,
+            status: idx % 2 === 0 ? ('active' as const) : ('draft' as const),
           })),
         )
         .returning()

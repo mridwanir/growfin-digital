@@ -26,6 +26,7 @@ export const mockFnbProduct: ProductWithVariants = {
   description: 'Espresso dengan susu segar dan gula aren asli',
   imageUrl: 'https://images.unsplash.com/photo-coffee',
   originalPrice: 25000,
+  status: 'active',
   addons: [
     { id: 'addon-shot', name: 'Ekstra Shot', price: 4000 },
     { id: 'addon-jelly', name: 'Jelly Karamel', price: 3000 },
@@ -64,6 +65,7 @@ export const mockSimpleProduct: ProductWithVariants = {
   description: 'Donat kentang empuk dengan meses cokelat tebal',
   imageUrl: 'https://images.unsplash.com/photo-donut',
   originalPrice: null,
+  status: 'active',
 }
 
 export const mockRetailProduct: ProductWithVariants = {
@@ -74,6 +76,7 @@ export const mockRetailProduct: ProductWithVariants = {
   description: 'Heavyweight cotton 24s oversized fit t-shirt',
   imageUrl: 'https://images.unsplash.com/photo-tee',
   originalPrice: 220000,
+  status: 'active',
 }
 
 export const mockStorefrontTenant = {

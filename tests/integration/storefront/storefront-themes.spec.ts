@@ -76,7 +76,7 @@ const mockFnbProducts: ProductWithVariants[] = [
     categoryId: 'cat-fnb-1',
     originalPrice: 25000,
     sortOrder: 0,
-    tenantId: mockFnbTenant.id,
+    status: 'active',
     variants: [
       {
         id: 'var-fnb-1',
@@ -117,7 +117,7 @@ const mockRetailProducts: ProductWithVariants[] = [
     categoryId: 'cat-ret-1',
     originalPrice: 180000,
     sortOrder: 0,
-    tenantId: mockRetailTenant.id,
+    status: 'active',
     variants: [
       {
         id: 'var-ret-1',

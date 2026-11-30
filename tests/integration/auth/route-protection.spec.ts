@@ -17,18 +17,16 @@ import { POST as storageUploadRoute } from '@/app/api/storage/upload/route'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { user } from '@/db/schema/auth'
+import { categories, products } from '@/db/schema/catalog'
 import {
-  createCategory,
-  createProduct,
   createProductAction,
   createProductCategoryAction,
   deleteProductAction,
   deleteProductCategoryAction,
-  getTenantBySlug,
   updateProductAction,
   updateProductCategoryAction,
-  updateTenantSettingsAction,
-} from '@/features/dashboard/server'
+} from '@/features/catalog/server'
+import { getTenantBySlug, updateTenantSettingsAction } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 
 import {
@@ -655,17 +653,21 @@ describe('Route Protection & Authorization Seam', () => {
         },
       ])
 
-      const cat = await createCategory(singleTenantFixture.tenantId, singleUserId, {
-        name: 'Kopi Susu Spesial',
-      })
-      if (cat) {
-        await createProduct(singleTenantFixture.tenantId, singleUserId, {
-          name: 'Kopi Susu Gula Aren Enak',
-          basePrice: 22000,
-          categoryId: cat.id,
-          sortOrder: 0,
+      const [cat] = await db
+        .insert(categories)
+        .values({
+          name: 'Kopi Susu Spesial',
+          organizationId: singleTenantFixture.tenantId,
+          slug: 'kopi-susu-spesial',
         })
-      }
+        .returning()
+      await db.insert(products).values({
+        name: 'Kopi Susu Gula Aren Enak',
+        basePrice: 22000,
+        categoryId: cat.id,
+        organizationId: singleTenantFixture.tenantId,
+        sortOrder: 0,
+      })
     })
 
     afterAll(async () => {
@@ -787,7 +789,8 @@ describe('Route Protection & Authorization Seam', () => {
         expect(redirect).not.toHaveBeenCalled()
 
         const html = renderToStaticMarkup(element)
-        expect(html).toContain(`Katalog Produk: ${singleTenantFixture.tenant.name}`)
+        expect(html).toContain('Produk')
+        expect(html).toContain('Total Produk')
         expect(html).toContain('Kopi Susu Spesial')
         expect(html).toContain('Kopi Susu Gula Aren Enak')
         expect(html).not.toContain('?tenant=')

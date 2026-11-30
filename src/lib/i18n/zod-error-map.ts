@@ -109,16 +109,38 @@ function translateCatalogKey(t: LocaleTranslator<'catalog'>, key: string): strin
   switch (normalized) {
     case 'validation.basePriceNonNegative':
       return t('validation.basePriceNonNegative')
+    case 'validation.basePricePositive':
+      return t('validation.basePricePositive')
+    case 'validation.bulkIdsRequired':
+      return t('validation.bulkIdsRequired')
     case 'validation.categoryNameRequired':
       return t('validation.categoryNameRequired')
+    case 'validation.durationPositive':
+      return t('validation.durationPositive')
+    case 'validation.duplicateCategoryOrder':
+      return t('validation.duplicateCategoryOrder')
+    case 'validation.imageGalleryMax':
+      return t('validation.imageGalleryMax')
     case 'validation.invalidCategoryId':
       return t('validation.invalidCategoryId')
     case 'validation.invalidProductId':
       return t('validation.invalidProductId')
+    case 'validation.invalidSlug':
+      return t('validation.invalidSlug')
     case 'validation.optionLabelRequired':
       return t('validation.optionLabelRequired')
+    case 'validation.originalPriceMustExceedBase':
+      return t('validation.originalPriceMustExceedBase')
     case 'validation.productNameRequired':
       return t('validation.productNameRequired')
+    case 'validation.productSkuExists':
+      return t('validation.productSkuExists')
+    case 'validation.skuMaxLength':
+      return t('validation.skuMaxLength')
+    case 'validation.stockNonNegative':
+      return t('validation.stockNonNegative')
+    case 'validation.thresholdNonNegative':
+      return t('validation.thresholdNonNegative')
     case 'validation.variantNameRequired':
       return t('validation.variantNameRequired')
     case 'validation.variantOptionsMin':
@@ -215,16 +237,38 @@ function translateRootKey(
       return t('billing.validation.packageTierRequired')
     case 'catalog.validation.basePriceNonNegative':
       return t('catalog.validation.basePriceNonNegative')
+    case 'catalog.validation.basePricePositive':
+      return t('catalog.validation.basePricePositive')
+    case 'catalog.validation.bulkIdsRequired':
+      return t('catalog.validation.bulkIdsRequired')
     case 'catalog.validation.categoryNameRequired':
       return t('catalog.validation.categoryNameRequired')
+    case 'catalog.validation.durationPositive':
+      return t('catalog.validation.durationPositive')
+    case 'catalog.validation.duplicateCategoryOrder':
+      return t('catalog.validation.duplicateCategoryOrder')
+    case 'catalog.validation.imageGalleryMax':
+      return t('catalog.validation.imageGalleryMax')
     case 'catalog.validation.invalidCategoryId':
       return t('catalog.validation.invalidCategoryId')
     case 'catalog.validation.invalidProductId':
       return t('catalog.validation.invalidProductId')
+    case 'catalog.validation.invalidSlug':
+      return t('catalog.validation.invalidSlug')
     case 'catalog.validation.optionLabelRequired':
       return t('catalog.validation.optionLabelRequired')
+    case 'catalog.validation.originalPriceMustExceedBase':
+      return t('catalog.validation.originalPriceMustExceedBase')
     case 'catalog.validation.productNameRequired':
       return t('catalog.validation.productNameRequired')
+    case 'catalog.validation.productSkuExists':
+      return t('catalog.validation.productSkuExists')
+    case 'catalog.validation.skuMaxLength':
+      return t('catalog.validation.skuMaxLength')
+    case 'catalog.validation.stockNonNegative':
+      return t('catalog.validation.stockNonNegative')
+    case 'catalog.validation.thresholdNonNegative':
+      return t('catalog.validation.thresholdNonNegative')
     case 'catalog.validation.variantNameRequired':
       return t('catalog.validation.variantNameRequired')
     case 'catalog.validation.variantOptionsMin':

@@ -70,7 +70,7 @@ export const getStorefrontDataBySlug = cache(
       db
         .select()
         .from(products)
-        .where(eq(products.organizationId, tenant.id))
+        .where(and(eq(products.organizationId, tenant.id), eq(products.status, 'active')))
         .orderBy(products.sortOrder),
       db
         .select()
@@ -180,7 +180,7 @@ export const getStorefrontDraftDataBySlug = cache(
       db
         .select()
         .from(products)
-        .where(eq(products.organizationId, tenant.id))
+        .where(and(eq(products.organizationId, tenant.id), eq(products.status, 'active')))
         .orderBy(products.sortOrder),
       db
         .select()

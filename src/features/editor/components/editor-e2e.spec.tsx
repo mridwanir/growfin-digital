@@ -64,6 +64,7 @@ const mockFnbProduct = {
   description: 'Espresso dengan susu segar dan gula aren asli',
   imageUrl: 'https://images.unsplash.com/photo-coffee',
   originalPrice: 25000,
+  status: 'active' as const,
   addons: [
     { id: 'addon-shot', name: 'Ekstra Shot', price: 4000 },
     { id: 'addon-jelly', name: 'Jelly Karamel', price: 3000 },

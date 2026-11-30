@@ -17,8 +17,8 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { userInNeonAuth } from '@/db/schema/auth'
+import { categories, products } from '@/db/schema/catalog'
 import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
-import { createCategory, createProduct } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
@@ -163,17 +163,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       },
     ])
 
-    const singleCategory = await createCategory(singleTenantFixture.tenantId, singleUserId, {
-      name: 'Minuman Kopi',
-    })
-    if (singleCategory) {
-      await createProduct(singleTenantFixture.tenantId, singleUserId, {
-        name: 'Es Kopi Awan',
-        basePrice: 25000,
-        categoryId: singleCategory.id,
-        sortOrder: 0,
+    const [singleCategory] = await db
+      .insert(categories)
+      .values({
+        name: 'Minuman Kopi',
+        organizationId: singleTenantFixture.tenantId,
+        slug: 'minuman-kopi',
       })
-    }
+      .returning()
+    await db.insert(products).values({
+      name: 'Es Kopi Awan',
+      basePrice: 25000,
+      categoryId: singleCategory.id,
+      organizationId: singleTenantFixture.tenantId,
+      sortOrder: 0,
+    })
 
     multiTenantFixture1 = await createTestTenant({
       name: 'Batik Semar Solo',
@@ -188,17 +192,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       userId: multiUserId,
     })
 
-    const multiCategory = await createCategory(multiTenantFixture1.tenantId, multiUserId, {
-      name: 'Batik Pria',
-    })
-    if (multiCategory) {
-      await createProduct(multiTenantFixture1.tenantId, multiUserId, {
-        name: 'Kemeja Batik Tulis',
-        basePrice: 350000,
-        categoryId: multiCategory.id,
-        sortOrder: 0,
+    const [multiCategory] = await db
+      .insert(categories)
+      .values({
+        name: 'Batik Pria',
+        organizationId: multiTenantFixture1.tenantId,
+        slug: 'batik-pria',
       })
-    }
+      .returning()
+    await db.insert(products).values({
+      name: 'Kemeja Batik Tulis',
+      basePrice: 350000,
+      categoryId: multiCategory.id,
+      organizationId: multiTenantFixture1.tenantId,
+      sortOrder: 0,
+    })
 
     multiTenantFixture2 = await createTestTenant({
       name: 'Warung Bu Kris',
@@ -403,7 +411,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
-      expect(html).toContain(`Katalog Produk: ${singleTenantFixture.tenant.name}`)
+      expect(html).toContain('Produk')
+      expect(html).toContain('Total Produk')
       expect(html).toContain('Minuman Kopi')
       expect(html).toContain('Es Kopi Awan')
       expect(html).not.toContain('Batik Pria')
@@ -511,7 +520,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
-      expect(html).toContain(`Katalog Produk: ${multiTenantFixture1.tenant.name}`)
+      expect(html).toContain('Produk')
+      expect(html).toContain('Total Produk')
       expect(html).toContain('Batik Pria')
       expect(html).toContain('Kemeja Batik Tulis')
       expect(html).not.toContain('Es Kopi Awan')
@@ -546,7 +556,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain(singleTenantFixture.tenant.name)
       expect(html).toContain('Overview')
       expect(html).toContain('Storefront Editor')
-      expect(html).toContain('Catalog')
+      expect(html).toContain('Products')
       expect(html).toContain('Settings')
       expect(html).toContain('href="#main-content"')
       expect(html).toContain('Skip to main content')

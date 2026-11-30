@@ -45,7 +45,7 @@ export function NavMain({ tenantSlug: _tenantSlug }: NavMainProps = {}) {
     {
       icon: Package,
       isActive: pathname === '/dashboard/products' || pathname.startsWith('/dashboard/products/'),
-      title: 'Catalog',
+      title: 'Products',
       url: '/dashboard/products',
     },
     {

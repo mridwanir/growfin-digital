@@ -59,6 +59,30 @@ describe('ProductCatalog Compound Components Browser Mode Tests', () => {
       await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
       await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
     })
+
+    it('excludes draft and archived products while rendering active products', async () => {
+      const mixedStatusProducts = [
+        { ...mockFnbProduct, status: 'active' as const },
+        { ...mockSimpleProduct, id: 'prod-draft', name: 'Draft Donut', status: 'draft' as const },
+        {
+          ...mockRetailProduct,
+          id: 'prod-archived',
+          name: 'Archived Tee',
+          categoryId: 'cat-fnb-2',
+          status: 'archived' as const,
+        },
+      ]
+
+      render(
+        <ProductCatalog.Root categories={mockFnbCategories} products={mixedStatusProducts}>
+          <ProductCatalog.Grid />
+        </ProductCatalog.Root>,
+      )
+
+      await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+      await expect.element(page.getByText('Draft Donut')).not.toBeInTheDocument()
+      await expect.element(page.getByText('Archived Tee')).not.toBeInTheDocument()
+    })
   })
 
   // =========================================================================

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
@@ -61,36 +61,98 @@ function getContrastRatio(foreground: string, background: string): number {
 }
 
 describe('Brand WCAG 2.2 AA Contrast Compliance (Light Mode)', () => {
-  it('asserts Primary Button text contrast >= 4.5:1 against button background', async () => {
+  it('asserts Button variants primary, secondary, outline, ghost, danger, and spark pass WCAG AA contrast at rest and solid hover', async () => {
     render(
-      <div className="bg-background text-foreground p-8" data-testid="light-container">
-        <Button data-testid="light-button">Primary Action</Button>
+      <div className="bg-page text-body flex flex-wrap gap-3 p-8" data-testid="light-container">
+        <Button data-testid="btn-primary" variant="primary">
+          Primary
+        </Button>
+        <Button data-testid="btn-secondary" variant="secondary">
+          Secondary
+        </Button>
+        <Button data-testid="btn-outline" variant="outline">
+          Outline
+        </Button>
+        <Button data-testid="btn-ghost" variant="ghost">
+          Ghost
+        </Button>
+        <Button data-testid="btn-danger" variant="danger">
+          Danger
+        </Button>
+        <Button data-testid="btn-spark" variant="spark">
+          Spark
+        </Button>
       </div>,
     )
 
-    const btn = page.getByTestId('light-button')
-    await expect.element(btn).toBeVisible()
+    const container = page.getByTestId('light-container')
+    await expect.element(container).toBeVisible()
+    const containerBg = window.getComputedStyle(container.element()).backgroundColor
+    const solidVariants = ['primary', 'danger', 'spark'] as const
+    for (const variant of solidVariants) {
+      const btn = page.getByTestId(`btn-${variant}`)
+      await expect.element(btn).toBeVisible()
 
-    const btnStyle = window.getComputedStyle(btn.element())
-    const contrast = getContrastRatio(btnStyle.color, btnStyle.backgroundColor)
+      const restStyle = window.getComputedStyle(btn.element())
+      const restBg = restStyle.backgroundColor
+      expect(getContrastRatio(restStyle.color, restBg)).toBeGreaterThanOrEqual(4.5)
 
-    expect(contrast).toBeGreaterThanOrEqual(4.5)
+      await btn.hover()
+      await vi.waitFor(
+        () => {
+          const hoverStyle = window.getComputedStyle(btn.element())
+          expect(hoverStyle.backgroundColor).not.toBe(restBg)
+          expect(
+            getContrastRatio(hoverStyle.color, hoverStyle.backgroundColor),
+          ).toBeGreaterThanOrEqual(4.5)
+        },
+        { interval: 25, timeout: 1000 },
+      )
+    }
+
+    const secondaryBtn = page.getByTestId('btn-secondary')
+    const secondaryStyle = window.getComputedStyle(secondaryBtn.element())
+    expect(
+      getContrastRatio(secondaryStyle.color, secondaryStyle.backgroundColor),
+    ).toBeGreaterThanOrEqual(4.5)
+
+    const outlineBtn = page.getByTestId('btn-outline')
+    const outlineStyle = window.getComputedStyle(outlineBtn.element())
+    expect(
+      getContrastRatio(outlineStyle.color, outlineStyle.backgroundColor),
+    ).toBeGreaterThanOrEqual(4.5)
+    expect(getContrastRatio(outlineStyle.borderColor, containerBg)).toBeGreaterThanOrEqual(3.0)
+
+    const ghostBtn = page.getByTestId('btn-ghost')
+    const ghostStyle = window.getComputedStyle(ghostBtn.element())
+    expect(getContrastRatio(ghostStyle.color, containerBg)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('asserts Primary Badge text contrast >= 4.5:1 against badge background', async () => {
+  it('asserts all 7 Badge tones render opaque fills and pass >= 4.5:1 WCAG AA contrast', async () => {
+    const tones = ['spark', 'accent', 'success', 'warning', 'danger', 'info', 'neutral'] as const
+
     render(
-      <div className="bg-background text-foreground p-8" data-testid="light-container">
-        <Badge data-testid="light-badge">New Feature</Badge>
+      <div className="bg-page text-body flex flex-wrap gap-2 p-8" data-testid="light-container">
+        {tones.map(tone => (
+          <Badge key={tone} data-testid={`badge-${tone}`} tone={tone}>
+            {tone}
+          </Badge>
+        ))}
       </div>,
     )
+    const seenStyles = new Set<string>()
+    for (const tone of tones) {
+      const badge = page.getByTestId(`badge-${tone}`)
+      await expect.element(badge).toBeVisible()
 
-    const badge = page.getByTestId('light-badge')
-    await expect.element(badge).toBeVisible()
+      const badgeStyle = window.getComputedStyle(badge.element())
+      expect(badgeStyle.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      seenStyles.add(`${badgeStyle.color}|${badgeStyle.backgroundColor}`)
+      const contrast = getContrastRatio(badgeStyle.color, badgeStyle.backgroundColor)
+      expect(contrast).toBeGreaterThanOrEqual(4.5)
+    }
 
-    const badgeStyle = window.getComputedStyle(badge.element())
-    const contrast = getContrastRatio(badgeStyle.color, badgeStyle.backgroundColor)
-
-    expect(contrast).toBeGreaterThanOrEqual(4.5)
+    expect(seenStyles.size).toBe(tones.length)
   })
 
   it('asserts Input perimeter / border non-text contrast >= 3:1 against page background', async () => {
@@ -113,10 +175,10 @@ describe('Brand WCAG 2.2 AA Contrast Compliance (Light Mode)', () => {
     expect(perimeterContrast).toBeGreaterThanOrEqual(3.0)
   })
 
-  it('asserts Card perimeter border contrast >= 3:1 against page background and text contrast >= 4.5:1', async () => {
+  it('asserts Card text contrast >= 4.5:1 on bg-card and border-control contrast >= 3:1 on bg-page and bg-card', async () => {
     render(
-      <div className="bg-background text-foreground p-8" data-testid="light-container">
-        <Card className="border" data-testid="light-card">
+      <div className="bg-page text-body p-8" data-testid="light-container">
+        <Card className="border-control border" data-testid="light-card">
           <p>Card Content</p>
         </Card>
       </div>,
@@ -129,40 +191,112 @@ describe('Brand WCAG 2.2 AA Contrast Compliance (Light Mode)', () => {
     const containerStyle = window.getComputedStyle(container.element())
     const cardStyle = window.getComputedStyle(card.element())
 
-    const borderContrast = getContrastRatio(cardStyle.borderColor, containerStyle.backgroundColor)
+    const borderOnPageContrast = getContrastRatio(
+      cardStyle.borderColor,
+      containerStyle.backgroundColor,
+    )
+    const borderOnCardContrast = getContrastRatio(cardStyle.borderColor, cardStyle.backgroundColor)
     const textContrast = getContrastRatio(cardStyle.color, cardStyle.backgroundColor)
 
-    expect(borderContrast).toBeGreaterThanOrEqual(3.0)
+    expect(borderOnPageContrast).toBeGreaterThanOrEqual(3.0)
+    expect(borderOnCardContrast).toBeGreaterThanOrEqual(3.0)
     expect(textContrast).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('asserts MeracikWordmark text contrast >= 4.5:1 against background', async () => {
+  it('asserts MeracikWordmark text-primary and text-accent-text contrast >= 4.5:1 on bg-page and bg-card', async () => {
     render(
-      <div className="bg-background text-foreground p-8" data-testid="light-container">
-        <MeracikWordmark data-testid="light-wordmark" />
+      <div className="bg-page text-body p-8" data-testid="light-page-container">
+        <MeracikWordmark data-testid="light-wordmark-page" />
+        <div className="bg-card p-4" data-testid="light-card-container">
+          <MeracikWordmark data-testid="light-wordmark-card" />
+        </div>
       </div>,
     )
 
-    const container = page.getByTestId('light-container')
-    const wordmark = page.getByTestId('light-wordmark')
-    await expect.element(wordmark).toBeVisible()
+    const pageContainer = page.getByTestId('light-page-container')
+    const cardContainer = page.getByTestId('light-card-container')
+    const pageWordmark = page.getByTestId('light-wordmark-page')
+    const cardWordmark = page.getByTestId('light-wordmark-card')
+    await expect.element(pageWordmark).toBeVisible()
+    await expect.element(cardWordmark).toBeVisible()
 
-    const containerStyle = window.getComputedStyle(container.element())
-    const wordmarkEl = wordmark.element()
-    const meracikTextEl = wordmarkEl.querySelector('span:first-child')
-    const webTextEl = wordmarkEl.querySelector('span:last-child')
+    const pageBg = window.getComputedStyle(pageContainer.element()).backgroundColor
+    const cardBg = window.getComputedStyle(cardContainer.element()).backgroundColor
 
-    expect(meracikTextEl).not.toBeNull()
-    expect(webTextEl).not.toBeNull()
+    for (const [wordmarkEl, surfaceBg] of [
+      [pageWordmark.element(), pageBg],
+      [cardWordmark.element(), cardBg],
+    ] as const) {
+      const meracikTextEl = wordmarkEl.querySelector('span:first-child')
+      const webTextEl = wordmarkEl.querySelector('span:last-child')
 
-    const meracikStyle = window.getComputedStyle(meracikTextEl as HTMLElement)
-    const webStyle = window.getComputedStyle(webTextEl as HTMLElement)
+      expect(meracikTextEl).not.toBeNull()
+      expect(webTextEl).not.toBeNull()
 
-    const meracikContrast = getContrastRatio(meracikStyle.color, containerStyle.backgroundColor)
-    const webContrast = getContrastRatio(webStyle.color, containerStyle.backgroundColor)
+      const meracikStyle = window.getComputedStyle(meracikTextEl as HTMLElement)
+      const webStyle = window.getComputedStyle(webTextEl as HTMLElement)
 
-    expect(meracikContrast).toBeGreaterThanOrEqual(4.5)
-    expect(webContrast).toBeGreaterThanOrEqual(4.5)
+      expect(getRenderedRgb(meracikStyle.color)).toEqual([17, 20, 24])
+      expect(getRenderedRgb(webStyle.color)).toEqual([7, 81, 190])
+      expect(webStyle.fontStyle).toBe('normal')
+
+      expect(getContrastRatio(meracikStyle.color, surfaceBg)).toBeGreaterThanOrEqual(4.5)
+      expect(getContrastRatio(webStyle.color, surfaceBg)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('resolves text-primary to Neutral-900 (#111418) and text-secondary to Neutral-600 (#51565D) on bg-page and bg-card', async () => {
+    render(
+      <div className="bg-page text-body p-8" data-testid="page-surface">
+        <div className="bg-card p-4" data-testid="card-surface">
+          <span className="text-primary" data-testid="token-text-primary">
+            Primary Ink
+          </span>
+          <span className="text-secondary" data-testid="token-text-secondary">
+            Secondary Ink
+          </span>
+        </div>
+      </div>,
+    )
+
+    const pageSurface = page.getByTestId('page-surface')
+    const cardSurface = page.getByTestId('card-surface')
+    const primaryText = page.getByTestId('token-text-primary')
+    const secondaryText = page.getByTestId('token-text-secondary')
+
+    await expect.element(primaryText).toBeVisible()
+
+    const pageBg = window.getComputedStyle(pageSurface.element()).backgroundColor
+    const cardBg = window.getComputedStyle(cardSurface.element()).backgroundColor
+    const primaryColor = window.getComputedStyle(primaryText.element()).color
+    const secondaryColor = window.getComputedStyle(secondaryText.element()).color
+
+    expect(getRenderedRgb(pageBg)).toEqual([247, 248, 251])
+    expect(getRenderedRgb(cardBg)).toEqual([255, 255, 255])
+    expect(getRenderedRgb(primaryColor)).toEqual([17, 20, 24])
+    expect(getRenderedRgb(secondaryColor)).toEqual([81, 86, 93])
+  })
+
+  it('does not generate utility classes for raw Tier 1 palette tokens', async () => {
+    render(
+      <div style={{ backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(17, 20, 24)' }}>
+        <div
+          // oxlint-disable-next-line tailwindcss/no-unknown-classes -- Verify raw Tier 1 palette tokens do not generate utility classes
+          className="bg-azure-600 text-iris-600 border-danger-600 border"
+          data-testid="raw-palette-probe"
+        >
+          Probe
+        </div>
+      </div>,
+    )
+
+    const probe = page.getByTestId('raw-palette-probe')
+    await expect.element(probe).toBeVisible()
+
+    const style = window.getComputedStyle(probe.element())
+    expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    expect(getRenderedRgb(style.color)).toEqual([17, 20, 24])
+    expect(getRenderedRgb(style.borderColor)).toEqual([220, 224, 230])
   })
 })
 

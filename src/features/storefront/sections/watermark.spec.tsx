@@ -23,11 +23,12 @@ describe('MeracikWatermark component', () => {
 
     const baseBrand = page.getByText('Meracik')
     await expect.element(baseBrand).toBeVisible()
+    await expect.element(baseBrand).toHaveClass('text-primary')
 
-    const italicSuffix = page.getByText('Web')
-    await expect.element(italicSuffix).toBeVisible()
-    await expect.element(italicSuffix).toHaveClass('italic')
-
+    const suffix = page.getByText('Web')
+    await expect.element(suffix).toBeVisible()
+    await expect.element(suffix).toHaveClass('text-accent-text')
+    await expect.element(suffix).not.toHaveClass('italic')
     const cta = page.getByText('Buat Web Gratis')
     await expect.element(cta).toBeVisible()
   })

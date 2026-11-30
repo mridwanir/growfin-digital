@@ -151,8 +151,12 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
     })
     trackEvent('checkout_complete', {
       fulfillmentMode: parseResult.data.mode,
-      itemCount: items.length,
-      total,
+      itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+      transactionIntent: 'direct_order',
+      items: items.slice(0, 100).map(item => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      })),
     })
 
     if (typeof window !== 'undefined' && window.open) {

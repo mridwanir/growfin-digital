@@ -1,7 +1,6 @@
 import type {
   CreateCheckoutSessionParams,
   CreateCheckoutSessionResult,
-  MidtransNotificationPayload,
   MidtransNotificationResult,
   ServerCheckoutPricingResult,
   VerifyCheckoutResult,
@@ -36,7 +35,18 @@ const SELF_SERVE_TIER_TO_PRICING_ID: Record<string, string> = {
   'pro-basic': 'pro-basic',
 }
 
-const uuidSchema = z.string().uuid()
+const uuidSchema = z.string().uuid('Invalid order ID format')
+
+const midtransNotificationSchema = z.object({
+  fraud_status: z.string().optional(),
+  gross_amount: z.union([z.string().trim().min(1), z.number().finite()]),
+  order_id: z.string().trim().min(1),
+  payment_type: z.string().optional(),
+  signature_key: z.string().trim().min(1),
+  status_code: z.string().trim().min(1),
+  transaction_id: z.string().optional(),
+  transaction_status: z.string().trim().min(1),
+})
 
 export function resolveServerCheckoutPricing(
   packageTier?: string | null,
@@ -365,31 +375,33 @@ export async function verifyCheckoutOrder({
 }
 
 export async function handleMidtransNotification(
-  payload: MidtransNotificationPayload,
+  payload: unknown,
 ): Promise<MidtransNotificationResult> {
-  const {
-    order_id,
-    status_code,
-    gross_amount,
-    signature_key,
-    transaction_status,
-    fraud_status,
-    payment_type,
-    transaction_id,
-  } = payload
-
-  if (!order_id || !status_code || !gross_amount || !signature_key || !transaction_status) {
+  const parsed = midtransNotificationSchema.safeParse(payload)
+  if (!parsed.success) {
     return {
-      error: 'Missing required notification fields',
+      error: 'Missing or invalid required notification fields',
+      fieldErrors: parsed.error.flatten().fieldErrors,
       status: 400,
     }
   }
 
+  const {
+    fraud_status,
+    gross_amount,
+    order_id,
+    payment_type,
+    signature_key,
+    status_code,
+    transaction_id,
+    transaction_status,
+  } = parsed.data
+
   const isSignatureValid = verifyMidtransSignature({
     grossAmount: String(gross_amount),
-    orderId: String(order_id),
-    receivedSignature: String(signature_key),
-    statusCode: String(status_code),
+    orderId: order_id,
+    receivedSignature: signature_key,
+    statusCode: status_code,
   })
 
   if (!isSignatureValid) {
@@ -400,18 +412,16 @@ export async function handleMidtransNotification(
     }
   }
 
-  if (!uuidSchema.safeParse(String(order_id)).success) {
+  const orderIdParsed = uuidSchema.safeParse(order_id)
+  if (!orderIdParsed.success) {
     return {
       error: 'Invalid order ID format',
+      fieldErrors: { order_id: ['Invalid order ID format'] },
       status: 400,
     }
   }
 
-  const [order] = await db
-    .select()
-    .from(orders)
-    .where(eq(orders.id, String(order_id)))
-
+  const [order] = await db.select().from(orders).where(eq(orders.id, orderIdParsed.data))
   if (!order) {
     return {
       error: 'Order not found',

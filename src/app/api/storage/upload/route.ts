@@ -1,9 +1,54 @@
 import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { resolveActiveTenantContext } from '@/features/auth/server'
 import { generateStorageKey, uploadToStorage } from '@/lib/storage/s3'
+
+const uploadFolderSchema = z.object({
+  folder: z
+    .string()
+    .trim()
+    .min(1, 'Folder cannot be empty')
+    .max(64, 'Folder must be 64 characters or fewer')
+    .regex(/^[\w-]+$/, 'Folder may only contain letters, numbers, underscores, and hyphens'),
+})
+
+function resolveUploadFolder(
+  rawFolderEntry: FormDataEntryValue | null,
+): { errorResponse: NextResponse } | { folder: string } {
+  if (rawFolderEntry === null) {
+    return { folder: 'media' }
+  }
+  if (typeof rawFolderEntry !== 'string') {
+    return {
+      errorResponse: NextResponse.json(
+        {
+          error: 'Invalid folder parameter',
+          fieldErrors: { folder: ['Folder must be a string'] },
+        },
+        { status: 400 },
+      ),
+    }
+  }
+  if (rawFolderEntry.trim() === '') {
+    return { folder: 'media' }
+  }
+  const parsedFolder = uploadFolderSchema.safeParse({ folder: rawFolderEntry })
+  if (!parsedFolder.success) {
+    return {
+      errorResponse: NextResponse.json(
+        {
+          error: parsedFolder.error.issues[0]?.message || 'Invalid folder parameter',
+          fieldErrors: parsedFolder.error.flatten().fieldErrors,
+        },
+        { status: 400 },
+      ),
+    }
+  }
+  return { folder: parsedFolder.data.folder }
+}
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
 
@@ -25,7 +70,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
     }
 
-    const formData = await request.formData()
+    let formData: FormData
+    try {
+      formData = await request.formData()
+    } catch {
+      return NextResponse.json({ error: 'Invalid form data request body' }, { status: 400 })
+    }
     const file = formData.get('file')
 
     if (!file || typeof file === 'string' || !(file instanceof Blob)) {
@@ -49,7 +99,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const folder = (formData.get('folder') as string) || 'media'
+    const folderResolution = resolveUploadFolder(formData.get('folder'))
+    if ('errorResponse' in folderResolution) {
+      return folderResolution.errorResponse
+    }
+    const folder = folderResolution.folder
+
     const fileName = file instanceof File ? file.name : 'upload.png'
     const key = generateStorageKey(tenantContext.currentTenant.id, fileName, folder)
     const arrayBuffer = await file.arrayBuffer()

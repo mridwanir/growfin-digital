@@ -178,6 +178,51 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(data.error).toMatch(/size|exceed/i)
     })
 
+    it('returns 400 with fieldErrors when folder contains invalid characters or exceeds 64 chars', async () => {
+      const fileBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+
+      for (const badFolder of ['../escape', 'nested/path', 'bad folder!', 'a'.repeat(65)]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+        const formData = new FormData()
+        formData.append('file', new File([fileBytes], 'hero-banner.png', { type: 'image/png' }))
+        formData.append('folder', badFolder)
+
+        const request = new NextRequest('http://localhost:3000/api/storage/upload', {
+          body: formData,
+          method: 'POST',
+        })
+
+        const response = await uploadRouteHandler(request)
+        expect(response.status).toBe(400)
+        const data = await response.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+        expect(data.fieldErrors.folder).toBeDefined()
+      }
+    })
+
+    it('defaults folder to media when folder is omitted or empty whitespace', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as never)
+
+      const fileBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+      const formData = new FormData()
+      formData.append('file', new File([fileBytes], 'hero-banner.png', { type: 'image/png' }))
+      formData.append('folder', '   ')
+
+      const request = new NextRequest('http://localhost:3000/api/storage/upload', {
+        body: formData,
+        method: 'POST',
+      })
+
+      const response = await uploadRouteHandler(request)
+      expect(response.status).toBe(201)
+      const data = await response.json()
+      expect(data.key).toMatch(
+        new RegExp(`^uploads/${tenantFixture.tenantId}/media/[a-f0-9-]+\\.png$`),
+      )
+    })
+
     it('uploads valid image to S3 bucket and returns url, key, and publicId', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
@@ -270,6 +315,38 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(sendSpy).not.toHaveBeenCalled()
     })
 
+    it('returns 400 when request body is malformed JSON', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        body: '{invalid-json',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: 'Invalid JSON request body' })
+    })
+
+    it('returns 400 with fieldErrors when unexpected extra keys are passed', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          key: `uploads/${tenantFixture.tenantId}/products/sample.jpg`,
+          extraField: 'unexpected',
+        }),
+      })
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(400)
+      const data = await response.json()
+      expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+    })
+
     it('returns 400 Bad Request when key or public_id is missing', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
@@ -283,6 +360,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/key.*required/i)
+      expect(data.fieldErrors).toBeDefined()
     })
 
     it('returns 400 Bad Request when key contains path traversal characters', async () => {
@@ -298,6 +376,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/invalid.*key/i)
+      expect(data.fieldErrors).toBeDefined()
     })
 
     it('returns 403 Forbidden and skips S3 delete when key belongs to another tenant', async () => {

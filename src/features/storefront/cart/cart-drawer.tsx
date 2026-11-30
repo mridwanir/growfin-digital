@@ -20,7 +20,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
 
-import { buildOrderSummary, FulfillmentSchema } from '../utils/whatsapp'
+import { buildOrderSummary, parseFulfillment } from '../utils/whatsapp'
 import {
   formatCurrency,
   useCartActions,
@@ -130,7 +130,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
         fulfillmentPayload = { customerName, mode: fulfillmentMode }
     }
 
-    const parseResult = FulfillmentSchema.safeParse(fulfillmentPayload)
+    const parseResult = parseFulfillment(fulfillmentPayload)
     if (!parseResult.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parseResult.error.issues) {

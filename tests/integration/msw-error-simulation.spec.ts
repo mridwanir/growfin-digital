@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  GEMINI_API_URL,
-  mockGeminiError,
   mockHttpError,
   mockMidtransSnapError,
   mockMidtransStatusError,
   mockNetworkError,
+  mockOpenAiError,
+  OPENAI_RESPONSES_API_URL,
 } from './msw/handlers'
 import { server } from './setup'
 
@@ -30,16 +30,16 @@ describe('MSW Error Simulation Helpers (Spec Requirement 16)', () => {
     expect(body).toEqual({ error: 'Bad Request' })
   })
 
-  it('simulates Google Gemini 400 and 500 error responses via mockGeminiError', async () => {
-    server.use(mockGeminiError(400, { error: { message: 'Invalid prompt structure' } }))
+  it('simulates OpenAI 400 and 500 error responses via mockOpenAiError', async () => {
+    server.use(mockOpenAiError(400, { error: { message: 'Invalid prompt structure' } }))
 
-    const res400 = await fetch(GEMINI_API_URL, { method: 'POST' })
+    const res400 = await fetch(OPENAI_RESPONSES_API_URL, { method: 'POST' })
     expect(res400.status).toBe(400)
     const body400 = await res400.json()
     expect(body400.error.message).toBe('Invalid prompt structure')
 
-    server.use(mockGeminiError(500))
-    const res500 = await fetch(GEMINI_API_URL, { method: 'POST' })
+    server.use(mockOpenAiError(500))
+    const res500 = await fetch(OPENAI_RESPONSES_API_URL, { method: 'POST' })
     expect(res500.status).toBe(500)
   })
 

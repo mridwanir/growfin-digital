@@ -5,11 +5,15 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildOrderSummary,
+  buildOrderSummaryWithLabels,
   createFulfillmentErrorMap,
   FulfillmentSchema,
+  INDONESIAN_MOBILE_REGEX,
+  isIndonesianMobileNumber,
   normalizeWaNumber,
   parseFulfillment,
   resolveTenantWhatsAppNumber,
+  stripIndonesianPhonePrefix,
 } from './whatsapp'
 
 describe('WhatsApp Domain Engine', () => {
@@ -47,6 +51,67 @@ describe('WhatsApp Domain Engine', () => {
       expect(normalizeWaNumber(null)).toBe('')
       expect(normalizeWaNumber(undefined)).toBe('')
       expect(normalizeWaNumber('invalid-phone')).toBe('')
+    })
+  })
+
+  describe('isIndonesianMobileNumber', () => {
+    it('exposes the ^628\\d{7,12}$ mobile pattern', () => {
+      expect(INDONESIAN_MOBILE_REGEX.source).toBe('^628\\d{7,12}$')
+    })
+
+    it('accepts valid Indonesian mobile numbers across supported formats', () => {
+      expect(isIndonesianMobileNumber('081234567890')).toBe(true)
+      expect(isIndonesianMobileNumber('+6281234567890')).toBe(true)
+      expect(isIndonesianMobileNumber('6281234567890')).toBe(true)
+      expect(isIndonesianMobileNumber('81234567890')).toBe(true)
+      expect(isIndonesianMobileNumber('+62 0812-3456-7890')).toBe(true)
+      expect(isIndonesianMobileNumber('(0812) 3456 7890')).toBe(true)
+    })
+
+    it('enforces 10 to 15 normalized digits starting with 628', () => {
+      expect(isIndonesianMobileNumber('081234567')).toBe(true)
+      expect(isIndonesianMobileNumber('6281234567')).toBe(true)
+      expect(isIndonesianMobileNumber('08123456789012')).toBe(true)
+      expect(isIndonesianMobileNumber('628123456789012')).toBe(true)
+
+      expect(isIndonesianMobileNumber('0812345')).toBe(false)
+      expect(isIndonesianMobileNumber('08123456')).toBe(false)
+      expect(isIndonesianMobileNumber('628123456')).toBe(false)
+      expect(isIndonesianMobileNumber('081234567890123')).toBe(false)
+      expect(isIndonesianMobileNumber('6281234567890123')).toBe(false)
+    })
+
+    it('rejects Indonesian landline numbers and non-mobile prefixes', () => {
+      expect(isIndonesianMobileNumber('0215551234')).toBe(false)
+      expect(isIndonesianMobileNumber('(022) 420-1234')).toBe(false)
+      expect(isIndonesianMobileNumber('62215551234')).toBe(false)
+      expect(isIndonesianMobileNumber('+62 21 555 1234')).toBe(false)
+      expect(isIndonesianMobileNumber('0315551234')).toBe(false)
+    })
+
+    it('rejects empty, nil, or non-numeric inputs', () => {
+      expect(isIndonesianMobileNumber('')).toBe(false)
+      expect(isIndonesianMobileNumber('   ')).toBe(false)
+      expect(isIndonesianMobileNumber(null)).toBe(false)
+      expect(isIndonesianMobileNumber(undefined)).toBe(false)
+      expect(isIndonesianMobileNumber('invalid-phone')).toBe(false)
+    })
+  })
+
+  describe('stripIndonesianPhonePrefix', () => {
+    it('strips 0, 62, +62, and +62 0 prefixes and non-digit characters', () => {
+      expect(stripIndonesianPhonePrefix('081234567890')).toBe('81234567890')
+      expect(stripIndonesianPhonePrefix('+6281234567890')).toBe('81234567890')
+      expect(stripIndonesianPhonePrefix('6281234567890')).toBe('81234567890')
+      expect(stripIndonesianPhonePrefix('+62 0812-3456-7890')).toBe('81234567890')
+      expect(stripIndonesianPhonePrefix('81234567890')).toBe('81234567890')
+    })
+
+    it('returns empty string for empty, nil, or non-numeric inputs', () => {
+      expect(stripIndonesianPhonePrefix('')).toBe('')
+      expect(stripIndonesianPhonePrefix(null)).toBe('')
+      expect(stripIndonesianPhonePrefix(undefined)).toBe('')
+      expect(stripIndonesianPhonePrefix('abc')).toBe('')
     })
   })
 
@@ -701,6 +766,33 @@ describe('WhatsApp Domain Engine', () => {
       expect(message).toContain('Method: Courier')
       expect(message).toContain('Ship to: Jl. Jenderal Sudirman Kav 1')
     })
+
+    it('omits landline phone numbers from waUrl in buildOrderSummary and buildOrderSummaryWithLabels', () => {
+      const fulfillment: FulfillmentInput = {
+        customerName: 'Dewi',
+        mode: 'TAKEAWAY',
+      }
+
+      const landlineTenant = {
+        name: 'Resto Kota',
+        phone: '0215551234',
+        waNumber: '',
+      }
+
+      const summary = buildOrderSummary({
+        cartItems: [],
+        fulfillment,
+        tenant: landlineTenant,
+      })
+      expect(summary.waUrl.startsWith('https://wa.me/?text=')).toBe(true)
+
+      const summaryWithLabels = buildOrderSummaryWithLabels({
+        cartItems: [],
+        fulfillment,
+        tenant: landlineTenant,
+      })
+      expect(summaryWithLabels.waUrl.startsWith('https://wa.me/?text=')).toBe(true)
+    })
   })
 })
 
@@ -737,5 +829,31 @@ describe('resolveTenantWhatsAppNumber', () => {
   it('returns empty string when tenant is null or has no contact info', () => {
     expect(resolveTenantWhatsAppNumber(null)).toBe('')
     expect(resolveTenantWhatsAppNumber({})).toBe('')
+  })
+
+  it('returns empty string when phone or waNumber is a landline or invalid length', () => {
+    expect(resolveTenantWhatsAppNumber({ phone: '0215551234' })).toBe('')
+    expect(resolveTenantWhatsAppNumber({ phone: '(022) 420-1234' })).toBe('')
+    expect(resolveTenantWhatsAppNumber({ phone: '62215551234' })).toBe('')
+    expect(resolveTenantWhatsAppNumber({ waNumber: '0215551234' })).toBe('')
+    expect(resolveTenantWhatsAppNumber({ phone: '0812345' })).toBe('')
+    expect(
+      resolveTenantWhatsAppNumber({
+        brandingContent: { socialLinks: { whatsapp: { url: '0215551234' } } },
+      }),
+    ).toBe('')
+  })
+
+  it('skips landline candidates and resolves the next valid mobile candidate', () => {
+    expect(
+      resolveTenantWhatsAppNumber({
+        phone: '081234567890',
+        waNumber: '0215551234',
+        brandingContent: {
+          socialLinks: { whatsapp: { url: '(022) 420-1234' } },
+          waNumber: '62215551234',
+        },
+      }),
+    ).toBe('6281234567890')
   })
 })

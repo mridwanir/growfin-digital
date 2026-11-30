@@ -273,6 +273,40 @@ describe('updateTenantSettingsAction seam', () => {
       },
     })
   })
+
+  it('catches unexpected server errors during auth or revalidation and returns sanitized ActionResult', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
+        new Error('SELECT * FROM organization failed: ECONNREFUSED 10.0.0.5:5432'),
+      )
+
+      const authErrResult = await updateTenantSettingsAction({ city: 'Bandung' })
+
+      expect(authErrResult).toEqual({
+        error: 'Failed to update tenant settings',
+        success: false,
+      })
+      expect(consoleErrorSpy).toHaveBeenCalled()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+      vi.mocked(revalidatePath).mockImplementationOnce(() => {
+        throw new Error('Next cache error: internal stack')
+      })
+
+      const revalErrResult = await updateTenantSettingsAction({ city: 'Surabaya' })
+
+      expect(revalErrResult).toEqual({
+        error: 'Failed to update tenant settings',
+        success: false,
+      })
+      expect(consoleErrorSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
 })
 
 describe('createProductCategoryAction seam', () => {
@@ -366,6 +400,37 @@ describe('createProductCategoryAction seam', () => {
       },
     })
   })
+
+  it('catches Postgres 23505 unique constraint error on duplicate category slug and returns sanitized ActionResult', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const duplicateSlug = `dup-cat-${Date.now()}`
+      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: mockUserId }))
+
+      const first = await createProductCategoryAction({
+        name: 'Kopi Pertama',
+        slug: duplicateSlug,
+      })
+      expect(first.success).toBe(true)
+
+      const second = await createProductCategoryAction({
+        name: 'Kopi Kedua',
+        slug: duplicateSlug,
+      })
+
+      expect(second).toEqual({
+        error: 'Category slug already exists',
+        fieldErrors: { slug: ['Category slug already exists'] },
+        success: false,
+      })
+      expect(JSON.stringify(second)).not.toContain('categories_organization_id_slug_idx')
+      expect(JSON.stringify(second)).not.toContain('23505')
+      expect(revalidatePath).toHaveBeenCalledTimes(2)
+      expect(consoleErrorSpy).toHaveBeenCalled()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
 })
 
 describe('updateProductCategoryAction seam', () => {
@@ -407,6 +472,26 @@ describe('updateProductCategoryAction seam', () => {
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
+
+  it.each(['not-a-uuid', ''])(
+    'rejects invalid categoryId (%j) before database query',
+    async badId => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await updateProductCategoryAction(badId, {
+        name: 'Makanan Edit',
+      })
+
+      expect(result).toEqual({
+        error: 'Invalid category ID',
+        fieldErrors: { categoryId: ['Invalid UUID'] },
+        success: false,
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+    },
+  )
 
   it('rejects update when category or tenant is not found', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -457,6 +542,47 @@ describe('updateProductCategoryAction seam', () => {
       },
     })
   })
+
+  it('catches Postgres 23505 unique constraint error when updating category slug to an existing slug', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const takenSlug = `taken-slug-${Date.now()}`
+      const [catA, catB] = await db
+        .insert(categories)
+        .values([
+          {
+            name: 'Cat A',
+            organizationId: mockTenantId,
+            slug: takenSlug,
+            sortOrder: 0,
+          },
+          {
+            name: 'Cat B',
+            organizationId: mockTenantId,
+            slug: `cat-b-${Date.now()}`,
+            sortOrder: 1,
+          },
+        ])
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await updateProductCategoryAction(catB.id, { slug: takenSlug })
+
+      expect(result).toEqual({
+        error: 'Category slug already exists',
+        fieldErrors: { slug: ['Category slug already exists'] },
+        success: false,
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(consoleErrorSpy).toHaveBeenCalled()
+      void catA
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
 })
 
 describe('deleteProductCategoryAction seam', () => {
@@ -475,6 +601,24 @@ describe('deleteProductCategoryAction seam', () => {
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
+
+  it.each(['not-a-uuid', ''])(
+    'rejects invalid categoryId (%j) before database query',
+    async badId => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await deleteProductCategoryAction(badId)
+
+      expect(result).toEqual({
+        error: 'Invalid category ID',
+        fieldErrors: { categoryId: ['Invalid UUID'] },
+        success: false,
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+    },
+  )
 
   it('rejects deletion when category or tenant is not found', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -514,6 +658,23 @@ describe('deleteProductCategoryAction seam', () => {
 
     const rows = await db.select().from(categories).where(eq(categories.id, cat.id))
     expect(rows).toHaveLength(0)
+  })
+
+  it('catches unexpected server errors and returns sanitized ActionResult', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(new Error('DB socket failure'))
+
+      const result = await deleteProductCategoryAction(crypto.randomUUID())
+
+      expect(result).toEqual({
+        error: 'Failed to delete category',
+        success: false,
+      })
+      expect(consoleErrorSpy).toHaveBeenCalled()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
   })
 })
 
@@ -664,6 +825,33 @@ describe('createProductAction seam', () => {
       },
     })
   })
+
+  it('catches Postgres 23503 foreign key violation on non-existent categoryId and returns sanitized ActionResult', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await createProductAction({
+        name: 'Produk FK Gagal',
+        basePrice: 15000,
+        categoryId: crypto.randomUUID(),
+      })
+
+      expect(result).toEqual({
+        error: 'Referenced category not found',
+        fieldErrors: { categoryId: ['Category does not exist'] },
+        success: false,
+      })
+      expect(JSON.stringify(result)).not.toContain('products_category_id')
+      expect(JSON.stringify(result)).not.toContain('23503')
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(consoleErrorSpy).toHaveBeenCalled()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
 })
 
 describe('deleteProductAction seam', () => {
@@ -694,6 +882,24 @@ describe('deleteProductAction seam', () => {
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
+
+  it.each(['not-a-uuid', ''])(
+    'rejects invalid productId (%j) before database query',
+    async badId => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await deleteProductAction(badId)
+
+      expect(result).toEqual({
+        error: 'Invalid product ID',
+        fieldErrors: { productId: ['Invalid UUID'] },
+        success: false,
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+    },
+  )
 
   it('rejects deletion when product or tenant is not found', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -734,6 +940,23 @@ describe('deleteProductAction seam', () => {
     const rows = await db.select().from(products).where(eq(products.id, prod.id))
     expect(rows).toHaveLength(0)
   })
+
+  it('catches unexpected server errors and returns sanitized ActionResult', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(new Error('DB pool exhausted'))
+
+      const result = await deleteProductAction(crypto.randomUUID())
+
+      expect(result).toEqual({
+        error: 'Failed to delete product',
+        success: false,
+      })
+      expect(consoleErrorSpy).toHaveBeenCalled()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
+  })
 })
 
 describe('updateProductAction seam', () => {
@@ -770,6 +993,27 @@ describe('updateProductAction seam', () => {
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
+
+  it.each(['not-a-uuid', ''])(
+    'rejects invalid productId (%j) before database query',
+    async badId => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await updateProductAction(badId, {
+        name: 'Updated Product',
+        basePrice: 50000,
+      })
+
+      expect(result).toEqual({
+        error: 'Invalid product ID',
+        fieldErrors: { productId: ['Invalid UUID'] },
+        success: false,
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+    },
+  )
 
   it('rejects invalid schema inputs with field error details', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -902,5 +1146,40 @@ describe('updateProductAction seam', () => {
     const [updated] = await db.select().from(products).where(eq(products.id, prod.id))
     expect(updated.name).toBe('Nasi Goreng Spesial Pedas')
     expect(updated.basePrice).toBe(32000)
+  })
+
+  it('catches Postgres 23503 foreign key violation when updating product with non-existent categoryId', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const [prod] = await db
+        .insert(products)
+        .values({
+          name: 'Produk FK Update',
+          basePrice: 18000,
+          categoryId: seededCategoryId,
+          organizationId: mockTenantId,
+        })
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await updateProductAction(prod.id, {
+        categoryId: crypto.randomUUID(),
+      })
+
+      expect(result).toEqual({
+        error: 'Referenced category not found',
+        fieldErrors: { categoryId: ['Category does not exist'] },
+        success: false,
+      })
+      expect(JSON.stringify(result)).not.toContain('products_category_id')
+      expect(JSON.stringify(result)).not.toContain('23503')
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(consoleErrorSpy).toHaveBeenCalled()
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
   })
 })

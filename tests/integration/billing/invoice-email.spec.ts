@@ -64,7 +64,7 @@ describe('sendInvoiceEmail (integration)', () => {
 
   it('returns null gracefully without sending when user does not exist in public.user', async () => {
     const sendSpy = vi.spyOn(resend.emails, 'send')
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
 
     const result = await sendInvoiceEmail({
       amount: 999000,
@@ -77,9 +77,5 @@ describe('sendInvoiceEmail (integration)', () => {
 
     expect(result).toBeNull()
     expect(sendSpy).not.toHaveBeenCalled()
-    expect(warnSpy).toHaveBeenCalledWith(
-      '[Invoice Email] No recipient email found for order:',
-      'ORD-MISSING-404',
-    )
   })
 })

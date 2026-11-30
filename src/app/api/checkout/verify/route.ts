@@ -1,55 +1,21 @@
 import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
 
-import { resolveActiveTenantContext } from '@/features/auth/server'
-import { getCheckoutOrderStatus, verifyCheckoutOrder } from '@/features/billing/server'
-
-const verifyQuerySchema = z
-  .object({
-    order_id: z.string().uuid('Invalid order ID format').optional(),
-    orderId: z.string().uuid('Invalid order ID format').optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (!data.order_id && !data.orderId) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Order ID is required',
-        path: ['orderId'],
-      })
-    }
-  })
-
-const verifyPostBodySchema = z
-  .object({
-    order_id: z.string().uuid('Invalid order ID format').optional(),
-    orderId: z.string().uuid('Invalid order ID format').optional(),
-    payment_gateway_ref: z.string().trim().min(1).optional(),
-    payment_method: z.string().trim().min(1).optional(),
-    paymentGatewayRef: z.string().trim().min(1).optional(),
-    paymentMethod: z.string().trim().min(1).optional(),
-    slug: z.string().trim().min(1).optional(),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    if (!data.order_id && !data.orderId) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Order ID is required',
-        path: ['orderId'],
-      })
-    }
-  })
+import { requireActiveTenantApiContext } from '@/features/auth/server'
+import {
+  getCheckoutOrderStatus,
+  verifyCheckoutBodySchema,
+  verifyCheckoutOrder,
+  verifyOrderIdSchema,
+} from '@/features/billing/server'
+import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
 
 export async function GET(request: NextRequest) {
   try {
-    const tenantContext = await resolveActiveTenantContext()
-    if (tenantContext.status === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    if (tenantContext.status === 'no_tenant') {
-      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
     const searchParams = request.nextUrl.searchParams
@@ -63,20 +29,14 @@ export async function GET(request: NextRequest) {
       rawQuery.orderId = orderIdCamelParam
     }
 
-    const parsedQuery = verifyQuerySchema.safeParse(rawQuery)
+    const parsedQuery = verifyOrderIdSchema.safeParse(rawQuery)
     if (!parsedQuery.success) {
-      return NextResponse.json(
-        {
-          error: parsedQuery.error.issues[0]?.message || 'Invalid verification query parameters',
-          fieldErrors: parsedQuery.error.flatten().fieldErrors,
-        },
-        { status: 400 },
-      )
+      return zodValidationErrorResponse(parsedQuery.error, 'Invalid verification query parameters')
     }
 
     const orderId = parsedQuery.data.order_id ?? parsedQuery.data.orderId ?? ''
 
-    const result = await getCheckoutOrderStatus(orderId, tenantContext)
+    const result = await getCheckoutOrderStatus(orderId, authResult.tenantContext)
     if ('error' in result && typeof result.status === 'number') {
       return NextResponse.json({ error: result.error }, { status: result.status })
     }
@@ -91,41 +51,26 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const tenantContext = await resolveActiveTenantContext()
-    if (tenantContext.status === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    if (tenantContext.status === 'no_tenant') {
-      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
-    let rawBody: unknown
-    try {
-      rawBody = await request.json()
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+    const bodyResult = await parseJsonBody(request)
+    if ('response' in bodyResult) {
+      return bodyResult.response
     }
 
-    const parsed = verifyPostBodySchema.safeParse(rawBody)
+    const parsed = verifyCheckoutBodySchema.safeParse(bodyResult.data)
     if (!parsed.success) {
-      return NextResponse.json(
-        {
-          error: parsed.error.issues[0]?.message || 'Invalid verification request payload',
-          fieldErrors: parsed.error.flatten().fieldErrors,
-        },
-        { status: 400 },
-      )
+      return zodValidationErrorResponse(parsed.error, 'Invalid verification request payload')
     }
 
     const orderId = parsed.data.order_id ?? parsed.data.orderId ?? ''
-    const paymentMethod = parsed.data.payment_method ?? parsed.data.paymentMethod
-    const paymentGatewayRef = parsed.data.payment_gateway_ref ?? parsed.data.paymentGatewayRef
 
     const result = await verifyCheckoutOrder({
       orderId,
-      paymentGatewayRef,
-      paymentMethod,
-      tenantContext,
+      tenantContext: authResult.tenantContext,
     })
     if (!result.success) {
       if ('status' in result && typeof result.status === 'number') {

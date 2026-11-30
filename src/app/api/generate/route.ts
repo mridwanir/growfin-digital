@@ -3,17 +3,16 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
 import { generateStorefrontDraft } from '@/features/generator/server'
+import { parseJsonBody } from '@/lib/http/request'
 
 export async function POST(request: NextRequest) {
   try {
-    let body: unknown
-    try {
-      body = await request.json()
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+    const bodyResult = await parseJsonBody(request)
+    if ('response' in bodyResult) {
+      return bodyResult.response
     }
 
-    const result = await generateStorefrontDraft(body)
+    const result = await generateStorefrontDraft(bodyResult.data)
     if (!result.success) {
       return NextResponse.json(
         result.fieldErrors

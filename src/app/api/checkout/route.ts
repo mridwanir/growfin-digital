@@ -1,62 +1,32 @@
 import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
 
-import { resolveActiveTenantContext } from '@/features/auth/server'
-import { createCheckoutSession } from '@/features/billing/server'
-
-const SELF_SERVE_TIERS = ['instan', 'instant', 'pro', 'pro-basic', 'pro-advanced'] as const
-
-const checkoutRequestSchema = z
-  .object({
-    package_tier: z.enum(SELF_SERVE_TIERS).optional(),
-    packageTier: z.enum(SELF_SERVE_TIERS).optional(),
-    slug: z.string().trim().min(1).optional(),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    if (!data.packageTier && !data.package_tier) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Package tier is required',
-        path: ['packageTier'],
-      })
-    }
-  })
+import { requireActiveTenantApiContext } from '@/features/auth/server'
+import { checkoutRequestSchema, createCheckoutSession } from '@/features/billing/server'
+import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
 
 export async function POST(request: NextRequest) {
   try {
-    const tenantContext = await resolveActiveTenantContext()
-    if (tenantContext.status === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    if (tenantContext.status === 'no_tenant') {
-      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
-    let rawBody: unknown
-    try {
-      rawBody = await request.json()
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+    const bodyResult = await parseJsonBody(request)
+    if ('response' in bodyResult) {
+      return bodyResult.response
     }
 
-    const parsed = checkoutRequestSchema.safeParse(rawBody)
+    const parsed = checkoutRequestSchema.safeParse(bodyResult.data)
     if (!parsed.success) {
-      return NextResponse.json(
-        {
-          error: parsed.error.issues[0]?.message || 'Invalid checkout request payload',
-          fieldErrors: parsed.error.flatten().fieldErrors,
-        },
-        { status: 400 },
-      )
+      return zodValidationErrorResponse(parsed.error, 'Invalid checkout request payload')
     }
 
     const result = await createCheckoutSession({
       packageTier: parsed.data.packageTier ?? parsed.data.package_tier,
       slug: parsed.data.slug,
-      tenantContext,
+      tenantContext: authResult.tenantContext,
     })
 
     if (!result.success) {

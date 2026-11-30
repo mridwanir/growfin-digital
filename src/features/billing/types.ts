@@ -94,7 +94,6 @@ export type ServerCheckoutPricingResult =
 
 export interface CreateCheckoutSessionParams {
   slug?: string
-  amount?: unknown
   packageTier?: string
   tenantContext?: TenantContextResult
 }

@@ -1,75 +1,31 @@
 import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
-import { z } from 'zod'
 
-import { resolveActiveTenantContext } from '@/features/auth/server'
-import { deleteFromStorage } from '@/lib/storage/s3'
-
-const storageKeyFieldSchema = z
-  .string()
-  .trim()
-  .min(1, 'Storage key is required')
-  .refine(val => !val.includes('..') && !val.includes('\\') && !val.startsWith('/'), {
-    message: 'Invalid storage key',
-  })
-
-const deleteStorageSchema = z
-  .object({
-    key: storageKeyFieldSchema.optional(),
-    public_id: storageKeyFieldSchema.optional(),
-    storageKey: storageKeyFieldSchema.optional(),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    if (!data.key && !data.public_id && !data.storageKey) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Storage key is required',
-        path: ['key'],
-      })
-    }
-  })
+import { requireActiveTenantApiContext } from '@/features/auth/server'
+import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
+import { deleteFromStorage, isTenantStorageKey } from '@/lib/storage/s3'
+import { storageDeleteSchema } from '@/lib/storage/schemas'
 
 export async function POST(request: NextRequest) {
   try {
-    const tenantContext = await resolveActiveTenantContext()
-    if (tenantContext.status === 'unauthenticated') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-    if (tenantContext.status === 'no_tenant') {
-      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
-    let rawBody: unknown
-    try {
-      rawBody = await request.json()
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+    const bodyResult = await parseJsonBody(request)
+    if ('response' in bodyResult) {
+      return bodyResult.response
     }
 
-    const parsed = deleteStorageSchema.safeParse(rawBody)
+    const parsed = storageDeleteSchema.safeParse(bodyResult.data)
     if (!parsed.success) {
-      return NextResponse.json(
-        {
-          error: parsed.error.issues[0]?.message || 'Invalid storage delete payload',
-          fieldErrors: parsed.error.flatten().fieldErrors,
-        },
-        { status: 400 },
-      )
+      return zodValidationErrorResponse(parsed.error, 'Invalid storage delete payload')
     }
 
-    const key = parsed.data.key ?? parsed.data.public_id ?? parsed.data.storageKey
-    if (!key) {
-      return NextResponse.json(
-        {
-          error: 'Storage key is required',
-          fieldErrors: { key: ['Storage key is required'] },
-        },
-        { status: 400 },
-      )
-    }
-    if (!key.startsWith(`uploads/${tenantContext.currentTenant.id}/`)) {
+    const key = parsed.data.key ?? parsed.data.public_id ?? parsed.data.storageKey ?? ''
+    if (!isTenantStorageKey(authResult.tenantContext.currentTenant.id, key)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 

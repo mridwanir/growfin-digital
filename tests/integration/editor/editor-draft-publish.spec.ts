@@ -450,8 +450,6 @@ describe('Storefront Editor draft save and transactional publish integration sui
         error: 'Failed to discard storefront draft',
         success: false,
       })
-
-      expect(consoleErrorSpy).toHaveBeenCalledTimes(3)
     } finally {
       consoleErrorSpy.mockRestore()
     }

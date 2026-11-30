@@ -1,0 +1,244 @@
+import { eq } from 'drizzle-orm'
+import crypto from 'node:crypto'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { db } from '@/db'
+import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
+import { storefrontConfigs } from '@/db/schema/storefront'
+import { createStoreOnboardingAction } from '@/features/auth/actions'
+import { persistGeneratedWebsite } from '@/features/generator/server'
+import { auth } from '@/lib/auth/server'
+import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
+
+import { createMerchantSession } from '../../fixtures/session-fixture'
+
+const mockCookieGet = vi.fn<(name: string) => { name: string; value: string } | undefined>()
+const mockCookieStore = {
+  delete: vi.fn(),
+  get: mockCookieGet,
+  getAll: vi.fn(() => []),
+  has: vi.fn(() => false),
+  set: vi.fn(),
+}
+
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(async () => mockCookieStore),
+  headers: vi.fn(async () => new Headers()),
+}))
+
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+}))
+
+const FROZEN_CHROME_HEADINGS = [
+  'Toko Online',
+  'Belanja mudah dan cepat',
+  'Katalog Produk',
+  'Ulasan Pelanggan',
+  'Galeri Foto',
+  'Jam Operasional',
+]
+
+describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome seeding', () => {
+  const createdOrgIds: string[] = []
+  const createdUserIds: string[] = []
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCookieGet.mockReturnValue(undefined)
+  })
+
+  afterAll(async () => {
+    for (const orgId of createdOrgIds) {
+      await db.delete(storefrontConfigs).where(eq(storefrontConfigs.organizationId, orgId))
+      await db.delete(member).where(eq(member.organizationId, orgId))
+      await db.delete(organization).where(eq(organization.id, orgId))
+    }
+    for (const userId of createdUserIds) {
+      await db.delete(sessionTable).where(eq(sessionTable.userId, userId))
+      await db.delete(user).where(eq(user.id, userId))
+    }
+  })
+
+  async function createAuthenticatedUserSession() {
+    const userId = crypto.randomUUID()
+    createdUserIds.push(userId)
+
+    await db.insert(user).values({
+      id: userId,
+      name: 'Locale Test Merchant',
+      email: `onboarding-locale-${userId}@growfin.test`,
+      emailVerified: true,
+    })
+
+    const sessionFixture = createMerchantSession({ userId })
+    await db
+      .insert(sessionTable)
+      .values({
+        id: sessionFixture.data!.session.id,
+        expiresAt: sessionFixture.data!.session.expiresAt,
+        token: sessionFixture.data!.session.token,
+        userId,
+      })
+      .onConflictDoNothing()
+
+    vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+    return sessionFixture
+  }
+
+  it('persists defaultLocale="id" by default and omits frozen Storefront Chrome headings from seeded storefront_configs', async () => {
+    await createAuthenticatedUserSession()
+    const slug = `locale-default-${crypto.randomUUID().slice(0, 8)}`
+
+    const result = await createStoreOnboardingAction({
+      name: 'Warung Kopi Lokal',
+      category: 'Food & Beverage',
+      phone: '081234567890',
+      slug,
+    })
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    createdOrgIds.push(result.data.organizationId)
+
+    expect(result.data.tenant.defaultLocale).toBe('id')
+
+    const [org] = await db
+      .select()
+      .from(organization)
+      .where(eq(organization.id, result.data.organizationId))
+    expect(org.defaultLocale).toBe('id')
+
+    const configs = await db
+      .select()
+      .from(storefrontConfigs)
+      .where(eq(storefrontConfigs.organizationId, result.data.organizationId))
+    expect(configs).toHaveLength(2)
+
+    for (const config of configs) {
+      const serialized = JSON.stringify(config.sections)
+      for (const frozenHeading of FROZEN_CHROME_HEADINGS) {
+        expect(serialized).not.toContain(frozenHeading)
+      }
+      for (const section of config.sections) {
+        expect(section.content).toEqual({})
+      }
+    }
+  })
+
+  it('persists defaultLocale="en" when NEXT_LOCALE cookie is "en"', async () => {
+    await createAuthenticatedUserSession()
+    mockCookieGet.mockImplementation(name =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+    const slug = `locale-cookie-en-${crypto.randomUUID().slice(0, 8)}`
+
+    const result = await createStoreOnboardingAction({
+      name: 'Senja Coffee Roastery',
+      category: 'Food & Beverage',
+      phone: '081234567891',
+      slug,
+    })
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    createdOrgIds.push(result.data.organizationId)
+
+    expect(result.data.tenant.defaultLocale).toBe('en')
+    const [org] = await db
+      .select()
+      .from(organization)
+      .where(eq(organization.id, result.data.organizationId))
+    expect(org.defaultLocale).toBe('en')
+  })
+
+  it('prefers explicit locale input over NEXT_LOCALE cookie and falls back to "id" for unsupported cookie values', async () => {
+    await createAuthenticatedUserSession()
+    mockCookieGet.mockImplementation(name =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'id' } : undefined,
+    )
+    const explicitEnSlug = `locale-explicit-en-${crypto.randomUUID().slice(0, 8)}`
+
+    const enResult = await createStoreOnboardingAction({
+      name: 'Explicit English Roasters',
+      category: 'Food & Beverage',
+      locale: 'en',
+      phone: '081234567892',
+      slug: explicitEnSlug,
+    })
+
+    expect(enResult.success).toBe(true)
+    if (!enResult.success) return
+    createdOrgIds.push(enResult.data.organizationId)
+    expect(enResult.data.tenant.defaultLocale).toBe('en')
+
+    mockCookieGet.mockImplementation(name =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'fr' } : undefined,
+    )
+    const fallbackSlug = `locale-invalid-cookie-${crypto.randomUUID().slice(0, 8)}`
+
+    const fallbackResult = await createStoreOnboardingAction({
+      name: 'Fallback Indonesian Shop',
+      category: 'Retail',
+      phone: '081234567893',
+      slug: fallbackSlug,
+    })
+
+    expect(fallbackResult.success).toBe(true)
+    if (!fallbackResult.success) return
+    createdOrgIds.push(fallbackResult.data.organizationId)
+    expect(fallbackResult.data.tenant.defaultLocale).toBe('id')
+  })
+
+  it('persists optional business.defaultLocale and omits frozen Indonesian section fallback titles in persistGeneratedWebsite', async () => {
+    const persisted = await persistGeneratedWebsite({
+      categories: [{ name: 'Coffee', sortOrder: 0 }],
+      business: {
+        name: 'Kemang Brew Co',
+        address: 'Jl. Kemang Raya No. 1',
+        category: 'Coffee Shop & Cafe',
+        city: 'Jakarta',
+        defaultLocale: 'en',
+        operatingHours: {},
+        phone: '081234567899',
+        themeConfig: { layoutId: 'modern' },
+        brandingContent: {
+          tagline: 'Freshly roasted daily',
+        },
+      },
+      products: [
+        {
+          name: 'V60 Manual Brew',
+          basePrice: 35000,
+          categoryName: 'Coffee',
+          description: 'Single origin filter coffee',
+          imageGallery: [],
+          sortOrder: 0,
+          specifications: [],
+          variants: [],
+        },
+      ],
+    })
+
+    createdOrgIds.push(persisted.tenant.id)
+    expect(persisted.tenant.defaultLocale).toBe('en')
+
+    const configs = await db
+      .select()
+      .from(storefrontConfigs)
+      .where(eq(storefrontConfigs.organizationId, persisted.tenant.id))
+    expect(configs).toHaveLength(2)
+
+    for (const config of configs) {
+      const catalogSection = config.sections.find(s => s.type === 'catalog')
+      const reviewsSection = config.sections.find(s => s.type === 'reviews')
+      const gallerySection = config.sections.find(s => s.type === 'gallery')
+      const hoursSection = config.sections.find(s => s.type === 'operating_hours')
+
+      expect(catalogSection?.content).not.toHaveProperty('title')
+      expect(reviewsSection?.content).not.toHaveProperty('title')
+      expect(gallerySection?.content).not.toHaveProperty('title')
+      expect(hoursSection?.content).toEqual({})
+    }
+  })
+})

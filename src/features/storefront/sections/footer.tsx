@@ -1,9 +1,11 @@
+import type { StorefrontFooterLabels } from '../i18n'
 import type { Tenant } from '@/db/schema/auth'
 import type { BrandingContent, FooterSectionContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { ExternalLink, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react'
 
+import { DEFAULT_FOOTER_LABELS, formatChromeTemplate } from '../i18n'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
 
 function InstagramIcon({ className }: { className?: string }) {
@@ -30,16 +32,25 @@ function InstagramIcon({ className }: { className?: string }) {
 export interface FooterSectionProps {
   tenant: Tenant
   content?: FooterSectionContent
+  labels?: Partial<StorefrontFooterLabels>
   className?: string
 }
 
 const CURRENT_YEAR = new Date().getFullYear()
 
-export function Footer({ tenant, content, className }: FooterSectionProps) {
+export function Footer({ tenant, content, labels, className }: FooterSectionProps) {
+  const resolvedLabels: StorefrontFooterLabels = {
+    ...DEFAULT_FOOTER_LABELS,
+    ...labels,
+    navigation: {
+      ...DEFAULT_FOOTER_LABELS.navigation,
+      ...labels?.navigation,
+    },
+  }
   const branding =
     'brandingContent' in tenant ? (tenant.brandingContent as BrandingContent) || {} : {}
 
-  const name = tenant.name || 'Storefront'
+  const name = tenant.name || resolvedLabels.defaultTitle
   const tagline = content?.tagline || branding.tagline || branding.heroSubtitle || ''
   const address = tenant.address || null
   const city = tenant.city || null
@@ -158,7 +169,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
 
           <div className="flex flex-col gap-3 md:col-span-3">
             <h4 className="text-primary text-xs font-bold tracking-wider uppercase">
-              Navigasi Halaman
+              {resolvedLabels.navigationTitle}
             </h4>
             <ul className="flex flex-col gap-2 text-sm">
               {content?.navigation && content.navigation.length > 0 ? (
@@ -173,27 +184,27 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                 <>
                   <li>
                     <a className="hover:text-primary transition-colors" href="#hero">
-                      Beranda
+                      {resolvedLabels.navigation.home}
                     </a>
                   </li>
                   <li>
                     <a className="hover:text-primary transition-colors" href="#catalog">
-                      Katalog & Menu
+                      {resolvedLabels.navigation.catalog}
                     </a>
                   </li>
                   <li>
                     <a className="hover:text-primary transition-colors" href="#gallery">
-                      Galeri Foto
+                      {resolvedLabels.navigation.gallery}
                     </a>
                   </li>
                   <li>
                     <a className="hover:text-primary transition-colors" href="#reviews">
-                      Ulasan Pelanggan
+                      {resolvedLabels.navigation.reviews}
                     </a>
                   </li>
                   <li>
                     <a className="hover:text-primary transition-colors" href="#operating-hours">
-                      Jam Operasional
+                      {resolvedLabels.navigation.operatingHours}
                     </a>
                   </li>
                 </>
@@ -203,7 +214,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
 
           <div className="flex flex-col gap-3 md:col-span-4">
             <h4 className="text-primary text-xs font-bold tracking-wider uppercase">
-              Alamat & Kontak
+              {resolvedLabels.contactTitle}
             </h4>
             <div className="flex flex-col gap-2 text-sm leading-relaxed">
               {address && (
@@ -229,7 +240,7 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
                     rel="noopener noreferrer"
                     target="_blank"
                   >
-                    <span>Petunjuk Arah Google Maps</span>
+                    <span>{resolvedLabels.directionsLink}</span>
                     <ExternalLink className="size-3.5" />
                   </a>
                 </div>
@@ -239,10 +250,8 @@ export function Footer({ tenant, content, className }: FooterSectionProps) {
         </div>
 
         <div className="border-separator flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row">
-          <p>
-            © {CURRENT_YEAR} {name}. All rights reserved.
-          </p>
-          <p className="text-secondary">Powered by MeracikWeb</p>
+          <p>{formatChromeTemplate(resolvedLabels.copyright, { name, year: CURRENT_YEAR })}</p>
+          <p className="text-secondary">{resolvedLabels.poweredBy}</p>
         </div>
       </div>
     </footer>

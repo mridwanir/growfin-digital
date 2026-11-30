@@ -25,6 +25,7 @@ const mockTenant: Tenant = {
   city: 'Jakarta Selatan',
   createdAt: new Date(),
   customDomain: null,
+  defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: null,
   logo: null,

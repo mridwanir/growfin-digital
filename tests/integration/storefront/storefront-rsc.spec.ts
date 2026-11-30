@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import PreviewPage from '@/app/(storefront)/preview/[tenantSlug]/page'
 import SitePage, {
   generateMetadata as generateSiteMetadata,
 } from '@/app/(storefront)/site/[slug]/page'
@@ -217,6 +218,153 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Kopi Susu Gula Aren')
       expect(markup).toContain('application/ld+json')
       expect(markup).toContain('CafeOrCoffeeShop')
+    })
+  })
+
+  describe('bilingual Storefront Chrome & Merchant Content isolation (Ticket 94)', () => {
+    it('renders English Storefront Chrome on SitePage and generateSiteMetadata when defaultLocale is "en" while preserving Merchant Content', async () => {
+      const persisted = await persistGeneratedWebsite({
+        ...mockWebsiteData,
+        business: {
+          ...mockWebsiteData.business,
+          defaultLocale: 'en',
+          brandingContent: {
+            tagline: 'Single Origin Artisans',
+          },
+        },
+      })
+      createdTenantIds.push(persisted.tenant.id)
+      await db
+        .update(tenants)
+        .set({ status: 'published' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const meta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      expect(meta.title).toEqual({
+        default: 'Kopi Senja Nusantara | Official Website',
+        template: '%s | Kopi Senja Nusantara',
+      })
+      expect(meta.openGraph).toMatchObject({ locale: 'en_US' })
+
+      const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
+      const markup = renderToStaticMarkup(element)
+
+      // English Storefront Chrome
+      expect(markup).toContain('Open Now')
+      expect(markup).toContain('Browse Products &amp; Menu')
+      expect(markup).toContain('Product Catalog')
+      expect(markup).toContain('Search products...')
+      expect(markup).toContain('Choose Options')
+      expect(markup).toContain('Customer Reviews')
+      expect(markup).toContain('Google Maps Reviews')
+      expect(markup).toContain('Photo Gallery')
+      expect(markup).toContain('Operating Hours &amp; Location')
+      expect(markup).toContain('Monday')
+      expect(markup).toContain('Western Indonesia Time (WIB)')
+      expect(markup).toContain('Page Navigation')
+      expect(markup).toContain('Powered by MeracikWeb')
+      expect(markup).toContain('Storefront by')
+      expect(markup).toContain('Create Free Site')
+
+      // Merchant Content stays untouched
+      expect(markup).toContain('Kopi Senja Nusantara')
+      expect(markup).toContain('Single Origin Artisans')
+      expect(markup).toContain('Espresso Based')
+      expect(markup).toContain('Kopi Susu Gula Aren')
+
+      // Flipping defaultLocale to "id" switches Storefront Chrome dynamically without changing Merchant Content
+      await db
+        .update(tenants)
+        .set({ defaultLocale: 'id' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const idMeta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      expect(idMeta.title).toEqual({
+        default: 'Kopi Senja Nusantara | Website Resmi',
+        template: '%s | Kopi Senja Nusantara',
+      })
+      expect(idMeta.openGraph).toMatchObject({ locale: 'id_ID' })
+
+      const idElement = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
+      const idMarkup = renderToStaticMarkup(idElement)
+
+      expect(idMarkup).toContain('Buka Sekarang')
+      expect(idMarkup).toContain('Lihat Produk &amp; Menu')
+      expect(idMarkup).toContain('Katalog Produk')
+      expect(idMarkup).toContain('Cari produk...')
+      expect(idMarkup).toContain('Pilih Opsi')
+      expect(idMarkup).toContain('Ulasan Pelanggan')
+      expect(idMarkup).toContain('Galeri Foto')
+      expect(idMarkup).toContain('Jam Operasional &amp; Lokasi')
+      expect(idMarkup).toContain('Senin')
+      expect(idMarkup).toContain('Waktu Indonesia Barat (WIB)')
+      expect(idMarkup).toContain('Didukung oleh MeracikWeb')
+      expect(idMarkup).toContain('Buat Web Gratis')
+
+      // Merchant Content still intact
+      expect(idMarkup).toContain('Kopi Senja Nusantara')
+      expect(idMarkup).toContain('Single Origin Artisans')
+      expect(idMarkup).toContain('Kopi Susu Gula Aren')
+    })
+
+    it('renders localized ExpiredSiteScreen and locked metadata in "en" when defaultLocale is "en"', async () => {
+      const persisted = await persistGeneratedWebsite({
+        ...mockWebsiteData,
+        business: {
+          ...mockWebsiteData.business,
+          defaultLocale: 'en',
+        },
+      })
+      createdTenantIds.push(persisted.tenant.id)
+      await db.update(tenants).set({ status: 'locked' }).where(eq(tenants.id, persisted.tenant.id))
+
+      const meta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      expect(meta.title).toContain('Service Renewal Required')
+
+      const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
+      const markup = renderToStaticMarkup(element)
+      expect(markup).toContain('Service Renewal Required')
+      expect(markup).toContain('Open MeracikWeb Dashboard')
+      expect(markup).toContain('Support via WhatsApp')
+    })
+
+    it('renders PreviewPage with Storefront Chrome driven by organization.defaultLocale', async () => {
+      const persisted = await persistGeneratedWebsite({
+        ...mockWebsiteData,
+        business: {
+          ...mockWebsiteData.business,
+          defaultLocale: 'en',
+        },
+      })
+      createdTenantIds.push(persisted.tenant.id)
+
+      const enPreview = await PreviewPage({
+        params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
+      })
+      const enMarkup = renderToStaticMarkup(enPreview)
+      expect(enMarkup).toContain('Product Catalog')
+      expect(enMarkup).toContain('Browse Products &amp; Menu')
+      expect(enMarkup).toContain('Create Free Site')
+      expect(enMarkup).toContain('Kopi Susu Gula Aren')
+
+      await db
+        .update(tenants)
+        .set({ defaultLocale: 'id' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const idPreview = await PreviewPage({
+        params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
+      })
+      const idMarkup = renderToStaticMarkup(idPreview)
+      expect(idMarkup).toContain('Katalog Produk')
+      expect(idMarkup).toContain('Lihat Produk &amp; Menu')
+      expect(idMarkup).toContain('Buat Web Gratis')
     })
   })
 })

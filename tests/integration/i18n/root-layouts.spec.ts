@@ -269,6 +269,39 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
+
+    it('renders <html lang="en"> on site/[slug]/layout.tsx and preview/[tenantSlug]/layout.tsx when organization.defaultLocale is "en" even if NEXT_LOCALE is "id"', async () => {
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'id' } : undefined,
+      )
+
+      const fixture = await createTestTenant({
+        name: 'English Storefront Tenant',
+        defaultLocale: 'en',
+      })
+      fixtures.push(fixture)
+
+      const { default: SiteLayout } = await import('@/app/(storefront)/site/[slug]/layout')
+      const siteHtml = renderToStaticMarkup(
+        await SiteLayout({
+          children: React.createElement('main', null, 'English Storefront'),
+          params: Promise.resolve({ slug: fixture.slug }),
+        }),
+      )
+      expect(siteHtml).toContain('lang="en"')
+
+      const { default: PreviewLayout } =
+        await import('@/app/(storefront)/preview/[tenantSlug]/layout')
+      const previewHtml = renderToStaticMarkup(
+        await PreviewLayout({
+          children: React.createElement('main', null, 'English Preview'),
+          params: Promise.resolve({ tenantSlug: fixture.slug }),
+        }),
+      )
+      expect(previewHtml).toContain('lang="en"')
+      expect(mockCookies).not.toHaveBeenCalled()
+      expect(mockHeaders).not.toHaveBeenCalled()
+    })
   })
 
   describe('global-not-found.tsx', () => {

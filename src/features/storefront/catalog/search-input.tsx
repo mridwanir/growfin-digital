@@ -13,6 +13,7 @@ export function ProductCatalogSearchInput({
   value: controlledValue,
   onChange: controlledOnChange,
   placeholder = 'Cari produk...',
+  clearSearchLabel = 'Hapus pencarian',
   showIcon = true,
   clearable = true,
   className,
@@ -59,7 +60,7 @@ export function ProductCatalogSearchInput({
 
       {clearable && Boolean(value) && (
         <IconButton
-          aria-label="Hapus pencarian"
+          aria-label={clearSearchLabel}
           className="absolute right-1"
           size="close"
           tone="subtle"

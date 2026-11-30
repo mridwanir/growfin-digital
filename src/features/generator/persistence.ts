@@ -9,6 +9,7 @@ import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { generateCategorySlug, generateTenantSlug } from './slug'
 
@@ -40,6 +41,7 @@ export async function persistGeneratedWebsite(
         address: data.business.address || null,
         category: data.business.category,
         city: data.business.city || null,
+        defaultLocale: resolveSupportedLocale(data.business.defaultLocale),
         googleMapsUrl: data.business.googleMapsUrl || null,
         operatingHours: data.business.operatingHours,
         packageTier: 'free',
@@ -78,7 +80,7 @@ export async function persistGeneratedWebsite(
         sortOrder: 2,
         content: {
           description: branding.menuDescription,
-          title: branding.menuTitle || 'Katalog Produk',
+          ...(branding.menuTitle ? { title: branding.menuTitle } : {}),
         },
       },
       {
@@ -89,7 +91,7 @@ export async function persistGeneratedWebsite(
         content: {
           description: branding.reviewsDescription,
           reviews: branding.reviews,
-          title: branding.reviewsTitle || 'Ulasan Pelanggan',
+          ...(branding.reviewsTitle ? { title: branding.reviewsTitle } : {}),
         },
       },
       {
@@ -100,17 +102,15 @@ export async function persistGeneratedWebsite(
         content: {
           description: branding.galleryDescription,
           images: branding.lookbook || branding.imageGallery || branding.images,
-          title: branding.galleryTitle || 'Galeri Foto',
+          ...(branding.galleryTitle ? { title: branding.galleryTitle } : {}),
         },
       },
       {
         id: 'sec-hours',
         type: 'operating_hours',
+        content: {},
         isVisible: true,
         sortOrder: 5,
-        content: {
-          title: 'Jam Operasional',
-        },
       },
       {
         id: 'sec-footer',

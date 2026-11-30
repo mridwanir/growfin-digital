@@ -1,3 +1,5 @@
+import type { AppLocale } from '@/lib/i18n/locales'
+
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -83,6 +85,7 @@ export const organization = pgTable('organization', {
   city: varchar('city', { length: 100 }),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
   customDomain: varchar('custom_domain', { length: 255 }).unique(),
+  defaultLocale: text('default_locale').$type<AppLocale>().default('id').notNull(),
   domainActiveUntil: timestamp('domain_active_until', { mode: 'date', withTimezone: true }),
   googleMapsUrl: text('google_maps_url'),
   logo: text('logo'),

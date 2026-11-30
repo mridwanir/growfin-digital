@@ -1,5 +1,8 @@
 'use client'
 
+import type { StorefrontCartLabels } from '../i18n'
+import type { AppLocale } from '@/lib/i18n/locales'
+
 import { cn } from 'cn'
 import { MinusIcon, PlusIcon, ShoppingBagIcon, Trash2Icon, XIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -20,6 +23,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
 
+import { DEFAULT_CART_LABELS } from '../i18n'
 import { buildOrderSummary, parseFulfillment } from '../utils/whatsapp'
 import {
   formatCurrency,
@@ -37,6 +41,8 @@ export interface StorefrontCartDrawerProps {
   initialPickupPreferences?: string
   onOpenChange: (open: boolean) => void
   initialTableNumber?: string
+  labels?: Partial<StorefrontCartLabels>
+  locale?: AppLocale
   open: boolean
   tenant: {
     name: string
@@ -54,11 +60,20 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
     initialFulfillmentMode,
     initialPickupPreferences,
     initialTableNumber,
+    labels,
+    locale,
     onOpenChange,
     open,
     tenant,
   } = props
-
+  const resolvedLabels: StorefrontCartLabels = {
+    ...DEFAULT_CART_LABELS,
+    ...labels,
+    modes: {
+      ...DEFAULT_CART_LABELS.modes,
+      ...labels?.modes,
+    },
+  }
   const items = useCartItems()
   const total = useCartTotal()
   const store = useCartStoreApi()
@@ -130,7 +145,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
         fulfillmentPayload = { customerName, mode: fulfillmentMode }
     }
 
-    const parseResult = parseFulfillment(fulfillmentPayload)
+    const parseResult = parseFulfillment(fulfillmentPayload, locale)
     if (!parseResult.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parseResult.error.issues) {
@@ -147,6 +162,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
     const { waUrl } = buildOrderSummary({
       cartItems: items,
       fulfillment: parseResult.data,
+      locale,
       tenant,
     })
     trackEvent('checkout_complete', {
@@ -176,7 +192,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
           data-slot="cart-close-button"
           render={
             <IconButton
-              aria-label="Tutup keranjang belanja"
+              aria-label={resolvedLabels.closeButtonLabel}
               className="absolute top-3 right-3 z-10"
               size="close"
               tone="subtle"
@@ -189,7 +205,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
         <SheetHeader className="border-separator border-b">
           <SheetTitle className="flex items-center gap-2">
             <ShoppingBagIcon className="text-accent-text size-5" />
-            <span>Keranjang Belanja</span>
+            <span>{resolvedLabels.title}</span>
           </SheetTitle>
         </SheetHeader>
 
@@ -201,9 +217,9 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
             <div className="bg-sunken text-secondary mb-4 flex size-20 items-center justify-center rounded-full">
               <ShoppingBagIcon className="size-10 opacity-60" />
             </div>
-            <h3 className="text-primary text-lg font-bold">Keranjang Belanja Kosong</h3>
+            <h3 className="text-primary text-lg font-bold">{resolvedLabels.emptyTitle}</h3>
             <p className="text-secondary mt-2 max-w-xs text-sm leading-relaxed">
-              Belum ada produk di keranjang Anda. Jelajahi menu dan tambahkan item favorit Anda!
+              {resolvedLabels.emptyDescription}
             </p>
             <Button
               className="mt-6"
@@ -212,7 +228,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
               variant="primary"
               onClick={() => onOpenChange(false)}
             >
-              Mulai Belanja
+              {resolvedLabels.emptyCta}
             </Button>
           </SheetBody>
         ) : (
@@ -233,7 +249,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                           {item.name}
                         </div>
                         <button
-                          aria-label="Hapus item"
+                          aria-label={resolvedLabels.removeItemLabel}
                           className="text-secondary hover:text-danger-text focus-visible:outline-focus rounded-xs p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                           data-slot="cart-item-remove"
                           type="button"
@@ -273,7 +289,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                           data-slot="cart-item-quantity-stepper"
                         >
                           <button
-                            aria-label="Kurangi kuantitas"
+                            aria-label={resolvedLabels.decreaseQuantityLabel}
                             className="border-control bg-card text-primary hover:bg-sunken hover:border-control-hover focus-visible:outline-focus flex size-7 items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                             data-slot="cart-item-decrement"
                             type="button"
@@ -285,7 +301,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                             {item.quantity}
                           </span>
                           <button
-                            aria-label="Tambah kuantitas"
+                            aria-label={resolvedLabels.increaseQuantityLabel}
                             className="border-control bg-card text-primary hover:bg-sunken hover:border-control-hover focus-visible:outline-focus flex size-7 items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                             data-slot="cart-item-increment"
                             type="button"
@@ -307,18 +323,20 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
               <div className="border-separator flex flex-col gap-3 border-t pt-4">
                 {/* Fulfillment mode selector */}
                 <div className="flex flex-col gap-1.5" data-slot="cart-fulfillment-mode-selector">
-                  <label className="text-primary text-xs font-semibold">Metode Pemesanan</label>
+                  <label className="text-primary text-xs font-semibold">
+                    {resolvedLabels.fulfillmentModeLabel}
+                  </label>
                   <div className="grid grid-cols-2 gap-2">
                     {availableModes.map(mode => {
                       const isSelected = fulfillmentMode === mode
                       const modeLabel =
                         mode === 'DINE_IN'
-                          ? 'Dine In'
+                          ? resolvedLabels.modes.DINE_IN
                           : mode === 'TAKEAWAY'
-                            ? 'Takeaway'
+                            ? resolvedLabels.modes.TAKEAWAY
                             : mode === 'PICKUP'
-                              ? 'Pickup'
-                              : 'Delivery'
+                              ? resolvedLabels.modes.PICKUP
+                              : resolvedLabels.modes.DELIVERY
                       return (
                         <button
                           key={mode}
@@ -347,14 +365,13 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                     className="text-primary text-xs font-semibold"
                     htmlFor="cart-customer-name"
                   >
-                    Nama Pemesan <span className="text-danger-text">*</span>
+                    {resolvedLabels.customerNameLabel} <span className="text-danger-text">*</span>
                   </label>
                   <Input
                     aria-describedby={errors.customerName ? 'cart-customer-name-error' : undefined}
                     aria-invalid={Boolean(errors.customerName)}
                     id="cart-customer-name"
-                    placeholder="Nama Anda"
-                    type="text"
+                    placeholder={resolvedLabels.customerNamePlaceholder}
                     value={customerName}
                     onChange={e => {
                       setCustomerName(e.target.value)
@@ -377,14 +394,13 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                       className="text-primary text-xs font-semibold"
                       htmlFor="cart-table-number"
                     >
-                      Nomor Meja <span className="text-danger-text">*</span>
+                      {resolvedLabels.tableNumberLabel} <span className="text-danger-text">*</span>
                     </label>
                     <Input
                       aria-describedby={errors.tableNumber ? 'cart-table-number-error' : undefined}
                       aria-invalid={Boolean(errors.tableNumber)}
                       id="cart-table-number"
-                      placeholder="Contoh: Meja 12"
-                      type="text"
+                      placeholder={resolvedLabels.tableNumberPlaceholder}
                       value={tableNumber}
                       onChange={e => {
                         setTableNumber(e.target.value)
@@ -408,13 +424,14 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                       className="text-primary text-xs font-semibold"
                       htmlFor="cart-pickup-preferences"
                     >
-                      Preferensi Pengambilan{' '}
-                      <span className="text-secondary font-normal">(opsional)</span>
+                      {resolvedLabels.pickupPreferencesLabel}{' '}
+                      <span className="text-secondary font-normal">
+                        {resolvedLabels.optionalBadge}
+                      </span>
                     </label>
                     <Input
                       id="cart-pickup-preferences"
-                      placeholder="Contoh: Diambil jam 14.00, tanpa sedotan"
-                      type="text"
+                      placeholder={resolvedLabels.pickupPreferencesPlaceholder}
                       value={pickupPreferences}
                       onChange={e => setPickupPreferences(e.target.value)}
                     />
@@ -428,14 +445,14 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                       className="text-primary text-xs font-semibold"
                       htmlFor="cart-delivery-address"
                     >
-                      Alamat Pengiriman <span className="text-danger-text">*</span>
+                      {resolvedLabels.deliveryAddressLabel}{' '}
+                      <span className="text-danger-text">*</span>
                     </label>
                     <Textarea
                       aria-describedby={errors.address ? 'cart-delivery-address-error' : undefined}
                       aria-invalid={Boolean(errors.address)}
                       id="cart-delivery-address"
-                      placeholder="Alamat pengiriman lengkap"
-                      rows={2}
+                      placeholder={resolvedLabels.deliveryAddressPlaceholder}
                       value={address}
                       onChange={e => {
                         setAddress(e.target.value)
@@ -456,7 +473,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
 
             <SheetFooter className="border-separator gap-3 border-t">
               <div className="flex items-center justify-between text-base">
-                <span className="text-primary font-semibold">Total Pesanan</span>
+                <span className="text-primary font-semibold">{resolvedLabels.orderTotalLabel}</span>
                 <span
                   className="text-primary text-lg font-bold tabular-nums"
                   data-slot="cart-subtotal"
@@ -472,7 +489,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                 variant="primary"
                 onClick={handleCheckout}
               >
-                Pesan via WhatsApp
+                {resolvedLabels.checkoutButton}
               </Button>
             </SheetFooter>
           </>

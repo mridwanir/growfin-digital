@@ -1,18 +1,22 @@
 'use client'
 
+import type { StorefrontMobileCartBarLabels } from '../i18n'
+
 import { ShoppingBagIcon } from 'lucide-react'
 
+import { DEFAULT_MOBILE_CART_BAR_LABELS, formatChromeTemplate } from '../i18n'
 import { formatCurrency, useCartItemCount, useCartTotal } from './index'
 
 export interface MobileCartBarProps {
+  labels?: Partial<StorefrontMobileCartBarLabels>
   onOpenCart: () => void
 }
 
 export function MobileCartBar(props: MobileCartBarProps) {
-  const { onOpenCart } = props
+  const { labels, onOpenCart } = props
+  const resolvedLabels = { ...DEFAULT_MOBILE_CART_BAR_LABELS, ...labels }
   const itemCount = useCartItemCount()
   const total = useCartTotal()
-
   if (itemCount === 0) {
     return null
   }
@@ -24,11 +28,14 @@ export function MobileCartBar(props: MobileCartBarProps) {
     >
       <div className="pointer-events-auto mx-auto max-w-md">
         <button
-          aria-label={`Buka keranjang belanja, ${itemCount} produk, total ${formatCurrency(total)}`}
           className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-floating focus-visible:outline-focus flex w-full items-center justify-between rounded-lg px-5 py-3.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98]"
           data-slot="mobile-cart-open"
           type="button"
           onClick={onOpenCart}
+          aria-label={formatChromeTemplate(resolvedLabels.ariaLabel, {
+            count: itemCount,
+            total: formatCurrency(total),
+          })}
         >
           <div className="flex items-center gap-3">
             <div className="relative flex items-center justify-center">
@@ -38,11 +45,15 @@ export function MobileCartBar(props: MobileCartBarProps) {
               </span>
             </div>
             <div className="text-left">
-              <div className="text-xs opacity-90">{itemCount} produk</div>
+              <div className="text-xs opacity-90">
+                {formatChromeTemplate(resolvedLabels.itemCount, { count: itemCount })}
+              </div>
               <div className="font-bold tabular-nums">{formatCurrency(total)}</div>
             </div>
           </div>
-          <div className="flex items-center gap-1 text-sm font-semibold">Lihat Keranjang</div>
+          <div className="flex items-center gap-1 text-sm font-semibold">
+            {resolvedLabels.viewCart}
+          </div>
         </button>
       </div>
     </div>

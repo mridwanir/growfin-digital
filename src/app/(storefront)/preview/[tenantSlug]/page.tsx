@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 
 import { notFound } from 'next/navigation'
 
+import { requireActiveTenantContext, resolveActiveTenantContext } from '@/features/auth/server'
 import { serializeRecord, StorefrontPreviewClient } from '@/features/storefront'
 import {
   getStorefrontChromeLabels,
@@ -15,12 +16,25 @@ interface PreviewPageProps {
   params: Promise<{ tenantSlug: string }>
 }
 
+const NOT_FOUND_METADATA: Metadata = {
+  title: 'Storefront Not Found',
+  robots: {
+    follow: false,
+    index: false,
+  },
+}
+
 export async function generateMetadata({ params }: PreviewPageProps): Promise<Metadata> {
   const { tenantSlug } = await params
-  const data = await getStorefrontDraftDataBySlug(tenantSlug)
+  const context = await resolveActiveTenantContext()
 
+  if (context.status !== 'authenticated' || context.currentTenant.slug !== tenantSlug) {
+    return NOT_FOUND_METADATA
+  }
+
+  const data = await getStorefrontDraftDataBySlug(tenantSlug)
   if (!data) {
-    return { title: 'Storefront Not Found' }
+    return NOT_FOUND_METADATA
   }
 
   return {
@@ -34,12 +48,17 @@ export async function generateMetadata({ params }: PreviewPageProps): Promise<Me
 
 export default async function PreviewPage({ params }: PreviewPageProps) {
   const { tenantSlug } = await params
+  const { currentTenant } = await requireActiveTenantContext()
+
+  if (currentTenant.slug !== tenantSlug) {
+    notFound()
+  }
+
   const data = await getStorefrontDraftDataBySlug(tenantSlug)
 
   if (!data) {
     notFound()
   }
-
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale)

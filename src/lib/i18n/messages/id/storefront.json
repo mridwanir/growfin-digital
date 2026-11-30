@@ -1,0 +1,182 @@
+{
+  "cart": {
+    "checkoutButton": "Pesan via WhatsApp",
+    "closeButtonLabel": "Tutup keranjang belanja",
+    "customerNameLabel": "Nama Pemesan",
+    "customerNamePlaceholder": "Nama Anda",
+    "decreaseQuantityLabel": "Kurangi kuantitas",
+    "deliveryAddressLabel": "Alamat Pengiriman",
+    "deliveryAddressPlaceholder": "Alamat pengiriman lengkap",
+    "emptyCta": "Mulai Belanja",
+    "emptyDescription": "Belum ada produk di keranjang Anda. Jelajahi menu dan tambahkan item favorit Anda!",
+    "emptyTitle": "Keranjang Belanja Kosong",
+    "fulfillmentModeLabel": "Metode Pemesanan",
+    "increaseQuantityLabel": "Tambah kuantitas",
+    "modes": {
+      "DELIVERY": "Delivery",
+      "DINE_IN": "Dine In",
+      "PICKUP": "Pickup",
+      "TAKEAWAY": "Takeaway"
+    },
+    "optionalBadge": "(opsional)",
+    "orderTotalLabel": "Total Pesanan",
+    "pickupPreferencesLabel": "Preferensi Pengambilan",
+    "pickupPreferencesPlaceholder": "Contoh: Diambil jam 14.00, tanpa sedotan",
+    "removeItemLabel": "Hapus item",
+    "tableNumberLabel": "Nomor Meja",
+    "tableNumberPlaceholder": "Contoh: Meja 12",
+    "title": "Keranjang Belanja"
+  },
+  "catalog": {
+    "add": "Tambah",
+    "allCategory": "Semua",
+    "chooseOptions": "Pilih Opsi",
+    "clearSearch": "Hapus pencarian",
+    "defaultTitle": "Katalog Produk",
+    "emptyAction": "Reset Filter",
+    "emptyDescription": "Tidak ada produk yang sesuai dengan filter atau kata kunci pencarian Anda.",
+    "emptyTitle": "Produk Tidak Ditemukan",
+    "searchPlaceholder": "Cari produk..."
+  },
+  "customization": {
+    "addToCart": "Tambahkan ke Keranjang",
+    "addonsOptional": "Tambahan (Opsional)",
+    "closeButtonLabel": "Tutup dialog kustomisasi",
+    "decreaseQuantityLabel": "Kurangi jumlah",
+    "galleryAlt": "{productName} galeri",
+    "increaseQuantityLabel": "Tambah jumlah",
+    "notesOptional": "Catatan Khusus (Opsional)",
+    "notesPlaceholder": "Contoh: Kurangi gula, sedikit es batu...",
+    "subtotal": "Subtotal"
+  },
+  "expired": {
+    "dashboardCta": "Masuk ke Dashboard MeracikWeb",
+    "description": "Website {businessName} sedang dalam masa pembaruan layanan. Jika Anda adalah pemilik bisnis ini, silakan masuk ke Dashboard MeracikWeb untuk memperpanjang masa aktif.",
+    "fallbackBusinessName": "Bisnis Ini",
+    "footerBrand": "MeracikWeb Platform UMKM",
+    "heading": "Masa Pembaruan Layanan",
+    "supportCta": "Bantuan Layanan (WhatsApp)",
+    "supportWhatsAppGreeting": "Halo MeracikWeb, saya ingin bertanya tentang perpanjangan website {businessName}"
+  },
+  "footer": {
+    "contactTitle": "Alamat & Kontak",
+    "copyright": "© {year} {name}. Seluruh hak cipta dilindungi.",
+    "defaultTitle": "Storefront",
+    "directionsLink": "Petunjuk Arah Google Maps",
+    "navigation": {
+      "catalog": "Katalog & Menu",
+      "gallery": "Galeri Foto",
+      "home": "Beranda",
+      "operatingHours": "Jam Operasional",
+      "reviews": "Ulasan Pelanggan"
+    },
+    "navigationTitle": "Navigasi Halaman",
+    "poweredBy": "Didukung oleh MeracikWeb"
+  },
+  "gallery": {
+    "badge": "Dokumentasi & Suasana",
+    "defaultCaption": "Dokumentasi suasana {index}",
+    "defaultDescription": "Suasana dan dokumentasi terbaik dari tempat kami.",
+    "defaultTitle": "Galeri Foto",
+    "photoAlt": "Foto galeri {index}"
+  },
+  "hero": {
+    "closed": "Sedang Tutup",
+    "defaultTitle": "Storefront",
+    "defaultWhatsAppGreeting": "Halo {name}, saya tertarik dengan produk Anda.",
+    "openNow": "Buka Sekarang",
+    "primaryButtonText": "Lihat Produk & Menu",
+    "whatsappButtonText": "WhatsApp"
+  },
+  "mobileCartBar": {
+    "ariaLabel": "Buka keranjang belanja, {count} produk, total {total}",
+    "itemCount": "{count} produk",
+    "viewCart": "Lihat Keranjang"
+  },
+  "operatingHours": {
+    "badge": "Waktu Operasional",
+    "closed": "Sedang Tutup",
+    "closedDay": "Tutup",
+    "defaultDescription": "Kunjungi kami langsung atau hubungi kami pada jam operasional di bawah ini.",
+    "defaultTitle": "Jam Operasional & Lokasi",
+    "fullAddressLabel": "Alamat Lengkap",
+    "locationContactTitle": "Lokasi & Kontak",
+    "openInGoogleMaps": "Buka di Google Maps",
+    "openNow": "Buka Sekarang",
+    "phoneLabel": "Nomor Telepon",
+    "timezoneLabel": "Waktu Indonesia Barat (WIB)",
+    "weekdays": {
+      "friday": "Jumat",
+      "monday": "Senin",
+      "saturday": "Sabtu",
+      "sunday": "Minggu",
+      "thursday": "Kamis",
+      "tuesday": "Selasa",
+      "wednesday": "Rabu"
+    },
+    "weeklyScheduleTitle": "Jadwal Mingguan"
+  },
+  "reviews": {
+    "badge": "Testimoni & Pengalaman",
+    "defaultCustomerName": "Pelanggan",
+    "defaultReviews": [
+      {
+        "authorName": "Budi Santoso",
+        "rating": 5,
+        "text": "Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan. Sangat direkomendasikan untuk siapa pun yang mencari kualitas terbaik!",
+        "time": "1 minggu lalu"
+      },
+      {
+        "authorName": "Siti Rahmawati",
+        "rating": 5,
+        "text": "Tempatnya nyaman, suasananya asik, dan pesanan saya disiapkan dengan sangat cepat dan rapi. Pasti akan order lagi di sini.",
+        "time": "2 minggu lalu"
+      },
+      {
+        "authorName": "Dimas Wicaksono",
+        "rating": 5,
+        "text": "Pengalaman belanja yang praktis langsung lewat WhatsApp. Barangnya sesuai ekspektasi dan respon dari admin sangat cepat.",
+        "time": "1 bulan lalu"
+      }
+    ],
+    "defaultDescription": "Lihat kepuasan dan testimoni nyata dari para pelanggan setia kami.",
+    "defaultTitle": "Ulasan Pelanggan",
+    "googleMapsLink": "Ulasan Google Maps"
+  },
+  "seo": {
+    "defaultDescription": "Website resmi {name}. Temukan informasi, produk, promo, dan layanan terbaik kami di sini.",
+    "jsonLdDescription": "Website resmi {name}",
+    "titleSuffix": "Website Resmi"
+  },
+  "validation": {
+    "addressMinLength": "Alamat pengiriman lengkap wajib diisi",
+    "customerNameRequired": "Nama pemesan wajib diisi",
+    "tableNumberRequired": "Nomor meja wajib diisi"
+  },
+  "watermark": {
+    "asideLabel": "Watermark MeracikWeb",
+    "createFreeCta": "Buat Web Gratis",
+    "linkLabel": "Website UMKM oleh MeracikWeb — Buat Web Gratis",
+    "madeWith": "Website UMKM oleh"
+  },
+  "whatsapp": {
+    "addonsLabel": "Tambahan: {addons}",
+    "addressLabel": "- Alamat: {address}",
+    "customerHeading": "*Data Pemesan:*",
+    "customerNameLabel": "- Nama: {customerName}",
+    "greeting": "Halo {tenantName}, saya ingin memesan:",
+    "modeLabel": "- Metode: {mode}",
+    "modes": {
+      "DELIVERY": "Delivery (Pengiriman)",
+      "DINE_IN": "Dine In (Makan di Tempat)",
+      "PICKUP": "Pickup (Ambil Sendiri)",
+      "TAKEAWAY": "Takeaway (Bungkus)"
+    },
+    "notesLabel": "Catatan: {notes}",
+    "preferencesLabel": "- Preferensi: {preferences}",
+    "subtotalLabel": "Subtotal: {subtotal}",
+    "tableNumberLabel": "- No. Meja: {tableNumber}",
+    "totalLabel": "*Total: {total}*",
+    "variantsLabel": "Variasi: {variants}"
+  }
+}

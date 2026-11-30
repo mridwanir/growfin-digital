@@ -1,10 +1,13 @@
 import type { NextRequest } from 'next/server'
 
+import createMiddleware from 'next-intl/middleware'
 import { NextResponse } from 'next/server'
 
+import { routing } from '@/i18n/routing'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
+const handleMarketingI18n = createMiddleware(routing)
 const authMiddleware = auth.middleware({
   loginUrl: '/login',
   publicRoutes: [
@@ -24,6 +27,11 @@ const RESERVED_PATHS = [
   '/login',
   '/register',
   '/onboarding',
+  '/help',
+  '/terms',
+  '/privacy',
+  '/id',
+  '/en',
   '/demo',
   '/checkout',
   '/api',
@@ -31,6 +39,20 @@ const RESERVED_PATHS = [
   '/preview',
 ]
 
+const MARKETING_EXACT_PATHS: Record<string, true> = {
+  '/': true,
+  '/en': true,
+  '/en/help': true,
+  '/en/privacy': true,
+  '/en/terms': true,
+  '/help': true,
+  '/privacy': true,
+  '/terms': true,
+}
+
+function isMarketingPathname(pathname: string): boolean {
+  return pathname in MARKETING_EXACT_PATHS || pathname === '/id' || pathname.startsWith('/id/')
+}
 export default async function proxy(request: NextRequest) {
   const url = request.nextUrl
   const pathname = url.pathname
@@ -60,6 +82,10 @@ export default async function proxy(request: NextRequest) {
 
     const rewritePath = pathname === '/' ? '' : pathname
     return NextResponse.rewrite(new URL(`/site/${currentHost}${rewritePath}`, request.url))
+  }
+
+  if (isMarketingPathname(pathname)) {
+    return handleMarketingI18n(request)
   }
 
   // 2. Root domain top-level slugs (e.g. growfin.my.id/kopisenja)

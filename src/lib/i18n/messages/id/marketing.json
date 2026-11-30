@@ -1,0 +1,52 @@
+{
+  "footer": {
+    "copyright": "© {year} MeracikWeb. Seluruh hak cipta dilindungi.",
+    "helpLink": "Bantuan & Dokumentasi",
+    "privacyLink": "Kebijakan Privasi",
+    "tagline": "Platform pembuatan website etalase UMKM Indonesia dengan AI dan pemesanan WhatsApp.",
+    "termsLink": "Syarat & Ketentuan"
+  },
+  "home": {
+    "ctaPrimary": "Mulai Sekarang",
+    "ctaSecondary": "Pelajari Fitur",
+    "subtitle": "Platform SaaS & Generator Website AI untuk UMKM Indonesia. Buat etalase digital siap terima pesanan WhatsApp dalam hitungan menit.",
+    "title": "MeracikWeb — Website UMKM & Katalog WhatsApp Siap Pakai"
+  },
+  "navbar": {
+    "features": "Fitur",
+    "help": "Bantuan",
+    "login": "Masuk",
+    "pricing": "Harga",
+    "register": "Daftar Gratis",
+    "themes": "Tema"
+  },
+  "notFound": {
+    "backHome": "Kembali ke Beranda",
+    "description": "Halaman yang Anda cari tidak ditemukan atau telah dipindahkan.",
+    "title": "Halaman Tidak Ditemukan"
+  },
+  "pages": {
+    "help": {
+      "description": "Panduan pengaturan etalase, pengelolaan katalog produk, pemesanan WhatsApp, domain kustom, dan langganan MeracikWeb.",
+      "heading": "Bantuan & Dokumentasi",
+      "subtitle": "Temukan jawaban cepat untuk memulai dan mengelola website bisnis Anda di MeracikWeb.",
+      "title": "Bantuan & Dokumentasi | MeracikWeb"
+    },
+    "home": {
+      "description": "Buat website etalase UMKM dengan katalog produk, variasi harga, dan pemesanan langsung ke WhatsApp. Mulai gratis di MeracikWeb.",
+      "title": "MeracikWeb — Platform Website & Katalog WhatsApp UMKM"
+    },
+    "privacy": {
+      "description": "Kebijakan privasi MeracikWeb mengenai pengumpulan, penggunaan, dan perlindungan data merchant serta pengunjung etalase.",
+      "heading": "Kebijakan Privasi",
+      "subtitle": "Bagaimana MeracikWeb melindungi data akun, konten etalase, dan informasi pengunjung Anda.",
+      "title": "Kebijakan Privasi | MeracikWeb"
+    },
+    "terms": {
+      "description": "Syarat dan ketentuan penggunaan platform MeracikWeb, paket langganan, domain kustom, dan layanan pembuatan website.",
+      "heading": "Syarat & Ketentuan",
+      "subtitle": "Ketentuan layanan penggunaan platform MeracikWeb bagi merchant dan pengunjung.",
+      "title": "Syarat & Ketentuan | MeracikWeb"
+    }
+  }
+}

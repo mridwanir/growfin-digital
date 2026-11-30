@@ -104,6 +104,7 @@ const baseAuth = betterAuth({
             category: { type: 'string', required: false },
             city: { type: 'string', required: false },
             customDomain: { type: 'string', required: false },
+            defaultLocale: { type: 'string', defaultValue: 'id', required: false },
             domainActiveUntil: { type: 'date', required: false },
             googleMapsUrl: { type: 'string', required: false },
             operatingHours: { type: 'json', required: false },

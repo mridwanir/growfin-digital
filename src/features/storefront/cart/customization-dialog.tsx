@@ -1,6 +1,7 @@
 'use client'
 
 import type { ProductWithVariants } from '../catalog'
+import type { StorefrontCustomizationLabels } from '../i18n'
 
 import { cn } from 'cn'
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
@@ -21,6 +22,7 @@ import {
 import { IconButton } from '@/components/ui/icon-button'
 import { Textarea } from '@/components/ui/textarea'
 
+import { DEFAULT_CUSTOMIZATION_LABELS, formatChromeTemplate } from '../i18n'
 import { getDiscountPercentage } from '../utils/currency'
 import { calculateItemSubtotal, formatCurrency, useCartActions } from './index'
 
@@ -32,6 +34,7 @@ export interface ProductCustomizationDialogProps {
   onOpenChange: (open: boolean) => void
   open: boolean
   product: ProductWithVariants | null
+  labels?: Partial<StorefrontCustomizationLabels>
 }
 
 export function ProductCustomizationDialog(props: ProductCustomizationDialogProps) {
@@ -40,11 +43,12 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
     initialNotes,
     initialQuantity,
     initialVariants,
+    labels,
     onOpenChange,
     open,
     product,
   } = props
-
+  const resolvedLabels = { ...DEFAULT_CUSTOMIZATION_LABELS, ...labels }
   const { addItem } = useCartActions()
 
   const defaultVariants = useMemo(() => {
@@ -124,7 +128,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
             data-slot="customization-close-button"
             render={
               <IconButton
-                aria-label="Tutup dialog kustomisasi"
+                aria-label={resolvedLabels.closeButtonLabel}
                 className="absolute top-3 right-3 z-10"
                 size="close"
                 tone="subtle"
@@ -184,11 +188,13 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                 {product.imageGallery.map(imgUrl => (
                   <Image
                     key={imgUrl}
-                    alt={`${product.name} gallery`}
                     className="outline-image-outline size-16 shrink-0 rounded-md object-cover outline-1 -outline-offset-1"
                     height={64}
                     src={imgUrl}
                     width={64}
+                    alt={formatChromeTemplate(resolvedLabels.galleryAlt, {
+                      productName: product.name,
+                    })}
                   />
                 ))}
               </div>
@@ -241,7 +247,9 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
             {/* Addons */}
             {product.addons && product.addons.length > 0 && (
               <div className="border-separator flex flex-col gap-3 border-t pt-3">
-                <div className="text-primary text-sm font-semibold">Tambahan (Opsional)</div>
+                <div className="text-primary text-sm font-semibold">
+                  {resolvedLabels.addonsOptional}
+                </div>
                 <div className="flex flex-col gap-2">
                   {product.addons.map(addon => {
                     const isSelected = selectedAddons.includes(addon.name)
@@ -274,11 +282,11 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                 className="text-primary text-sm font-semibold"
                 htmlFor="customization-notes-input"
               >
-                Catatan Khusus (Opsional)
+                {resolvedLabels.notesOptional}
               </label>
               <Textarea
                 id="customization-notes-input"
-                placeholder="Contoh: Kurangi gula, sedikit es batu..."
+                placeholder={resolvedLabels.notesPlaceholder}
                 rows={2}
                 value={notes}
                 onChange={e => setNotes(e.target.value)}
@@ -290,7 +298,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
             <div className="flex w-full items-center justify-between">
               <div className="flex items-center gap-3" data-slot="customization-quantity-stepper">
                 <button
-                  aria-label="Kurangi jumlah"
+                  aria-label={resolvedLabels.decreaseQuantityLabel}
                   className="border-control bg-card text-primary hover:bg-sunken focus-visible:outline-focus flex size-9 items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45"
                   data-slot="customization-quantity-decrement"
                   disabled={quantity <= 1}
@@ -303,7 +311,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                   {quantity}
                 </span>
                 <button
-                  aria-label="Tambah jumlah"
+                  aria-label={resolvedLabels.increaseQuantityLabel}
                   className="border-control bg-card text-primary hover:bg-sunken focus-visible:outline-focus flex size-9 items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                   data-slot="customization-quantity-increment"
                   type="button"
@@ -313,7 +321,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                 </button>
               </div>
               <div className="text-right">
-                <div className="text-secondary text-xs">Subtotal</div>
+                <div className="text-secondary text-xs">{resolvedLabels.subtotal}</div>
                 <div
                   className="text-primary text-lg font-bold tabular-nums"
                   data-slot="customization-subtotal"
@@ -331,7 +339,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
               variant="primary"
               onClick={handleSubmit}
             >
-              Tambahkan ke Keranjang
+              {resolvedLabels.addToCart}
             </Button>
           </DialogFooter>
         </DialogContent>

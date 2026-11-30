@@ -1,0 +1,54 @@
+{
+  "actions": {
+    "back": "Kembali",
+    "cancel": "Batal",
+    "close": "Tutup",
+    "confirm": "Konfirmasi",
+    "create": "Buat",
+    "delete": "Hapus",
+    "edit": "Ubah",
+    "loading": "Memuat...",
+    "reset": "Reset",
+    "retry": "Coba Lagi",
+    "save": "Simpan",
+    "saving": "Menyimpan..."
+  },
+  "brand": {
+    "name": "MeracikWeb"
+  },
+  "localeSwitcher": {
+    "en": "EN",
+    "id": "ID",
+    "label": "Pilih bahasa",
+    "switchToEn": "Ganti ke English",
+    "switchToId": "Ganti ke Bahasa Indonesia"
+  },
+  "status": {
+    "active": "Aktif",
+    "archived": "Diarsipkan",
+    "draft": "Draf",
+    "error": "Terjadi kesalahan",
+    "published": "Dipublikasikan",
+    "success": "Berhasil",
+    "suspended": "Ditangguhkan"
+  },
+  "validation": {
+    "exactLength": "Harus tepat {minimum} karakter",
+    "fallback": "Input tidak valid",
+    "invalidEmail": "Format email tidak valid",
+    "invalidInput": "Format input tidak valid",
+    "invalidRegex": "Format input tidak sesuai pola yang ditentukan",
+    "invalidSlug": "Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)",
+    "invalidType": "Tipe data tidak sesuai (diharapkan {expected})",
+    "invalidUrl": "Format URL tidak valid",
+    "invalidUuid": "Format UUID tidak valid",
+    "invalidValue": "Pilihan tidak valid",
+    "maxItems": "Maksimal {maximum} item",
+    "maxLength": "Maksimal {maximum} karakter",
+    "maxNumber": "Nilai maksimal adalah {maximum}",
+    "minItems": "Minimal {minimum} item diperlukan",
+    "minLength": "Minimal {minimum} karakter",
+    "minNumber": "Nilai minimal adalah {minimum}",
+    "required": "Wajib diisi"
+  }
+}

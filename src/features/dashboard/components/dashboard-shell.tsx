@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import type { SidebarUser } from './sidebar/nav-user'
 import type { TenantSwitcherTenant } from './sidebar/tenant-switcher'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -11,11 +12,17 @@ import { DashboardSidebar } from './sidebar'
 
 export interface DashboardShellProps {
   children: ReactNode
+  currentLocale?: AppLocale
   currentTenant: TenantSwitcherTenant
   user: SidebarUser
 }
 
-export function DashboardShell({ children, currentTenant, user }: DashboardShellProps) {
+export function DashboardShell({
+  children,
+  currentLocale = 'id',
+  currentTenant,
+  user,
+}: DashboardShellProps) {
   return (
     <SidebarProvider>
       <a
@@ -24,7 +31,7 @@ export function DashboardShell({ children, currentTenant, user }: DashboardShell
       >
         Skip to main content
       </a>
-      <DashboardSidebar currentTenant={currentTenant} user={user} />
+      <DashboardSidebar currentLocale={currentLocale} currentTenant={currentTenant} user={user} />
       <SidebarInset>
         <header className="bg-card border-separator sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />

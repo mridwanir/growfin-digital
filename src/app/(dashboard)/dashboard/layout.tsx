@@ -1,8 +1,11 @@
 /* oxlint-disable react/only-export-components -- Next.js route config */
 import type { ReactNode } from 'react'
 
+import { getLocale } from 'next-intl/server'
+
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { DashboardShell } from '@/features/dashboard'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 export const instant = false
 
@@ -13,6 +16,7 @@ export async function DashboardGuard({ children }: { children: ReactNode }) {
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const { currentTenant, session } = await requireActiveTenantContext()
+  const platformLocale = resolveSupportedLocale(await getLocale())
 
   const currentTenantDto = {
     id: currentTenant.id,
@@ -30,7 +34,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   }
 
   return (
-    <DashboardShell currentTenant={currentTenantDto} user={userDto}>
+    <DashboardShell currentLocale={platformLocale} currentTenant={currentTenantDto} user={userDto}>
       {children}
     </DashboardShell>
   )

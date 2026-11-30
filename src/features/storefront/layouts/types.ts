@@ -1,15 +1,19 @@
 import type { ReactNode } from 'react'
 
 import type { ProductWithVariants } from '../catalog'
+import type { StorefrontChromeLabels } from '../i18n'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 export interface StorefrontLayoutProps {
   tenant: Tenant
   config?: StorefrontConfig
   categories?: Category[]
   products?: ProductWithVariants[]
+  chrome?: Partial<StorefrontChromeLabels>
+  locale?: AppLocale
   children?: ReactNode
 }
 

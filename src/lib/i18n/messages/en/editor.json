@@ -1,0 +1,48 @@
+{
+  "inspector": {
+    "descriptionLabel": "Description",
+    "empty": "Select a block on the left to edit its content and layout.",
+    "primaryButtonLabel": "Primary Button Label",
+    "subtitleLabel": "Subtitle",
+    "title": "Block Inspector",
+    "titleLabel": "Title",
+    "variantLabel": "Layout Variant",
+    "whatsappButtonLabel": "WhatsApp Button Label"
+  },
+  "sections": {
+    "catalog": "Catalog",
+    "footer": "Footer",
+    "gallery": "Gallery",
+    "hero": "Hero",
+    "operating_hours": "Operating hours",
+    "reviews": "Reviews"
+  },
+  "sidebar": {
+    "ariaLabel": "Storefront sections",
+    "description": "Reorder sections or toggle their visibility.",
+    "moveDown": "Move down",
+    "moveUp": "Move up",
+    "title": "Sections",
+    "toggleVisibility": "Toggle visibility for {section}"
+  },
+  "theme": {
+    "accentColor": "Accent Color",
+    "label": "Storefront Theme",
+    "radius": "Border Radius"
+  },
+  "toolbar": {
+    "discardChanges": "Discard Changes",
+    "discardConfirm": "Discard all unpublished draft changes?",
+    "publish": "Publish",
+    "publishSuccess": "Storefront changes published successfully.",
+    "publishing": "Publishing...",
+    "saveError": "Failed to save draft",
+    "saved": "Saved",
+    "saving": "Saving...",
+    "viewport": {
+      "desktop": "Desktop",
+      "mobile": "Mobile",
+      "tablet": "Tablet"
+    }
+  }
+}

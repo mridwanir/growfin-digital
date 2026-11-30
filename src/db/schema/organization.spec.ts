@@ -4,9 +4,11 @@ import type {
   AnalyticsEventData,
   NewAnalyticsEvent,
 } from './analytics'
+import type { Tenant } from './auth'
 import type { Category, NewCategory, NewProduct, Product } from './catalog'
 import type { NewOrder, Order } from './orders'
 import type { NewStorefrontConfig, StorefrontConfig } from './storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { getTableColumns } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
@@ -54,6 +56,12 @@ describe('Organization schema definition (Issue 12)', () => {
 
     expect(columns).toHaveProperty('customDomain')
     expect(columns.customDomain.isUnique).toBe(true)
+
+    expect(columns).toHaveProperty('defaultLocale')
+    expect(columns.defaultLocale.dataType).toBe('string')
+    expect(columns.defaultLocale.notNull).toBe(true)
+    expect(columns.defaultLocale.default).toBe('id')
+    expectTypeOf<Tenant['defaultLocale']>().toEqualTypeOf<AppLocale>()
 
     expect(columns).toHaveProperty('domainActiveUntil')
     expect(columns).toHaveProperty('siteActiveUntil')

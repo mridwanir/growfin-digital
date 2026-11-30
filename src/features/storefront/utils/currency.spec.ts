@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { formatCurrency as canonicalFormatCurrency } from '@/lib/i18n/format'
+
 import { formatCurrency, getDiscountPercentage, hasValidDiscount } from './currency'
 
 describe('Canonical Storefront Currency & Discount Formatting', () => {
@@ -26,6 +28,11 @@ describe('Canonical Storefront Currency & Discount Formatting', () => {
       expect(formatCurrency(Number.NaN)).toBe('Rp 0')
       expect(formatCurrency(Infinity)).toBe('Rp 0')
       expect(formatCurrency(-Infinity)).toBe('Rp 0')
+    })
+
+    it('re-exports the canonical i18n formatCurrency producing Rp 299.000', () => {
+      expect(formatCurrency).toBe(canonicalFormatCurrency)
+      expect(formatCurrency(299000)).toBe('Rp 299.000')
     })
   })
 

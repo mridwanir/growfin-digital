@@ -8,8 +8,11 @@ import type {
   OperatingHoursSectionContent,
   StorefrontConfig,
 } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { env } from '@/lib/env'
+import { resolveTenantLocale, toOpenGraphLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 export { resolveArchetype, type StorefrontArchetype } from './archetype'
 
@@ -63,7 +66,13 @@ function resolveStorefrontUrls(
   return { logoUrl, ogImageUrl, siteUrl }
 }
 
-export function buildSiteMetadata(tenant: Tenant, config?: StorefrontConfig): Metadata {
+export function buildSiteMetadata(
+  tenant: Tenant,
+  config?: StorefrontConfig,
+  options?: { locale?: AppLocale },
+): Metadata {
+  const locale = resolveTenantLocale(tenant, options?.locale)
+  const t = createLocaleTranslator(locale, 'storefront')
   const { ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
   const heroSection = config?.sections?.find(s => s.type === 'hero')
   const heroContent = heroSection?.content as HeroSectionContent | undefined
@@ -71,11 +80,12 @@ export function buildSiteMetadata(tenant: Tenant, config?: StorefrontConfig): Me
   const footerContent = footerSection?.content as FooterSectionContent | undefined
 
   const clientName = tenant.name
+  const fullTitle = `${clientName} | ${t('seo.titleSuffix')}`
   const description =
     footerContent?.tagline ||
     heroContent?.subtitle ||
     heroContent?.description ||
-    `Website resmi ${clientName}. Temukan informasi, produk, promo, dan layanan terbaik kami di sini.`
+    t('seo.defaultDescription', { name: clientName })
   return {
     description,
     metadataBase: new URL(siteUrl),
@@ -85,9 +95,9 @@ export function buildSiteMetadata(tenant: Tenant, config?: StorefrontConfig): Me
     openGraph: {
       type: 'website',
       description,
-      locale: 'id_ID',
+      locale: toOpenGraphLocale(locale),
       siteName: clientName,
-      title: `${clientName} | Website Resmi`,
+      title: fullTitle,
       url: siteUrl,
       images: [
         {
@@ -99,14 +109,14 @@ export function buildSiteMetadata(tenant: Tenant, config?: StorefrontConfig): Me
       ],
     },
     title: {
-      default: `${clientName} | Website Resmi`,
+      default: fullTitle,
       template: `%s | ${clientName}`,
     },
     twitter: {
       card: 'summary_large_image',
       description,
       images: [ogImageUrl],
-      title: `${clientName} | Website Resmi`,
+      title: fullTitle,
     },
   }
 }
@@ -115,7 +125,10 @@ export function buildLocalBusinessJsonLd(
   tenant: Tenant,
   archetype: StorefrontArchetype = 'retail',
   config?: StorefrontConfig,
+  options?: { locale?: AppLocale },
 ) {
+  const locale = resolveTenantLocale(tenant, options?.locale)
+  const t = createLocaleTranslator(locale, 'storefront')
   const { logoUrl, ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
   const heroSection = config?.sections?.find(s => s.type === 'hero')
   const heroContent = heroSection?.content as HeroSectionContent | undefined
@@ -128,7 +141,9 @@ export function buildLocalBusinessJsonLd(
   const closeTime = hoursContent?.closeTime || operatingHours.closeTime
 
   const description =
-    footerContent?.tagline || heroContent?.subtitle || `Website resmi ${tenant.name}`
+    footerContent?.tagline ||
+    heroContent?.subtitle ||
+    t('seo.jsonLdDescription', { name: tenant.name })
   return {
     name: tenant.name,
     '@context': 'https://schema.org',

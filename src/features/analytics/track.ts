@@ -1,5 +1,7 @@
 import type { NextRequest } from 'next/server'
 
+import type { AnalyticsEventData } from '@/db/schema/analytics'
+
 import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 
@@ -77,7 +79,7 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
   await db.insert(analyticsEvents).values({
     acquisition,
     event,
-    eventData: (metadata as Record<string, unknown>) || null,
+    eventData: (metadata as AnalyticsEventData) || null,
     organizationId: tenant.id,
     visitorHash,
   })

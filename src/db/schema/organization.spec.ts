@@ -1,9 +1,19 @@
+import type {
+  Acquisition,
+  AnalyticsEvent,
+  AnalyticsEventData,
+  NewAnalyticsEvent,
+} from './analytics'
+import type { Category, NewCategory, NewProduct, Product } from './catalog'
+import type { NewOrder, Order } from './orders'
+import type { NewStorefrontConfig, StorefrontConfig } from './storefront'
+
 import { getTableColumns } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { analyticsEvents } from './analytics'
-import { invitation, member, organization, session } from './auth'
+import { account, invitation, member, organization, session } from './auth'
 import { categories, products } from './catalog'
 import * as schemaIndex from './index'
 import { orders } from './orders'
@@ -258,5 +268,101 @@ describe('Relations schema mapping (Issue 12)', () => {
     >
     const configRelations = Object.keys(relationsRecord.storefrontConfigs.relations)
     expect(configRelations).toContain('organization')
+  })
+})
+
+describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
+  it('adds missing indexes on session, account, invitation, and unique composite index on member', () => {
+    const sessionConfig = getTableConfig(session)
+    const sessionUserIdx = sessionConfig.indexes.find(
+      idx => idx.config.name === 'session_user_id_idx',
+    )
+    expect(sessionUserIdx).toBeDefined()
+    expect(sessionUserIdx?.config.unique).toBe(false)
+
+    const sessionActiveOrgIdx = sessionConfig.indexes.find(
+      idx => idx.config.name === 'session_active_organization_id_idx',
+    )
+    expect(sessionActiveOrgIdx).toBeDefined()
+    expect(sessionActiveOrgIdx?.config.unique).toBe(false)
+
+    const accountConfig = getTableConfig(account)
+    const accountUserIdx = accountConfig.indexes.find(
+      idx => idx.config.name === 'account_user_id_idx',
+    )
+    expect(accountUserIdx).toBeDefined()
+    expect(accountUserIdx?.config.unique).toBe(false)
+
+    const invitationConfig = getTableConfig(invitation)
+    const invitationInviterIdx = invitationConfig.indexes.find(
+      idx => idx.config.name === 'invitation_inviter_id_idx',
+    )
+    expect(invitationInviterIdx).toBeDefined()
+    expect(invitationInviterIdx?.config.unique).toBe(false)
+
+    const memberConfig = getTableConfig(member)
+    const memberOrgUserUnique = memberConfig.indexes.find(
+      idx => idx.config.name === 'member_organization_id_user_id_idx',
+    )
+    expect(memberOrgUserUnique).toBeDefined()
+    expect(memberOrgUserUnique?.config.unique).toBe(true)
+  })
+
+  it('adds composite unique index on categories(organization_id, slug)', () => {
+    const categoriesConfig = getTableConfig(categories)
+    const catOrgSlugUnique = categoriesConfig.indexes.find(
+      idx => idx.config.name === 'categories_organization_id_slug_idx',
+    )
+    expect(catOrgSlugUnique).toBeDefined()
+    expect(catOrgSlugUnique?.config.unique).toBe(true)
+  })
+
+  it('removes tenantId runtime monkey patches from orders, analyticsEvents, and storefrontConfigs', () => {
+    expect('tenantId' in orders).toBe(false)
+    expect('tenantId' in analyticsEvents).toBe(false)
+    expect('tenantId' in storefrontConfigs).toBe(false)
+  })
+
+  it('exports pure inferred select/insert types and typed JSONB columns on analyticsEvents', () => {
+    expectTypeOf<Category>().toEqualTypeOf<typeof categories.$inferSelect>()
+    expectTypeOf<NewCategory>().toEqualTypeOf<typeof categories.$inferInsert>()
+    expectTypeOf<Product>().toEqualTypeOf<typeof products.$inferSelect>()
+    expectTypeOf<NewProduct>().toEqualTypeOf<typeof products.$inferInsert>()
+    expectTypeOf<StorefrontConfig>().toEqualTypeOf<typeof storefrontConfigs.$inferSelect>()
+    expectTypeOf<NewStorefrontConfig>().toEqualTypeOf<typeof storefrontConfigs.$inferInsert>()
+    expectTypeOf<Order>().toEqualTypeOf<typeof orders.$inferSelect>()
+    expectTypeOf<NewOrder>().toEqualTypeOf<typeof orders.$inferInsert>()
+    expectTypeOf<AnalyticsEvent>().toEqualTypeOf<typeof analyticsEvents.$inferSelect>()
+    expectTypeOf<NewAnalyticsEvent>().toEqualTypeOf<typeof analyticsEvents.$inferInsert>()
+
+    expectTypeOf<AnalyticsEvent['acquisition']>().toEqualTypeOf<Acquisition | null>()
+    expectTypeOf<AnalyticsEvent['eventData']>().toEqualTypeOf<AnalyticsEventData | null>()
+
+    const columns = getTableColumns(analyticsEvents)
+    expect(columns.acquisition.dataType).toBe('object json')
+    expect(columns.eventData.dataType).toBe('object json')
+  })
+
+  it('declares session and account relations and links them to user and organization', () => {
+    const relationsRecord = relations as unknown as Record<
+      string,
+      { relations: Record<string, unknown> }
+    >
+
+    expect(relations).toHaveProperty('session')
+    const sessionRelations = Object.keys(relationsRecord.session.relations)
+    expect(sessionRelations).toContain('user')
+    expect(sessionRelations).toContain('activeOrganization')
+
+    expect(relations).toHaveProperty('account')
+    const accountRelations = Object.keys(relationsRecord.account.relations)
+    expect(accountRelations).toContain('user')
+
+    const userRelations = Object.keys(relationsRecord.user.relations)
+    expect(userRelations).toContain('sessions')
+    expect(userRelations).toContain('accounts')
+
+    const orgRelations = Object.keys(relationsRecord.organization.relations)
+    expect(orgRelations).toContain('sessions')
   })
 })

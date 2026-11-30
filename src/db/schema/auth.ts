@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core'
@@ -51,19 +52,26 @@ export const user = pgTable('user', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })
 
-export const session = pgTable('session', {
-  id: text('id').primaryKey(),
-  activeOrganizationId: text('active_organization_id'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
-  ipAddress: text('ip_address'),
-  token: text('token').notNull().unique(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-  userAgent: text('user_agent'),
-  userId: text('user_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
-})
+export const session = pgTable(
+  'session',
+  {
+    id: text('id').primaryKey(),
+    activeOrganizationId: text('active_organization_id'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    expiresAt: timestamp('expires_at').notNull(),
+    ipAddress: text('ip_address'),
+    token: text('token').notNull().unique(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    userAgent: text('user_agent'),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+  },
+  table => [
+    index('session_user_id_idx').on(table.userId),
+    index('session_active_organization_id_idx').on(table.activeOrganizationId),
+  ],
+)
 
 export const organization = pgTable('organization', {
   id: text('id')
@@ -109,6 +117,7 @@ export const member = pgTable(
   table => [
     index('member_organization_id_idx').on(table.organizationId),
     index('member_user_id_idx').on(table.userId),
+    uniqueIndex('member_organization_id_user_id_idx').on(table.organizationId, table.userId),
   ],
 )
 
@@ -133,26 +142,31 @@ export const invitation = pgTable(
   table => [
     index('invitation_organization_id_idx').on(table.organizationId),
     index('invitation_email_idx').on(table.email),
+    index('invitation_inviter_id_idx').on(table.inviterId),
   ],
 )
 
-export const account = pgTable('account', {
-  id: text('id').primaryKey(),
-  accessToken: text('access_token'),
-  accessTokenExpiresAt: timestamp('access_token_expires_at'),
-  accountId: text('account_id').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  idToken: text('id_token'),
-  password: text('password'),
-  providerId: text('provider_id').notNull(),
-  refreshToken: text('refresh_token'),
-  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
-  scope: text('scope'),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'cascade' }),
-})
+export const account = pgTable(
+  'account',
+  {
+    id: text('id').primaryKey(),
+    accessToken: text('access_token'),
+    accessTokenExpiresAt: timestamp('access_token_expires_at'),
+    accountId: text('account_id').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    idToken: text('id_token'),
+    password: text('password'),
+    providerId: text('provider_id').notNull(),
+    refreshToken: text('refresh_token'),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+    scope: text('scope'),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+  },
+  table => [index('account_user_id_idx').on(table.userId)],
+)
 
 export const verification = pgTable('verification', {
   id: text('id').primaryKey(),

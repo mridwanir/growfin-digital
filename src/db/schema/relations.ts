@@ -1,13 +1,14 @@
 import { defineRelations } from 'drizzle-orm'
 
 import { analyticsEvents } from './analytics'
-import { invitation, member, organization, user } from './auth'
+import { account, invitation, member, organization, session, user } from './auth'
 import { categories, products, productVariants, variantOptions } from './catalog'
 import { orders } from './orders'
 import { storefrontConfigs } from './storefront'
 
 export const relations = defineRelations(
   {
+    account,
     analyticsEvents,
     categories,
     invitation,
@@ -16,11 +17,18 @@ export const relations = defineRelations(
     organization,
     products,
     productVariants,
+    session,
     storefrontConfigs,
     user,
     variantOptions,
   },
   r => ({
+    account: {
+      user: r.one.user({
+        from: r.account.userId,
+        to: r.user.id,
+      }),
+    },
     analyticsEvents: {
       organization: r.one.organization({
         from: r.analyticsEvents.organizationId,
@@ -71,6 +79,7 @@ export const relations = defineRelations(
       members: r.many.member(),
       orders: r.many.orders(),
       products: r.many.products(),
+      sessions: r.many.session(),
       storefrontConfigs: r.many.storefrontConfigs(),
     },
     products: {
@@ -91,6 +100,16 @@ export const relations = defineRelations(
         to: r.products.id,
       }),
     },
+    session: {
+      activeOrganization: r.one.organization({
+        from: r.session.activeOrganizationId,
+        to: r.organization.id,
+      }),
+      user: r.one.user({
+        from: r.session.userId,
+        to: r.user.id,
+      }),
+    },
     storefrontConfigs: {
       organization: r.one.organization({
         from: r.storefrontConfigs.organizationId,
@@ -98,9 +117,11 @@ export const relations = defineRelations(
       }),
     },
     user: {
+      accounts: r.many.account(),
       invitationsSent: r.many.invitation(),
       memberships: r.many.member(),
       orders: r.many.orders(),
+      sessions: r.many.session(),
     },
     variantOptions: {
       variant: r.one.productVariants({

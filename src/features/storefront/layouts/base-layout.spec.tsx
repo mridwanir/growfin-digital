@@ -32,8 +32,8 @@ describe('BaseStorefrontLayout footer visibility', () => {
   it('does not render footer when footer section is present with isVisible === false', async () => {
     const config: StorefrontConfig = {
       id: 'cfg-1',
+      organizationId: mockTenant.id,
       status: 'published',
-      tenantId: mockTenant.id,
       theme: { layoutId: 'modern', themeColor: '#000000' },
       updatedAt: new Date(),
       sections: [
@@ -62,8 +62,8 @@ describe('BaseStorefrontLayout footer visibility', () => {
   it('renders footer when footer section is present with isVisible === true', async () => {
     const config: StorefrontConfig = {
       id: 'cfg-2',
+      organizationId: mockTenant.id,
       status: 'published',
-      tenantId: mockTenant.id,
       theme: { layoutId: 'modern', themeColor: '#000000' },
       updatedAt: new Date(),
       sections: [
@@ -93,8 +93,8 @@ describe('BaseStorefrontLayout footer visibility', () => {
   it('renders fallback footer when no footer section is present in sections', async () => {
     const config: StorefrontConfig = {
       id: 'cfg-3',
+      organizationId: mockTenant.id,
       status: 'published',
-      tenantId: mockTenant.id,
       theme: { layoutId: 'modern', themeColor: '#000000' },
       updatedAt: new Date(),
       sections: [
@@ -116,8 +116,8 @@ describe('BaseStorefrontLayout footer visibility', () => {
   it('does not render fallback footer when footer is in hiddenSections', async () => {
     const config: StorefrontConfig = {
       id: 'cfg-4',
+      organizationId: mockTenant.id,
       status: 'published',
-      tenantId: mockTenant.id,
       theme: { hiddenSections: ['footer'], layoutId: 'modern', themeColor: '#000000' },
       updatedAt: new Date(),
       sections: [

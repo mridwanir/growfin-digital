@@ -50,9 +50,9 @@ const mockSections: StorefrontSection[] = [
 
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-canvas-1',
+  organizationId: mockTenant.id,
   sections: mockSections,
   status: 'draft',
-  tenantId: mockTenant.id,
   updatedAt: new Date(),
   theme: {
     colorPalette: 'warm-amber',

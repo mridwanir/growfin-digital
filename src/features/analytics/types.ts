@@ -1,12 +1,8 @@
+import type { Acquisition, AnalyticsEventData } from '@/db/schema/analytics'
+
+export type { Acquisition, AnalyticsEventData }
+
 export type AnalyticsEvent = 'page_view' | 'checkout_start' | 'checkout_complete'
-
-export interface Acquisition {
-  campaign?: string
-  medium?: string
-  referrer?: string
-  source?: string
-}
-
 export interface TenantAnalyticsMetrics {
   checkoutCompletes: number
   checkoutStarts: number

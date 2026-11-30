@@ -7,6 +7,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
 
@@ -31,7 +32,10 @@ export const categories = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
   },
-  table => [index('categories_organization_id_idx').on(table.organizationId)],
+  table => [
+    index('categories_organization_id_idx').on(table.organizationId),
+    uniqueIndex('categories_organization_id_slug_idx').on(table.organizationId, table.slug),
+  ],
 )
 
 // ---------------------------------------------------------------------------
@@ -99,21 +103,9 @@ export const variantOptions = pgTable(
   table => [index('variant_options_variant_id_idx').on(table.variantId)],
 )
 
-export type Category = Omit<typeof categories.$inferSelect, 'organizationId'> & {
-  organizationId?: string
-  tenantId?: string
-}
-export type NewCategory = Omit<typeof categories.$inferInsert, 'organizationId'> & {
-  organizationId?: string
-  tenantId?: string
-}
-export type Product = Omit<typeof products.$inferSelect, 'organizationId'> & {
-  organizationId?: string
-  tenantId?: string
-}
-export type NewProduct = Omit<typeof products.$inferInsert, 'organizationId'> & {
-  organizationId?: string
-  tenantId?: string
-}
+export type Category = typeof categories.$inferSelect
+export type NewCategory = typeof categories.$inferInsert
+export type Product = typeof products.$inferSelect
+export type NewProduct = typeof products.$inferInsert
 export type ProductVariant = typeof productVariants.$inferSelect
 export type VariantOption = typeof variantOptions.$inferSelect

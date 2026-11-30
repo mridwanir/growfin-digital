@@ -3,15 +3,17 @@ import type {
   CreateCheckoutSessionResult,
   MidtransNotificationPayload,
   MidtransNotificationResult,
+  ServerCheckoutPricingResult,
   VerifyCheckoutResult,
 } from './types'
+import type { TenantContextResult } from '@/features/auth'
 
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
 
 import { db } from '@/db'
 import { orders } from '@/db/schema/orders'
-import { tenants } from '@/features/auth/server'
-import { auth } from '@/lib/auth/server'
+import { resolveActiveTenantContext } from '@/features/auth/server'
 import { siteConfig } from '@/lib/site-config'
 
 import { activateOrderAndTenant, markOrderFailedOrExpired } from './activation'
@@ -22,79 +24,162 @@ import {
   verifyMidtransSignature,
 } from './midtrans-client'
 import { normalizePackageTier } from './tier'
+import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
+
+const SELF_SERVE_TIER_TO_PRICING_ID: Record<string, string> = {
+  instan: 'instan',
+  instant: 'instan',
+  pro: 'pro-basic',
+  'pro-advanced': 'pro-advanced',
+  'pro-basic': 'pro-basic',
+}
+
+const uuidSchema = z.string().uuid()
+
+export function resolveServerCheckoutPricing(
+  packageTier?: string | null,
+): ServerCheckoutPricingResult {
+  if (typeof packageTier !== 'string' || !packageTier.trim()) {
+    return {
+      error: 'Package tier is required',
+      success: false,
+    }
+  }
+
+  const normalizedInput = packageTier.trim()
+  if (normalizedInput === 'enterprise') {
+    return {
+      error: 'Enterprise tier is not available for self-serve checkout',
+      success: false,
+    }
+  }
+
+  const pricingId = Object.hasOwn(SELF_SERVE_TIER_TO_PRICING_ID, normalizedInput)
+    ? SELF_SERVE_TIER_TO_PRICING_ID[normalizedInput]
+    : undefined
+  if (!pricingId) {
+    return {
+      error: `Unsupported package tier: ${normalizedInput}`,
+      success: false,
+    }
+  }
+
+  const matchedPricing = siteConfig.pricing.find(p => p.id === pricingId)
+  if (!matchedPricing || typeof matchedPricing.priceNumeric !== 'number') {
+    return {
+      error: `Pricing configuration not found for tier: ${normalizedInput}`,
+      success: false,
+    }
+  }
+
+  return {
+    amount: Math.round(matchedPricing.priceNumeric),
+    pricingId: matchedPricing.id,
+    success: true,
+    targetTier: normalizePackageTier(matchedPricing.id),
+  }
+}
 
 export async function createCheckoutSession(
   params: CreateCheckoutSessionParams,
 ): Promise<CreateCheckoutSessionResult> {
-  const { slug, amount, packageTier, userId, cookieHeader } = params
+  const tenantContext = params.tenantContext ?? (await resolveActiveTenantContext())
 
-  if (!slug || typeof slug !== 'string') {
+  if (tenantContext.status === 'unauthenticated') {
     return {
-      error: 'Tenant slug is required',
+      error: 'Unauthorized',
+      status: 401,
+      success: false,
+    }
+  }
+
+  if (tenantContext.status === 'no_tenant') {
+    return {
+      error: 'Tenant not found or forbidden',
+      status: 403,
+      success: false,
+    }
+  }
+
+  const { currentTenant, session } = tenantContext
+
+  if (params.slug !== undefined && params.slug !== currentTenant.slug) {
+    return {
+      error: 'Tenant not found or forbidden',
+      status: 403,
+      success: false,
+    }
+  }
+
+  if (params.amount !== undefined) {
+    return {
+      error: 'Client-supplied amount is not allowed',
       status: 400,
       success: false,
     }
   }
 
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.slug, slug))
-
-  if (!tenant) {
+  const pricingResult = resolveServerCheckoutPricing(params.packageTier)
+  if (!pricingResult.success) {
     return {
-      error: 'Tenant not found',
-      status: 404,
+      error: pricingResult.error,
+      status: 400,
       success: false,
-    }
-  }
-
-  const matchedPricing = siteConfig.pricing.find(p => p.id === packageTier)
-  const targetTier = normalizePackageTier(packageTier)
-  const finalAmount =
-    typeof amount === 'number' && amount > 0
-      ? Math.round(amount)
-      : (matchedPricing?.priceNumeric ?? 299000)
-
-  let effectiveUserId = userId
-  if (!effectiveUserId && cookieHeader) {
-    try {
-      const session = await auth.getSession()
-      if (session.data?.user?.id) {
-        effectiveUserId = session.data.user.id
-      }
-    } catch {
-      // Unauthenticated checkouts are permitted; user can be linked later
     }
   }
 
   const [newOrder] = await db
     .insert(orders)
     .values({
-      amount: finalAmount,
-      organizationId: tenant.id,
-      snapshotTier: targetTier,
+      amount: pricingResult.amount,
+      organizationId: currentTenant.id,
+      snapshotTier: pricingResult.targetTier,
       status: 'pending',
-      userId: effectiveUserId ?? null,
+      userId: session.user.id,
     })
     .returning()
 
   const snapResult = await createSnapTransaction({
-    grossAmount: finalAmount,
+    grossAmount: pricingResult.amount,
     orderId: newOrder.id,
     customerDetails: {
-      firstName: tenant.name,
+      firstName: currentTenant.name,
     },
   })
 
   return {
+    amount: pricingResult.amount,
     orderId: newOrder.id,
     redirectUrl: snapResult.redirectUrl,
     success: true,
-
     token: snapResult.token,
   }
 }
-export async function getCheckoutOrderStatus(orderId: string) {
+
+export async function getCheckoutOrderStatus(
+  orderId: string,
+  providedTenantContext?: TenantContextResult,
+) {
+  const tenantContext = providedTenantContext ?? (await resolveActiveTenantContext())
+
+  if (tenantContext.status === 'unauthenticated') {
+    return {
+      error: 'Unauthorized',
+      status: 401,
+      success: false as const,
+    }
+  }
+
+  if (tenantContext.status === 'no_tenant') {
+    return {
+      error: 'Tenant not found or forbidden',
+      status: 403,
+      success: false as const,
+    }
+  }
+
   if (!orderId) {
     return {
       error: 'Order ID is required',
@@ -103,7 +188,20 @@ export async function getCheckoutOrderStatus(orderId: string) {
     }
   }
 
-  const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
+  if (!uuidSchema.safeParse(orderId).success) {
+    return {
+      error: 'Invalid order ID format',
+      status: 400,
+      success: false as const,
+    }
+  }
+
+  const { currentTenant } = tenantContext
+
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, orderId), eq(orders.organizationId, currentTenant.id)))
 
   if (!order) {
     return {
@@ -114,8 +212,6 @@ export async function getCheckoutOrderStatus(orderId: string) {
   }
 
   if (order.status === 'paid') {
-    const [tenant] = await db.select().from(tenants).where(eq(tenants.id, order.organizationId))
-
     return {
       alreadyPaid: true,
       orderId: order.id,
@@ -123,8 +219,8 @@ export async function getCheckoutOrderStatus(orderId: string) {
       paymentMethod: order.paymentMethod,
       status: 'paid',
       success: true as const,
-      tenantId: tenant?.id,
-      tenantSlug: tenant?.slug,
+      tenantId: currentTenant.id,
+      tenantSlug: currentTenant.slug,
     }
   }
 
@@ -141,11 +237,31 @@ export async function verifyCheckoutOrder({
   orderId,
   paymentGatewayRef,
   paymentMethod,
+  tenantContext: providedTenantContext,
 }: {
   orderId: string
   paymentGatewayRef?: string | null
   paymentMethod?: string | null
+  tenantContext?: TenantContextResult
 }): Promise<VerifyCheckoutResult> {
+  const tenantContext = providedTenantContext ?? (await resolveActiveTenantContext())
+
+  if (tenantContext.status === 'unauthenticated') {
+    return {
+      error: 'Unauthorized',
+      status: 401,
+      success: false,
+    }
+  }
+
+  if (tenantContext.status === 'no_tenant') {
+    return {
+      error: 'Tenant not found or forbidden',
+      status: 403,
+      success: false,
+    }
+  }
+
   if (!orderId) {
     return {
       error: 'Order ID is required',
@@ -154,21 +270,24 @@ export async function verifyCheckoutOrder({
     }
   }
 
-  const [order] = await db.select().from(orders).where(eq(orders.id, orderId))
-
-  if (!order) {
+  if (!uuidSchema.safeParse(orderId).success) {
     return {
-      error: 'Order not found',
-      status: 404,
+      error: 'Invalid order ID format',
+      status: 400,
       success: false,
     }
   }
 
-  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, order.organizationId))
+  const { currentTenant } = tenantContext
 
-  if (!tenant) {
+  const [order] = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, orderId), eq(orders.organizationId, currentTenant.id)))
+
+  if (!order) {
     return {
-      error: 'Tenant not found for order',
+      error: 'Order not found',
       status: 404,
       success: false,
     }
@@ -182,30 +301,54 @@ export async function verifyCheckoutOrder({
       paymentMethod: order.paymentMethod,
       status: 'paid',
       success: true,
-      tenantId: tenant.id,
-      tenantSlug: tenant.slug,
+      tenantId: currentTenant.id,
+      tenantSlug: currentTenant.slug,
     }
   }
 
   const midtransStatus = await fetchMidtransStatus(order.id)
 
   if (isSettlementOrAccept(midtransStatus)) {
-    const activation = await activateOrderAndTenant({
-      grossAmount: midtransStatus.gross_amount ? Number(midtransStatus.gross_amount) : order.amount,
-      orderId: order.id,
-      paymentGatewayRef: midtransStatus.transaction_id || paymentGatewayRef,
-      paymentMethod: midtransStatus.payment_type || paymentMethod,
-    })
+    const rawGrossAmount = midtransStatus.gross_amount
+    const grossAmount =
+      rawGrossAmount !== undefined &&
+      rawGrossAmount !== null &&
+      String(rawGrossAmount).trim() !== ''
+        ? Number(rawGrossAmount)
+        : null
 
-    return {
-      alreadyPaid: activation.alreadyPaid,
-      orderId: activation.order.id,
-      paymentGatewayRef: activation.order.paymentGatewayRef,
-      paymentMethod: activation.order.paymentMethod,
-      status: activation.order.status,
-      success: true,
-      tenantId: activation.tenant.id,
-      tenantSlug: activation.tenant.slug,
+    try {
+      const activation = await activateOrderAndTenant({
+        grossAmount,
+        orderId: order.id,
+        paymentGatewayRef: midtransStatus.transaction_id || paymentGatewayRef,
+        paymentMethod: midtransStatus.payment_type || paymentMethod,
+      })
+
+      return {
+        alreadyPaid: activation.alreadyPaid,
+        orderId: activation.order.id,
+        paymentGatewayRef: activation.order.paymentGatewayRef,
+        paymentMethod: activation.order.paymentMethod,
+        status: activation.order.status,
+        success: true,
+        tenantId: activation.tenant.id,
+        tenantSlug: activation.tenant.slug,
+      }
+    } catch (error) {
+      if (error instanceof PaymentAmountMismatchError) {
+        console.error('[Midtrans Integrity Alert] Verification payment amount mismatch:', {
+          expectedAmount: error.expectedAmount,
+          orderId: error.orderId,
+          receivedAmount: error.receivedAmount,
+        })
+        return {
+          error: 'Payment amount mismatch',
+          status: 400,
+          success: false,
+        }
+      }
+      throw error
     }
   }
 
@@ -216,8 +359,8 @@ export async function verifyCheckoutOrder({
     paymentMethod: midtransStatus.payment_type || paymentMethod,
     status: midtransStatus.transaction_status,
     success: false,
-    tenantId: tenant.id,
-    tenantSlug: tenant.slug,
+    tenantId: currentTenant.id,
+    tenantSlug: currentTenant.slug,
   }
 }
 
@@ -257,6 +400,13 @@ export async function handleMidtransNotification(
     }
   }
 
+  if (!uuidSchema.safeParse(String(order_id)).success) {
+    return {
+      error: 'Invalid order ID format',
+      status: 400,
+    }
+  }
+
   const [order] = await db
     .select()
     .from(orders)
@@ -277,12 +427,29 @@ export async function handleMidtransNotification(
   }
 
   if (isSettlementOrAccept({ fraud_status, transaction_status })) {
-    await activateOrderAndTenant({
-      grossAmount: Number(gross_amount),
-      orderId: order.id,
-      paymentGatewayRef: transaction_id || null,
-      paymentMethod: payment_type || null,
-    })
+    const parsedGrossAmount = String(gross_amount).trim() === '' ? Number.NaN : Number(gross_amount)
+
+    try {
+      await activateOrderAndTenant({
+        grossAmount: parsedGrossAmount,
+        orderId: order.id,
+        paymentGatewayRef: transaction_id || null,
+        paymentMethod: payment_type || null,
+      })
+    } catch (error) {
+      if (error instanceof PaymentAmountMismatchError) {
+        console.error('[Midtrans Integrity Alert] Webhook payment amount mismatch:', {
+          expectedAmount: error.expectedAmount,
+          orderId: error.orderId,
+          receivedAmount: error.receivedAmount,
+        })
+        return {
+          error: 'Payment amount mismatch',
+          status: 400,
+        }
+      }
+      throw error
+    }
 
     return {
       message: 'Payment successfully verified and business published',

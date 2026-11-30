@@ -25,7 +25,7 @@ function getBasicAuthHeader(): string {
 export async function createSnapTransaction(
   params: CreateSnapTransactionParams,
 ): Promise<SnapTransactionResponse> {
-  const isProd = process.env.NODE_ENV === 'production'
+  const isProd = env.MIDTRANS_IS_PRODUCTION
   const endpoint = isProd ? MIDTRANS_SNAP_PRODUCTION_URL : MIDTRANS_SNAP_SANDBOX_URL
 
   const payload = {
@@ -66,7 +66,7 @@ export async function createSnapTransaction(
 }
 
 export async function fetchMidtransStatus(orderId: string): Promise<MidtransStatusResponse> {
-  const isProd = process.env.NODE_ENV === 'production'
+  const isProd = env.MIDTRANS_IS_PRODUCTION
   const baseUrl = isProd ? MIDTRANS_STATUS_PRODUCTION_URL : MIDTRANS_STATUS_SANDBOX_URL
   const endpoint = `${baseUrl}/${encodeURIComponent(orderId)}/status`
 

@@ -12,13 +12,14 @@ The previous layout scattered each feature across four to five top-level directo
 
 1. **Remove legacy `frontend/` directory**. Delete `frontend/` from the active branch and rely on git history for reference.
 2. **Thin App Router Route Groups in `src/app/`**. Group pages by application area with zero domain logic inside route files:
-   - `(marketing)/` handles `/` and standalone `Help & Docs` at `/help` (listed in `RESERVED_PATHS` and `publicRoutes` in `src/proxy.ts`)
+   - `(marketing)/` handles `/`, `/help`, `/terms`, and `/privacy`
    - `(auth)/` handles `/login`, `/register`, and `/onboarding`
    - `(dashboard)/` hosts the `DashboardGuard` auth boundary: `(workspace)/` renders `DashboardShell` around `/dashboard`, `/dashboard/products` (with sub-routes `/new`, `/[id]/edit`, and `/categories`, sidebar label `Products`), `/dashboard/settings` housing `Subscription Tier` billing and Midtrans checkout, and coming-soon routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` marked with `Soon` sidebar badges and zero version 2 tables, while `/dashboard/editor` renders full viewport outside `DashboardShell`
    - `(storefront)/` handles `/site/[slug]` and `/preview/[tenantSlug]`
    - `api/` handles external endpoints, webhooks, and authenticated client lookups: `/api/auth/[...all]`, `/api/midtrans/notification`, `/api/checkout`, `/api/analytics/track`, `/api/storage/*`, `/api/onboarding/*` (`resolve-maps-link`, `slug-availability`), and authenticated active-`Tenant` `/api/generate`
    - Drop `(admin)` from the target route groups; the `/admin` stub is slated for removal in Phase 2 cleanup.
-3. **Vertical feature slices in `src/features/`**. Organize application code into eight domain slices:
+3. **Vertical feature slices in `src/features/`**. Organize application code into nine domain slices:
+   - `marketing` handles the landing page, static legal pages (`/terms`, `/privacy`), and standalone `Help & Docs` (`/help`)
    - `auth` handles login, register, onboarding wizard, and session or `Tenant` guards
    - `storefront` handles public rendering, `catalog/`, `cart/`, `sections/`, preview, WhatsApp `Order Summary` checkout, plus legacy `layouts/` slated for replacement by the rebuilt three-region `Storefront` engine in issue `#57`
    - `editor` handles `Storefront` editor compound components and draft or publish actions, split from `dashboard` due to size and distinct concerns

@@ -310,6 +310,7 @@ Reconciled `Storefront` (page id `6`: Desktop frame `19196`, Mobile frame `19367
 3. Preserved `Selected Block Label` (`#0D65E9` 2px stroke and top-left `#0D65E9` block-name pill) across the editor specification and prototype.
 4. Replaced `"4.9 rating across 412 Google reviews"` (`2931`) in `Storefront Editor` `Story` and excluded all scraped Google rating aggregates on `Storefront`, leaving merchant-authored testimonials and the `View on Google Maps` link.
 5. Documented the hidden `whatsapp_button` FAB rule when a tenant lacks a valid mobile WhatsApp number, keeping the inline notice inside `StorefrontIntent.Sheet`.
+6. Reconcile `Theme Switcher Dialog` (`3457` on `Storefront Editor`) during the final FigCraft pass by removing the `"Business category"` dropdown (`10103`), keeping `"Search themes..."` (`3475`), and adding `Soon` badges to the seven `UPCOMING_THEMES` cards (`#61`).
 
 ### Implementation scope boundaries
 

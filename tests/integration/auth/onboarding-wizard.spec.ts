@@ -34,9 +34,17 @@ vi.mock('next/cache', () => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => ''),
+  permanentRedirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_PERMANENT_REDIRECT:${url}`)
+  }),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`)
   }),
+  useRouter: vi.fn(() => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+    replace: vi.fn(),
+  })),
 }))
 
 describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {

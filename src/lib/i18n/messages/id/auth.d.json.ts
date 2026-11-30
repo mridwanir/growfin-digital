@@ -121,5 +121,33 @@ declare const messages: {
       userNameRequired: 'Nama lengkap wajib diisi'
     }
   }
+  register: {
+    consentAnd: 'dan'
+    consentPrefix: 'Saya menyetujui'
+    consentRequired: 'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi untuk melanjutkan.'
+    emailLabel: 'Alamat Email'
+    emailPlaceholder: 'nama@usahaanda.com'
+    errors: {
+      emailInvalid: 'Format email tidak valid.'
+      googleFailed: 'Gagal melanjutkan dengan Google.'
+      passwordMin: 'Kata sandi minimal 8 karakter.'
+      signUpFailed: 'Gagal mendaftarkan akun. Silakan coba lagi.'
+      unexpected: 'Terjadi kendala saat mendaftarkan akun. Silakan coba lagi.'
+    }
+    googleButton: 'Lanjutkan dengan Google'
+    googleLoading: 'Mengalihkan ke Google...'
+    haveAccountPrompt: 'Sudah memiliki akun?'
+    orDivider: 'Atau'
+    passwordHint: 'Minimal 8 karakter dengan kombinasi huruf, angka, atau simbol.'
+    passwordLabel: 'Kata Sandi'
+    passwordPlaceholder: 'Minimal 8 karakter'
+    privacyLink: 'Kebijakan Privasi'
+    signInLink: 'Masuk di sini'
+    submit: 'Buat Akun'
+    submitting: 'Mendaftarkan...'
+    subtitle: 'Daftar untuk mulai membuat etalase online usaha Anda'
+    termsLink: 'Syarat & Ketentuan'
+    title: 'Buat Akun MeracikWeb'
+  }
 }
 export default messages

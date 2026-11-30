@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 
 import { redirect } from 'next/navigation'
 
-import { OnboardingWizard } from '@/features/auth'
+import { OnboardingWizard, RegisterAccountView, sanitizePlanHint } from '@/features/auth'
 import { getMerchantTenants, getSession } from '@/features/auth/server'
 
 export const metadata: Metadata = {
@@ -12,7 +12,13 @@ export const metadata: Metadata = {
 }
 
 export const instant = false
-export default async function OnboardingPage() {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ plan?: string | string[] }>
+}) {
+  const resolvedSearchParams = searchParams ? await searchParams : {}
+  const planHint = sanitizePlanHint(resolvedSearchParams.plan)
   const { data: session } = await getSession()
 
   if (session?.user) {
@@ -30,5 +36,5 @@ export default async function OnboardingPage() {
     )
   }
 
-  return <OnboardingWizard initialStep={1} />
+  return <RegisterAccountView initialPlan={planHint} onSuccessRedirect={false} />
 }

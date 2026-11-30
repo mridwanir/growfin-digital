@@ -1,5 +1,6 @@
 export { LoginForm } from './components/login-form'
 export { OnboardingWizard } from './components/onboarding-wizard'
+export { RegisterAccountView } from './components/register-form'
 export type {
   ActiveTenantContext,
   MerchantTenantSummary,
@@ -8,4 +9,9 @@ export type {
   TenantContextResult,
   TenantStatus,
 } from './types'
-export { generateSlug } from './utils'
+export {
+  deriveUserNameFromEmail,
+  generateSlug,
+  getLegalRoutesForLocale,
+  sanitizePlanHint,
+} from './utils'

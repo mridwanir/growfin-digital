@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import React from 'react'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import { DashboardGuard } from '@/app/(dashboard)/dashboard/layout'
 import { POST } from '@/app/api/auth/[...all]/route'
@@ -45,6 +46,23 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
   })),
 }))
+const AdditionalFieldSchema = z.object({
+  type: z.string(),
+  defaultValue: z.unknown().optional(),
+  required: z.boolean().optional(),
+})
+
+const OrganizationPluginSchema = z.object({
+  id: z.literal('organization'),
+  options: z.object({
+    schema: z.object({
+      organization: z.object({
+        additionalFields: z.record(z.string(), AdditionalFieldSchema),
+      }),
+    }),
+  }),
+})
+
 describe('Self-Managed Better Auth Core Flow', () => {
   const testEmail = `merchant-${Date.now()}@growfin.test`
   const testPassword = 'SecurePassword123!'
@@ -222,38 +240,27 @@ describe('Self-Managed Better Auth Core Flow', () => {
       ]),
     )
 
-    const orgPlugin = auth.options.plugins?.find(plugin => plugin.id === 'organization') as
-      | {
-          options?: {
-            schema?: {
-              organization?: {
-                additionalFields?: Record<
-                  string,
-                  { type?: string; defaultValue?: unknown; required?: boolean }
-                >
-              }
-            }
-          }
-        }
-      | undefined
+    const rawOrgPlugin = auth.options.plugins?.find(plugin => plugin.id === 'organization')
+    const parsedOrgPlugin = OrganizationPluginSchema.safeParse(rawOrgPlugin)
+    expect(parsedOrgPlugin.success).toBe(true)
+    if (!parsedOrgPlugin.success) return
 
-    const additionalFields = orgPlugin?.options?.schema?.organization?.additionalFields
-    expect(additionalFields).toBeDefined()
-    expect(additionalFields?.businessType).toEqual({ type: 'string', required: false })
-    expect(additionalFields?.googlePlaceId).toEqual({ type: 'string', required: false })
-    expect(additionalFields?.googlePlaceTypes).toEqual({ type: 'json', required: false })
-    expect(additionalFields?.transactionIntent).toEqual({
+    const { additionalFields } = parsedOrgPlugin.data.options.schema.organization
+    expect(additionalFields.businessType).toEqual({ type: 'string', required: false })
+    expect(additionalFields.googlePlaceId).toEqual({ type: 'string', required: false })
+    expect(additionalFields.googlePlaceTypes).toEqual({ type: 'json', required: false })
+    expect(additionalFields.transactionIntent).toEqual({
       type: 'string',
       defaultValue: 'direct_order',
       required: false,
     })
-    expect(additionalFields?.defaultLocale).toEqual({
+    expect(additionalFields.defaultLocale).toEqual({
       type: 'string',
       defaultValue: 'id',
       required: false,
     })
-    expect(additionalFields?.packageTier).toEqual({ type: 'string', required: false })
-    expect(additionalFields?.packageTier?.defaultValue).toBeUndefined()
+    expect(additionalFields.packageTier).toEqual({ type: 'string', required: false })
+    expect(additionalFields.packageTier?.defaultValue).toBeUndefined()
   })
 
   it('retrieves valid session via auth.api.getSession and server getSession helper', async () => {

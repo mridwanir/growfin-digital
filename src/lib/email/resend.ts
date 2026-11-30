@@ -10,6 +10,58 @@ export const resend = new Resend(env.RESEND_API_KEY || 're_mock_test_key')
 
 const DEFAULT_FROM = env.EMAIL_FROM
 
+interface AuthEmailHtmlOptions {
+  code?: string
+  cta?: string
+  ctaUrl?: string
+  fallbackLabel?: string
+  footer: string
+  heading: string
+  intro: string
+}
+
+export function renderAuthEmailHtml({
+  code,
+  cta,
+  ctaUrl,
+  fallbackLabel,
+  footer,
+  heading,
+  intro,
+}: AuthEmailHtmlOptions): string {
+  const codeBlock = code
+    ? `<div style="background-color: #f3f4f6; border-radius: 8px; padding: 16px 24px; text-align: center; margin-bottom: 24px;">
+          <span style="font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #000;">${code}</span>
+        </div>`
+    : ''
+
+  const ctaBlock =
+    cta && ctaUrl
+      ? `<div style="text-align: center; margin-bottom: 28px;">
+          <a href="${ctaUrl}" style="background-color: #000; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: 600; display: inline-block;">${cta}</a>
+        </div>`
+      : ''
+
+  const fallbackBlock =
+    fallbackLabel && ctaUrl
+      ? `<p style="font-size: 13px; color: #666; word-break: break-all;">${fallbackLabel}<br/><a href="${ctaUrl}" style="color: #2563eb;">${ctaUrl}</a></p>`
+      : ''
+
+  const footerStyle = ctaUrl
+    ? 'font-size: 13px; color: #888; margin-top: 24px;'
+    : 'font-size: 13px; color: #888;'
+
+  return `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
+        <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 16px;">${heading}</h2>
+        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 24px;">${intro}</p>
+        ${codeBlock}
+        ${ctaBlock}
+        ${fallbackBlock}
+        <p style="${footerStyle}">${footer}</p>
+      </div>
+    `
+}
 export interface SendOtpEmailParams {
   email: string
   code: string
@@ -35,16 +87,12 @@ export async function sendOtpEmail({
     from: DEFAULT_FROM,
     subject: t('emails.otp.subject', { appName, code }),
     to: email,
-    html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
-        <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 16px;">${t('emails.otp.heading', { appName })}</h2>
-        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 24px;">${t('emails.otp.intro', { appName })}</p>
-        <div style="background-color: #f3f4f6; border-radius: 8px; padding: 16px 24px; text-align: center; margin-bottom: 24px;">
-          <span style="font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #000;">${code}</span>
-        </div>
-        <p style="font-size: 13px; color: #888;">${t('emails.otp.footer')}</p>
-      </div>
-    `,
+    html: renderAuthEmailHtml({
+      code,
+      footer: t('emails.otp.footer'),
+      heading: t('emails.otp.heading', { appName }),
+      intro: t('emails.otp.intro', { appName }),
+    }),
   })
 
   if (error) {
@@ -65,17 +113,14 @@ export async function sendMagicLinkEmail({
     from: DEFAULT_FROM,
     subject: t('emails.magicLink.subject', { appName }),
     to: email,
-    html: `
-      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
-        <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 16px;">${t('emails.magicLink.heading', { appName })}</h2>
-        <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 24px;">${t('emails.magicLink.intro', { appName })}</p>
-        <div style="text-align: center; margin-bottom: 28px;">
-          <a href="${linkUrl}" style="background-color: #000; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: 600; display: inline-block;">${t('emails.magicLink.cta', { appName })}</a>
-        </div>
-        <p style="font-size: 13px; color: #666; word-break: break-all;">${t('emails.magicLink.fallback')}<br/><a href="${linkUrl}" style="color: #2563eb;">${linkUrl}</a></p>
-        <p style="font-size: 13px; color: #888; margin-top: 24px;">${t('emails.magicLink.footer')}</p>
-      </div>
-    `,
+    html: renderAuthEmailHtml({
+      cta: t('emails.magicLink.cta', { appName }),
+      ctaUrl: linkUrl,
+      fallbackLabel: t('emails.magicLink.fallback'),
+      footer: t('emails.magicLink.footer'),
+      heading: t('emails.magicLink.heading', { appName }),
+      intro: t('emails.magicLink.intro', { appName }),
+    }),
   })
 
   if (error) {

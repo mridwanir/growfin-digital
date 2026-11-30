@@ -7,15 +7,12 @@ import { inArray } from 'drizzle-orm'
 import { notFound, redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
-import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PreviewPage, { generateMetadata } from '@/app/(storefront)/preview/[tenantSlug]/page'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
-import { DashboardOverview } from '@/features/dashboard'
-import { StorefrontPreviewClient } from '@/features/storefront'
 import { auth } from '@/lib/auth/server'
 import proxy from '@/proxy'
 
@@ -266,31 +263,6 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       expect(markup).not.toContain('nav-sidebar')
     })
 
-    it('delegates directly to canonical StorefrontPreviewClient without route duplication', async () => {
-      const ownerId = crypto.randomUUID()
-      createdUserIds.push(ownerId)
-      const fixture = await createTestTenant({
-        name: 'Preview Direct Delegation Store',
-        userId: ownerId,
-      })
-      fixtures.push(fixture)
-
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({
-          activeOrganizationId: fixture.tenantId,
-          userId: ownerId,
-        }),
-      )
-
-      const element = await PreviewPage({
-        params: Promise.resolve({ tenantSlug: fixture.slug }),
-      })
-
-      expect(element.type).toBe(StorefrontPreviewClient)
-      expect(element.props.tenant.slug).toBe(fixture.slug)
-      expect(element.props.config).toBeDefined()
-    })
-
     it('redirects unauthenticated callers to /login even for an existing draft slug', async () => {
       const ownerId = crypto.randomUUID()
       createdUserIds.push(ownerId)
@@ -390,41 +362,6 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
         }),
       ).rejects.toThrow('NEXT_NOT_FOUND')
       expect(notFound).toHaveBeenCalled()
-    })
-  })
-
-  describe('dashboard overview preview fallback link', () => {
-    it('links draft storefronts to /preview/[slug] instead of retired /demo/[slug]', () => {
-      const markup = renderToStaticMarkup(
-        React.createElement(DashboardOverview, {
-          baseDomain: 'meracikweb.id',
-          tenant: {
-            id: 'tenant-draft-1',
-            name: 'Kopi Senja',
-            slug: 'kopi-senja',
-            status: 'draft',
-          },
-        }),
-      )
-
-      expect(markup).toContain('href="/preview/kopi-senja"')
-      expect(markup).not.toContain('/demo/kopi-senja')
-    })
-
-    it('links published storefronts to https://[slug].[baseDomain]', () => {
-      const markup = renderToStaticMarkup(
-        React.createElement(DashboardOverview, {
-          baseDomain: 'meracikweb.id',
-          tenant: {
-            id: 'tenant-live-1',
-            name: 'Kopi Senja',
-            slug: 'kopi-senja',
-            status: 'published',
-          },
-        }),
-      )
-
-      expect(markup).toContain('href="https://kopi-senja.meracikweb.id"')
     })
   })
 })

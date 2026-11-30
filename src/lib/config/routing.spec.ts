@@ -1,54 +1,45 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  DEFAULT_BASE_DOMAIN,
+  extractHostnameWithoutPort,
+  isLoopbackHost,
+  isReservedSlug,
   MARKETING_PATHS,
-  RESERVED_SLUGS,
   ROOT_PLATFORM_PREFIXES,
   STATIC_ASSET_EXTENSION_REGEX,
   TENANT_SLUG_REGEX,
 } from './routing'
 
 describe('routing registry', () => {
-  it('defines all reserved platform and locale slugs', () => {
-    expect(RESERVED_SLUGS).toEqual([
-      'id',
-      'en',
-      'dashboard',
-      'login',
-      'register',
-      'onboarding',
-      'help',
-      'terms',
-      'privacy',
-      'api',
-      'site',
-      'preview',
-      'auth',
-      'admin',
-      'www',
-      'images',
-      'static',
-    ])
-    expect(RESERVED_SLUGS).not.toContain('kopi-senja')
-    expect(RESERVED_SLUGS).not.toContain('api-kopi')
-    expect(RESERVED_SLUGS).not.toContain('images-store')
+  it('blocks every non-root marketing path segment, root platform prefix, and locale/system slug via isReservedSlug', () => {
+    const marketingSegments = MARKETING_PATHS.filter(path => path !== '/').map(path =>
+      path.slice(1),
+    )
+    const platformSegments = ROOT_PLATFORM_PREFIXES.map(prefix => prefix.slice(1))
+    const systemSegments = ['id', 'en', 'api', 'auth', 'admin', 'www', 'images', 'static']
+
+    for (const segment of [...marketingSegments, ...platformSegments, ...systemSegments]) {
+      expect(isReservedSlug(segment)).toBe(true)
+      expect(TENANT_SLUG_REGEX.test(segment)).toBe(true)
+    }
+
+    for (const allowedSlug of ['kopi-senja', 'api-kopi', 'images-store', 'demo', 'checkout']) {
+      expect(isReservedSlug(allowedSlug)).toBe(false)
+      expect(TENANT_SLUG_REGEX.test(allowedSlug)).toBe(true)
+    }
   })
 
-  it('defines flat root platform prefixes without retired routes', () => {
-    expect(ROOT_PLATFORM_PREFIXES).toEqual([
-      '/login',
-      '/register',
-      '/onboarding',
-      '/dashboard',
-      '/site',
-      '/preview',
-    ])
+  it('excludes retired prefixes from ROOT_PLATFORM_PREFIXES', () => {
     expect(ROOT_PLATFORM_PREFIXES).not.toContain('/demo')
     expect(ROOT_PLATFORM_PREFIXES).not.toContain('/checkout')
+    expect(MARKETING_PATHS).toContain('/')
   })
 
-  it('defines unprefixed marketing paths', () => {
-    expect(MARKETING_PATHS).toEqual(['/', '/help', '/terms', '/privacy'])
+  it('exposes DEFAULT_BASE_DOMAIN as a bare lowercase domain', () => {
+    expect(DEFAULT_BASE_DOMAIN).toBe('meracikweb.id')
+    expect(DEFAULT_BASE_DOMAIN).not.toMatch(/^https?:\/\//)
+    expect(DEFAULT_BASE_DOMAIN.startsWith('.')).toBe(false)
   })
 
   it('validates single-label tenant slugs via TENANT_SLUG_REGEX', () => {
@@ -104,5 +95,62 @@ describe('routing registry', () => {
     ]) {
       expect(STATIC_ASSET_EXTENSION_REGEX.test(nonAssetPath)).toBe(false)
     }
+  })
+
+  describe('extractHostnameWithoutPort', () => {
+    it('normalizes casing, ports, trailing DNS dots, and IPv6 loopback brackets', () => {
+      expect(extractHostnameWithoutPort('  KopiSenja.MERACIKWEB.ID.:443  ')).toBe(
+        'kopisenja.meracikweb.id',
+      )
+      expect(extractHostnameWithoutPort('localhost:3000')).toBe('localhost')
+      expect(extractHostnameWithoutPort('[::1]:3000')).toBe('::1')
+      expect(extractHostnameWithoutPort('[::1]')).toBe('::1')
+      expect(extractHostnameWithoutPort('::1')).toBe('::1')
+      expect(extractHostnameWithoutPort('.meracikweb.id')).toBe('.meracikweb.id')
+    })
+
+    it('returns null for empty hosts, malformed brackets, or non-numeric ports', () => {
+      for (const invalid of [
+        '',
+        '   ',
+        '[::1',
+        '[]',
+        '[::1]:abc',
+        '[::1]extra',
+        'localhost:abc',
+        'localhost:',
+        'a:b:3000',
+        '.',
+      ]) {
+        expect(extractHostnameWithoutPort(invalid)).toBeNull()
+      }
+    })
+  })
+
+  describe('isLoopbackHost', () => {
+    it('identifies loopback hosts including .localhost subdomains and IPv6 loopback', () => {
+      for (const loopback of [
+        'localhost',
+        'LOCALHOST:3000',
+        'kopisenja.localhost',
+        '127.0.0.1',
+        '::1',
+        '[::1]:3000',
+      ]) {
+        expect(isLoopbackHost(loopback)).toBe(true)
+      }
+    })
+
+    it('returns false for public domains and invalid hosts', () => {
+      for (const nonLoopback of [
+        'meracikweb.id',
+        'kopisenja.com',
+        'localhost.meracikweb.id',
+        '127.0.0.2',
+        '',
+      ]) {
+        expect(isLoopbackHost(nonLoopback)).toBe(false)
+      }
+    })
   })
 })

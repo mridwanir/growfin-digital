@@ -10,6 +10,7 @@ import type {
 } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale, toOpenGraphLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
@@ -39,7 +40,7 @@ function resolveStorefrontUrls(
   ogImageUrl: string
   siteUrl: string
 } {
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
+  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
   const siteUrl = tenant.customDomain
     ? `https://${tenant.customDomain}`
     : `https://${baseDomain}/${tenant.slug}`

@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { formatCurrency } from '@/features/storefront'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { resend } from '@/lib/email/resend'
 import { env } from '@/lib/env'
 
@@ -76,7 +77,7 @@ export function buildInvoiceEmailPayload(
   const formattedAmount = formatCurrency(params.amount)
   const tierName = formatTierTitle(params.packageTier)
   const formattedDate = formatDate(params.paidAt)
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
+  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
   const siteUrl = `https://${params.slug}.${baseDomain}`
 
   const html = `

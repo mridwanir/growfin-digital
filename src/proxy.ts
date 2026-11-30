@@ -6,8 +6,11 @@ import { NextResponse } from 'next/server'
 
 import { routing } from '@/i18n/routing'
 import {
+  DEFAULT_BASE_DOMAIN,
+  extractHostnameWithoutPort,
+  isLoopbackHost,
+  isReservedSlug,
   MARKETING_PATHS,
-  RESERVED_SLUGS,
   ROOT_PLATFORM_PREFIXES,
   STATIC_ASSET_EXTENSION_REGEX,
   TENANT_SLUG_REGEX,
@@ -97,7 +100,7 @@ function handleRootDomainRequest(request: NextRequest, pathname: string, search:
   if (
     !singleSegment.includes('/') &&
     TENANT_SLUG_REGEX.test(singleSegment) &&
-    !(RESERVED_SLUGS as readonly string[]).includes(singleSegment)
+    !isReservedSlug(singleSegment)
   ) {
     return NextResponse.rewrite(new URL(`/site/${singleSegment}${search}`, request.url))
   }
@@ -106,29 +109,9 @@ function handleRootDomainRequest(request: NextRequest, pathname: string, search:
 }
 
 function parseHostname(rawHost: string): string | null {
-  const trimmedHost = rawHost.trim()
-  if (!trimmedHost) {
+  const hostname = extractHostnameWithoutPort(rawHost)
+  if (hostname === null) {
     return null
-  }
-
-  let hostname: string
-  if (trimmedHost.startsWith('[')) {
-    const closingBracketIndex = trimmedHost.indexOf(']')
-    if (closingBracketIndex === -1) {
-      return null
-    }
-
-    hostname = trimmedHost.slice(1, closingBracketIndex).toLowerCase()
-    const remainder = trimmedHost.slice(closingBracketIndex + 1)
-    if (remainder.length > 0 && !/^:\d+$/.test(remainder)) {
-      return null
-    }
-  } else {
-    const portMatch = /^(.*):\d+$/.exec(trimmedHost)
-    hostname = (portMatch ? portMatch[1] : trimmedHost).toLowerCase()
-    if (hostname.endsWith('.')) {
-      hostname = hostname.slice(0, -1)
-    }
   }
 
   if (hostname === '::1') {
@@ -151,12 +134,10 @@ function parseHostname(rawHost: string): string | null {
 }
 
 function isRootOrLoopbackHost(hostname: string, baseDomain: string): boolean {
-  return (
-    hostname === baseDomain ||
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === '::1'
-  )
+  if (hostname === baseDomain) {
+    return true
+  }
+  return !hostname.endsWith('.localhost') && isLoopbackHost(hostname)
 }
 
 function resolveCanonicalRedirectProtocol(urlProtocol: string): 'http:' | 'https:' {
@@ -185,7 +166,7 @@ function handleTenantHostRequest(
     if (
       subdomain.includes('.') ||
       !TENANT_SLUG_REGEX.test(subdomain) ||
-      (RESERVED_SLUGS as readonly string[]).includes(subdomain)
+      isReservedSlug(subdomain)
     ) {
       return new NextResponse(null, { status: 404 })
     }
@@ -205,7 +186,7 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const baseDomain = (env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id').toLowerCase()
+  const baseDomain = (env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN).toLowerCase()
   const headerHost = request.headers.get('host')
   const rawHost = headerHost !== null ? headerHost : url.host || ''
   const hostname = parseHostname(rawHost)

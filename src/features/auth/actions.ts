@@ -13,7 +13,7 @@ import { member, organization, session as sessionTable } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 import { auth, getSessionCookieDomain } from '@/lib/auth/server'
-import { RESERVED_SLUGS, TENANT_SLUG_REGEX } from '@/lib/config/routing'
+import { isReservedSlug, TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
@@ -111,7 +111,7 @@ export async function createStoreOnboardingAction(
   const normalizedSlug = slug.toLowerCase()
   const resolvedLocale = locale ?? activeLocale
 
-  if ((RESERVED_SLUGS as readonly string[]).includes(normalizedSlug)) {
+  if (isReservedSlug(normalizedSlug)) {
     const reservedSlugError = t('onboarding.errors.reservedSlug')
     return {
       error: reservedSlugError,

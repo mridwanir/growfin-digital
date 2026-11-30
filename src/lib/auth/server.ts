@@ -9,7 +9,12 @@ import { cache } from 'react'
 
 import { db } from '@/db'
 import * as authSchema from '@/db/schema/auth'
-import { resend } from '@/lib/email/resend'
+import {
+  DEFAULT_BASE_DOMAIN,
+  extractHostnameWithoutPort,
+  isLoopbackHost,
+} from '@/lib/config/routing'
+import { renderAuthEmailHtml, resend } from '@/lib/email/resend'
 import { env } from '@/lib/env'
 import {
   DEFAULT_LOCALE,
@@ -21,27 +26,6 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import 'server-only'
 
-function normalizeHostForCookieDomain(rawDomain: string): string {
-  const trimmed = rawDomain.trim().toLowerCase()
-  if (!trimmed) return ''
-  if (trimmed.startsWith('[')) {
-    const closeIndex = trimmed.indexOf(']')
-    if (closeIndex !== -1) {
-      return trimmed.slice(1, closeIndex)
-    }
-  }
-  if (trimmed === '::1') {
-    return '::1'
-  }
-  return trimmed.replace(/:\d+$/, '')
-}
-
-function isLoopbackHost(host: string): boolean {
-  return (
-    host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '::1'
-  )
-}
-
 function buildTrustedOrigins(): string[] {
   const origins = new Set<string>()
   const betterAuthUrl =
@@ -50,10 +34,8 @@ function buildTrustedOrigins(): string[] {
   try {
     const parsed = new URL(betterAuthUrl)
     origins.add(parsed.origin)
-    if (
-      process.env.NODE_ENV !== 'production' &&
-      isLoopbackHost(normalizeHostForCookieDomain(parsed.hostname))
-    ) {
+    const parsedHost = extractHostnameWithoutPort(parsed.hostname)
+    if (process.env.NODE_ENV !== 'production' && parsedHost && isLoopbackHost(parsedHost)) {
       origins.add('http://localhost:3000')
     }
   } catch {
@@ -62,8 +44,8 @@ function buildTrustedOrigins(): string[] {
     }
   }
 
-  const rawBaseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
-  const baseHost = normalizeHostForCookieDomain(rawBaseDomain).replace(/^\./, '')
+  const rawBaseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
+  const baseHost = extractHostnameWithoutPort(rawBaseDomain)?.replace(/^\./, '')
   if (baseHost && !isLoopbackHost(baseHost)) {
     origins.add(`https://${baseHost}`)
     origins.add(`https://www.${baseHost}`)
@@ -122,7 +104,7 @@ export function getSessionCookieDomain(
   const rawDomain = baseDomain ?? env.NEXT_PUBLIC_BASE_DOMAIN
   if (!rawDomain) return undefined
 
-  const host = normalizeHostForCookieDomain(rawDomain)
+  const host = extractHostnameWithoutPort(rawDomain)
   if (!host || isLoopbackHost(host)) {
     return undefined
   }
@@ -166,17 +148,14 @@ const baseAuth = betterAuth({
         from: env.EMAIL_FROM,
         subject: t('emails.resetPassword.subject'),
         to: user.email,
-        html: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
-            <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 16px;">${t('emails.resetPassword.heading')}</h2>
-            <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 24px;">${t('emails.resetPassword.intro')}</p>
-            <div style="text-align: center; margin-bottom: 28px;">
-              <a href="${url}" style="background-color: #000; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: 600; display: inline-block;">${t('emails.resetPassword.cta')}</a>
-            </div>
-            <p style="font-size: 13px; color: #666; word-break: break-all;">${t('emails.resetPassword.fallback')}<br/><a href="${url}" style="color: #2563eb;">${url}</a></p>
-            <p style="font-size: 13px; color: #888; margin-top: 24px;">${t('emails.resetPassword.footer')}</p>
-          </div>
-        `,
+        html: renderAuthEmailHtml({
+          cta: t('emails.resetPassword.cta'),
+          ctaUrl: url,
+          fallbackLabel: t('emails.resetPassword.fallback'),
+          footer: t('emails.resetPassword.footer'),
+          heading: t('emails.resetPassword.heading'),
+          intro: t('emails.resetPassword.intro'),
+        }),
       })
     },
   },
@@ -189,17 +168,14 @@ const baseAuth = betterAuth({
         from: env.EMAIL_FROM,
         subject: t('emails.verification.subject'),
         to: user.email,
-        html: `
-          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #111;">
-            <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 16px;">${t('emails.verification.heading')}</h2>
-            <p style="font-size: 15px; line-height: 1.5; color: #444; margin-bottom: 24px;">${t('emails.verification.intro')}</p>
-            <div style="text-align: center; margin-bottom: 28px;">
-              <a href="${url}" style="background-color: #000; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: 600; display: inline-block;">${t('emails.verification.cta')}</a>
-            </div>
-            <p style="font-size: 13px; color: #666; word-break: break-all;">${t('emails.verification.fallback')}<br/><a href="${url}" style="color: #2563eb;">${url}</a></p>
-            <p style="font-size: 13px; color: #888; margin-top: 24px;">${t('emails.verification.footer')}</p>
-          </div>
-        `,
+        html: renderAuthEmailHtml({
+          cta: t('emails.verification.cta'),
+          ctaUrl: url,
+          fallbackLabel: t('emails.verification.fallback'),
+          footer: t('emails.verification.footer'),
+          heading: t('emails.verification.heading'),
+          intro: t('emails.verification.intro'),
+        }),
       })
     },
   },
@@ -232,16 +208,13 @@ const baseAuth = betterAuth({
   secret: isTestEnv
     ? env.BETTER_AUTH_SECRET || 'test_better_auth_secret_at_least_32_characters_long'
     : env.BETTER_AUTH_SECRET,
-  socialProviders:
-    googleClientId && googleClientSecret
-      ? {
-          google: {
-            clientId: googleClientId,
-            clientSecret: googleClientSecret,
-            enabled: true,
-          },
-        }
-      : undefined,
+  socialProviders: {
+    google: {
+      clientId: googleClientId ?? '',
+      clientSecret: googleClientSecret ?? '',
+      enabled: Boolean(googleClientId && googleClientSecret),
+    },
+  },
 })
 export interface SessionPayload {
   session: {

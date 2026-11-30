@@ -24,6 +24,7 @@ export {
   type DeleteProductTarget,
 } from './products/delete-products-dialog'
 export { KpiSummaryRow, type KpiSummaryRowProps } from './products/kpi-summary-row'
+export { MediaGalleryField, type MediaGalleryFieldProps } from './products/media-gallery-field'
 export {
   ProductForm,
   type ProductFormProps,
@@ -34,6 +35,7 @@ export {
 export { ProductsTable, type ProductsTableProps } from './products/products-table'
 export { ProductsWorkspace, type ProductsWorkspaceProps } from './products/products-workspace'
 export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-filters'
+export { VariantsBuilder, type VariantsBuilderProps } from './products/variants-builder'
 export {
   bulkDeleteProductsSchema,
   bulkUpdateOperationSchema,

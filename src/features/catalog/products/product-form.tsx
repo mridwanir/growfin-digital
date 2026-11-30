@@ -13,15 +13,7 @@ import type { TransactionIntent } from '@/db/schema/auth'
 import type { ProductStatus, SpecificationItem } from '@/db/schema/catalog'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronRight,
-  ImageIcon,
-  Layers,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { AlertCircle, CheckCircle2, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -79,6 +71,8 @@ import {
   updateProductSchema,
 } from '../schemas'
 import { DeleteProductsDialog } from './delete-products-dialog'
+import { MediaGalleryField } from './media-gallery-field'
+import { VariantsBuilder } from './variants-builder'
 
 const UNCATEGORIZED_VALUE = '__uncategorized__'
 
@@ -104,6 +98,7 @@ export interface ProductMediaFieldRenderProps {
   disabled: boolean
   fieldErrors: Record<string, string[] | undefined>
   onChange: (next: ProductMediaState) => void
+  productName?: string
   value: ProductMediaState
 }
 
@@ -435,6 +430,34 @@ function validateAdditionalFields(
   return { duration, errors, specifications }
 }
 
+function validateVariantsFields(
+  variants: ProductVariantInput[],
+  tCatalog: CatalogTranslator,
+): Record<string, string[]> {
+  const variantMessages: string[] = []
+  const pushMessage = (message: string) => {
+    if (!variantMessages.includes(message)) {
+      variantMessages.push(message)
+    }
+  }
+
+  for (const variant of variants) {
+    if (!variant.name.trim()) {
+      pushMessage(tCatalog('validation.variantNameRequired'))
+    }
+    if (variant.options.length === 0) {
+      pushMessage(tCatalog('validation.variantOptionsMin'))
+    }
+    for (const option of variant.options) {
+      if (!option.label.trim()) {
+        pushMessage(tCatalog('validation.optionLabelRequired'))
+      }
+    }
+  }
+
+  return variantMessages.length > 0 ? { variants: variantMessages } : {}
+}
+
 function validateAndBuildProductPayload(
   input: ProductSubmissionInput,
   tCatalog: CatalogTranslator,
@@ -450,14 +473,16 @@ function validateAndBuildProductPayload(
     tCatalog,
   )
   const additional = validateAdditionalFields(input.durationInput, input.specRows, tCatalog)
+  const shouldIncludeVariants =
+    input.mode === 'create' ? input.variants.length > 0 : input.includeVariantsOnEdit
+  const variantsErrors = shouldIncludeVariants
+    ? validateVariantsFields(input.variants, tCatalog)
+    : {}
 
   const preValidationErrors = mergeFieldErrors(
     pricing.errors,
-    mergeFieldErrors(inventory.errors, additional.errors),
+    mergeFieldErrors(inventory.errors, mergeFieldErrors(additional.errors, variantsErrors)),
   )
-
-  const shouldIncludeVariants =
-    input.mode === 'create' ? input.variants.length > 0 : input.includeVariantsOnEdit
 
   const candidatePayload: CreateProductInput | UpdateProductInput = {
     name: input.name.trim(),
@@ -515,6 +540,9 @@ function validateAndBuildProductPayload(
   })
 
   const schemaErrors = parsed.success ? {} : buildFieldErrorMap(parsed.error.issues)
+  if (variantsErrors.variants?.length && schemaErrors.variants) {
+    delete schemaErrors.variants
+  }
   const combinedErrors = mergeFieldErrors(preValidationErrors, schemaErrors)
 
   if (Object.keys(combinedErrors).length > 0 || !parsed.success) {
@@ -781,33 +809,6 @@ function ProductMediaCard({
   tCatalog: CatalogTranslator
   onMediaChange: (next: ProductMediaState) => void
 }) {
-  const mediaCount = (media.imageUrl ? 1 : 0) + media.imageGallery.length
-
-  const renderFallback = () => (
-    <div className="border-subtle bg-sunken flex items-center gap-3 rounded-md border border-dashed p-4">
-      {media.imageUrl ? (
-        // oxlint-disable-next-line next/no-img-element -- Dynamic merchant product image URLs
-        <img
-          alt={name || tCatalog('form.mediaTitle')}
-          className="outline-image-outline size-12 shrink-0 rounded-sm object-cover outline-1 -outline-offset-1"
-          src={media.imageUrl}
-        />
-      ) : (
-        <div className="bg-card text-secondary border-subtle flex size-12 shrink-0 items-center justify-center rounded-sm border">
-          <ImageIcon aria-hidden="true" className="size-5" />
-        </div>
-      )}
-      <div className="flex flex-col gap-0.5">
-        <p className="text-primary text-sm font-medium">
-          {mediaCount > 0
-            ? tCatalog('form.mediaExistingCount', { count: String(mediaCount) })
-            : tCatalog('form.mediaTitle')}
-        </p>
-        <p className="text-secondary text-xs">{tCatalog('form.mediaPlaceholder')}</p>
-      </div>
-    </div>
-  )
-
   return (
     <Card>
       <CardHeader>
@@ -819,10 +820,19 @@ function ProductMediaCard({
           ? renderMediaField({
               disabled: isPending,
               fieldErrors,
+              productName: name,
               value: media,
               onChange: onMediaChange,
             })
-          : (mediaSlot ?? renderFallback())}
+          : (mediaSlot ?? (
+              <MediaGalleryField
+                disabled={isPending}
+                fieldErrors={fieldErrors}
+                productName={name}
+                value={media}
+                onChange={onMediaChange}
+              />
+            ))}
       </CardContent>
     </Card>
   )
@@ -845,22 +855,6 @@ function ProductVariantsCard({
   variantsSlot?: ReactNode
   onVariantsChange: (next: ProductVariantInput[]) => void
 }) {
-  const fallback = (
-    <div className="border-subtle bg-sunken flex items-center gap-3 rounded-md border border-dashed p-4">
-      <div className="bg-card text-secondary border-subtle flex size-10 shrink-0 items-center justify-center rounded-sm border">
-        <Layers aria-hidden="true" className="size-5" />
-      </div>
-      <div className="flex flex-col gap-0.5">
-        <p className="text-primary text-sm font-medium">
-          {variants.length > 0
-            ? tCatalog('form.variantsExistingCount', { count: String(variants.length) })
-            : tCatalog('form.variantsTitle')}
-        </p>
-        <p className="text-secondary text-xs">{tCatalog('form.variantsPlaceholder')}</p>
-      </div>
-    </div>
-  )
-
   return (
     <Card>
       <CardHeader>
@@ -875,7 +869,14 @@ function ProductVariantsCard({
               value: variants,
               onChange: onVariantsChange,
             })
-          : (variantsSlot ?? fallback)}
+          : (variantsSlot ?? (
+              <VariantsBuilder
+                disabled={isPending}
+                fieldErrors={fieldErrors}
+                value={variants}
+                onChange={onVariantsChange}
+              />
+            ))}
       </CardContent>
     </Card>
   )
@@ -1538,7 +1539,7 @@ export function ProductForm({
         categoryId,
         description,
         durationInput,
-        includeVariantsOnEdit: Boolean(renderVariantsField) || variantsDirty,
+        includeVariantsOnEdit: !variantsSlot || variantsDirty,
         lowStockThresholdInput,
         media,
         mode,
@@ -1693,7 +1694,11 @@ export function ProductForm({
               name={name}
               renderMediaField={renderMediaField}
               tCatalog={tCatalog}
-              onMediaChange={setMedia}
+              onMediaChange={nextMedia => {
+                setMedia(nextMedia)
+                clearFieldError('imageUrl')
+                clearFieldError('imageGallery')
+              }}
             />
 
             <ProductVariantsCard
@@ -1706,6 +1711,7 @@ export function ProductForm({
               onVariantsChange={nextVariants => {
                 setVariants(nextVariants)
                 setVariantsDirty(true)
+                clearFieldError('variants')
               }}
             />
           </div>

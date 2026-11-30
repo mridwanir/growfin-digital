@@ -447,4 +447,138 @@ describe('ProductForm', () => {
     await expect.element(page.getByRole('button', { name: 'Simpan draf' })).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Publikasikan produk' })).toBeVisible()
   })
+
+  it('renders MediaGalleryField and VariantsBuilder by default, swaps primary photo, and submits negative/positive variants', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            key: 'uploads/t1/products/one.png',
+            contentType: 'image/png',
+            publicId: 'uploads/t1/products/one.png',
+            size: 512,
+            url: 'https://cdn.example.com/uploads/t1/products/one.png',
+          }),
+          { status: 201 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            key: 'uploads/t1/products/two.jpg',
+            contentType: 'image/jpeg',
+            publicId: 'uploads/t1/products/two.jpg',
+            size: 512,
+            url: 'https://cdn.example.com/uploads/t1/products/two.jpg',
+          }),
+          { status: 201 },
+        ),
+      )
+
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      data: createMockProduct(),
+      success: true,
+    })
+
+    try {
+      await renderForm({ mode: 'create' })
+
+      await page.getByLabelText(/Product name/i).fill('Caramel Macchiato')
+      await page.getByLabelText(/Base price/i).fill('35000')
+
+      const fileInput = page.getByLabelText('Upload product photos')
+      await userEvent.upload(fileInput, [
+        new File([new Uint8Array(64)], 'one.png', { type: 'image/png' }),
+        new File([new Uint8Array(64)], 'two.jpg', { type: 'image/jpeg' }),
+      ])
+
+      await expect.element(page.getByAltText('Caramel Macchiato photo 2')).toBeVisible()
+      await page.getByRole('button', { name: 'Set primary: photo 2' }).click()
+
+      await page.getByRole('button', { name: 'Add variant' }).click()
+      await page.getByLabelText('Variant name').fill('Size')
+      await page.getByRole('switch', { name: 'Required' }).click()
+      await page.getByLabelText('Option').nth(0).fill('Small')
+      await page.getByLabelText('Price modifier').nth(0).fill('-5000')
+      await page.getByRole('button', { name: 'Add option' }).click()
+      await page.getByLabelText('Option').nth(1).fill('Large')
+      await page.getByLabelText('Price modifier').nth(1).fill('5000')
+
+      await page.getByRole('button', { name: 'Publish product' }).click()
+
+      expect(createProductAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Caramel Macchiato',
+          basePrice: 35000,
+          imageGallery: ['https://cdn.example.com/uploads/t1/products/one.png'],
+          imageStorageKey: 'uploads/t1/products/two.jpg',
+          imageUrl: 'https://cdn.example.com/uploads/t1/products/two.jpg',
+          status: 'active',
+          variants: [
+            {
+              name: 'Size',
+              required: true,
+              options: [
+                { label: 'Small', priceModifier: -5000, sortOrder: 0 },
+                { label: 'Large', priceModifier: 5000, sortOrder: 1 },
+              ],
+            },
+          ],
+        }),
+      )
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it('validates variant groups on submit in summary alert and inline FieldErrors, and tracks media/variant dirty state for Discard', async () => {
+    const existing = createMockProduct()
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      data: { ...existing, variants: [] },
+      success: true,
+    })
+
+    await renderForm({ initialProduct: existing, mode: 'edit' })
+
+    // Add an incomplete variant group and submit
+    await page.getByRole('button', { name: 'Add variant' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: 'Fix 1 field before saving' }))
+      .toBeVisible()
+    await expect.element(page.getByText('Variant name is required').first()).toBeVisible()
+    await expect.element(page.getByText('Option label is required').first()).toBeVisible()
+    expect(updateProductAction).not.toHaveBeenCalled()
+
+    // Remove both variant groups and save -> submits variants: [] cleanly
+    await page.getByRole('button', { name: 'Remove variant group 2' }).click()
+    await page.getByRole('button', { name: 'Remove variant Size' }).click()
+
+    // Dirty state from removing variant triggers Discard confirmation
+    await page.getByRole('button', { name: 'Discard' }).click()
+    await expect
+      .element(page.getByRole('heading', { name: 'Discard unsaved changes?' }))
+      .toBeVisible()
+    await page.getByRole('button', { name: 'Keep editing' }).click()
+
+    // Remove gallery photo locally without calling /api/storage/delete, then Save changes
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await page.getByRole('button', { name: 'Remove photo 2' }).click()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    expect(updateProductAction).toHaveBeenCalledWith(
+      existing.id,
+      expect.objectContaining({
+        imageGallery: [],
+        imageStorageKey: existing.imageStorageKey,
+        imageUrl: existing.imageUrl,
+        variants: [],
+      }),
+    )
+  })
 })

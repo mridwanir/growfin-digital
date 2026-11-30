@@ -1,18 +1,20 @@
 import type { NextRequest } from 'next/server'
 
+import type { AnalyticsEventData } from '@/db/schema/analytics'
+
 import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { tenants } from '@/features/auth/server'
+import { parseJsonBody } from '@/lib/http/request'
 
 import { parseAcquisition } from './acquisition'
+import { analyticsTrackSchema } from './types'
 import { computeVisitorHash } from './visitor-hash'
 
 import 'server-only'
-
-const ALLOWED_EVENTS = ['page_view', 'checkout_start', 'checkout_complete'] as const
 
 interface RateLimitRecord {
   count: number
@@ -38,27 +40,29 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
     rateLimitRecord.count++
   }
 
-  let body: {
-    event?: unknown
-    metadata?: unknown
-    slug?: unknown
+  const bodyResult = await parseJsonBody(request)
+  if ('response' in bodyResult) {
+    return bodyResult.response
   }
 
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  const parsed = analyticsTrackSchema.safeParse(bodyResult.data)
+  if (!parsed.success) {
+    const isInvalidEvent = parsed.error.issues.some(
+      issue => issue.code === 'invalid_union' || issue.path[0] === 'event',
+    )
+    const errorMessage = isInvalidEvent
+      ? 'Invalid event type'
+      : parsed.error.issues[0]?.message || 'Invalid analytics tracking payload'
+    return NextResponse.json(
+      {
+        error: errorMessage,
+        fieldErrors: parsed.error.flatten().fieldErrors,
+      },
+      { status: 400 },
+    )
   }
 
-  const { event, metadata, slug } = body
-
-  if (!slug || typeof slug !== 'string' || !event || typeof event !== 'string') {
-    return NextResponse.json({ error: 'Missing required fields: slug and event' }, { status: 400 })
-  }
-
-  if (!ALLOWED_EVENTS.includes(event as (typeof ALLOWED_EVENTS)[number])) {
-    return NextResponse.json({ error: `Invalid event: ${event}` }, { status: 400 })
-  }
+  const { event, metadata, slug } = parsed.data
 
   const [tenant] = await db
     .select({ id: tenants.id })
@@ -73,14 +77,14 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
   const userAgent = request.headers.get('user-agent') || ''
   const visitorHash = computeVisitorHash(ip, userAgent, tenant.id)
   const acquisition = parseAcquisition(request, event)
+  const eventData: AnalyticsEventData | null = metadata ?? null
 
   await db.insert(analyticsEvents).values({
     acquisition,
     event,
-    eventData: (metadata as Record<string, unknown>) || null,
+    eventData,
     organizationId: tenant.id,
     visitorHash,
   })
-
   return new Response(null, { status: 204 })
 }

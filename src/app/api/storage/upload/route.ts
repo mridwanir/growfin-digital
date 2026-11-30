@@ -2,53 +2,37 @@ import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth/server'
+import { requireActiveTenantApiContext } from '@/features/auth/server'
+import { zodValidationErrorResponse } from '@/lib/http/request'
 import { generateStorageKey, uploadToStorage } from '@/lib/storage/s3'
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
-
-const ALLOWED_MIME_TYPES: Record<string, true> = {
-  'image/gif': true,
-  'image/jpeg': true,
-  'image/png': true,
-  'image/svg+xml': true,
-  'image/webp': true,
-}
+import { storageUploadSchema } from '@/lib/storage/schemas'
 
 export async function POST(request: NextRequest) {
   try {
-    const { data: session } = await auth.getSession()
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
-    const formData = await request.formData()
-    const file = formData.get('file')
-
-    if (!file || typeof file === 'string' || !(file instanceof Blob)) {
-      return NextResponse.json({ error: 'File is required' }, { status: 400 })
+    let formData: FormData
+    try {
+      formData = await request.formData()
+    } catch {
+      return NextResponse.json({ error: 'Invalid form data request body' }, { status: 400 })
     }
 
-    // Validate image MIME type
+    const parsed = storageUploadSchema.safeParse({
+      file: formData.get('file'),
+      folder: formData.get('folder'),
+    })
+    if (!parsed.success) {
+      return zodValidationErrorResponse(parsed.error, 'Invalid storage upload payload')
+    }
+
+    const { file, folder } = parsed.data
     const mimeType = file.type?.toLowerCase() || ''
-    if (!ALLOWED_MIME_TYPES[mimeType] && !mimeType.startsWith('image/')) {
-      return NextResponse.json(
-        { error: 'Invalid file type. Only image files are allowed.' },
-        { status: 400 },
-      )
-    }
-
-    // Validate file size limit
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { error: `File size exceeds maximum allowed limit of 5MB` },
-        { status: 400 },
-      )
-    }
-
-    const folder = (formData.get('folder') as string) || 'media'
     const fileName = file instanceof File ? file.name : 'upload.png'
-    const key = generateStorageKey(fileName, folder)
+    const key = generateStorageKey(authResult.tenantContext.currentTenant.id, fileName, folder)
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 

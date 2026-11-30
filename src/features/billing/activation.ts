@@ -10,10 +10,14 @@ import { tenants } from '@/features/auth/server'
 
 import { sendInvoiceEmail } from './invoice'
 import { normalizePackageTier } from './tier'
+import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
 
+export { PaymentAmountMismatchError }
+
 export async function activateOrderAndTenant({
+  grossAmount,
   orderId,
   paymentGatewayRef,
   paymentMethod,
@@ -41,6 +45,18 @@ export async function activateOrderAndTenant({
         order: existingOrder,
         tenant: existingTenant,
       }
+    }
+
+    if (
+      typeof grossAmount !== 'number' ||
+      !Number.isFinite(grossAmount) ||
+      Math.round(grossAmount) !== existingOrder.amount
+    ) {
+      throw new PaymentAmountMismatchError({
+        expectedAmount: existingOrder.amount,
+        orderId: existingOrder.id,
+        receivedAmount: grossAmount,
+      })
     }
 
     const now = new Date()

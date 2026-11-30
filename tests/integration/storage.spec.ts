@@ -1,18 +1,62 @@
+import type { MockSessionResult } from '../fixtures/session-fixture'
+import type { TestTenantFixture } from '../fixtures/tenant-fixture'
+
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import crypto from 'node:crypto'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { POST as deleteRouteHandler } from '@/app/api/storage/delete/route'
 import { POST as uploadRouteHandler } from '@/app/api/storage/upload/route'
+import { db } from '@/db'
+import { user } from '@/db/schema/auth'
 import { auth } from '@/lib/auth/server'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../fixtures/session-fixture'
+import { createTestTenant } from '../fixtures/tenant-fixture'
 
 describe('Storage API Seam (/api/storage)', () => {
-  const mockMerchantSession = createMerchantSession({
-    name: 'Merchant User',
-    email: 'merchant@growfin.my.id',
-    userId: 'user_merchant_123',
+  const merchantUserId = crypto.randomUUID()
+  const otherUserId = crypto.randomUUID()
+  const noTenantUserId = crypto.randomUUID()
+
+  let tenantFixture: TestTenantFixture
+  let otherTenantFixture: TestTenantFixture
+  let mockMerchantSession: MockSessionResult
+  let mockOtherMerchantSession: MockSessionResult
+  let mockNoTenantSession: MockSessionResult
+
+  beforeAll(async () => {
+    tenantFixture = await createTestTenant({ userId: merchantUserId })
+    otherTenantFixture = await createTestTenant({ userId: otherUserId })
+
+    await db.insert(user).values({
+      id: noTenantUserId,
+      name: 'No Tenant User',
+      email: `no-tenant-${noTenantUserId}@growfin.test`,
+      emailVerified: true,
+    })
+
+    mockMerchantSession = createMerchantSession({
+      name: 'Merchant User',
+      activeOrganizationId: tenantFixture.tenantId,
+      email: `${merchantUserId}@growfin.test`,
+      userId: merchantUserId,
+    })
+
+    mockOtherMerchantSession = createMerchantSession({
+      name: 'Other Merchant',
+      activeOrganizationId: otherTenantFixture.tenantId,
+      email: `${otherUserId}@growfin.test`,
+      userId: otherUserId,
+    })
+
+    mockNoTenantSession = createMerchantSession({
+      name: 'No Tenant User',
+      email: `no-tenant-${noTenantUserId}@growfin.test`,
+      userId: noTenantUserId,
+    })
   })
 
   beforeEach(() => {
@@ -21,6 +65,12 @@ describe('Storage API Seam (/api/storage)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  afterAll(async () => {
+    await tenantFixture?.cleanup()
+    await otherTenantFixture?.cleanup()
+    await db.delete(user).where(inArray(user.id, [merchantUserId, otherUserId, noTenantUserId]))
   })
 
   describe('POST /api/storage/upload', () => {
@@ -44,6 +94,26 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(data).toEqual({ error: 'Unauthorized' })
     })
 
+    it('returns 403 Forbidden when authenticated user has no active tenant', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockNoTenantSession)
+
+      const formData = new FormData()
+      formData.append(
+        'file',
+        new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' }),
+      )
+
+      const request = new NextRequest('http://localhost:3000/api/storage/upload', {
+        body: formData,
+        method: 'POST',
+      })
+
+      const response = await uploadRouteHandler(request)
+      expect(response.status).toBe(403)
+      const data = await response.json()
+      expect(data).toEqual({ error: 'Tenant not found or forbidden' })
+    })
+
     it('returns 400 Bad Request when no file is provided', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
@@ -57,6 +127,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/file.*required/i)
+      expect(data.fieldErrors?.file).toBeDefined()
     })
 
     it('returns 400 Bad Request when file is not an image', async () => {
@@ -77,6 +148,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/invalid.*type|image/i)
+      expect(data.fieldErrors?.file).toBeDefined()
     })
 
     it('returns 400 Bad Request when file exceeds size limit (e.g. > 5MB)', async () => {
@@ -95,6 +167,52 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/size|exceed/i)
+      expect(data.fieldErrors?.file).toBeDefined()
+    })
+
+    it('returns 400 with fieldErrors when folder contains invalid characters or exceeds 64 chars', async () => {
+      const fileBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+
+      for (const badFolder of ['../escape', 'nested/path', 'bad folder!', 'a'.repeat(65)]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+        const formData = new FormData()
+        formData.append('file', new File([fileBytes], 'hero-banner.png', { type: 'image/png' }))
+        formData.append('folder', badFolder)
+
+        const request = new NextRequest('http://localhost:3000/api/storage/upload', {
+          body: formData,
+          method: 'POST',
+        })
+
+        const response = await uploadRouteHandler(request)
+        expect(response.status).toBe(400)
+        const data = await response.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+        expect(data.fieldErrors.folder).toBeDefined()
+      }
+    })
+
+    it('defaults folder to media when folder is omitted or empty whitespace', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as never)
+
+      const fileBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+      const formData = new FormData()
+      formData.append('file', new File([fileBytes], 'hero-banner.png', { type: 'image/png' }))
+      formData.append('folder', '   ')
+
+      const request = new NextRequest('http://localhost:3000/api/storage/upload', {
+        body: formData,
+        method: 'POST',
+      })
+
+      const response = await uploadRouteHandler(request)
+      expect(response.status).toBe(201)
+      const data = await response.json()
+      expect(data.key).toMatch(
+        new RegExp(`^uploads/${tenantFixture.tenantId}/media/[a-f0-9-]+\\.png$`),
+      )
     })
 
     it('uploads valid image to S3 bucket and returns url, key, and publicId', async () => {
@@ -116,7 +234,9 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(201)
       const data = await response.json()
 
-      expect(data.key).toMatch(/^uploads\/hero\/[a-f0-9-]+\.png$/)
+      expect(data.key).toMatch(
+        new RegExp(`^uploads/${tenantFixture.tenantId}/hero/[a-f0-9-]+\\.png$`),
+      )
       expect(data.publicId).toBe(data.key)
       expect(data.url).toContain(data.key)
       expect(data.contentType).toBe('image/png')
@@ -170,6 +290,55 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(data).toEqual({ error: 'Unauthorized' })
     })
 
+    it('returns 403 Forbidden when authenticated user has no active tenant', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockNoTenantSession)
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
+
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/sample.jpg` }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(403)
+      const data = await response.json()
+      expect(data).toEqual({ error: 'Tenant not found or forbidden' })
+      expect(sendSpy).not.toHaveBeenCalled()
+    })
+
+    it('returns 400 when request body is malformed JSON', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        body: '{invalid-json',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({ error: 'Invalid JSON request body' })
+    })
+
+    it('returns 400 with fieldErrors when unexpected extra keys are passed', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          key: `uploads/${tenantFixture.tenantId}/products/sample.jpg`,
+          extraField: 'unexpected',
+        }),
+      })
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(400)
+      const data = await response.json()
+      expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+    })
+
     it('returns 400 Bad Request when key or public_id is missing', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
@@ -183,6 +352,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/key.*required/i)
+      expect(data.fieldErrors).toBeDefined()
     })
 
     it('returns 400 Bad Request when key contains path traversal characters', async () => {
@@ -198,6 +368,42 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(response.status).toBe(400)
       const data = await response.json()
       expect(data.error).toMatch(/invalid.*key/i)
+      expect(data.fieldErrors).toBeDefined()
+    })
+
+    it('returns 403 Forbidden and skips S3 delete when key belongs to another tenant', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
+
+      const otherTenantKey = `uploads/${otherTenantFixture.tenantId}/products/secret.jpg`
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        body: JSON.stringify({ key: otherTenantKey }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(403)
+      const data = await response.json()
+      expect(data).toEqual({ error: 'Forbidden' })
+      expect(sendSpy).not.toHaveBeenCalled()
+    })
+
+    it('returns 403 Forbidden and skips S3 delete when key lacks active tenant prefix', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
+
+      const request = new NextRequest('http://localhost:3000/api/storage/delete', {
+        body: JSON.stringify({ key: 'uploads/products/legacy-unscoped.jpg' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const response = await deleteRouteHandler(request)
+      expect(response.status).toBe(403)
+      const data = await response.json()
+      expect(data).toEqual({ error: 'Forbidden' })
+      expect(sendSpy).not.toHaveBeenCalled()
     })
 
     it('deletes object from S3 bucket and returns success with deleted key', async () => {
@@ -205,7 +411,7 @@ describe('Storage API Seam (/api/storage)', () => {
 
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as any)
 
-      const targetKey = 'uploads/products/sample-123.jpg'
+      const targetKey = `uploads/${tenantFixture.tenantId}/products/sample-123.jpg`
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({ key: targetKey }),
         headers: { 'Content-Type': 'application/json' },
@@ -231,7 +437,7 @@ describe('Storage API Seam (/api/storage)', () => {
 
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as any)
 
-      const targetKey = 'uploads/logos/logo-abc.png'
+      const targetKey = `uploads/${tenantFixture.tenantId}/logos/logo-abc.png`
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({ public_id: targetKey }),
         headers: { 'Content-Type': 'application/json' },
@@ -254,7 +460,7 @@ describe('Storage API Seam (/api/storage)', () => {
       vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 access denied'))
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
-        body: JSON.stringify({ key: 'uploads/products/bad.png' }),
+        body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/bad.png` }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
@@ -304,12 +510,23 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(uploadResponse.status).toBe(201)
       const uploadResult = await uploadResponse.json()
 
-      expect(uploadResult.key).toBeDefined()
+      expect(uploadResult.key).toMatch(
+        new RegExp(`^uploads/${tenantFixture.tenantId}/products/[a-f0-9-]+\\.png$`),
+      )
       expect(storageBucket.has(uploadResult.key)).toBe(true)
       const persisted = storageBucket.get(uploadResult.key)!
       expect(persisted.contentType).toBe('image/png')
       expect(Buffer.from(testImageBytes).equals(persisted.body)).toBe(true)
 
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockOtherMerchantSession)
+      const crossTenantDeleteRequest = new NextRequest('http://localhost:3000/api/storage/delete', {
+        body: JSON.stringify({ key: uploadResult.key }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+      const crossTenantDeleteResponse = await deleteRouteHandler(crossTenantDeleteRequest)
+      expect(crossTenantDeleteResponse.status).toBe(403)
+      expect(storageBucket.has(uploadResult.key)).toBe(true)
       const deleteRequest = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({ key: uploadResult.key }),
         headers: { 'Content-Type': 'application/json' },

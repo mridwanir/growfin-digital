@@ -71,9 +71,9 @@ const mockSections: StorefrontSection[] = [
 
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-editor-1',
+  organizationId: mockTenant.id,
   sections: mockSections,
   status: 'draft',
-  tenantId: mockTenant.id,
   updatedAt: new Date(),
   theme: {
     fontFamily: 'font-sans',

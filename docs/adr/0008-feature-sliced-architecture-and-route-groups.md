@@ -12,7 +12,7 @@ The previous layout scattered each feature across four to five top-level directo
 
 1. **Remove legacy `frontend/` directory**. Delete `frontend/` from the active branch and rely on git history for reference.
 2. **Thin App Router Route Groups in `src/app/`**. Group pages by application area with zero domain logic inside route files:
-   - `(marketing)/` handles `/`, `/help`, `/terms`, and `/privacy`
+   - `(marketing)/[locale]/` handles localized marketing routes `/`, `/help`, `/terms`, and `/privacy` (plus `/en`, `/en/help`, `/en/terms`, and `/en/privacy`) per `ADR-0014`
    - `(auth)/` handles `/login`, `/register`, and `/onboarding`
    - `(dashboard)/` hosts the `DashboardGuard` auth boundary: `(workspace)/` renders `DashboardShell` around `/dashboard`, `/dashboard/products` (with sub-routes `/new`, `/[id]/edit`, and `/categories`, sidebar label `Products`), `/dashboard/settings` housing `Subscription Tier` billing and Midtrans checkout, and coming-soon routes `/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts` marked with `Soon` sidebar badges and zero version 2 tables, while `/dashboard/editor` renders full viewport outside `DashboardShell`
    - `(storefront)/` handles `/site/[slug]` and `/preview/[tenantSlug]`
@@ -31,7 +31,7 @@ The previous layout scattered each feature across four to five top-level directo
      Each feature follows a lightweight standard shape with `components/`, `actions.ts`, `queries.ts` or `loader.ts`, `schemas.ts` or `types.ts`, domain files, and colocated `.spec.ts` and `.spec.tsx` tests. Subfolders are added only when a feature has genuine sub-domains.
 4. **Shared UI and infra layers**.
    - `src/components/ui/` and `src/components/brand/` hold cross-feature UI components and brand assets. `src/hooks/` holds shared hooks.
-   - `src/lib/` holds only infrastructure adapters and shared utilities: `auth/`, `email/`, `storage/`, `i18n/` per `ADR-0009`, `env.ts`, and `utils.ts`.
+   - `src/i18n/` holds the `next-intl` routing, request configuration, and navigation helpers per `ADR-0014`, while `src/lib/` holds only infrastructure adapters and shared utilities: `auth/`, `email/`, `storage/`, `i18n/` catalogs and formatters per `ADR-0014`, `env.ts`, and `utils.ts`.
 5. **Centralized database schema in `src/db/schema/`**. Keep all Drizzle table definitions and `relations.ts` centralized under `src/db/schema/` so cross-domain foreign keys and migrations remain the single source of truth. Features own their own queries, loaders, and Server Actions. The `src/db/schema/orders.ts` file holds `Subscription Payment` records, scheduled for rename to `subscription_payments` in issue `#58`, separate from deferred version 2 `Order` records.
 6. **Cross-feature and server or client boundaries**.
    - Forbid deep cross-feature imports. Features expose explicit public entry points split between client or shared exports in `index.ts` and server-only exports in `server.ts`, `actions.ts`, and `queries.ts`.

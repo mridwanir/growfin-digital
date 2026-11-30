@@ -1,6 +1,6 @@
 # Catalog and Products specification
 
-> Status: Accepted specification (Wayfinder ticket #59; companions `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0011`, `ADR-0012`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, and `docs/specs/billing-and-tier-architecture.md`; folds in `#25`)
+> Status: Accepted specification (Wayfinder ticket #59, reconciled under #66; companions `ADR-0001`, `ADR-0004`, `ADR-0005`, `ADR-0008`, `ADR-0010`, `ADR-0011`, `ADR-0012`, `ADR-0014`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, `docs/specs/storefront-engine-and-editor.md`, `docs/specs/billing-and-tier-architecture.md`, and `docs/specs/i18n-and-localization.md`; folds in `#25`)
 
 This specification defines the rebuilt `Catalog` vertical slice under `src/features/catalog/`, the version 1 updates to `src/db/schema/catalog.ts`, the multi-route dashboard workspace (`/dashboard/products`, `/dashboard/products/new`, `/dashboard/products/[id]/edit`, and `/dashboard/products/categories`), Server Action error and UUID boundaries (`#22`), serialized DTOs (`#24`), tier quota gating (`#58`), and the FigCraft `Products` reconciliation inventory.
 
@@ -158,6 +158,11 @@ Never pass `Date` instances or `organizationId` into Client Components.
 
 ## Dashboard route and UI specifications
 
+### Localization and number formatting across `Catalog`
+
+- **`Platform UI` catalogs**: All labels, table headers, KPI titles, filter options, dialogs, and empty states across `/dashboard/products/*` resolve from `src/lib/i18n/messages/{id,en}/catalog.json` (and `common.json`) via `next-intl` (`id` default, `en` switchable via `NEXT_LOCALE` in `src/app/(dashboard)/layout.tsx`). `Merchant Content` (product names, SKUs, descriptions, category names, variant labels, specifications) renders as entered.
+- **Counts, percentages, and `IDR` currency**: Prose counts and percentages (`80,6%` in `id` vs `80.6%` in `en`, `2.480 unit` in `id` vs `2,480 units` in `en`) format according to the active `Platform UI` locale (`id-ID` or `en-US`) via `next-intl` `useFormatter()` (or `createFormatter()` from `use-intl/core` in pure helpers and tests). `formatCurrency()` (`src/lib/i18n/format.ts`) preserves dot-separated `Rp 299.000` IDR formatting across both `'id'` and `'en'` locales (`ADR-0014`).
+
 ### Route 1: `/dashboard/products` (`MeracikWeb - Products Dashboard`)
 
 - **Header**: Breadcrumb (`Home > Products`), `Products` title, subtitle `"Manage product pricing, inventory, categories, and catalog status."`, compact quota badge (`Products: X / cap`), and three header actions:
@@ -166,9 +171,9 @@ Never pass `Date` instances or `organizationId` into Client Components.
   3. `Add product` (`primary`, links to `/dashboard/products/new`; when `totalProductCount >= entitlements.capabilities.maxProducts`, render disabled trigger with an inline `"Upgrade plan"` link to `/dashboard/settings?tab=billing`).
 - **KPI Summary Row (4 cards computed across the tenant's full catalog, unfiltered by search/pagination)**:
   1. `Total Products`: total count across all statuses, subtitle `"across N categories"`.
-  2. `Active Products`: count with `status === 'active'`, percentage of catalog using `Intl.NumberFormat('en-US', { maximumFractionDigits: 1 })`, and `"X drafts · Y archived"` context.
+  2. `Active Products`: count with `status === 'active'`, percentage of catalog formatted via `useFormatter()` / `createFormatter()` for the active `Platform UI` locale (`id-ID` or `en-US`), and `"X drafts · Y archived"` context.
   3. `Low Stock`: count where `stock !== null && stock <= (lowStockThreshold ?? 15)`, context `"X out of stock"` (count where `stock === 0`).
-  4. `Inventory Value`: retail value `sum(basePrice * stock)` across products with `stock !== null`, formatted in compact `IDR` with full `tabular-nums` tooltip, showing total tracked units across tracked products (or `"Not tracked"` when zero products track stock).
+  4. `Inventory Value`: retail value `sum(basePrice * stock)` across products with `stock !== null`, formatted via `formatCurrency()` with full `tabular-nums` tooltip, showing total tracked units across tracked products (or localized `"Not tracked"` when zero products track stock).
 - **URL Search Parameters (`searchParams`)**:
   - `?q=`: case-insensitive search matching `products.name`, `products.sku`, or linked `categories.name`.
   - `?status=`: comma-separated subset of `active,draft,archived`.
@@ -229,10 +234,11 @@ Never pass `Date` instances or `organizationId` into Client Components.
 
 Every mutation in `src/features/catalog/actions.ts` enforces `CODING_STANDARDS.md`, `ADR-0005`, `#22`, and `#58`:
 
-1. **Auth & tenant resolution**: call `resolveActiveTenantContext()`, returning `{ success: false, error: 'Unauthorized' }` or `{ success: false, error: 'Tenant not found or forbidden' }` before validation or DB access.
-2. **UUID parameter & Zod input parsing**: validate every `productId`, `categoryId`, and `productIds[]` entry with `z.string().uuid()` and parse payloads with Zod schemas from `src/features/catalog/schemas.ts`, returning `{ success: false, error, fieldErrors }`.
-3. **Sanitized `try/catch` error boundary (`#22`)**: wrap every DB transaction/query in `try/catch`. Log raw exceptions on the server (`console.error`), map PostgreSQL `23505` on `products_org_lower_sku_uidx` to `{ success: false, error: 'SKU is already used by another product', fieldErrors: { sku: ['SKU is already used by another product'] } }`, and return safe non-technical error strings for unexpected failures.
-4. **Action inventory**:
+1. **Explicit locale resolution**: Because `next/root-params` does not run in Server Actions, every `Catalog` Server Action resolves the active `Platform UI` locale (`'id' | 'en'`) from the `NEXT_LOCALE` cookie (defaulting to `'id'`) and constructs a `use-intl/core` translator (`createTranslator` with `messages/{id,en}/catalog.json` and `common.json`) plus contextual Zod error map (`src/lib/i18n/zod-error-map.ts`).
+2. **Auth & tenant resolution**: call `resolveActiveTenantContext()`, returning localized `{ success: false, error }` (`Unauthorized` or `Tenant not found or forbidden`) before validation or DB access.
+3. **UUID parameter & Zod input parsing**: validate every `productId`, `categoryId`, and `productIds[]` entry with `z.string().uuid()` and parse payloads with Zod schemas from `src/features/catalog/schemas.ts` using the active locale's contextual error map (`safeParse`), returning localized `{ success: false, error, fieldErrors }`.
+4. **Sanitized `try/catch` error boundary (`#22`)**: wrap every DB transaction/query in `try/catch`. Log raw exceptions on the server (`console.error`), map PostgreSQL `23505` on `products_org_lower_sku_uidx` to localized `{ success: false, error, fieldErrors: { sku: [...] } }` (such as `'SKU is already used by another product'` in `en` or its `id` equivalent), and return safe localized non-technical error strings for unexpected failures.
+5. **Action inventory**:
    - `createProductAction(input)` — checks `canCreateProduct(entitlements, totalCount)` (`ADR-0011`), validates optional `categoryId` ownership against `organizationId`, inserts `products`, `productVariants`, and `variantOptions` in one `db.transaction`.
    - `updateProductAction(productId, input)` — verifies ownership, validates `categoryId` ownership, updates `products` and replaces variants atomically in one `db.transaction`, and schedules best-effort `deleteFromStorage` for removed managed S3 keys after commit.
    - `deleteProductAction(productId)` — deletes tenant-scoped product inside `db.transaction` and cleans up removed managed S3 keys best-effort after commit.
@@ -242,7 +248,7 @@ Every mutation in `src/features/catalog/actions.ts` enforces `CODING_STANDARDS.m
    - `updateProductCategoryAction(categoryId, input)` — updates `name`, `slug`, and/or `sortOrder` scoped by `organizationId`.
    - `reorderProductCategoriesAction(orderedIds)` — verifies `orderedIds` matches the tenant's category IDs without duplicates and updates sequential `sortOrder` inside `db.transaction`.
    - `deleteProductCategoryAction(categoryId)` — deletes category scoped by `organizationId` (`products.categoryId` cascades to `null`).
-5. **Revalidation**: successful product and category mutations call `revalidatePath('/dashboard')`, `revalidatePath('/dashboard/products')`, `revalidatePath('/dashboard/products/categories')`, `revalidatePath('/dashboard/editor')`, `/site/${tenant.slug}`, and `/preview/${tenant.slug}`.
+6. **Revalidation**: successful product and category mutations call `revalidatePath('/dashboard')`, `revalidatePath('/dashboard/products')`, `revalidatePath('/dashboard/products/categories')`, `revalidatePath('/dashboard/editor')`, `/site/${tenant.slug}`, and `/preview/${tenant.slug}`.
 
 ---
 
@@ -250,12 +256,12 @@ Every mutation in `src/features/catalog/actions.ts` enforces `CODING_STANDARDS.m
 
 ### FigCraft reconciliation (`docs/design/meracikweb-platform.figcraft`)
 
-Apply these reconciliations across `Products` frames during the final FigCraft pass:
+Apply these reconciliations across `Products` frames during the final FigCraft pass (keeping FigCraft canvases in English for `#64` while runtime `Platform UI` ships bilingual `id` and `en`):
 
 1. **Defer `MeracikWeb - Products - Product Detail` (`11846`)**: mark frame as deferred/reference-only for version 2 (`Order`, COGS margin, and stock ledger dependencies).
 2. **`MeracikWeb - Products Dashboard` (`5302`) and `5. Empty State` (`12709`)**:
    - Add `Products: 36 / 100` quota badge in header; add trailing row `Actions` `IconButton` trigger (`Edit`, `Update stock`, `Delete`) on each table row.
-   - Replace `Sort: Best selling` (`5485` / `12898`) with `Sort: Default order` (or `Newest`); replace `"80,6% of catalog"` locale inconsistency with `"80.6% of catalog"` and `"Rp 184,2 jt"` / `"2.480 units"` with consistent English formatting (`"Rp 184.2M"` or `"Rp 184,200,000"`, `"2,480 units"`).
+   - Replace `Sort: Best selling` (`5485` / `12898`) with `Sort: Default order` (or `Newest`); in the English FigCraft canvas (`#64`), replace `"80,6% of catalog"` with `"80.6% of catalog"` and `"Rp 184,2 jt"` / `"2.480 units"` with consistent English formatting (`"Rp 184.2M"` or `"Rp 184,200,000"`, `"2,480 units"`), while runtime `Platform UI` formats counts and percentages per the active `id` or `en` locale and preserves dot-separated `Rp` IDR formatting via `formatCurrency()`.
    - Remove numeric `7` and `18` sidebar badges (`5334`, `5344`), applying `Soon` on `Orders`, `Customers`, `Campaigns`, and `Discounts` and zero badge on `Products`.
 3. **`MeracikWeb - Products · Modal · Update Stock` (`11578`)**: remove `Applies to` variant dropdown (`14761`) and `Reason` dropdown (`11606`).
 4. **`MeracikWeb - Products · Modal · Delete Product` (`11630`)**: replace `"Past order history stays intact."` (`11642`) with `"This permanently removes the selected products and their variant options from your catalog and storefront."`
@@ -276,7 +282,7 @@ Apply these reconciliations across `Products` frames during the final FigCraft p
   - `src/features/catalog/products/{products-workspace.tsx,kpi-summary-row.tsx,toolbar-filters.tsx,bulk-actions-bar.tsx,products-table.tsx,update-stock-dialog.tsx,delete-products-dialog.tsx,export-catalog-dialog.tsx,product-form.tsx,media-gallery-field.tsx,variants-builder.tsx}` plus colocated `.spec.tsx` tests
   - `src/features/catalog/categories/{categories-manager.tsx,category-form-dialog.tsx,delete-category-dialog.tsx}` plus colocated `.spec.tsx` tests
   - `src/app/(dashboard)/dashboard/products/{new/page.tsx,[id]/edit/page.tsx,categories/page.tsx}`
-  - `src/lib/i18n/messages/en/catalog.ts`
+  - `src/lib/i18n/messages/{id,en}/catalog.json`
   - Drizzle migration SQL in `migrations/` (`status` enum/text migration from `is_active`, nullable `sku` + `products_org_lower_sku_uidx`, nullable `low_stock_threshold`)
 - **Modified modules**:
   - `src/db/schema/catalog.ts`
@@ -290,5 +296,5 @@ Apply these reconciliations across `Products` frames during the final FigCraft p
 - **Tests to update or add**:
   - `src/features/catalog/catalog.spec.ts` (unit tests for `computeCatalogKpis`, `serializeProductsToCsv` formula injection, Zod schemas including `originalPrice > basePrice` and `sku` normalization, and URL filter parsing)
   - Component tests for `ProductsWorkspace`, `ProductForm`, `UpdateStockDialog`, `DeleteProductsDialog`, `ExportCatalogDialog`, and `CategoriesManager` (confirmation flows, URL sync, quota gates, accessible icon names, keyboard reordering)
-  - `tests/integration/catalog/catalog-actions.spec.ts` (migrating and expanding catalog tests from `tests/integration/dashboard/dashboard-actions.spec.ts`: auth, UUID parsing `#22`, sanitized constraint errors including duplicate `sku`, `status` transitions, atomic bulk updates/deletes, `reorderProductCategoriesAction`, `maxProducts` and `maxCategories` cap enforcement `#58`)
+  - `tests/integration/catalog/catalog-actions.spec.ts` (migrating and expanding catalog tests from `tests/integration/dashboard/dashboard-actions.spec.ts`: auth, UUID parsing `#22`, localized Zod and sanitized constraint errors including duplicate `sku` in `'id'` and `'en'`, `status` transitions, atomic bulk updates/deletes, `reorderProductCategoriesAction`, `maxProducts` and `maxCategories` cap enforcement `#58`)
   - `tests/integration/storefront/` specs verifying Draft and Archived products do not appear on `/site/[slug]`

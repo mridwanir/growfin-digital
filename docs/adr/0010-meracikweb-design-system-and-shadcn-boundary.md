@@ -36,3 +36,4 @@ Keeping shadcn's token model causes mismatches documented in `docs/research/desi
 - The detailed token inventory, Tailwind CSS v4 mapping, component restyling rules, and verification contract live in `docs/specs/design-system-contract.md`.
 - Restoring Dark mode after version 1 requires pulling the preserved Dark mode values from `docs/design/meracikweb-design-system.figcraft` once Dark mode designs finalize.
 - The 13 legacy `Theme` layouts under `src/features/storefront/layouts/` retain their current styling until issue `#57` replaces them, while `DynamicThemeProvider` isolates `--storefront-accent*` variables to public `Storefront` and preview boundaries.
+- `ADR-0014` later replaces the single `src/app/layout.tsx` (`<html lang="en">`) in item 4 with four route-group root layouts sharing `src/lib/fonts.ts` (`DM_Sans` and `Bricolage_Grotesque`) and `src/app/global-not-found.tsx`, setting `<html lang={locale}>` dynamically per route group (`'id'` default).

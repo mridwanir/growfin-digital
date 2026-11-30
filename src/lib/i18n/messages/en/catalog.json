@@ -18,6 +18,16 @@
     "updateStock": "Update stock",
     "upgradePlan": "Upgrade plan"
   },
+  "bulkBar": {
+    "clear": "Clear",
+    "delete": "Delete",
+    "selectedCount": "{count} selected",
+    "setCategory": "Set category",
+    "setStatus": "Set status",
+    "uncategorized": "Uncategorized",
+    "updateStock": "Update stock",
+    "updating": "Updating..."
+  },
   "categoriesManager": {
     "backToProducts": "Back to products",
     "breadcrumbCategories": "Categories",
@@ -63,6 +73,10 @@
     "nameLabel": "Category Name",
     "namePlaceholder": "Example: Cold Drinks",
     "title": "Product Categories"
+  },
+  "csv": {
+    "filenamePrefix": "meracikweb-catalog",
+    "uncategorized": "Uncategorized"
   },
   "deleteDialog": {
     "affectedLabel": "Affected products",
@@ -135,6 +149,28 @@
     "updateCategoryFailed": "Failed to update category",
     "updateProductFailed": "Failed to update product",
     "updateStockFailed": "Failed to update product stock"
+  },
+  "exportDialog": {
+    "cancel": "Cancel",
+    "columnGroupCategoryStatus": "Category & status",
+    "columnGroupCategoryStatusDescription": "Category name, product status, and service duration",
+    "columnGroupInventoryVariants": "Inventory & variants",
+    "columnGroupInventoryVariantsDescription": "Stock, low-stock threshold, and variant options",
+    "columnGroupSkuPricing": "SKU & pricing",
+    "columnGroupSkuPricingDescription": "SKU, base price, and compare-at price",
+    "columnsLabel": "Column groups",
+    "description": "Download your catalog as a spreadsheet-safe UTF-8 CSV file.",
+    "download": "Download CSV",
+    "formatLabel": "Format",
+    "formatValue": "CSV (UTF-8)",
+    "scopeAllDescription": "Include every product in your catalog.",
+    "scopeAllTitle": "All {count} products",
+    "scopeFilteredDescription": "Only products matching your active search and filters.",
+    "scopeFilteredTitle": "Current filtered results ({count})",
+    "scopeLabel": "Export scope",
+    "scopeLowStockDescription": "Products at or below their low-stock alert threshold.",
+    "scopeLowStockTitle": "Low stock only ({count})",
+    "title": "Export catalog"
   },
   "form": {
     "addSpecification": "Add specification",
@@ -308,6 +344,24 @@
     "searchPlaceholder": "Search products...",
     "uncategorized": "Uncategorized",
     "unlimitedStock": "Unlimited"
+  },
+  "updateStockDialog": {
+    "bulkDescription": "Adjust available inventory for {count} selected products.",
+    "cancel": "Cancel",
+    "modeAdd": "Add stock",
+    "modeLabel": "Adjustment mode",
+    "modeSet": "Set exact",
+    "modeSubtract": "Subtract",
+    "previewLabel": "Stock preview",
+    "previewMore": "+{count} more products",
+    "previewSingle": "{before} units -> {after} units",
+    "previewUnlimited": "Untracked -> {after} units",
+    "quantityInvalid": "Enter a whole number of 0 or more.",
+    "quantityLabel": "Quantity",
+    "save": "Save stock",
+    "saving": "Saving...",
+    "singleDescription": "Adjust available inventory for {name}.",
+    "title": "Update stock"
   },
   "validation": {
     "basePriceNonNegative": "Base price must be a non-negative integer",

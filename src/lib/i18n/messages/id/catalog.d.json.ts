@@ -21,6 +21,16 @@ declare const messages: {
     updateStock: 'Perbarui stok'
     upgradePlan: 'Tingkatkan paket'
   }
+  bulkBar: {
+    clear: 'Bersihkan'
+    delete: 'Hapus'
+    selectedCount: '{count} dipilih'
+    setCategory: 'Atur kategori'
+    setStatus: 'Atur status'
+    uncategorized: 'Tanpa Kategori'
+    updateStock: 'Perbarui stok'
+    updating: 'Memperbarui...'
+  }
   categoriesManager: {
     backToProducts: 'Kembali ke produk'
     breadcrumbCategories: 'Kategori'
@@ -66,6 +76,10 @@ declare const messages: {
     nameLabel: 'Nama Kategori'
     namePlaceholder: 'Contoh: Minuman Dingin'
     title: 'Kategori Produk'
+  }
+  csv: {
+    filenamePrefix: 'meracikweb-catalog'
+    uncategorized: 'Tanpa Kategori'
   }
   deleteDialog: {
     affectedLabel: 'Produk yang terdampak'
@@ -138,6 +152,28 @@ declare const messages: {
     updateCategoryFailed: 'Gagal memperbarui kategori'
     updateProductFailed: 'Gagal memperbarui produk'
     updateStockFailed: 'Gagal memperbarui stok produk'
+  }
+  exportDialog: {
+    cancel: 'Batal'
+    columnGroupCategoryStatus: 'Kategori & status'
+    columnGroupCategoryStatusDescription: 'Nama kategori, status produk, dan durasi layanan'
+    columnGroupInventoryVariants: 'Inventaris & varian'
+    columnGroupInventoryVariantsDescription: 'Stok, batas stok menipis, dan opsi varian'
+    columnGroupSkuPricing: 'SKU & harga'
+    columnGroupSkuPricingDescription: 'SKU, harga dasar, dan harga coret'
+    columnsLabel: 'Grup kolom'
+    description: 'Unduh katalog Anda sebagai file CSV UTF-8 yang aman untuk spreadsheet.'
+    download: 'Unduh CSV'
+    formatLabel: 'Format'
+    formatValue: 'CSV (UTF-8)'
+    scopeAllDescription: 'Sertakan seluruh produk di katalog Anda.'
+    scopeAllTitle: 'Semua {count} produk'
+    scopeFilteredDescription: 'Hanya produk yang sesuai pencarian dan filter aktif.'
+    scopeFilteredTitle: 'Hasil filter saat ini ({count})'
+    scopeLabel: 'Cakupan ekspor'
+    scopeLowStockDescription: 'Produk pada atau di bawah batas peringatan stok menipis.'
+    scopeLowStockTitle: 'Hanya stok menipis ({count})'
+    title: 'Ekspor katalog'
   }
   form: {
     addSpecification: 'Tambah spesifikasi'
@@ -311,6 +347,24 @@ declare const messages: {
     searchPlaceholder: 'Cari produk, SKU, atau kategori...'
     uncategorized: 'Tanpa Kategori'
     unlimitedStock: 'Tidak terbatas'
+  }
+  updateStockDialog: {
+    bulkDescription: 'Sesuaikan stok tersedia untuk {count} produk terpilih.'
+    cancel: 'Batal'
+    modeAdd: 'Tambah stok'
+    modeLabel: 'Mode penyesuaian'
+    modeSet: 'Atur jumlah'
+    modeSubtract: 'Kurangi stok'
+    previewLabel: 'Pratinjau stok'
+    previewMore: '+{count} produk lainnya'
+    previewSingle: '{before} unit -> {after} unit'
+    previewUnlimited: 'Tidak dilacak -> {after} unit'
+    quantityInvalid: 'Masukkan bilangan bulat 0 atau lebih.'
+    quantityLabel: 'Jumlah'
+    save: 'Simpan stok'
+    saving: 'Menyimpan...'
+    singleDescription: 'Sesuaikan stok tersedia untuk {name}.'
+    title: 'Perbarui stok'
   }
   validation: {
     basePriceNonNegative: 'Harga dasar harus berupa bilangan bulat non-negatif'

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
+import { sanitizeCsvCell, serializeProductsToCsv } from './csv'
 import {
   buildCatalogSearchParams,
   computeCatalogKpis,
@@ -598,5 +599,95 @@ describe('filterAndSortCatalogProducts', () => {
 
     const newest = filterAndSortCatalogProducts(many, { sort: 'newest' })
     expect(newest.filteredProducts[0]?.createdAt).toBe('2026-10-25T10:00:00.000Z')
+  })
+})
+
+describe('sanitizeCsvCell & serializeProductsToCsv', () => {
+  it('escapes formula injection prefixes (=, +, -, @, tab, CR) and quotes RFC 4180 special chars', () => {
+    expect(sanitizeCsvCell(null)).toBe('')
+    expect(sanitizeCsvCell(undefined)).toBe('')
+    expect(sanitizeCsvCell('Espresso')).toBe('Espresso')
+    expect(sanitizeCsvCell(25000)).toBe('25000')
+
+    expect(sanitizeCsvCell('=CMD("calc")')).toBe(`"'=CMD(""calc"")"`)
+    expect(sanitizeCsvCell('+1+2')).toBe("'+1+2")
+    expect(sanitizeCsvCell('-10+2')).toBe("'-10+2")
+    expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
+    expect(sanitizeCsvCell('\t=1+1')).toBe("'\t=1+1")
+    expect(sanitizeCsvCell('\r=1+1')).toBe(`"'\r=1+1"`)
+
+    expect(sanitizeCsvCell('Kopi, Susu')).toBe('"Kopi, Susu"')
+    expect(sanitizeCsvCell('Arabica "Gayo"')).toBe('"Arabica ""Gayo"""')
+    expect(sanitizeCsvCell('Line 1\nLine 2')).toBe('"Line 1\nLine 2"')
+  })
+
+  it('emits UTF-8 BOM, headers, formatted variants, and respects columnGroups', () => {
+    const products: SerializedProduct[] = [
+      makeTestProduct({
+        name: '=SUM(1,2)',
+        basePrice: 35000,
+        categoryName: 'Coffee',
+        duration: 15,
+        lowStockThreshold: 10,
+        originalPrice: 42000,
+        sku: '+SKU-01',
+        status: 'active',
+        stock: 25,
+        variants: [
+          {
+            id: 'v-1',
+            name: 'Size',
+            productId: SAMPLE_UUID_1,
+            required: true,
+            options: [
+              { id: 'o-1', label: 'Regular', priceModifier: 0, sortOrder: 0, variantId: 'v-1' },
+              { id: 'o-2', label: 'Large', priceModifier: 5000, sortOrder: 1, variantId: 'v-1' },
+            ],
+          },
+        ],
+      }),
+      makeTestProduct({
+        id: SAMPLE_UUID_2,
+        name: 'Plain "Tea", Iced',
+        basePrice: 20000,
+        categoryName: null,
+        duration: null,
+        lowStockThreshold: null,
+        originalPrice: null,
+        sku: null,
+        status: 'draft',
+        stock: null,
+        variants: [],
+      }),
+    ]
+
+    const fullCsv = serializeProductsToCsv(products)
+    expect(fullCsv.startsWith('\uFEFF')).toBe(true)
+
+    const lines = fullCsv.slice(1).split('\r\n')
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toBe(
+      'Name,SKU,Base Price (IDR),Compare-at Price (IDR),Stock,Low Stock Threshold,Variants,Category,Status,Duration (min)',
+    )
+    expect(lines[1]).toBe(
+      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000)",Coffee,active,15`,
+    )
+    expect(lines[2]).toBe(`"Plain ""Tea"", Iced",,20000,,,,,Uncategorized,draft,`)
+
+    const skuOnlyCsv = serializeProductsToCsv(products, {
+      columnGroups: ['sku_pricing'],
+    })
+    const skuLines = skuOnlyCsv.slice(1).split('\r\n')
+    expect(skuLines[0]).toBe('Name,SKU,Base Price (IDR),Compare-at Price (IDR)')
+    expect(skuLines[1]).toBe(`"'=SUM(1,2)",'+SKU-01,35000,42000`)
+
+    const localizedCsv = serializeProductsToCsv([products[1]], {
+      columnGroups: ['category_status'],
+      statusLabels: { active: 'Aktif', archived: 'Diarsipkan', draft: 'Draf' },
+      uncategorizedLabel: 'Tanpa Kategori',
+    })
+    const localizedLines = localizedCsv.slice(1).split('\r\n')
+    expect(localizedLines[0]).toBe('Name,Category,Status,Duration (min)')
+    expect(localizedLines[1]).toBe(`"Plain ""Tea"", Iced",Tanpa Kategori,Draf,`)
   })
 })

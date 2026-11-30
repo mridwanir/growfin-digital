@@ -6,14 +6,21 @@ import * as clientIndex from './index'
 import {
   buildDefaultStorefrontConfigs,
   buildOpenAiSeedPrompt,
+  classifyGooglePlaceTypes,
+  ENTERPRISE_PLACE_FIELD_MASK,
   generateCategorySlug,
   generatedSeedSchema,
   generateInputSchema,
   generateRequestSchema,
   generateTenantSlug,
+  lookupGoogleMapsBusiness,
+  mapGooglePlaceToProfile,
   OPENAI_RESPONSES_API_URL,
   OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
+  parseGoogleMapsInput,
+  resolveMapsLinkInputSchema,
   ROAST_CRAFT_DEFAULTS,
+  slugAvailabilityQuerySchema,
   validateGeneratedSeedForIntent,
 } from './server'
 
@@ -385,6 +392,60 @@ describe('Generator feature slice - domain unit logic', () => {
       expect('buildOpenAiSeedPrompt' in clientIndex).toBe(false)
       expect('generateStorefrontSeed' in clientIndex).toBe(false)
       expect('OPENAI_RESPONSES_API_URL' in clientIndex).toBe(false)
+    })
+    it('exports resolveMapsLinkInputSchema and slugAvailabilityQuerySchema without leaking places or maps-url runtime code', () => {
+      expect('resolveMapsLinkInputSchema' in clientIndex).toBe(true)
+      expect('slugAvailabilityQuerySchema' in clientIndex).toBe(true)
+      expect('lookupGoogleMapsBusiness' in clientIndex).toBe(false)
+      expect('parseGoogleMapsInput' in clientIndex).toBe(false)
+      expect('expandMapsUrlSafely' in clientIndex).toBe(false)
+      expect('mapGooglePlaceToProfile' in clientIndex).toBe(false)
+      expect('classifyGooglePlaceTypes' in clientIndex).toBe(false)
+      expect(typeof parseGoogleMapsInput).toBe('function')
+      expect(typeof classifyGooglePlaceTypes).toBe('function')
+      expect(typeof mapGooglePlaceToProfile).toBe('function')
+      expect(typeof lookupGoogleMapsBusiness).toBe('function')
+      expect(typeof ENTERPRISE_PLACE_FIELD_MASK).toBe('string')
+    })
+  })
+  describe('resolveMapsLinkInputSchema', () => {
+    it('coalesces input, url, and placeId and trims whitespace', () => {
+      expect(
+        resolveMapsLinkInputSchema.parse({
+          input: '  https://maps.app.goo.gl/abc  ',
+          locale: 'en',
+        }),
+      ).toEqual({
+        input: 'https://maps.app.goo.gl/abc',
+        locale: 'en',
+      })
+      expect(resolveMapsLinkInputSchema.parse({ url: ' https://g.page/kopi ' })).toEqual({
+        input: 'https://g.page/kopi',
+        locale: undefined,
+      })
+      expect(resolveMapsLinkInputSchema.parse({ placeId: ' ChIJabc123456 ' })).toEqual({
+        input: 'ChIJabc123456',
+        locale: undefined,
+      })
+    })
+
+    it('rejects missing or whitespace-only inputs with a field error on input', () => {
+      const emptyResult = resolveMapsLinkInputSchema.safeParse({ input: '   ' })
+      expect(emptyResult.success).toBe(false)
+      expect(emptyResult.error?.flatten().fieldErrors.input?.length).toBeGreaterThan(0)
+
+      const missingResult = resolveMapsLinkInputSchema.safeParse({})
+      expect(missingResult.success).toBe(false)
+    })
+  })
+  describe('slugAvailabilityQuerySchema', () => {
+    it('trims, lowercases, and validates tenant slug syntax and length', () => {
+      expect(slugAvailabilityQuerySchema.parse({ slug: '  Kopi-Senja-1  ' })).toEqual({
+        slug: 'kopi-senja-1',
+      })
+      expect(slugAvailabilityQuerySchema.safeParse({ slug: '' }).success).toBe(false)
+      expect(slugAvailabilityQuerySchema.safeParse({ slug: 'INVALID SLUG' }).success).toBe(false)
+      expect(slugAvailabilityQuerySchema.safeParse({ slug: 'a'.repeat(51) }).success).toBe(false)
     })
   })
 })

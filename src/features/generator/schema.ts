@@ -4,6 +4,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { z } from 'zod'
 
+import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 
 export interface StorefrontSeedInput {
@@ -109,6 +110,43 @@ export const generateRequestSchema = z.object({
 })
 
 export type GenerateRequestInput = z.infer<typeof generateRequestSchema>
+
+export const resolveMapsLinkInputSchema = z
+  .object({
+    input: z.string().trim().optional(),
+    locale: z.enum(SUPPORTED_LOCALES).optional(),
+    placeId: z.string().trim().optional(),
+    url: z.string().trim().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.input && !data.url && !data.placeId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Google Maps link or Place ID is required',
+        path: ['input'],
+      })
+    }
+  })
+  .transform(data => ({
+    input: (data.input || data.url || data.placeId || '').trim(),
+    locale: data.locale,
+  }))
+
+export type ResolveMapsLinkInput = z.infer<typeof resolveMapsLinkInputSchema>
+
+export const slugAvailabilityQuerySchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, { message: 'Slug is required' })
+    .max(50, { message: 'Slug must be 50 characters or fewer' })
+    .regex(TENANT_SLUG_REGEX, {
+      message: 'Slug must contain only lowercase letters, numbers, and hyphens',
+    }),
+})
+
+export type SlugAvailabilityQuery = z.infer<typeof slugAvailabilityQuerySchema>
 
 function parseNumericInteger(val: number | string): number {
   if (typeof val === 'number') {

@@ -1,4 +1,4 @@
-import type { GeneratedWebsiteData } from '@/features/generator/server'
+import type { GeneratedSeed, GeneratedWebsiteData } from '@/features/generator/server'
 
 import { eq } from 'drizzle-orm'
 import { http, HttpResponse } from 'msw'
@@ -10,15 +10,77 @@ import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
-import { generatedWebsiteSchema, persistGeneratedWebsite } from '@/features/generator/server'
+import {
+  generatedSeedSchema,
+  generatedWebsiteSchema,
+  OPENAI_RESPONSES_API_URL,
+  persistGeneratedWebsite,
+} from '@/features/generator/server'
 
 import { server } from '../setup'
 
-const mockGeminiOutput: GeneratedWebsiteData = generatedWebsiteSchema.parse({
+const mockOpenAiSeed: GeneratedSeed = generatedSeedSchema.parse({
+  heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
+  heroTitle: 'Nikmati Kopi Senja Autentik',
+  tagline: 'Secangkir Kopi Terbaik di Jakarta',
+  categories: [
+    { name: 'Signature Coffee', sortOrder: 0 },
+    { name: 'Non-Coffee', sortOrder: 1 },
+  ],
+  products: [
+    {
+      name: 'Es Kopi Susu Senja',
+      basePrice: 22000,
+      categoryName: 'Signature Coffee',
+      description: 'Espresso dengan susu segar dan gula aren asli',
+      duration: null,
+      originalPrice: 25000,
+      variants: [
+        {
+          name: 'Ukuran',
+          required: false,
+          options: [
+            { label: 'Regular', priceModifier: 0 },
+            { label: 'Large', priceModifier: 5000 },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'Matcha Latte',
+      basePrice: 28000,
+      categoryName: 'Non-Coffee',
+      description: 'Matcha murni dari Uji dengan fresh milk',
+      duration: null,
+      originalPrice: null,
+      variants: [],
+    },
+    {
+      name: 'Cold Brew Nusantara',
+      basePrice: 25000,
+      categoryName: 'Signature Coffee',
+      description: 'Seduhan dingin 12 jam biji kopi Gayo',
+      duration: null,
+      originalPrice: null,
+      variants: [],
+    },
+    {
+      name: 'Hojicha Oat Latte',
+      basePrice: 30000,
+      categoryName: 'Non-Coffee',
+      description: 'Teh hijau panggang dengan susu oat lembut',
+      duration: null,
+      originalPrice: null,
+      variants: [],
+    },
+  ],
+})
+
+const mockWebsiteOutput: GeneratedWebsiteData = generatedWebsiteSchema.parse({
   business: {
     name: 'Kopi Senja Utama',
     address: 'Jl. Senopati No. 42, Kebayoran Baru',
-    category: 'Cafe & Coffee Shop',
+    category: 'Coffee Shop & Roastery',
     city: 'Jakarta Selatan',
     googleMapsUrl: 'https://maps.google.com/?cid=123456789',
     phone: '6281234567890',
@@ -91,20 +153,11 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
 
   it('generates a complete website and persists complete relational rows in an atomic transaction', async () => {
     server.use(
-      http.post(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        () => {
-          return HttpResponse.json({
-            candidates: [
-              {
-                content: {
-                  parts: [{ text: JSON.stringify(mockGeminiOutput) }],
-                },
-              },
-            ],
-          })
-        },
-      ),
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          output_text: JSON.stringify(mockOpenAiSeed),
+        })
+      }),
     )
 
     const request = new NextRequest('http://localhost:3000/api/generate', {
@@ -128,7 +181,7 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     const [persistedTenant] = await db.select().from(tenants).where(eq(tenants.slug, result.slug))
     expect(persistedTenant).toBeDefined()
     expect(persistedTenant.name).toBe('Kopi Senja Utama')
-    expect(persistedTenant.category).toBe('Cafe & Coffee Shop')
+    expect(persistedTenant.category).toBe('Other')
     expect(persistedTenant.status).toBe('draft')
     expect(persistedTenant.packageTier).toBeNull()
     expect(persistedTenant.siteActiveUntil).toBeNull()
@@ -162,7 +215,7 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
       .select()
       .from(products)
       .where(eq(products.organizationId, persistedTenant.id))
-    expect(persistedProducts).toHaveLength(2)
+    expect(persistedProducts).toHaveLength(4)
 
     const coffeeProduct = persistedProducts.find(p => p.name === 'Es Kopi Susu Senja')!
     expect(coffeeProduct.basePrice).toBe(22000)
@@ -175,9 +228,6 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     expect(matchaProduct.basePrice).toBe(28000)
     expect(matchaProduct.categoryId).toBe(nonCoffeeCategory.id)
     expect(matchaProduct.status).toBe('active')
-    expect(matchaProduct.stock).toBe(25)
-    expect(matchaProduct.lowStockThreshold).toBe(15)
-    // Assert Product Variants inserted with matching productId
     const persistedVariants = await db
       .select()
       .from(productVariants)
@@ -235,34 +285,20 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
   })
 
   it('rolls back database transaction and creates zero orphaned records when persistence fails mid-transaction', async () => {
-    const failingData: GeneratedWebsiteData = {
-      ...mockGeminiOutput,
-      business: {
-        ...mockGeminiOutput.business,
-        name: 'Kopi Rollback Test',
-      },
-      products: [
-        {
-          ...mockGeminiOutput.products[0],
-          name: null as unknown as string,
-        },
-      ],
-    }
     server.use(
-      http.post(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        () => {
-          return HttpResponse.json({
-            candidates: [
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          output_text: JSON.stringify({
+            ...mockOpenAiSeed,
+            products: [
               {
-                content: {
-                  parts: [{ text: JSON.stringify(failingData) }],
-                },
+                ...mockOpenAiSeed.products[0],
+                name: null,
               },
             ],
-          })
-        },
-      ),
+          }),
+        })
+      }),
     )
 
     const request = new NextRequest('http://localhost:3000/api/generate', {
@@ -285,14 +321,11 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     expect(orphaned).toHaveLength(0)
   })
 
-  it('returns 500 when Gemini generation fails', async () => {
+  it('returns 500 when OpenAI generation fails', async () => {
     server.use(
-      http.post(
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-        () => {
-          return new HttpResponse('Google Gemini API quota exceeded', { status: 429 })
-        },
-      ),
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return new HttpResponse('OpenAI API quota exceeded', { status: 429 })
+      }),
     )
 
     const request = new NextRequest('http://localhost:3000/api/generate', {
@@ -307,19 +340,19 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     expect(response.status).toBe(500)
 
     const data = await response.json()
-    expect(data.error).toContain('Google Gemini API quota exceeded')
+    expect(data.error).toContain('OpenAI API quota exceeded')
   })
 
   it('verifies actual Postgres transaction rollback in persistGeneratedWebsite when products insert fails', async () => {
     const rollbackData: GeneratedWebsiteData = {
-      ...mockGeminiOutput,
+      ...mockWebsiteOutput,
       business: {
-        ...mockGeminiOutput.business,
+        ...mockWebsiteOutput.business,
         name: 'Atomic Rollback Verification Store',
       },
       products: [
         {
-          ...mockGeminiOutput.products[0],
+          ...mockWebsiteOutput.products[0],
           name: null as unknown as string,
         },
       ],

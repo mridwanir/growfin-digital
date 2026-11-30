@@ -1,7 +1,9 @@
-import { resolveBusinessTypeForCategory } from '@/lib/config/business-types'
+import type { GeneratedWebsiteData } from './schema'
+
+import { OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 import { env } from '@/lib/env'
 
-import { generateWithGemini } from './gemini'
+import { generateStorefrontSeed } from './openai'
 import { persistGeneratedWebsite } from './persistence'
 import { generateInputSchema } from './schema'
 
@@ -40,21 +42,61 @@ export async function generateStorefrontDraft(input: unknown): Promise<GenerateW
   }
 
   const validatedInput = validationResult.data
-  const generatedData = await generateWithGemini(validatedInput)
+  const seed = await generateStorefrontSeed({
+    businessName: validatedInput.name,
+    businessType: null,
+    category: OTHER_BUSINESS_CATEGORY,
+    contentLanguage: 'id',
+    transactionIntent: 'direct_order',
+  })
 
-  const businessType = resolveBusinessTypeForCategory(generatedData.business.category)
-  const currentLayout = generatedData.business.themeConfig?.layoutId
-  const isLegacyLayout =
-    currentLayout?.startsWith('grooming') || currentLayout?.startsWith('service')
-  const needsRetailLayout =
-    businessType !== null &&
-    businessType !== 'fnb' &&
-    (!currentLayout || !currentLayout.startsWith('retail'))
-  if (isLegacyLayout || needsRetailLayout) {
-    generatedData.business.themeConfig = {
-      ...generatedData.business.themeConfig,
-      layoutId: 'retail-theme-urban',
-    }
+  const generatedData: GeneratedWebsiteData = {
+    business: {
+      name: validatedInput.name,
+      address: '',
+      category: OTHER_BUSINESS_CATEGORY,
+      city: '',
+      defaultLocale: 'id',
+      googleMapsUrl: validatedInput.mapsUrl || validatedInput.googleMapsUrl,
+      operatingHours: {},
+      phone: '',
+      tagline: seed.tagline,
+      brandingContent: {
+        heroSubtitle: seed.heroSubtitle,
+        heroTitle: seed.heroTitle,
+        tagline: seed.tagline,
+      },
+      themeConfig: {
+        layoutId: 'modern',
+        themeColor: '#000000',
+      },
+    },
+    categories: seed.categories.map(category => ({
+      name: category.name,
+      sortOrder: category.sortOrder,
+    })),
+    products: seed.products.map((product, idx) => ({
+      name: product.name,
+      basePrice: product.basePrice,
+      categoryName: product.categoryName,
+      description: product.description,
+      duration: product.duration,
+      imageGallery: [],
+      imageUrl: null,
+      originalPrice: product.originalPrice,
+      sortOrder: idx,
+      specifications: [],
+      stock: null,
+      variants: product.variants.map(variant => ({
+        name: variant.name,
+        required: variant.required,
+        options: variant.options.map((option, optIdx) => ({
+          label: option.label,
+          priceModifier: option.priceModifier,
+          sortOrder: optIdx,
+        })),
+      })),
+    })),
   }
 
   const { tenant } = await persistGeneratedWebsite(generatedData)

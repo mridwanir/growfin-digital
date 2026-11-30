@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth/server'
+import { resolveActiveTenantContext } from '@/features/auth/server'
 import { generateStorageKey, uploadToStorage } from '@/lib/storage/s3'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
@@ -17,9 +17,12 @@ const ALLOWED_MIME_TYPES: Record<string, true> = {
 
 export async function POST(request: NextRequest) {
   try {
-    const { data: session } = await auth.getSession()
-    if (!session?.user) {
+    const tenantContext = await resolveActiveTenantContext()
+    if (tenantContext.status === 'unauthenticated') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (tenantContext.status === 'no_tenant') {
+      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
     }
 
     const formData = await request.formData()
@@ -48,7 +51,7 @@ export async function POST(request: NextRequest) {
 
     const folder = (formData.get('folder') as string) || 'media'
     const fileName = file instanceof File ? file.name : 'upload.png'
-    const key = generateStorageKey(fileName, folder)
+    const key = generateStorageKey(tenantContext.currentTenant.id, fileName, folder)
     const arrayBuffer = await file.arrayBuffer()
     const buffer = Buffer.from(arrayBuffer)
 

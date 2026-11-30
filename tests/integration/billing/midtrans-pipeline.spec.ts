@@ -15,6 +15,7 @@ import { organization as tenants } from '@/db/schema/auth'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { ExpiredSiteScreen } from '@/features/storefront'
 import { auth } from '@/lib/auth/server'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
@@ -25,8 +26,10 @@ vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND')
   }),
+  redirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  }),
 }))
-
 describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
   const activeFixtures: TestTenantFixture[] = []
   const serverKey = env.MIDTRANS_SERVER_KEY
@@ -462,23 +465,23 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res = await notificationHandler(req)
       expect(res.status).toBe(400)
       const data = await res.json()
-      expect(data.error).toBe('Invalid order ID format')
+      expect(data.error).toBe('Invalid payment ID format')
       expect(data.fieldErrors).toBeDefined()
       expect(data.fieldErrors.order_id).toBeDefined()
     })
 
-    it('returns 404 when order does not exist in database', async () => {
-      const orderId = '00000000-0000-4000-8000-000000000000'
+    it('returns 404 when payment does not exist in database', async () => {
+      const paymentId = '00000000-0000-4000-8000-000000000000'
       const statusCode = '200'
       const grossAmount = '299000.00'
-      const signature = generateSignature(orderId, statusCode, grossAmount)
+      const signature = generateSignature(paymentId, statusCode, grossAmount)
 
       const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify({
           gross_amount: grossAmount,
-          order_id: orderId,
+          order_id: paymentId,
           payment_type: 'qris',
           signature_key: signature,
           status_code: statusCode,
@@ -491,67 +494,192 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(404)
     })
 
-    it('activates tenant and marks order paid on valid signed settlement notification', async () => {
-      const fixture = await createTestTenant({
-        name: 'Warung Barokah',
-        category: 'Cafe & Coffee Shop',
-        packageTier: null,
-        status: 'draft',
-      })
-      activeFixtures.push(fixture)
-      const testTenant = fixture.tenant
+    it('activates lifetime starter, growth, and scale plans with siteActiveUntil null and +1 year domainActiveUntil on growth/scale', async () => {
+      const activateAndFetchTenant = async (
+        tier: 'starter' | 'growth' | 'scale',
+        amount: number,
+      ) => {
+        const fixture = await createTestTenant({
+          name: `Warung ${tier}`,
+          category: 'Cafe & Coffee Shop',
+          packageTier: null,
+          status: 'draft',
+        })
+        activeFixtures.push(fixture)
+        const testTenant = fixture.tenant
 
-      const [testOrder] = await db
+        const [testPayment] = await db
+          .insert(subscriptionPayments)
+          .values({
+            amount,
+            organizationId: testTenant.id,
+            paymentKind: 'tier_activation',
+            snapshotTier: tier,
+            status: 'pending',
+          })
+          .returning()
+
+        const statusCode = '200'
+        const grossAmount = `${amount}.00`
+        const signature = generateSignature(testPayment.id, statusCode, grossAmount)
+
+        const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+          body: JSON.stringify({
+            gross_amount: grossAmount,
+            order_id: testPayment.id,
+            payment_type: 'qris',
+            signature_key: signature,
+            status_code: statusCode,
+            transaction_id: `midtrans-gateway-ref-${tier}`,
+            transaction_status: 'settlement',
+          }),
+        })
+
+        const res = await notificationHandler(req)
+        expect(res.status).toBe(200)
+
+        const [updatedPayment] = await db
+          .select()
+          .from(subscriptionPayments)
+          .where(eq(subscriptionPayments.id, testPayment.id))
+
+        expect(updatedPayment.status).toBe('paid')
+        expect(updatedPayment.paidAt).not.toBeNull()
+        expect(updatedPayment.paymentMethod).toBe('qris')
+        expect(updatedPayment.paymentGatewayRef).toBe(`midtrans-gateway-ref-${tier}`)
+
+        const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
+
+        expect(updatedTenant.status).toBe('published')
+        expect(updatedTenant.packageTier).toBe(tier)
+        expect(updatedTenant.siteActiveUntil).toBeNull()
+
+        return updatedTenant
+      }
+
+      const starterTenant = await activateAndFetchTenant('starter', 299000)
+      expect(starterTenant.domainActiveUntil).toBeNull()
+
+      for (const [tier, amount] of [
+        ['growth', 999000],
+        ['scale', 2460000],
+      ] as const) {
+        const upgradedTenant = await activateAndFetchTenant(tier, amount)
+        expect(upgradedTenant.domainActiveUntil).not.toBeNull()
+        const diffDays =
+          (new Date(upgradedTenant.domainActiveUntil!).getTime() - Date.now()) /
+          (1000 * 60 * 60 * 24)
+        expect(diffDays).toBeGreaterThan(364)
+        expect(diffDays).toBeLessThanOrEqual(366)
+      }
+    })
+
+    it('preserves existing active domainActiveUntil on growth -> scale upgrade and grants +1 year on starter -> growth', async () => {
+      const existingDomainExpiry = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
+      const growthFixture = await createTestTenant({
+        name: 'Toko Growth Upgrade',
+        category: 'Cafe & Coffee Shop',
+        customDomain: 'growth-upgrade.com',
+        domainActiveUntil: existingDomainExpiry,
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        status: 'published',
+      })
+      activeFixtures.push(growthFixture)
+
+      const [growthUpgradePayment] = await db
         .insert(subscriptionPayments)
         .values({
-          amount: 299000,
-          organizationId: testTenant.id,
-          snapshotTier: 'starter',
+          amount: 1461000,
+          fromTier: 'growth',
+          organizationId: growthFixture.tenant.id,
+          paymentKind: 'tier_upgrade',
+          snapshotTier: 'scale',
           status: 'pending',
         })
         .returning()
 
-      const statusCode = '200'
-      const grossAmount = '299000.00'
-      const signature = generateSignature(testOrder.id, statusCode, grossAmount)
-
-      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-        body: JSON.stringify({
-          gross_amount: grossAmount,
-          order_id: testOrder.id,
-          payment_type: 'qris',
-          signature_key: signature,
-          status_code: statusCode,
-          transaction_id: 'midtrans-gateway-ref-999',
-          transaction_status: 'settlement',
+      const growthSignature = generateSignature(growthUpgradePayment.id, '200', '1461000.00')
+      const growthRes = await notificationHandler(
+        new NextRequest('http://localhost:3000/api/midtrans/notification', {
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+          body: JSON.stringify({
+            gross_amount: '1461000.00',
+            order_id: growthUpgradePayment.id,
+            payment_type: 'bank_transfer',
+            signature_key: growthSignature,
+            status_code: '200',
+            transaction_id: 'midtrans-growth-scale-1',
+            transaction_status: 'settlement',
+          }),
         }),
-      })
+      )
+      expect(growthRes.status).toBe(200)
 
-      const res = await notificationHandler(req)
-      expect(res.status).toBe(200)
-
-      // Verify order is updated to paid with audit trail
-      const [updatedOrder] = await db
+      const [upgradedGrowthTenant] = await db
         .select()
-        .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
+        .from(tenants)
+        .where(eq(tenants.id, growthFixture.tenant.id))
+      expect(upgradedGrowthTenant.packageTier).toBe('scale')
+      expect(upgradedGrowthTenant.siteActiveUntil).toBeNull()
+      expect(upgradedGrowthTenant.domainActiveUntil?.toISOString()).toBe(
+        existingDomainExpiry.toISOString(),
+      )
 
-      expect(updatedOrder.status).toBe('paid')
-      expect(updatedOrder.paidAt).not.toBeNull()
-      expect(updatedOrder.paymentMethod).toBe('qris')
-      expect(updatedOrder.paymentGatewayRef).toBe('midtrans-gateway-ref-999')
+      const starterFixture = await createTestTenant({
+        name: 'Toko Starter Upgrade',
+        category: 'Cafe & Coffee Shop',
+        domainActiveUntil: null,
+        packageTier: 'starter',
+        siteActiveUntil: null,
+        status: 'published',
+      })
+      activeFixtures.push(starterFixture)
 
-      // Verify tenant is activated to published with siteActiveUntil calculated
-      const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
+      const [starterUpgradePayment] = await db
+        .insert(subscriptionPayments)
+        .values({
+          amount: 700000,
+          fromTier: 'starter',
+          organizationId: starterFixture.tenant.id,
+          paymentKind: 'tier_upgrade',
+          snapshotTier: 'growth',
+          status: 'pending',
+        })
+        .returning()
 
-      expect(updatedTenant.status).toBe('published')
-      expect(updatedTenant.packageTier).toBe('starter')
-      expect(updatedTenant.siteActiveUntil).not.toBeNull()
+      const starterSignature = generateSignature(starterUpgradePayment.id, '200', '700000.00')
+      const starterRes = await notificationHandler(
+        new NextRequest('http://localhost:3000/api/midtrans/notification', {
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+          body: JSON.stringify({
+            gross_amount: '700000.00',
+            order_id: starterUpgradePayment.id,
+            payment_type: 'qris',
+            signature_key: starterSignature,
+            status_code: '200',
+            transaction_id: 'midtrans-starter-growth-1',
+            transaction_status: 'settlement',
+          }),
+        }),
+      )
+      expect(starterRes.status).toBe(200)
+
+      const [upgradedStarterTenant] = await db
+        .select()
+        .from(tenants)
+        .where(eq(tenants.id, starterFixture.tenant.id))
+      expect(upgradedStarterTenant.packageTier).toBe('growth')
+      expect(upgradedStarterTenant.siteActiveUntil).toBeNull()
+      expect(upgradedStarterTenant.domainActiveUntil).not.toBeNull()
       const diffDays =
-        (new Date(updatedTenant.siteActiveUntil!).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-      expect(diffDays).toBeGreaterThan(360)
+        (new Date(upgradedStarterTenant.domainActiveUntil!).getTime() - Date.now()) /
+        (1000 * 60 * 60 * 24)
+      expect(diffDays).toBeGreaterThan(364)
       expect(diffDays).toBeLessThanOrEqual(366)
     })
 
@@ -565,19 +693,19 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
-      const [testOrder] = await db
+      const [testPayment] = await db
         .insert(subscriptionPayments)
         .values({
-          amount: 299000,
+          amount: 999000,
           organizationId: testTenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'growth',
           status: 'pending',
         })
         .returning()
 
       const statusCode = '200'
-      const grossAmount = '299000.00'
-      const signature = generateSignature(testOrder.id, statusCode, grossAmount)
+      const grossAmount = '999000.00'
+      const signature = generateSignature(testPayment.id, statusCode, grossAmount)
 
       const createPayload = () =>
         new NextRequest('http://localhost:3000/api/midtrans/notification', {
@@ -585,7 +713,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           method: 'POST',
           body: JSON.stringify({
             gross_amount: grossAmount,
-            order_id: testOrder.id,
+            order_id: testPayment.id,
             payment_type: 'bank_transfer',
             signature_key: signature,
             status_code: statusCode,
@@ -598,10 +726,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res1 = await notificationHandler(createPayload())
       expect(res1.status).toBe(200)
 
-      const [orderAfterFirst] = await db
+      const [paymentAfterFirst] = await db
         .select()
         .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
+        .where(eq(subscriptionPayments.id, testPayment.id))
       const [tenantAfterFirst] = await db
         .select()
         .from(tenants)
@@ -611,71 +739,78 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const res2 = await notificationHandler(createPayload())
       expect(res2.status).toBe(200)
 
-      const [orderAfterSecond] = await db
+      const [paymentAfterSecond] = await db
         .select()
         .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
+        .where(eq(subscriptionPayments.id, testPayment.id))
       const [tenantAfterSecond] = await db
         .select()
         .from(tenants)
         .where(eq(tenants.id, testTenant.id))
 
-      expect(orderAfterSecond.status).toBe('paid')
+      expect(paymentAfterSecond.status).toBe('paid')
       expect(tenantAfterSecond.status).toBe('published')
-      expect(orderAfterSecond.paidAt?.toISOString()).toBe(orderAfterFirst.paidAt?.toISOString())
-      expect(tenantAfterSecond.siteActiveUntil?.toISOString()).toBe(
-        tenantAfterFirst.siteActiveUntil?.toISOString(),
+      expect(tenantAfterSecond.siteActiveUntil).toBeNull()
+      expect(paymentAfterSecond.paidAt?.toISOString()).toBe(paymentAfterFirst.paidAt?.toISOString())
+      expect(tenantAfterSecond.domainActiveUntil?.toISOString()).toBe(
+        tenantAfterFirst.domainActiveUntil?.toISOString(),
       )
     })
-
-    it('marks order expired or failed without publishing tenant on failure status', async () => {
-      const fixture = await createTestTenant({
-        name: 'Warung Expired',
-        category: 'Cafe & Coffee Shop',
-        packageTier: null,
-        status: 'draft',
-      })
-      activeFixtures.push(fixture)
-      const testTenant = fixture.tenant
-
-      const [testOrder] = await db
-        .insert(subscriptionPayments)
-        .values({
-          amount: 299000,
-          organizationId: testTenant.id,
-          snapshotTier: 'starter',
-          status: 'pending',
+    it('marks payment expired or failed without publishing tenant on expire and cancel statuses', async () => {
+      for (const [transactionStatus, expectedStatus] of [
+        ['expire', 'expired'],
+        ['cancel', 'failed'],
+        ['deny', 'failed'],
+      ] as const) {
+        const fixture = await createTestTenant({
+          name: `Warung ${transactionStatus}`,
+          category: 'Cafe & Coffee Shop',
+          packageTier: null,
+          status: 'draft',
         })
-        .returning()
+        activeFixtures.push(fixture)
+        const testTenant = fixture.tenant
 
-      const statusCode = '200'
-      const grossAmount = '299000.00'
-      const signature = generateSignature(testOrder.id, statusCode, grossAmount)
+        const [testPayment] = await db
+          .insert(subscriptionPayments)
+          .values({
+            amount: 299000,
+            organizationId: testTenant.id,
+            snapshotTier: 'starter',
+            status: 'pending',
+          })
+          .returning()
 
-      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-        body: JSON.stringify({
-          gross_amount: grossAmount,
-          order_id: testOrder.id,
-          signature_key: signature,
-          status_code: statusCode,
-          transaction_id: 'midtrans-expire-ref',
-          transaction_status: 'expire',
-        }),
-      })
+        const statusCode = '200'
+        const grossAmount = '299000.00'
+        const signature = generateSignature(testPayment.id, statusCode, grossAmount)
 
-      const res = await notificationHandler(req)
-      expect(res.status).toBe(200)
+        const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+          body: JSON.stringify({
+            gross_amount: grossAmount,
+            order_id: testPayment.id,
+            signature_key: signature,
+            status_code: statusCode,
+            transaction_id: `midtrans-${transactionStatus}-ref`,
+            transaction_status: transactionStatus,
+          }),
+        })
 
-      const [updatedOrder] = await db
-        .select()
-        .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
-      const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
+        const res = await notificationHandler(req)
+        expect(res.status).toBe(200)
 
-      expect(updatedOrder.status).toBe('expired')
-      expect(updatedTenant.status).toBe('draft')
+        const [updatedPayment] = await db
+          .select()
+          .from(subscriptionPayments)
+          .where(eq(subscriptionPayments.id, testPayment.id))
+        const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
+
+        expect(updatedPayment.status).toBe(expectedStatus)
+        expect(updatedTenant.status).toBe('draft')
+        expect(updatedTenant.packageTier).toBeNull()
+      }
     })
 
     it('aborts activation and rolls back cleanly when settled gross_amount does not match order amount', async () => {
@@ -744,7 +879,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
       const getRes = await verifyGetHandler(
         new NextRequest(
-          'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
+          'http://localhost:3000/api/checkout/verify?payment_id=00000000-0000-4000-8000-000000000000',
         ),
       )
       expect(getRes.status).toBe(401)
@@ -753,7 +888,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
       const postRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
-          body: JSON.stringify({ order_id: '00000000-0000-4000-8000-000000000000' }),
+          body: JSON.stringify({ paymentId: '00000000-0000-4000-8000-000000000000' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -767,7 +902,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const getRes = await verifyGetHandler(
         new NextRequest(
-          'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
+          'http://localhost:3000/api/checkout/verify?payment_id=00000000-0000-4000-8000-000000000000',
         ),
       )
       expect(getRes.status).toBe(403)
@@ -776,7 +911,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const postRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
-          body: JSON.stringify({ order_id: '00000000-0000-4000-8000-000000000000' }),
+          body: JSON.stringify({ paymentId: '00000000-0000-4000-8000-000000000000' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -785,7 +920,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(await postRes.json()).toEqual({ error: 'Tenant not found or forbidden' })
     })
 
-    it('returns 400 with fieldErrors on GET when order_id is missing or invalid UUID', async () => {
+    it('returns 400 with fieldErrors on GET when payment_id is missing or invalid UUID', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Verify Query Validation',
@@ -795,7 +930,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       })
       activeFixtures.push(fixture)
 
-      for (const query of ['', '?order_id=not-a-uuid']) {
+      for (const query of ['', '?payment_id=not-a-uuid', '?order_id=not-a-uuid']) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
         const res = await verifyGetHandler(
           new NextRequest(`http://localhost:3000/api/checkout/verify${query}`),
@@ -807,7 +942,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       }
     })
 
-    it('returns 400 on POST when JSON is malformed, order_id is invalid, or extra keys are passed', async () => {
+    it('returns 400 on POST when JSON is malformed, paymentId is invalid, or extra keys are passed', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Verify Post Validation',
@@ -830,12 +965,13 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
 
       for (const payload of [
         {},
-        { order_id: 'not-a-uuid' },
-        { extraField: 'unexpected', order_id: '00000000-0000-4000-8000-000000000000' },
-        { order_id: '00000000-0000-4000-8000-000000000000', slug: 'some-slug' },
+        { paymentId: 'not-a-uuid' },
+        { order_id: '00000000-0000-4000-8000-000000000000' },
+        { extraField: 'unexpected', paymentId: '00000000-0000-4000-8000-000000000000' },
+        { paymentId: '00000000-0000-4000-8000-000000000000', slug: 'some-slug' },
         {
-          order_id: '00000000-0000-4000-8000-000000000000',
           payment_method: 'qris',
+          paymentId: '00000000-0000-4000-8000-000000000000',
         },
       ]) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
@@ -853,10 +989,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       }
     })
 
-    it('returns 404 when polled order does not exist', async () => {
+    it('returns 404 when polled payment does not exist', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
-        name: 'Toko Missing Order',
+        name: 'Toko Missing Payment',
         category: 'Cafe & Coffee Shop',
         status: 'draft',
         userId,
@@ -865,13 +1001,13 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
 
       const req = new NextRequest(
-        'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
+        'http://localhost:3000/api/checkout/verify?payment_id=00000000-0000-4000-8000-000000000000',
       )
       const res = await verifyGetHandler(req)
       expect(res.status).toBe(404)
     })
 
-    it('returns 404 on GET and POST when order belongs to another tenant', async () => {
+    it('returns 404 on GET and POST when payment belongs to another tenant', async () => {
       const ownerUserId = crypto.randomUUID()
       const otherUserId = crypto.randomUUID()
       const ownerFixture = await createTestTenant({
@@ -888,7 +1024,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       })
       activeFixtures.push(ownerFixture, otherFixture)
 
-      const [ownerOrder] = await db
+      const [ownerPayment] = await db
         .insert(subscriptionPayments)
         .values({
           amount: 299000,
@@ -902,7 +1038,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         createMerchantSession({ userId: otherUserId }),
       )
       const getRes = await verifyGetHandler(
-        new NextRequest(`http://localhost:3000/api/checkout/verify?order_id=${ownerOrder.id}`),
+        new NextRequest(`http://localhost:3000/api/checkout/verify?payment_id=${ownerPayment.id}`),
       )
       expect(getRes.status).toBe(404)
 
@@ -911,7 +1047,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       const postRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
-          body: JSON.stringify({ order_id: ownerOrder.id }),
+          body: JSON.stringify({ paymentId: ownerPayment.id }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -919,37 +1055,76 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(postRes.status).toBe(404)
     })
 
-    it('returns paid status via GET polling when order is already paid', async () => {
+    it('returns payment status via GET polling using ?payment_id= and ?order_id= query alias', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Polling Test',
         category: 'Cafe & Coffee Shop',
+        packageTier: 'growth',
         status: 'published',
         userId,
       })
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
-      const [testOrder] = await db
+      const [paidPayment] = await db
         .insert(subscriptionPayments)
         .values({
-          amount: 299000,
+          amount: 999000,
           organizationId: testTenant.id,
           paidAt: new Date(),
-          snapshotTier: 'starter',
+          paymentGatewayRef: 'midtrans-paid-ref-1',
+          paymentMethod: 'qris',
+          snapshotTier: 'growth',
           status: 'paid',
         })
         .returning()
 
+      const [pendingPayment] = await db
+        .insert(subscriptionPayments)
+        .values({
+          amount: 1461000,
+          fromTier: 'growth',
+          organizationId: testTenant.id,
+          paymentKind: 'tier_upgrade',
+          snapshotTier: 'scale',
+          status: 'pending',
+        })
+        .returning()
+
+      for (const queryParam of [`payment_id=${paidPayment.id}`, `order_id=${paidPayment.id}`]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const res = await verifyGetHandler(
+          new NextRequest(`http://localhost:3000/api/checkout/verify?${queryParam}`),
+        )
+        expect(res.status).toBe(200)
+        expect(await res.json()).toEqual({
+          alreadyPaid: true,
+          paymentGatewayRef: 'midtrans-paid-ref-1',
+          paymentId: paidPayment.id,
+          paymentMethod: 'qris',
+          status: 'paid',
+          success: true,
+          tier: 'growth',
+        })
+      }
+
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
-      const req = new NextRequest(
-        `http://localhost:3000/api/checkout/verify?order_id=${testOrder.id}`,
+      const pendingRes = await verifyGetHandler(
+        new NextRequest(
+          `http://localhost:3000/api/checkout/verify?payment_id=${pendingPayment.id}`,
+        ),
       )
-      const res = await verifyGetHandler(req)
-      expect(res.status).toBe(200)
-      const data = await res.json()
-      expect(data.status).toBe('paid')
-      expect(data.orderId).toBe(testOrder.id)
+      expect(pendingRes.status).toBe(200)
+      expect(await pendingRes.json()).toEqual({
+        alreadyPaid: false,
+        paymentGatewayRef: null,
+        paymentId: pendingPayment.id,
+        paymentMethod: null,
+        status: 'pending',
+        success: false,
+        tier: 'scale',
+      })
     })
 
     it('returns 400 and rolls back when Midtrans status gross_amount mismatches or is missing', async () => {
@@ -964,7 +1139,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
-      const [testOrder] = await db
+      const [testPayment] = await db
         .insert(subscriptionPayments)
         .values({
           amount: 299000,
@@ -995,7 +1170,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const mismatchRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
-          body: JSON.stringify({ order_id: testOrder.id }),
+          body: JSON.stringify({ paymentId: testPayment.id }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -1003,15 +1178,15 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(mismatchRes.status).toBe(400)
       expect(await mismatchRes.json()).toEqual({ error: 'Payment amount mismatch' })
 
-      const [orderAfterMismatch] = await db
+      const [paymentAfterMismatch] = await db
         .select()
         .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
+        .where(eq(subscriptionPayments.id, testPayment.id))
       const [tenantAfterMismatch] = await db
         .select()
         .from(tenants)
         .where(eq(tenants.id, testTenant.id))
-      expect(orderAfterMismatch.status).toBe('pending')
+      expect(paymentAfterMismatch.status).toBe('pending')
       expect(tenantAfterMismatch.status).toBe('draft')
       expect(tenantAfterMismatch.packageTier).toBeNull()
 
@@ -1035,7 +1210,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const missingRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
-          body: JSON.stringify({ order_id: testOrder.id }),
+          body: JSON.stringify({ paymentId: testPayment.id }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -1043,25 +1218,26 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(missingRes.status).toBe(400)
       expect(await missingRes.json()).toEqual({ error: 'Payment amount mismatch' })
 
-      const [orderAfterMissing] = await db
+      const [paymentAfterMissing] = await db
         .select()
         .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
-      expect(orderAfterMissing.status).toBe('pending')
+        .where(eq(subscriptionPayments.id, testPayment.id))
+      expect(paymentAfterMissing.status).toBe('pending')
     })
 
-    it('verifies pending order via POST, querying Midtrans status and activating tenant', async () => {
+    it('verifies pending payment via POST, querying Midtrans status and activating lifetime tenant', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Post Verify',
         category: 'Cafe & Coffee Shop',
+        packageTier: null,
         status: 'draft',
         userId,
       })
       activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
-      const [testOrder] = await db
+      const [testPayment] = await db
         .insert(subscriptionPayments)
         .values({
           amount: 299000,
@@ -1076,33 +1252,45 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify({
-          order_id: testOrder.id,
+          paymentId: testPayment.id,
         }),
       })
 
       const res = await verifyPostHandler(req)
       expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body).toMatchObject({
+        alreadyPaid: false,
+        paymentId: testPayment.id,
+        paymentMethod: 'gopay',
+        status: 'paid',
+        success: true,
+        tenantId: testTenant.id,
+        tenantSlug: testTenant.slug,
+        tier: 'starter',
+      })
 
-      const [updatedOrder] = await db
+      const [updatedPayment] = await db
         .select()
         .from(subscriptionPayments)
-        .where(eq(subscriptionPayments.id, testOrder.id))
+        .where(eq(subscriptionPayments.id, testPayment.id))
       const [updatedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
 
-      expect(updatedOrder.status).toBe('paid')
-      expect(updatedOrder.paymentMethod).toBe('gopay')
+      expect(updatedPayment.status).toBe('paid')
+      expect(updatedPayment.paymentMethod).toBe('gopay')
       expect(updatedTenant.status).toBe('published')
+      expect(updatedTenant.packageTier).toBe('starter')
+      expect(updatedTenant.siteActiveUntil).toBeNull()
     })
   })
 
   describe('4. Storefront Rendering for Paid, Published Websites', () => {
-    it('renders published paid tenant without trial lockouts or expired demo banners', async () => {
-      const oneYearFuture = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+    it('renders published lifetime tenant (siteActiveUntil: null) without trial lockouts or expired banners', async () => {
       const fixture = await createTestTenant({
-        name: 'Resto Sukses Berbayar',
+        name: 'Resto Sukses Lifetime',
         category: 'Cafe & Coffee Shop',
         packageTier: 'starter',
-        siteActiveUntil: oneYearFuture,
+        siteActiveUntil: null,
         status: 'published',
         brandingContent: {
           heroTitle: 'Selamat Datang',
@@ -1121,7 +1309,6 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       })
 
       expect(renderedPage).toBeDefined()
-      // Assert it is not ExpiredSiteScreen (renders active storefront)
       expect(renderedPage.type).not.toBe(ExpiredSiteScreen)
     })
 
@@ -1143,6 +1330,35 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
 
       expect(renderedPage).toBeDefined()
       expect(renderedPage.type).toBe(ExpiredSiteScreen)
+    })
+
+    it('redirects custom domain when domainActiveUntil has passed while keeping <slug>.meracikweb.id live', async () => {
+      const pastDomainDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      const customDomain = `expired-${crypto.randomUUID().slice(0, 8)}.com`
+      const fixture = await createTestTenant({
+        name: 'Resto Domain Kadaluarsa',
+        category: 'Cafe & Coffee Shop',
+        customDomain,
+        domainActiveUntil: pastDomainDate,
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        status: 'published',
+      })
+      activeFixtures.push(fixture)
+      const testTenant = fixture.tenant
+      const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
+
+      await expect(
+        SitePage({
+          params: Promise.resolve({ slug: customDomain }),
+        }),
+      ).rejects.toThrow(`NEXT_REDIRECT:https://${testTenant.slug}.${baseDomain}`)
+
+      const subdomainPage = await SitePage({
+        params: Promise.resolve({ slug: testTenant.slug }),
+      })
+      expect(subdomainPage).toBeDefined()
+      expect(subdomainPage.type).not.toBe(ExpiredSiteScreen)
     })
   })
 })

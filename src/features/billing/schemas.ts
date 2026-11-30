@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const SELF_SERVE_TIERS = ['starter', 'growth', 'scale'] as const
 
-export const orderUuidSchema = z.string().uuid('Invalid order ID format')
+export const paymentUuidSchema = z.string().uuid('Invalid payment ID format')
 
 export const checkoutRequestSchema = z
   .object({
@@ -10,27 +10,26 @@ export const checkoutRequestSchema = z
   })
   .strict()
 
-const verifyOrderIdBaseSchema = z.object({
-  order_id: orderUuidSchema.optional(),
-  orderId: orderUuidSchema.optional(),
-})
+export const verifyOrderIdSchema = z
+  .object({
+    order_id: paymentUuidSchema.optional(),
+    payment_id: paymentUuidSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.payment_id && !data.order_id) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Payment ID is required',
+        path: ['payment_id'],
+      })
+    }
+  })
 
-function refineVerifyOrderId(data: { order_id?: string; orderId?: string }, ctx: z.RefinementCtx) {
-  if (!data.order_id && !data.orderId) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Order ID is required',
-      path: ['orderId'],
-    })
-  }
-}
-
-export const verifyOrderIdSchema = verifyOrderIdBaseSchema.superRefine(refineVerifyOrderId)
-
-export const verifyCheckoutBodySchema = verifyOrderIdBaseSchema
+export const verifyCheckoutBodySchema = z
+  .object({
+    paymentId: paymentUuidSchema,
+  })
   .strict()
-  .superRefine(refineVerifyOrderId)
-
 export const midtransNotificationSchema = z.object({
   fraud_status: z.string().optional(),
   gross_amount: z.union([z.string().trim().min(1), z.number().finite()]),

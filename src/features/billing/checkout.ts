@@ -12,7 +12,7 @@ import { db } from '@/db'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { resolveActiveTenantContext } from '@/features/auth/server'
 
-import { activateOrderAndTenant, markOrderFailedOrExpired } from './activation'
+import { activateSubscriptionPayment, markSubscriptionPaymentFailedOrExpired } from './activation'
 import {
   createSnapTransaction,
   fetchMidtransStatus,
@@ -20,7 +20,7 @@ import {
   verifyMidtransSignature,
 } from './midtrans-client'
 import { calculateCheckoutAmount } from './policy'
-import { midtransNotificationSchema, orderUuidSchema } from './schemas'
+import { midtransNotificationSchema, paymentUuidSchema } from './schemas'
 import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
@@ -87,161 +87,133 @@ export async function createCheckoutSession(
   }
 }
 
-export async function getCheckoutOrderStatus(
-  orderId: string,
+async function resolveAuthorizedCheckoutPayment(
+  paymentId: string,
   providedTenantContext?: TenantContextResult,
 ) {
   const tenantContext = providedTenantContext ?? (await resolveActiveTenantContext())
 
   if (tenantContext.status === 'unauthenticated') {
     return {
-      error: 'Unauthorized',
-      status: 401,
-      success: false as const,
+      ok: false as const,
+      response: {
+        error: 'Unauthorized',
+        status: 401 as const,
+        success: false as const,
+      },
     }
   }
 
   if (tenantContext.status === 'no_tenant') {
     return {
-      error: 'Tenant not found or forbidden',
-      status: 403,
-      success: false as const,
+      ok: false as const,
+      response: {
+        error: 'Tenant not found or forbidden',
+        status: 403 as const,
+        success: false as const,
+      },
     }
   }
 
-  if (!orderId) {
+  if (!paymentId) {
     return {
-      error: 'Order ID is required',
-      status: 400,
-      success: false as const,
+      ok: false as const,
+      response: {
+        error: 'Payment ID is required',
+        status: 400 as const,
+        success: false as const,
+      },
     }
   }
 
-  if (!orderUuidSchema.safeParse(orderId).success) {
+  if (!paymentUuidSchema.safeParse(paymentId).success) {
     return {
-      error: 'Invalid order ID format',
-      status: 400,
-      success: false as const,
+      ok: false as const,
+      response: {
+        error: 'Invalid payment ID format',
+        status: 400 as const,
+        success: false as const,
+      },
     }
   }
 
   const { currentTenant } = tenantContext
 
-  const [order] = await db
+  const [payment] = await db
     .select()
     .from(subscriptionPayments)
     .where(
       and(
-        eq(subscriptionPayments.id, orderId),
+        eq(subscriptionPayments.id, paymentId),
         eq(subscriptionPayments.organizationId, currentTenant.id),
       ),
     )
 
-  if (!order) {
+  if (!payment) {
     return {
-      error: 'Order not found',
-      status: 404,
-      success: false as const,
+      ok: false as const,
+      response: {
+        error: 'Payment not found',
+        status: 404 as const,
+        success: false as const,
+      },
     }
   }
 
-  if (order.status === 'paid') {
-    return {
-      alreadyPaid: true,
-      orderId: order.id,
-      paymentGatewayRef: order.paymentGatewayRef,
-      paymentMethod: order.paymentMethod,
-      status: 'paid',
-      success: true as const,
-      tenantId: currentTenant.id,
-      tenantSlug: currentTenant.slug,
-    }
+  return { currentTenant, ok: true as const, payment }
+}
+
+export async function getCheckoutPaymentStatus(
+  paymentId: string,
+  providedTenantContext?: TenantContextResult,
+) {
+  const authorized = await resolveAuthorizedCheckoutPayment(paymentId, providedTenantContext)
+  if (!authorized.ok) {
+    return authorized.response
   }
+
+  const { payment } = authorized
+  const alreadyPaid = payment.status === 'paid'
 
   return {
-    orderId: order.id,
-    paymentGatewayRef: order.paymentGatewayRef,
-    paymentMethod: order.paymentMethod,
-    status: order.status,
-    success: false as const,
+    alreadyPaid,
+    paymentGatewayRef: payment.paymentGatewayRef,
+    paymentId: payment.id,
+    paymentMethod: payment.paymentMethod,
+    status: payment.status,
+    success: alreadyPaid,
+    tier: payment.snapshotTier,
   }
 }
 
-export async function verifyCheckoutOrder({
-  orderId,
+export async function verifyCheckoutPayment({
+  paymentId,
   tenantContext: providedTenantContext,
 }: {
-  orderId: string
+  paymentId: string
   tenantContext?: TenantContextResult
 }): Promise<VerifyCheckoutResult> {
-  const tenantContext = providedTenantContext ?? (await resolveActiveTenantContext())
-
-  if (tenantContext.status === 'unauthenticated') {
-    return {
-      error: 'Unauthorized',
-      status: 401,
-      success: false,
-    }
+  const authorized = await resolveAuthorizedCheckoutPayment(paymentId, providedTenantContext)
+  if (!authorized.ok) {
+    return authorized.response
   }
 
-  if (tenantContext.status === 'no_tenant') {
-    return {
-      error: 'Tenant not found or forbidden',
-      status: 403,
-      success: false,
-    }
-  }
-
-  if (!orderId) {
-    return {
-      error: 'Order ID is required',
-      status: 400,
-      success: false,
-    }
-  }
-
-  if (!orderUuidSchema.safeParse(orderId).success) {
-    return {
-      error: 'Invalid order ID format',
-      status: 400,
-      success: false,
-    }
-  }
-
-  const { currentTenant } = tenantContext
-
-  const [order] = await db
-    .select()
-    .from(subscriptionPayments)
-    .where(
-      and(
-        eq(subscriptionPayments.id, orderId),
-        eq(subscriptionPayments.organizationId, currentTenant.id),
-      ),
-    )
-
-  if (!order) {
-    return {
-      error: 'Order not found',
-      status: 404,
-      success: false,
-    }
-  }
-
-  if (order.status === 'paid') {
+  const { currentTenant, payment } = authorized
+  if (payment.status === 'paid') {
     return {
       alreadyPaid: true,
-      orderId: order.id,
-      paymentGatewayRef: order.paymentGatewayRef,
-      paymentMethod: order.paymentMethod,
+      paymentGatewayRef: payment.paymentGatewayRef,
+      paymentId: payment.id,
+      paymentMethod: payment.paymentMethod,
       status: 'paid',
       success: true,
       tenantId: currentTenant.id,
       tenantSlug: currentTenant.slug,
+      tier: payment.snapshotTier,
     }
   }
 
-  const midtransStatus = await fetchMidtransStatus(order.id)
+  const midtransStatus = await fetchMidtransStatus(payment.id)
 
   if (isSettlementOrAccept(midtransStatus)) {
     const rawGrossAmount = midtransStatus.gross_amount
@@ -253,22 +225,23 @@ export async function verifyCheckoutOrder({
         : null
 
     try {
-      const activation = await activateOrderAndTenant({
+      const activation = await activateSubscriptionPayment({
         grossAmount,
-        orderId: order.id,
         paymentGatewayRef: midtransStatus.transaction_id || null,
+        paymentId: payment.id,
         paymentMethod: midtransStatus.payment_type || null,
       })
 
       return {
         alreadyPaid: activation.alreadyPaid,
-        orderId: activation.order.id,
-        paymentGatewayRef: activation.order.paymentGatewayRef,
-        paymentMethod: activation.order.paymentMethod,
-        status: activation.order.status,
+        paymentGatewayRef: activation.payment.paymentGatewayRef,
+        paymentId: activation.payment.id,
+        paymentMethod: activation.payment.paymentMethod,
+        status: activation.payment.status,
         success: true,
         tenantId: activation.tenant.id,
         tenantSlug: activation.tenant.slug,
+        tier: activation.payment.snapshotTier,
       }
     } catch (error) {
       const mismatchResponse = handleActivationMismatch(error, 'Verification')
@@ -281,13 +254,14 @@ export async function verifyCheckoutOrder({
 
   return {
     error: `Payment status not accepted: ${midtransStatus.transaction_status}`,
-    orderId: order.id,
     paymentGatewayRef: midtransStatus.transaction_id || null,
+    paymentId: payment.id,
     paymentMethod: midtransStatus.payment_type || null,
     status: midtransStatus.transaction_status,
     success: false,
     tenantId: currentTenant.id,
     tenantSlug: currentTenant.slug,
+    tier: payment.snapshotTier,
   }
 }
 
@@ -300,7 +274,7 @@ function handleActivationMismatch(
   }
   console.error(`[Midtrans Integrity Alert] ${source} payment amount mismatch:`, {
     expectedAmount: error.expectedAmount,
-    orderId: error.orderId,
+    paymentId: error.paymentId,
     receivedAmount: error.receivedAmount,
   })
   return {
@@ -348,29 +322,29 @@ export async function handleMidtransNotification(
     }
   }
 
-  const orderIdParsed = orderUuidSchema.safeParse(order_id)
-  if (!orderIdParsed.success) {
+  const paymentIdParsed = paymentUuidSchema.safeParse(order_id)
+  if (!paymentIdParsed.success) {
     return {
-      error: 'Invalid order ID format',
-      fieldErrors: { order_id: ['Invalid order ID format'] },
+      error: 'Invalid payment ID format',
+      fieldErrors: { order_id: ['Invalid payment ID format'] },
       status: 400,
     }
   }
 
-  const [order] = await db
+  const [payment] = await db
     .select()
     .from(subscriptionPayments)
-    .where(eq(subscriptionPayments.id, orderIdParsed.data))
-  if (!order) {
+    .where(eq(subscriptionPayments.id, paymentIdParsed.data))
+  if (!payment) {
     return {
-      error: 'Order not found',
+      error: 'Payment not found',
       status: 404,
     }
   }
 
-  if (order.status === 'paid') {
+  if (payment.status === 'paid') {
     return {
-      message: 'Order already processed',
+      message: 'Payment already processed',
       status: 200,
     }
   }
@@ -379,10 +353,10 @@ export async function handleMidtransNotification(
     const parsedGrossAmount = String(gross_amount).trim() === '' ? Number.NaN : Number(gross_amount)
 
     try {
-      await activateOrderAndTenant({
+      await activateSubscriptionPayment({
         grossAmount: parsedGrossAmount,
-        orderId: order.id,
         paymentGatewayRef: transaction_id || null,
+        paymentId: payment.id,
         paymentMethod: payment_type || null,
       })
     } catch (error) {
@@ -394,35 +368,35 @@ export async function handleMidtransNotification(
     }
 
     return {
-      message: 'Payment successfully verified and business published',
+      message: 'Payment successfully verified and storefront published',
       status: 200,
     }
   }
 
   if (transaction_status === 'cancel' || transaction_status === 'deny') {
-    await markOrderFailedOrExpired({
-      orderId: order.id,
+    await markSubscriptionPaymentFailedOrExpired({
+      paymentId: payment.id,
       status: 'failed',
     })
     return {
-      message: 'Notification processed: order failed',
+      message: 'Notification processed: payment failed',
       status: 200,
     }
   }
 
   if (transaction_status === 'expire') {
-    await markOrderFailedOrExpired({
-      orderId: order.id,
+    await markSubscriptionPaymentFailedOrExpired({
+      paymentId: payment.id,
       status: 'expired',
     })
     return {
-      message: 'Notification processed: order expired',
+      message: 'Notification processed: payment expired',
       status: 200,
     }
   }
 
   return {
-    message: `Notification processed: order status ${transaction_status}`,
+    message: `Notification processed: payment status ${transaction_status}`,
     status: 200,
   }
 }

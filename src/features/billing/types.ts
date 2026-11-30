@@ -6,24 +6,34 @@ import type { TenantContextResult } from '@/features/auth'
 export class PaymentAmountMismatchError extends Error {
   readonly expectedAmount: number
   readonly orderId: string
+  readonly paymentId: string
   readonly receivedAmount: number | null | undefined
 
-  constructor({
-    expectedAmount,
-    orderId,
-    receivedAmount,
-  }: {
-    expectedAmount: number
-    orderId: string
-    receivedAmount: number | null | undefined
-  }) {
+  constructor(
+    params: {
+      expectedAmount: number
+      receivedAmount: number | null | undefined
+    } & ({ orderId?: string; paymentId: string } | { orderId: string; paymentId?: string }),
+  ) {
+    const id = params.paymentId ?? params.orderId ?? ''
     super(
-      `Payment amount mismatch for order ${orderId}: expected ${expectedAmount}, received ${String(receivedAmount)}`,
+      `Payment amount mismatch for payment ${id}: expected ${params.expectedAmount}, received ${String(params.receivedAmount)}`,
     )
     this.name = 'PaymentAmountMismatchError'
-    this.expectedAmount = expectedAmount
-    this.orderId = orderId
-    this.receivedAmount = receivedAmount
+    this.expectedAmount = params.expectedAmount
+    this.orderId = id
+    this.paymentId = id
+    this.receivedAmount = params.receivedAmount
+  }
+}
+
+export class InvalidSubscriptionTierError extends Error {
+  readonly tier: unknown
+
+  constructor(tier: unknown) {
+    super(`Invalid subscription tier: ${String(tier)}`)
+    this.name = 'InvalidSubscriptionTierError'
+    this.tier = tier
   }
 }
 
@@ -56,15 +66,15 @@ export interface MidtransStatusResponse {
   signature_key?: string
 }
 
-export interface ActivateOrderAndTenantParams {
-  orderId: string
+export interface ActivateSubscriptionPaymentParams {
+  paymentId: string
   paymentMethod?: string | null
   paymentGatewayRef?: string | null
   grossAmount?: number | null
 }
 
 export interface ActivationResult {
-  order: typeof subscriptionPayments.$inferSelect
+  payment: typeof subscriptionPayments.$inferSelect
   tenant: Tenant
   alreadyPaid: boolean
 }
@@ -104,20 +114,20 @@ export type VerifyCheckoutResult =
   | {
       alreadyPaid?: boolean
       error?: string
-      orderId: string
-      paymentGatewayRef?: string | null
-      paymentMethod?: string | null
+      paymentGatewayRef: string | null
+      paymentId: string
+      paymentMethod: string | null
       status: string
       success: boolean
       tenantId: string
       tenantSlug: string
+      tier: SubscriptionTier
     }
   | {
       error: string
       status: number
       success: false
     }
-
 export interface MidtransNotificationPayload {
   order_id?: string
   status_code?: string

@@ -13,7 +13,7 @@ import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
-import { resolveTenantLocale } from '@/lib/i18n/locales'
+import { DEFAULT_LOCALE, resolveTenantLocale } from '@/lib/i18n/locales'
 
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from './constants'
 
@@ -30,6 +30,10 @@ export async function getCachedStorefrontLocaleBySlug(slugOrDomain: string): Pro
   'use cache'
   cacheLife('minutes')
   cacheTag(`storefront-${slugOrDomain}`)
+
+  if (slugOrDomain === '__placeholder__') {
+    return DEFAULT_LOCALE
+  }
 
   const [tenant] = await db
     .select({ defaultLocale: tenants.defaultLocale })

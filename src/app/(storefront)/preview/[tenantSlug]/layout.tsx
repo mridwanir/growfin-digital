@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 
 import { getStorefrontDraftDataBySlug } from '@/features/storefront/server'
 import { rootFontClassName } from '@/lib/fonts'
-import { resolveTenantLocale } from '@/lib/i18n/locales'
+import { DEFAULT_LOCALE, resolveTenantLocale } from '@/lib/i18n/locales'
 
 import '@/styles/globals.css'
 
@@ -20,8 +20,10 @@ interface PreviewLayoutProps {
 
 export default async function PreviewLayout({ children, params }: PreviewLayoutProps) {
   const { tenantSlug } = await params
-  const data = await getStorefrontDraftDataBySlug(tenantSlug)
-  const tenantLocale = resolveTenantLocale(data?.tenant)
+  const tenantLocale =
+    tenantSlug === '__placeholder__'
+      ? DEFAULT_LOCALE
+      : resolveTenantLocale((await getStorefrontDraftDataBySlug(tenantSlug))?.tenant)
 
   return (
     <html className={rootFontClassName} lang={tenantLocale}>

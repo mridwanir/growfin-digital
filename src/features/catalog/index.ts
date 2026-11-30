@@ -1,3 +1,9 @@
+export { CategoriesManager, type CategoriesManagerProps } from './categories/categories-manager'
+export { CategoryFormDialog, type CategoryFormDialogProps } from './categories/category-form-dialog'
+export {
+  DeleteCategoryDialog,
+  type DeleteCategoryDialogProps,
+} from './categories/delete-category-dialog'
 export {
   bulkDeleteProductsSchema,
   bulkUpdateOperationSchema,

@@ -13,11 +13,15 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { authClient } from '@/lib/auth/client'
+import { BUSINESS_TYPE_GROUPS, OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 
 import { createStoreOnboardingAction } from '../actions'
-import { STORE_CATEGORIES } from '../constants'
 import { generateSlug } from '../utils'
 
+const ONBOARDING_CATEGORY_OPTIONS = [
+  ...BUSINESS_TYPE_GROUPS.flatMap(group => group.presets.map(preset => preset.value)),
+  OTHER_BUSINESS_CATEGORY,
+]
 interface OnboardingWizardProps {
   initialStep?: 1 | 2
   userEmail?: string | null
@@ -102,7 +106,9 @@ export function OnboardingWizard({
   const [storeName, setStoreName] = useState('')
   const [slug, setSlug] = useState('')
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false)
-  const [category, setCategory] = useState<string>(STORE_CATEGORIES[0])
+  const [category, setCategory] = useState<string>(
+    ONBOARDING_CATEGORY_OPTIONS[0] ?? OTHER_BUSINESS_CATEGORY,
+  )
   const [phone, setPhone] = useState('')
 
   // UI State
@@ -377,7 +383,7 @@ export function OnboardingWizard({
                     onChange={e => setCategory(e.target.value)}
                     {...getFieldErrorProps(fieldErrors.category, 'store-category-error')}
                   >
-                    {STORE_CATEGORIES.map(cat => (
+                    {ONBOARDING_CATEGORY_OPTIONS.map(cat => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>

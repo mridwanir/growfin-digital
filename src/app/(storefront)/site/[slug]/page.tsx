@@ -11,7 +11,6 @@ import {
   formatChromeTemplate,
   getStorefrontLayout,
   MeracikWatermark,
-  resolveArchetype,
   StorefrontCartProvider,
   StorefrontClientIslands,
 } from '@/features/storefront'
@@ -92,8 +91,7 @@ export default async function SitePage({ params }: SitePageProps) {
     redirect(`https://${tenant.slug}.${baseDomain}`)
   }
 
-  const archetype = resolveArchetype(tenant.category)
-  const jsonLd = buildLocalBusinessJsonLd(tenant, archetype, config, { locale: tenantLocale })
+  const jsonLd = buildLocalBusinessJsonLd(tenant, config, { locale: tenantLocale })
   return (
     <StorefrontCartProvider tenantId={tenant.id}>
       <script
@@ -106,7 +104,7 @@ export default async function SitePage({ params }: SitePageProps) {
             ('themeConfig' in tenant
               ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
               : undefined),
-          archetype,
+          tenant.businessType,
         ),
         { categories, chrome, config, locale: tenantLocale, products, tenant },
         <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />,

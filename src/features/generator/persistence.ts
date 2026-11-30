@@ -9,6 +9,7 @@ import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
+import { resolveBusinessTypeForCategory } from '@/lib/config/business-types'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { generateCategorySlug, generateTenantSlug } from './slug'
@@ -38,6 +39,7 @@ export async function persistGeneratedWebsite(
       .values({
         name: data.business.name,
         address: data.business.address || null,
+        businessType: resolveBusinessTypeForCategory(data.business.category),
         category: data.business.category,
         city: data.business.city || null,
         defaultLocale: resolveSupportedLocale(data.business.defaultLocale),

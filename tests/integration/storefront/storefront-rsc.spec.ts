@@ -53,7 +53,7 @@ const mockWebsiteData: GeneratedWebsiteData = {
   business: {
     name: 'Kopi Senja Nusantara',
     address: 'Jl. Merdeka No. 10',
-    category: 'Coffee Shop & Cafe',
+    category: 'Coffee Shop & Roastery',
     city: 'Bandung',
     googleMapsUrl: 'https://maps.google.com/?cid=storefront-rsc-test',
     phone: '081234567890',
@@ -259,7 +259,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', status: 'published' })
+        .set({ businessType: 'fnb', packageTier: 'starter', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })

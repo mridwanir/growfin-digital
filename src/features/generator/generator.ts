@@ -1,4 +1,4 @@
-import { resolveArchetype } from '@/features/storefront'
+import { resolveBusinessTypeForCategory } from '@/lib/config/business-types'
 import { env } from '@/lib/env'
 
 import { generateWithGemini } from './gemini'
@@ -42,13 +42,14 @@ export async function generateStorefrontDraft(input: unknown): Promise<GenerateW
   const validatedInput = validationResult.data
   const generatedData = await generateWithGemini(validatedInput)
 
-  const archetype = resolveArchetype(generatedData.business.category)
+  const businessType = resolveBusinessTypeForCategory(generatedData.business.category)
   const currentLayout = generatedData.business.themeConfig?.layoutId
   const isLegacyLayout =
     currentLayout?.startsWith('grooming') || currentLayout?.startsWith('service')
   const needsRetailLayout =
-    archetype === 'retail' && (!currentLayout || !currentLayout.startsWith('retail'))
-
+    businessType !== null &&
+    businessType !== 'fnb' &&
+    (!currentLayout || !currentLayout.startsWith('retail'))
   if (isLegacyLayout || needsRetailLayout) {
     generatedData.business.themeConfig = {
       ...generatedData.business.themeConfig,

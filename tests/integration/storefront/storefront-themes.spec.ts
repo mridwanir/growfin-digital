@@ -34,6 +34,8 @@ const mockFnbTenant: Tenant = {
   defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: 'https://maps.google.com/?cid=123',
+  googlePlaceId: null,
+  googlePlaceTypes: null,
   logo: null,
   metadata: null,
   packageTier: 'starter',

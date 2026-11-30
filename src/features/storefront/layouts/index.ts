@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 
 import type { StorefrontLayoutProps } from './types'
+import type { BusinessType } from '@/db/schema/auth'
 
 import { ArtisanLayout as FnbArtisanLayout } from './fnb/artisan'
 import { BoldLayout } from './fnb/bold'
@@ -78,13 +79,13 @@ export const THEME_LAYOUTS: Record<string, ComponentType<StorefrontLayoutProps>>
 
 export function getStorefrontLayout(
   layoutId?: string | null,
-  archetype?: 'fnb' | 'retail',
+  businessType?: BusinessType | null,
 ): ComponentType<StorefrontLayoutProps> {
   if (layoutId && THEME_LAYOUTS[layoutId]) {
     return THEME_LAYOUTS[layoutId]
   }
 
-  if (archetype === 'retail') {
+  if (businessType && businessType !== 'fnb') {
     return UrbanLayout
   }
 

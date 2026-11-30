@@ -77,6 +77,8 @@ function createMockTenantSettings(
     defaultLocale: tenant.defaultLocale ?? 'id',
     domainActiveUntil: tenant.domainActiveUntil ? new Date(tenant.domainActiveUntil) : null,
     googleMapsUrl: null,
+    googlePlaceId: null,
+    googlePlaceTypes: null,
     logo: null,
     metadata: null,
     operatingHours: tenant.operatingHours ?? {},

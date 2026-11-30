@@ -32,6 +32,17 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     await fixture?.cleanup()
   })
 
+  it('returns 400 when the request body is malformed JSON', async () => {
+    const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+      body: '{invalid-json',
+      headers: { 'content-type': 'application/json' },
+      method: 'POST',
+    })
+    const res = await trackHandler(req)
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Invalid JSON request body' })
+  })
+
   it('returns 400 when the request body is missing required fields (slug, event)', async () => {
     const req1 = new NextRequest('http://localhost:3000/api/analytics/track', {
       body: JSON.stringify({ event: 'page_view' }),
@@ -40,6 +51,9 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     })
     const res1 = await trackHandler(req1)
     expect(res1.status).toBe(400)
+    const data1 = await res1.json()
+    expect(data1.error).toBeDefined()
+    expect(data1.fieldErrors).toBeDefined()
 
     const req2 = new NextRequest('http://localhost:3000/api/analytics/track', {
       body: JSON.stringify({ slug: testSlug }),
@@ -48,6 +62,9 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     })
     const res2 = await trackHandler(req2)
     expect(res2.status).toBe(400)
+    const data2 = await res2.json()
+    expect(data2.error).toBeDefined()
+    expect(data2.fieldErrors).toBeDefined()
   })
 
   it('returns 400 when event is not in the allowed union', async () => {
@@ -60,6 +77,7 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     expect(res.status).toBe(400)
     const data = await res.json()
     expect(data.error).toContain('Invalid event')
+    expect(data.fieldErrors).toBeDefined()
   })
 
   it('returns 400 when slug does not match any tenant', async () => {
@@ -163,32 +181,99 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     expect(row.acquisition).toBeNull()
   })
 
-  it('stores event_data from the client metadata field', async () => {
-    const metadata = { cartTotal: 150000, itemsCount: 3 }
-    const req = new NextRequest('http://localhost:3000/api/analytics/track', {
-      method: 'POST',
-      body: JSON.stringify({
+  it('rejects monetary fields and unexpected metadata with 400 and fieldErrors', async () => {
+    const productId = crypto.randomUUID()
+    for (const payload of [
+      {
         event: 'checkout_start',
-        metadata,
+        metadata: { cartTotal: 150000, itemsCount: 3 },
         slug: testSlug,
-      }),
-      headers: {
-        'content-type': 'application/json',
-        'x-forwarded-for': '10.0.0.3',
       },
-    })
+      {
+        event: 'checkout_complete',
+        slug: testSlug,
+        metadata: {
+          fulfillmentMode: 'DINE_IN',
+          itemCount: 1,
+          items: [{ productId, quantity: 1 }],
+          total: 45000,
+          transactionIntent: 'direct_order',
+        },
+      },
+      {
+        event: 'cart_add',
+        slug: testSlug,
+        metadata: {
+          categoryId: null,
+          productId: 'not-a-uuid',
+          quantity: 1,
+        },
+      },
+    ]) {
+      const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify(payload),
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': '10.0.0.3',
+        },
+      })
+      const res = await trackHandler(req)
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+    }
 
-    const res = await trackHandler(req)
-    expect(res.status).toBe(204)
+    const rows = await db
+      .select()
+      .from(analyticsEvents)
+      .where(eq(analyticsEvents.organizationId, tenantId))
+    expect(rows).toHaveLength(0)
+  })
 
-    const [row] = await db
+  it('stores validated event_data for product_click, cart_add, and checkout_complete events', async () => {
+    const productId = crypto.randomUUID()
+    const categoryId = crypto.randomUUID()
+
+    const productClickMetadata = { categoryId, productId }
+    const cartAddMetadata = { categoryId: null, productId, quantity: 2 }
+    const checkoutCompleteMetadata = {
+      fulfillmentMode: 'TAKEAWAY' as const,
+      itemCount: 2,
+      items: [{ productId, quantity: 2 }],
+      transactionIntent: 'direct_order' as const,
+    }
+
+    for (const payload of [
+      { event: 'product_click', metadata: productClickMetadata, slug: testSlug },
+      { event: 'cart_add', metadata: cartAddMetadata, slug: testSlug },
+      { event: 'checkout_complete', metadata: checkoutCompleteMetadata, slug: testSlug },
+    ]) {
+      const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify(payload),
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': '10.0.0.4',
+        },
+      })
+      const res = await trackHandler(req)
+      expect(res.status).toBe(204)
+    }
+
+    const rows = await db
       .select()
       .from(analyticsEvents)
       .where(eq(analyticsEvents.organizationId, tenantId))
 
-    expect(row.event).toBe('checkout_start')
-    expect(row.eventData).toEqual(metadata)
-    expect(row.acquisition).toBeNull()
+    expect(rows).toHaveLength(3)
+    expect(rows.find(r => r.event === 'product_click')?.eventData).toEqual(productClickMetadata)
+    expect(rows.find(r => r.event === 'cart_add')?.eventData).toEqual(cartAddMetadata)
+    expect(rows.find(r => r.event === 'checkout_complete')?.eventData).toEqual(
+      checkoutCompleteMetadata,
+    )
+    expect(rows.every(r => r.acquisition === null)).toBe(true)
   })
 
   it('produces different visitor_hash values for different IPs with the same user agent and tenant', async () => {

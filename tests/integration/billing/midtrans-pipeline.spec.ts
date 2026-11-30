@@ -108,6 +108,58 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(data).toEqual({ error: 'Tenant not found or forbidden' })
     })
 
+    it('returns 400 when request body is malformed JSON', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Bad JSON Checkout',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+
+      const req = new NextRequest('http://localhost:3000/api/checkout', {
+        body: '{invalid-json',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const res = await checkoutHandler(req)
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: 'Invalid JSON request body' })
+    })
+
+    it('returns 400 with fieldErrors when client supplies userId or extra keys', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Extra Keys Checkout',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      for (const payload of [
+        { package_tier: 'instan', userId: 'attacker-id' },
+        { package_tier: 'instan', user_id: 'attacker-id' },
+      ]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const req = new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify(payload),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        })
+        const res = await checkoutHandler(req)
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
+    })
+
     it('returns 400 when client supplies amount in request body', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
@@ -133,7 +185,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(400)
       const data = await res.json()
       expect(data.error).toBeDefined()
-
+      expect(data.fieldErrors).toBeDefined()
       const tenantOrders = await db
         .select()
         .from(orders)
@@ -165,6 +217,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         })
         const res = await checkoutHandler(req)
         expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
       }
     })
 
@@ -252,6 +307,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
   })
 
   describe('2. Midtrans Webhook Notification (/api/midtrans/notification)', () => {
+    it('returns 400 when webhook body is malformed JSON', async () => {
+      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+        body: '{invalid-json',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const res = await notificationHandler(req)
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: 'Invalid JSON request body' })
+    })
+
     it('returns 400 when required fields are missing', async () => {
       const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
         body: JSON.stringify({ order_id: 'some-id' }),
@@ -263,6 +330,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(400)
       const data = await res.json()
       expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+      expect(data.fieldErrors.status_code).toBeDefined()
     })
 
     it('returns 401 when signature is invalid or tampered', async () => {
@@ -282,6 +351,32 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(401)
       const data = await res.json()
       expect(data.error).toBe('Invalid signature')
+    })
+
+    it('returns 400 with fieldErrors when order_id is not a valid UUID on a signed notification', async () => {
+      const orderId = 'not-a-uuid'
+      const statusCode = '200'
+      const grossAmount = '299000.00'
+      const signature = generateSignature(orderId, statusCode, grossAmount)
+
+      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          gross_amount: grossAmount,
+          order_id: orderId,
+          signature_key: signature,
+          status_code: statusCode,
+          transaction_status: 'settlement',
+        }),
+      })
+
+      const res = await notificationHandler(req)
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBe('Invalid order ID format')
+      expect(data.fieldErrors).toBeDefined()
+      expect(data.fieldErrors.order_id).toBeDefined()
     })
 
     it('returns 404 when order does not exist in database', async () => {
@@ -589,6 +684,69 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       expect(postRes.status).toBe(403)
       expect(await postRes.json()).toEqual({ error: 'Tenant not found or forbidden' })
+    })
+
+    it('returns 400 with fieldErrors on GET when order_id is missing or invalid UUID', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Verify Query Validation',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      for (const query of ['', '?order_id=not-a-uuid']) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const res = await verifyGetHandler(
+          new NextRequest(`http://localhost:3000/api/checkout/verify${query}`),
+        )
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
+    })
+
+    it('returns 400 on POST when JSON is malformed, order_id is invalid, or extra keys are passed', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Verify Post Validation',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const badJsonRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: '{bad-json',
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(badJsonRes.status).toBe(400)
+      expect(await badJsonRes.json()).toEqual({ error: 'Invalid JSON request body' })
+
+      for (const payload of [
+        {},
+        { order_id: 'not-a-uuid' },
+        { extraField: 'unexpected', order_id: '00000000-0000-4000-8000-000000000000' },
+      ]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const res = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify(payload),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
     })
 
     it('returns 404 when polled order does not exist', async () => {

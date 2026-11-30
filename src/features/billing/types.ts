@@ -146,6 +146,7 @@ export interface MidtransNotificationPayload {
 export interface MidtransNotificationResult {
   message?: string
   error?: string
+  fieldErrors?: Record<string, string[] | undefined>
   status: number
 }
 

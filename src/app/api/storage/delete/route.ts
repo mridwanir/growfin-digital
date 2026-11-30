@@ -1,9 +1,35 @@
 import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { resolveActiveTenantContext } from '@/features/auth/server'
 import { deleteFromStorage } from '@/lib/storage/s3'
+
+const storageKeyFieldSchema = z
+  .string()
+  .trim()
+  .min(1, 'Storage key is required')
+  .refine(val => !val.includes('..') && !val.includes('\\') && !val.startsWith('/'), {
+    message: 'Invalid storage key',
+  })
+
+const deleteStorageSchema = z
+  .object({
+    key: storageKeyFieldSchema.optional(),
+    public_id: storageKeyFieldSchema.optional(),
+    storageKey: storageKeyFieldSchema.optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (!data.key && !data.public_id && !data.storageKey) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Storage key is required',
+        path: ['key'],
+      })
+    }
+  })
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,20 +41,34 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
     }
 
-    const body = await request.json().catch(() => ({}))
-    const rawKey = body.key || body.public_id || body.storageKey
-
-    if (!rawKey || typeof rawKey !== 'string' || !rawKey.trim()) {
-      return NextResponse.json({ error: 'Storage key is required' }, { status: 400 })
+    let rawBody: unknown
+    try {
+      rawBody = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
     }
 
-    const key = rawKey.trim()
-
-    // Prevent path traversal and dangerous keys
-    if (key.includes('..') || key.includes('\\') || key.startsWith('/')) {
-      return NextResponse.json({ error: 'Invalid storage key' }, { status: 400 })
+    const parsed = deleteStorageSchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: parsed.error.issues[0]?.message || 'Invalid storage delete payload',
+          fieldErrors: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 },
+      )
     }
 
+    const key = parsed.data.key ?? parsed.data.public_id ?? parsed.data.storageKey
+    if (!key) {
+      return NextResponse.json(
+        {
+          error: 'Storage key is required',
+          fieldErrors: { key: ['Storage key is required'] },
+        },
+        { status: 400 },
+      )
+    }
     if (!key.startsWith(`uploads/${tenantContext.currentTenant.id}/`)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }

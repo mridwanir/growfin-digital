@@ -6,12 +6,24 @@ import { z } from 'zod'
 import { resolveActiveTenantContext } from '@/features/auth/server'
 import { createCheckoutSession } from '@/features/billing/server'
 
-const checkoutRequestSchema = z.object({
-  amount: z.unknown().optional(),
-  package_tier: z.string().optional(),
-  packageTier: z.string().optional(),
-  slug: z.string().optional(),
-})
+const SELF_SERVE_TIERS = ['instan', 'instant', 'pro', 'pro-basic', 'pro-advanced'] as const
+
+const checkoutRequestSchema = z
+  .object({
+    package_tier: z.enum(SELF_SERVE_TIERS).optional(),
+    packageTier: z.enum(SELF_SERVE_TIERS).optional(),
+    slug: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (!data.packageTier && !data.package_tier) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Package tier is required',
+        path: ['packageTier'],
+      })
+    }
+  })
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,15 +44,16 @@ export async function POST(request: NextRequest) {
 
     const parsed = checkoutRequestSchema.safeParse(rawBody)
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid checkout request payload' }, { status: 400 })
-    }
-
-    if (parsed.data.amount !== undefined) {
-      return NextResponse.json({ error: 'Client-supplied amount is not allowed' }, { status: 400 })
+      return NextResponse.json(
+        {
+          error: parsed.error.issues[0]?.message || 'Invalid checkout request payload',
+          fieldErrors: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 },
+      )
     }
 
     const result = await createCheckoutSession({
-      amount: parsed.data.amount,
       packageTier: parsed.data.packageTier ?? parsed.data.package_tier,
       slug: parsed.data.slug,
       tenantContext,

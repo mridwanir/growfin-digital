@@ -15,7 +15,12 @@ export async function POST(request: NextRequest) {
 
     const result = await generateStorefrontDraft(body)
     if (!result.success) {
-      return NextResponse.json({ error: result.error }, { status: result.status })
+      return NextResponse.json(
+        result.fieldErrors
+          ? { error: result.error, fieldErrors: result.fieldErrors }
+          : { error: result.error },
+        { status: result.status },
+      )
     }
 
     return NextResponse.json(result)

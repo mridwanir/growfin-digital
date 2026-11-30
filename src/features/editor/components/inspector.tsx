@@ -11,11 +11,13 @@ import type {
 } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
+import Link from 'next/link'
 
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { resolveTenantEntitlements, toEntitlementInput } from '@/features/billing'
 
 import { useStorefrontEditor } from './context'
 
@@ -80,7 +82,9 @@ export interface StorefrontEditorInspectorProps {
 }
 
 export function StorefrontEditorInspector({ className }: StorefrontEditorInspectorProps) {
-  const { sections, selectedSectionId, updateSectionContent } = useStorefrontEditor()
+  const { sections, selectedSectionId, tenant, updateSectionContent } = useStorefrontEditor()
+  const entitlements = resolveTenantEntitlements(toEntitlementInput(tenant))
+  const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
 
   const selectedSection = sections.find(s => s.id === selectedSectionId)
 
@@ -166,6 +170,8 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
               <Field>
                 <FieldLabel htmlFor="hero-primary-button">Primary button text</FieldLabel>
                 <Input
+                  aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
+                  disabled={!canCustomizeCtaLabels}
                   id="hero-primary-button"
                   value={heroContent.primaryButtonText ?? ''}
                   onChange={e =>
@@ -179,6 +185,8 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
               <Field>
                 <FieldLabel htmlFor="hero-whatsapp-button">WhatsApp button text</FieldLabel>
                 <Input
+                  aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
+                  disabled={!canCustomizeCtaLabels}
                   id="hero-whatsapp-button"
                   value={heroContent.whatsappButtonText ?? ''}
                   onChange={e =>
@@ -187,6 +195,17 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                     })
                   }
                 />
+                {!canCustomizeCtaLabels && (
+                  <p className="text-secondary text-xs" id="hero-cta-upgrade-hint">
+                    Custom CTA labels:{' '}
+                    <Link
+                      className="text-accent-text font-medium underline underline-offset-2"
+                      href="/dashboard/settings?tab=billing"
+                    >
+                      Available on Growth &amp; above
+                    </Link>
+                  </p>
+                )}
               </Field>
 
               <Field className="flex items-center justify-between" orientation="horizontal">

@@ -5,6 +5,7 @@ import type {
   ServerCheckoutPricingResult,
   VerifyCheckoutResult,
 } from './types'
+import type { PackageTier } from '@/db/schema/auth'
 import type { TenantContextResult } from '@/features/auth'
 
 import { and, eq } from 'drizzle-orm'
@@ -12,7 +13,6 @@ import { and, eq } from 'drizzle-orm'
 import { db } from '@/db'
 import { orders } from '@/db/schema/orders'
 import { resolveActiveTenantContext } from '@/features/auth/server'
-import { siteConfig } from '@/lib/site-config'
 
 import { activateOrderAndTenant, markOrderFailedOrExpired } from './activation'
 import {
@@ -21,18 +21,56 @@ import {
   isSettlementOrAccept,
   verifyMidtransSignature,
 } from './midtrans-client'
+import { PLAN_DEFINITIONS } from './plans'
 import { midtransNotificationSchema, orderUuidSchema } from './schemas'
-import { normalizePackageTier } from './tier'
 import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
 
-const SELF_SERVE_TIER_TO_PRICING_ID: Record<string, string> = {
-  instan: 'instan',
-  instant: 'instan',
-  pro: 'pro-basic',
-  'pro-advanced': 'pro-advanced',
-  'pro-basic': 'pro-basic',
+const SELF_SERVE_CHECKOUT_PRICING: Record<
+  string,
+  { amount: number; pricingId: string; targetTier: PackageTier }
+> = {
+  growth: {
+    amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
+    pricingId: 'growth',
+    targetTier: 'pro',
+  },
+  instan: {
+    amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
+    pricingId: 'instan',
+    targetTier: 'instant',
+  },
+  instant: {
+    amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
+    pricingId: 'instan',
+    targetTier: 'instant',
+  },
+  pro: {
+    amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
+    pricingId: 'pro-basic',
+    targetTier: 'pro',
+  },
+  'pro-advanced': {
+    amount: 2490000,
+    pricingId: 'pro-advanced',
+    targetTier: 'pro',
+  },
+  'pro-basic': {
+    amount: PLAN_DEFINITIONS.growth.priceIdr ?? 999000,
+    pricingId: 'pro-basic',
+    targetTier: 'pro',
+  },
+  scale: {
+    amount: PLAN_DEFINITIONS.scale.priceIdr ?? 2460000,
+    pricingId: 'scale',
+    targetTier: 'pro',
+  },
+  starter: {
+    amount: PLAN_DEFINITIONS.starter.priceIdr ?? 299000,
+    pricingId: 'starter',
+    targetTier: 'instant',
+  },
 }
 
 export function resolveServerCheckoutPricing(
@@ -53,29 +91,21 @@ export function resolveServerCheckoutPricing(
     }
   }
 
-  const pricingId = Object.hasOwn(SELF_SERVE_TIER_TO_PRICING_ID, normalizedInput)
-    ? SELF_SERVE_TIER_TO_PRICING_ID[normalizedInput]
+  const matched = Object.hasOwn(SELF_SERVE_CHECKOUT_PRICING, normalizedInput)
+    ? SELF_SERVE_CHECKOUT_PRICING[normalizedInput]
     : undefined
-  if (!pricingId) {
+  if (!matched) {
     return {
       error: `Unsupported package tier: ${normalizedInput}`,
       success: false,
     }
   }
 
-  const matchedPricing = siteConfig.pricing.find(p => p.id === pricingId)
-  if (!matchedPricing || typeof matchedPricing.priceNumeric !== 'number') {
-    return {
-      error: `Pricing configuration not found for tier: ${normalizedInput}`,
-      success: false,
-    }
-  }
-
   return {
-    amount: Math.round(matchedPricing.priceNumeric),
-    pricingId: matchedPricing.id,
+    amount: Math.round(matched.amount),
+    pricingId: matched.pricingId,
     success: true,
-    targetTier: normalizePackageTier(matchedPricing.id),
+    targetTier: matched.targetTier,
   }
 }
 

@@ -2,9 +2,28 @@ import crypto from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
+  buildSupportWhatsAppUrl,
+  SUPPORT_CONFIG,
+  SUPPORT_DOMAIN,
+  SUPPORT_EMAIL,
+  SUPPORT_WHATSAPP_NUMBER,
+} from '@/lib/config/support'
+
+import {
+  DRAFT_PREVIEW_CAPABILITIES,
+  isSubscriptionTier,
+  PLAN_DEFINITIONS,
+  SUBSCRIPTION_TIERS,
+} from './plans'
+import {
+  canCreateCategory,
+  canCreateProduct,
+  getSelectableUpgradeTiers,
+  resolveTenantEntitlements,
+} from './policy'
+import {
   buildInvoiceEmailPayload,
   isSettlementOrAccept,
-  normalizePackageTier,
   PaymentAmountMismatchError,
   resolveServerCheckoutPricing,
   verifyMidtransSignature,
@@ -13,18 +32,455 @@ import {
 vi.mock('server-only', () => ({}))
 
 describe('Billing feature slice - domain unit logic', () => {
-  describe('normalizePackageTier', () => {
-    it('normalizes tier names properly', () => {
-      expect(normalizePackageTier('pro')).toBe('pro')
-      expect(normalizePackageTier('enterprise')).toBe('pro')
-      expect(normalizePackageTier('pro_annual')).toBe('pro')
-      expect(normalizePackageTier('instant')).toBe('instant')
-      expect(normalizePackageTier('instan')).toBe('instant')
-      expect(normalizePackageTier('free')).toBe('free')
-      expect(normalizePackageTier('free_trial')).toBe('free')
-      expect(normalizePackageTier(null)).toBe('instant')
-      expect(normalizePackageTier(undefined)).toBe('instant')
-      expect(normalizePackageTier('unknown-tier')).toBe('instant')
+  describe('support config', () => {
+    it('exposes canonical MeracikWeb support constants and builds WhatsApp URLs', () => {
+      expect(SUPPORT_EMAIL).toBe('support@meracikweb.id')
+      expect(SUPPORT_WHATSAPP_NUMBER).toBe('6289630352370')
+      expect(SUPPORT_DOMAIN).toBe('meracikweb.id')
+      expect(SUPPORT_CONFIG).toEqual({
+        domain: 'meracikweb.id',
+        email: 'support@meracikweb.id',
+        whatsappNumber: '6289630352370',
+      })
+      expect(buildSupportWhatsAppUrl('Halo tim MeracikWeb')).toBe(
+        'https://wa.me/6289630352370?text=Halo%20tim%20MeracikWeb',
+      )
+    })
+  })
+
+  describe('plan definitions and draft preview capabilities', () => {
+    it('defines canonical subscription tiers and rejects legacy aliases via isSubscriptionTier', () => {
+      expect(SUBSCRIPTION_TIERS).toEqual(['starter', 'growth', 'scale', 'enterprise'])
+      for (const tier of SUBSCRIPTION_TIERS) {
+        expect(isSubscriptionTier(tier)).toBe(true)
+      }
+      for (const invalid of [
+        'free',
+        'free_trial',
+        'instant',
+        'instan',
+        'pro',
+        'pro-basic',
+        '',
+        null,
+        undefined,
+        123,
+      ]) {
+        expect(isSubscriptionTier(invalid)).toBe(false)
+      }
+    })
+
+    it('defines draft preview sandbox limits and all four commercial tier matrices', () => {
+      expect(DRAFT_PREVIEW_CAPABILITIES).toEqual({
+        allowedDomainTlds: [],
+        compareAtPricing: true,
+        customCtaLabels: false,
+        customDomain: false,
+        customIntegrations: false,
+        maxCategories: 5,
+        maxProducts: 7,
+        nativeBookingEngine: false,
+        paymentGateway: false,
+        promoEngine: false,
+        removeBranding: false,
+        variantPriceModifiers: true,
+      })
+
+      expect(PLAN_DEFINITIONS.starter).toMatchObject({
+        id: 'starter',
+        name: 'Starter',
+        durationDays: null,
+        featured: false,
+        includedDomainYears: null,
+        priceDisplay: 'Rp 299.000',
+        priceIdr: 299000,
+        selfServeCheckout: true,
+        capabilities: {
+          allowedDomainTlds: [],
+          compareAtPricing: true,
+          customCtaLabels: false,
+          customDomain: false,
+          customIntegrations: false,
+          maxCategories: 5,
+          maxProducts: 20,
+          nativeBookingEngine: false,
+          paymentGateway: false,
+          promoEngine: false,
+          removeBranding: false,
+          variantPriceModifiers: true,
+        },
+      })
+
+      expect(PLAN_DEFINITIONS.growth).toMatchObject({
+        id: 'growth',
+        name: 'Growth',
+        durationDays: null,
+        featured: false,
+        includedDomainYears: 1,
+        priceDisplay: 'Rp 999.000',
+        priceIdr: 999000,
+        selfServeCheckout: true,
+        capabilities: {
+          allowedDomainTlds: ['.com'],
+          compareAtPricing: true,
+          customCtaLabels: true,
+          customDomain: true,
+          customIntegrations: false,
+          maxCategories: 20,
+          maxProducts: 100,
+          nativeBookingEngine: false,
+          paymentGateway: false,
+          promoEngine: false,
+          removeBranding: true,
+          variantPriceModifiers: true,
+        },
+      })
+
+      expect(PLAN_DEFINITIONS.scale).toMatchObject({
+        id: 'scale',
+        name: 'Scale',
+        durationDays: null,
+        featured: true,
+        includedDomainYears: 1,
+        priceDisplay: 'Rp 2.460.000',
+        priceIdr: 2460000,
+        selfServeCheckout: true,
+        capabilities: {
+          allowedDomainTlds: ['.com', '.id'],
+          compareAtPricing: true,
+          customCtaLabels: true,
+          customDomain: true,
+          customIntegrations: false,
+          maxCategories: 50,
+          maxProducts: 300,
+          nativeBookingEngine: false,
+          paymentGateway: false,
+          promoEngine: false,
+          removeBranding: true,
+          variantPriceModifiers: true,
+        },
+      })
+
+      expect(PLAN_DEFINITIONS.enterprise).toMatchObject({
+        id: 'enterprise',
+        name: 'Enterprise',
+        durationDays: null,
+        featured: false,
+        includedDomainYears: null,
+        priceIdr: null,
+        selfServeCheckout: false,
+        capabilities: {
+          allowedDomainTlds: ['.com', '.id', 'custom'],
+          compareAtPricing: true,
+          customCtaLabels: true,
+          customDomain: true,
+          customIntegrations: true,
+          maxCategories: 100,
+          maxProducts: 1000,
+          nativeBookingEngine: false,
+          paymentGateway: false,
+          promoEngine: false,
+          removeBranding: true,
+          variantPriceModifiers: true,
+        },
+      })
+    })
+  })
+
+  describe('resolveTenantEntitlements & policy helpers', () => {
+    const now = new Date('2026-11-30T12:00:00.000Z')
+
+    it('resolves unpaid draft preview sandbox limits and denies public published status', () => {
+      const draftEntitlements = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: null,
+          siteActiveUntil: null,
+          status: 'draft',
+        },
+        now,
+      )
+
+      expect(draftEntitlements.tier).toBeNull()
+      expect(draftEntitlements.plan).toBeNull()
+      expect(draftEntitlements.isDraftPreview).toBe(true)
+      expect(draftEntitlements.isPublished).toBe(false)
+      expect(draftEntitlements.isLocked).toBe(false)
+      expect(draftEntitlements.isPlanExpired).toBe(false)
+      expect(draftEntitlements.isDomainExpired).toBe(false)
+      expect(draftEntitlements.hasActiveCustomDomain).toBe(false)
+      expect(draftEntitlements.capabilities).toEqual(DRAFT_PREVIEW_CAPABILITIES)
+
+      const publishedWithoutPlan = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: null,
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(publishedWithoutPlan.isDraftPreview).toBe(true)
+      expect(publishedWithoutPlan.isPublished).toBe(false)
+      expect(publishedWithoutPlan.capabilities).toEqual(DRAFT_PREVIEW_CAPABILITIES)
+
+      const paidButDraftStatus = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'draft',
+        },
+        now,
+      )
+      expect(paidButDraftStatus.isDraftPreview).toBe(true)
+      expect(paidButDraftStatus.isPublished).toBe(false)
+      expect(paidButDraftStatus.capabilities).toEqual(DRAFT_PREVIEW_CAPABILITIES)
+    })
+
+    it('resolves published lifetime tiers with capability gates for Starter, Growth, Scale, and Enterprise', () => {
+      const starter = resolveTenantEntitlements(
+        {
+          customDomain: 'ignored.com',
+          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          packageTier: 'starter',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(starter.tier).toBe('starter')
+      expect(starter.isPublished).toBe(true)
+      expect(starter.isDraftPreview).toBe(false)
+      expect(starter.isPlanExpired).toBe(false)
+      expect(starter.hasActiveCustomDomain).toBe(false)
+      expect(starter.capabilities.removeBranding).toBe(false)
+      expect(starter.capabilities.customCtaLabels).toBe(false)
+      expect(starter.capabilities.variantPriceModifiers).toBe(true)
+      expect(starter.capabilities.compareAtPricing).toBe(true)
+
+      const growth = resolveTenantEntitlements(
+        {
+          customDomain: 'kopi.com',
+          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(growth.hasActiveCustomDomain).toBe(true)
+      expect(growth.isDomainExpired).toBe(false)
+      expect(growth.capabilities.removeBranding).toBe(true)
+      expect(growth.capabilities.customCtaLabels).toBe(true)
+      expect(growth.capabilities.allowedDomainTlds).toEqual(['.com'])
+
+      const scale = resolveTenantEntitlements(
+        {
+          customDomain: 'kopi.id',
+          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          packageTier: 'scale',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(scale.hasActiveCustomDomain).toBe(true)
+      expect(scale.capabilities.allowedDomainTlds).toEqual(['.com', '.id'])
+      expect(scale.capabilities.promoEngine).toBe(false)
+      expect(scale.capabilities.nativeBookingEngine).toBe(false)
+      expect(scale.capabilities.paymentGateway).toBe(false)
+
+      const enterprise = resolveTenantEntitlements(
+        {
+          customDomain: 'brand.co.id',
+          domainActiveUntil: null,
+          packageTier: 'enterprise',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(enterprise.hasActiveCustomDomain).toBe(true)
+      expect(enterprise.capabilities.customIntegrations).toBe(true)
+    })
+
+    it('evaluates siteActiveUntil expiry transition including exact boundary and locked status', () => {
+      const activeTerm = resolveTenantEntitlements(
+        {
+          customDomain: 'kopi.com',
+          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          packageTier: 'growth',
+          siteActiveUntil: '2026-11-30T12:00:00.001Z',
+          status: 'published',
+        },
+        now,
+      )
+      expect(activeTerm.isPlanExpired).toBe(false)
+      expect(activeTerm.hasActiveCustomDomain).toBe(true)
+
+      const exactBoundaryExpired = resolveTenantEntitlements(
+        {
+          customDomain: 'kopi.com',
+          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          packageTier: 'growth',
+          siteActiveUntil: now,
+          status: 'published',
+        },
+        now,
+      )
+      expect(exactBoundaryExpired.isPlanExpired).toBe(true)
+      expect(exactBoundaryExpired.hasActiveCustomDomain).toBe(false)
+
+      const lockedTenant = resolveTenantEntitlements(
+        {
+          customDomain: 'kopi.com',
+          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'locked',
+        },
+        now,
+      )
+      expect(lockedTenant.isLocked).toBe(true)
+      expect(lockedTenant.isPublished).toBe(false)
+      expect(lockedTenant.hasActiveCustomDomain).toBe(false)
+    })
+
+    it('evaluates domainActiveUntil boundary independently without expiring lifetime site access', () => {
+      const expiredDomain = resolveTenantEntitlements(
+        {
+          customDomain: 'kopi.com',
+          domainActiveUntil: now,
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(expiredDomain.isDomainExpired).toBe(true)
+      expect(expiredDomain.hasActiveCustomDomain).toBe(false)
+      expect(expiredDomain.isPlanExpired).toBe(false)
+      expect(expiredDomain.isPublished).toBe(true)
+
+      const detachedDomain = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: '2025-01-01T00:00:00.000Z',
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(detachedDomain.isDomainExpired).toBe(false)
+      expect(detachedDomain.hasActiveCustomDomain).toBe(false)
+    })
+
+    it('enforces creation caps via canCreateProduct and canCreateCategory', () => {
+      const draft = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: null,
+          siteActiveUntil: null,
+          status: 'draft',
+        },
+        now,
+      )
+      expect(canCreateProduct(draft, 6)).toBe(true)
+      expect(canCreateProduct(draft, 7)).toBe(false)
+      expect(canCreateProduct(draft, 12)).toBe(false)
+      expect(canCreateCategory(draft, 4)).toBe(true)
+      expect(canCreateCategory(draft, 5)).toBe(false)
+
+      const starter = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'starter',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      expect(canCreateProduct(starter, 19)).toBe(true)
+      expect(canCreateProduct(starter, 20)).toBe(false)
+      expect(canCreateCategory(starter, 4)).toBe(true)
+      expect(canCreateCategory(starter, 5)).toBe(false)
+    })
+
+    it('computes selectable self-serve upgrade tiers for each state', () => {
+      const draft = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: null,
+          siteActiveUntil: null,
+          status: 'draft',
+        },
+        now,
+      )
+      const starter = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'starter',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      const growth = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'growth',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      const scale = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'scale',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      const enterprise = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'enterprise',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        now,
+      )
+      const expiredStarter = resolveTenantEntitlements(
+        {
+          customDomain: null,
+          domainActiveUntil: null,
+          packageTier: 'starter',
+          siteActiveUntil: '2026-01-01T00:00:00.000Z',
+          status: 'published',
+        },
+        now,
+      )
+
+      expect(getSelectableUpgradeTiers(draft)).toEqual(['starter', 'growth', 'scale'])
+      expect(getSelectableUpgradeTiers(expiredStarter)).toEqual(['starter', 'growth', 'scale'])
+      expect(getSelectableUpgradeTiers(starter)).toEqual(['growth', 'scale'])
+      expect(getSelectableUpgradeTiers(growth)).toEqual(['scale'])
+      expect(getSelectableUpgradeTiers(scale)).toEqual([])
+      expect(getSelectableUpgradeTiers(enterprise)).toEqual([])
     })
   })
 
@@ -149,7 +605,7 @@ describe('Billing feature slice - domain unit logic', () => {
   })
 
   describe('resolveServerCheckoutPricing', () => {
-    it('resolves self-serve pricing from server siteConfig for instant and pro tiers', () => {
+    it('resolves self-serve pricing from PLAN_DEFINITIONS for canonical and legacy tiers', () => {
       expect(resolveServerCheckoutPricing('instan')).toEqual({
         amount: 299000,
         pricingId: 'instan',
@@ -177,6 +633,24 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(resolveServerCheckoutPricing('pro-advanced')).toEqual({
         amount: 2490000,
         pricingId: 'pro-advanced',
+        success: true,
+        targetTier: 'pro',
+      })
+      expect(resolveServerCheckoutPricing('starter')).toEqual({
+        amount: 299000,
+        pricingId: 'starter',
+        success: true,
+        targetTier: 'instant',
+      })
+      expect(resolveServerCheckoutPricing('growth')).toEqual({
+        amount: 999000,
+        pricingId: 'growth',
+        success: true,
+        targetTier: 'pro',
+      })
+      expect(resolveServerCheckoutPricing('scale')).toEqual({
+        amount: 2460000,
+        pricingId: 'scale',
         success: true,
         targetTier: 'pro',
       })

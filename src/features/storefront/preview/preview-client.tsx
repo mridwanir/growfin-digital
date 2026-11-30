@@ -11,6 +11,8 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createElement, useEffect, useState } from 'react'
 
+import { resolveTenantEntitlements, toEntitlementInput } from '@/features/billing'
+
 import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
 import { getStorefrontLayout } from '../layouts'
 import { MeracikWatermark } from '../sections/watermark'
@@ -118,6 +120,7 @@ export function StorefrontPreviewClient({
     updatedAt:
       tenant.updatedAt instanceof Date ? tenant.updatedAt : new Date(tenant.updatedAt ?? 0),
   } as Tenant
+  const entitlements = resolveTenantEntitlements(toEntitlementInput(normalizedTenant))
 
   return (
     <StorefrontCartProvider tenantId={tenant.id}>
@@ -141,7 +144,9 @@ export function StorefrontPreviewClient({
           tenant: normalizedTenant,
         },
         <StorefrontClientIslands chrome={chrome} locale={locale} tenant={normalizedTenant} />,
-        <MeracikWatermark labels={chrome?.watermark} />,
+        !entitlements.capabilities.removeBranding && (
+          <MeracikWatermark labels={chrome?.watermark} />
+        ),
       )}
     </StorefrontCartProvider>
   )

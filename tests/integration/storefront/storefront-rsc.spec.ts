@@ -17,6 +17,8 @@ import { persistGeneratedWebsite } from '@/features/generator/server'
 import { ExpiredSiteScreen } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
+import { env } from '@/lib/env'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
 
@@ -249,6 +251,52 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Kopi Susu Gula Aren')
       expect(markup).toContain('application/ld+json')
       expect(markup).toContain('CafeOrCoffeeShop')
+    })
+
+    it('redirects expired custom domain requests to canonical subdomain and gates watermark by tier', async () => {
+      const persisted = await persistGeneratedWebsite(mockWebsiteData)
+      createdTenantIds.push(persisted.tenant.id)
+      const customDomain = `expired-${persisted.tenant.slug}.com`
+      const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
+
+      await db
+        .update(tenants)
+        .set({
+          customDomain,
+          domainActiveUntil: pastDate,
+          packageTier: 'pro',
+          siteActiveUntil: null,
+          status: 'published',
+        })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
+
+      const meta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: customDomain }),
+      })
+      expect(meta.robots).toEqual({ follow: false, index: false })
+
+      await expect(SitePage({ params: Promise.resolve({ slug: customDomain }) })).rejects.toThrow(
+        `NEXT_REDIRECT:https://${persisted.tenant.slug}.${baseDomain}`,
+      )
+      const subdomainElement = await SitePage({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      expect(subdomainElement.type).not.toBe(ExpiredSiteScreen)
+      const growthMarkup = renderToStaticMarkup(subdomainElement)
+      expect(growthMarkup).not.toContain('Buat Web Gratis')
+
+      await db
+        .update(tenants)
+        .set({ packageTier: 'instant' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const starterElement = await SitePage({
+        params: Promise.resolve({ slug: persisted.tenant.slug }),
+      })
+      const starterMarkup = renderToStaticMarkup(starterElement)
+      expect(starterMarkup).toContain('Buat Web Gratis')
     })
   })
 

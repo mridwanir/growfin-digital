@@ -196,4 +196,57 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
     await expect.element(page.getByText('Should NOT Appear')).not.toBeInTheDocument()
   })
+
+  it('shows MeracikWatermark for Starter and hides it for Growth and Scale', async () => {
+    const starterTenant = {
+      ...tenant,
+      packageTier: 'starter',
+      status: 'published',
+    } as unknown as Tenant
+
+    const { rerender } = await render(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={initialConfig}
+        products={[mockFnbProduct]}
+        tenant={starterTenant}
+      />,
+    )
+
+    await expect.element(page.getByText('Buat Web Gratis')).toBeVisible()
+
+    const growthTenant = {
+      ...tenant,
+      packageTier: 'growth',
+      status: 'published',
+    } as unknown as Tenant
+
+    await rerender(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={initialConfig}
+        products={[mockFnbProduct]}
+        tenant={growthTenant}
+      />,
+    )
+
+    await expect.element(page.getByText('Buat Web Gratis')).not.toBeInTheDocument()
+
+    const scaleTenant = {
+      ...tenant,
+      packageTier: 'scale',
+      status: 'published',
+    } as unknown as Tenant
+
+    await rerender(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={initialConfig}
+        products={[mockFnbProduct]}
+        tenant={scaleTenant}
+      />,
+    )
+
+    await expect.element(page.getByText('Buat Web Gratis')).not.toBeInTheDocument()
+  })
 })

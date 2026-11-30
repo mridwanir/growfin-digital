@@ -449,4 +449,49 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(alert).toBeInTheDocument()
     await expect.element(alert).toHaveTextContent('Network connection lost during publish')
   })
+
+  it('disables custom CTA label inputs with billing upgrade link on draft and Starter, and enables them on Growth', async () => {
+    const { rerender } = await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+    const upgradeLink = page.getByRole('link', { name: 'Available on Growth & above' })
+    await expect.element(upgradeLink).toBeVisible()
+    expect(upgradeLink.element().getAttribute('href')).toBe('/dashboard/settings?tab=billing')
+
+    const starterTenant: Tenant = {
+      ...mockTenant,
+      packageTier: 'instant',
+      status: 'published',
+    }
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={starterTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+
+    const growthTenant: Tenant = {
+      ...mockTenant,
+      packageTier: 'pro',
+      status: 'published',
+    }
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={growthTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
+    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeEnabled()
+    await expect
+      .element(page.getByRole('link', { name: 'Available on Growth & above' }))
+      .not.toBeInTheDocument()
+  })
 })

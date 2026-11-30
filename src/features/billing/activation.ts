@@ -1,4 +1,5 @@
 import type { ActivateOrderAndTenantParams, ActivationResult } from './types'
+import type { PackageTier } from '@/db/schema/auth'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -9,10 +10,24 @@ import { orders } from '@/db/schema/orders'
 import { tenants } from '@/features/auth/server'
 
 import { sendInvoiceEmail } from './invoice'
-import { normalizePackageTier } from './tier'
 import { PaymentAmountMismatchError } from './types'
 
 import 'server-only'
+
+function toLegacyPackageTier(tier?: string | null): PackageTier {
+  if (!tier) return 'instant'
+  if (
+    tier === 'pro' ||
+    tier.startsWith('pro') ||
+    tier === 'growth' ||
+    tier === 'scale' ||
+    tier === 'enterprise'
+  ) {
+    return 'pro'
+  }
+  if (tier === 'free' || tier === 'free_trial') return 'free'
+  return 'instant'
+}
 
 export { PaymentAmountMismatchError }
 
@@ -71,7 +86,7 @@ export async function activateOrderAndTenant({
       siteActiveUntil = oneYearFromNow
     }
 
-    const tier = normalizePackageTier(existingOrder.snapshotTier || existingTenant.packageTier)
+    const tier = toLegacyPackageTier(existingOrder.snapshotTier || existingTenant.packageTier)
     let domainActiveUntil: Date | null = null
     if (tier === 'pro') {
       if (existingTenant.domainActiveUntil && new Date(existingTenant.domainActiveUntil) > now) {

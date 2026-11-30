@@ -30,11 +30,11 @@ const mockTenant: Tenant = {
   googleMapsUrl: null,
   operatingHours: {},
   organizationId: null,
-  packageTier: 'free',
+  packageTier: 'pro',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
-  status: 'draft',
+  status: 'published',
   updatedAt: new Date(),
   userId: null,
 } as unknown as Tenant

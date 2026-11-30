@@ -3,7 +3,7 @@ import type { InvoiceEmailParams } from './types'
 import { eq } from 'drizzle-orm'
 
 import { db } from '@/db'
-import { userInNeonAuth } from '@/db/schema/auth'
+import { user } from '@/db/schema/auth'
 import { formatCurrency } from '@/features/storefront'
 import { resend } from '@/lib/email/resend'
 import { env } from '@/lib/env'
@@ -39,20 +39,32 @@ function formatDate(dateValue?: Date | string): string {
   })} WIB`
 }
 
-export async function sendInvoiceEmail(params: InvoiceEmailParams) {
+interface SendInvoiceEmailDeps {
+  resolveUserEmail?: (userId: string) => Promise<string | null | undefined>
+}
+
+async function lookupUserEmail(userId: string): Promise<string | null> {
+  const [foundUser] = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1)
+
+  return foundUser?.email ?? null
+}
+
+export async function sendInvoiceEmail(params: InvoiceEmailParams, deps?: SendInvoiceEmailDeps) {
+  const resolveUserEmail = deps?.resolveUserEmail ?? lookupUserEmail
   let recipient = params.toEmail
 
   if (!recipient && params.userId) {
     try {
-      const [u] = await db
-        .select({ email: userInNeonAuth.email })
-        .from(userInNeonAuth)
-        .where(eq(userInNeonAuth.id, params.userId))
-      if (u?.email) {
-        recipient = u.email
+      const resolvedEmail = await resolveUserEmail(params.userId)
+      if (resolvedEmail) {
+        recipient = resolvedEmail
       }
     } catch (err) {
-      console.warn('[Invoice Email] Could not resolve user email from Neon auth table:', err)
+      console.warn('[Invoice Email] Could not resolve user email:', err)
     }
   }
 

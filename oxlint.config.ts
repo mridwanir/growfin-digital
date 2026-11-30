@@ -22,6 +22,8 @@ export default ashtrathLint(
       'src/lib/themes.ts',
       'src/lib/template-resolver.ts',
       'src/lib/catalog.ts',
+      'src/features/storefront/layouts/retail/**/*.tsx',
+      'src/features/storefront/layouts/fnb/**/*.tsx',
     ],
   },
   {

@@ -2,15 +2,7 @@
  * Canonical Indonesian Rupiah (IDR) currency formatting and discount calculations.
  */
 
-export function formatCurrency(amount: number): string {
-  if (!Number.isFinite(amount)) {
-    return 'Rp 0'
-  }
-  const isNegative = amount < 0
-  const absoluteValue = Math.abs(Math.round(amount))
-  const formatted = absoluteValue.toLocaleString('id-ID')
-  return isNegative ? `-Rp ${formatted}` : `Rp ${formatted}`
-}
+export { formatCurrency } from '@/lib/i18n/format'
 
 export function hasValidDiscount(
   price: number | null | undefined,

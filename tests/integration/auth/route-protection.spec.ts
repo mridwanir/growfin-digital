@@ -16,7 +16,7 @@ import { POST as storageDeleteRoute } from '@/app/api/storage/delete/route'
 import { POST as storageUploadRoute } from '@/app/api/storage/upload/route'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { userInNeonAuth } from '@/db/schema/auth'
+import { user } from '@/db/schema/auth'
 import {
   createCategory,
   createProduct,
@@ -260,20 +260,23 @@ describe('Route Protection & Authorization Seam', () => {
     let fixtureUser2: TestTenantFixture
 
     beforeAll(async () => {
-      await db.insert(userInNeonAuth).values([
-        {
-          id: userId1,
-          name: 'Merchant One',
-          email: `merchant-one-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-        {
-          id: userId2,
-          name: 'Merchant Two',
-          email: `merchant-two-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-      ])
+      await db
+        .insert(user)
+        .values([
+          {
+            id: userId1,
+            name: 'Merchant One',
+            email: `merchant-one-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: userId2,
+            name: 'Merchant Two',
+            email: `merchant-two-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
 
       fixtureUser1 = await createTestTenant({
         slug: `tenant-one-${Date.now()}`,
@@ -289,7 +292,7 @@ describe('Route Protection & Authorization Seam', () => {
     afterAll(async () => {
       await fixtureUser1?.cleanup()
       await fixtureUser2?.cleanup()
-      await db.delete(userInNeonAuth).where(inArray(userInNeonAuth.id, [userId1, userId2]))
+      await db.delete(user).where(inArray(user.id, [userId1, userId2]))
     })
 
     it('returns the tenant when matching both slug and userId', async () => {
@@ -316,20 +319,23 @@ describe('Route Protection & Authorization Seam', () => {
     let ownerFixture: TestTenantFixture
 
     beforeAll(async () => {
-      await db.insert(userInNeonAuth).values([
-        {
-          id: ownerUserId,
-          name: 'Owner Merchant',
-          email: `owner-merchant-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-        {
-          id: otherUserId,
-          name: 'Other Merchant',
-          email: `other-merchant-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-      ])
+      await db
+        .insert(user)
+        .values([
+          {
+            id: ownerUserId,
+            name: 'Owner Merchant',
+            email: `owner-merchant-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: otherUserId,
+            name: 'Other Merchant',
+            email: `other-merchant-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
 
       ownerFixture = await createTestTenant({
         slug: `owner-store-${Date.now()}`,
@@ -339,7 +345,7 @@ describe('Route Protection & Authorization Seam', () => {
 
     afterAll(async () => {
       await ownerFixture?.cleanup()
-      await db.delete(userInNeonAuth).where(inArray(userInNeonAuth.id, [ownerUserId, otherUserId]))
+      await db.delete(user).where(inArray(user.id, [ownerUserId, otherUserId]))
     })
 
     it('redirects unauthenticated caller to /login', async () => {
@@ -414,26 +420,29 @@ describe('Route Protection & Authorization Seam', () => {
 
     beforeAll(async () => {
       const now = Date.now()
-      await db.insert(userInNeonAuth).values([
-        {
-          id: singleTenantUserId,
-          name: 'Single Store Merchant',
-          email: `single-merchant-${now}@example.com`,
-          emailVerified: true,
-        },
-        {
-          id: multiTenantUserId,
-          name: 'Multi Store Merchant',
-          email: `multi-merchant-${now}@example.com`,
-          emailVerified: true,
-        },
-        {
-          id: zeroTenantUserId,
-          name: 'Zero Store Merchant',
-          email: `zero-merchant-${now}@example.com`,
-          emailVerified: true,
-        },
-      ])
+      await db
+        .insert(user)
+        .values([
+          {
+            id: singleTenantUserId,
+            name: 'Single Store Merchant',
+            email: `single-merchant-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: multiTenantUserId,
+            name: 'Multi Store Merchant',
+            email: `multi-merchant-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: zeroTenantUserId,
+            name: 'Zero Store Merchant',
+            email: `zero-merchant-${now}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
 
       singleTenantFixture = await createTestTenant({
         slug: `single-store-${now}`,
@@ -456,10 +465,8 @@ describe('Route Protection & Authorization Seam', () => {
       await multiTenantFixtureA?.cleanup()
       await multiTenantFixtureB?.cleanup()
       await db
-        .delete(userInNeonAuth)
-        .where(
-          inArray(userInNeonAuth.id, [singleTenantUserId, multiTenantUserId, zeroTenantUserId]),
-        )
+        .delete(user)
+        .where(inArray(user.id, [singleTenantUserId, multiTenantUserId, zeroTenantUserId]))
     })
 
     it('redirects unauthenticated caller to /login', async () => {
@@ -538,26 +545,29 @@ describe('Route Protection & Authorization Seam', () => {
     let multiTenantFixture2: TestTenantFixture
 
     beforeAll(async () => {
-      await db.insert(userInNeonAuth).values([
-        {
-          id: singleUserId,
-          name: 'Single Owner',
-          email: `single-owner-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-        {
-          id: multiUserId,
-          name: 'Multi Owner',
-          email: `multi-owner-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-        {
-          id: unownedUserId,
-          name: 'Unowned Merchant',
-          email: `unowned-merchant-${Date.now()}@example.com`,
-          emailVerified: true,
-        },
-      ])
+      await db
+        .insert(user)
+        .values([
+          {
+            id: singleUserId,
+            name: 'Single Owner',
+            email: `single-owner-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: multiUserId,
+            name: 'Multi Owner',
+            email: `multi-owner-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: unownedUserId,
+            name: 'Unowned Merchant',
+            email: `unowned-merchant-${Date.now()}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
 
       singleTenantFixture = await createTestTenant({
         city: 'Bandung',
@@ -617,9 +627,7 @@ describe('Route Protection & Authorization Seam', () => {
       await singleTenantFixture?.cleanup()
       await multiTenantFixture1?.cleanup()
       await multiTenantFixture2?.cleanup()
-      await db
-        .delete(userInNeonAuth)
-        .where(inArray(userInNeonAuth.id, [singleUserId, multiUserId, unownedUserId]))
+      await db.delete(user).where(inArray(user.id, [singleUserId, multiUserId, unownedUserId]))
     })
 
     describe('tenant overview page (/dashboard)', () => {

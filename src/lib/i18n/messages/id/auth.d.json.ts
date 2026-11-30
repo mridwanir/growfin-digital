@@ -4,17 +4,18 @@
 declare const messages: {
   emails: {
     magicLink: {
-      cta: 'Masuk ke MeracikWeb'
+      cta: 'Masuk ke {appName}'
+      fallback: 'Atau salin dan tempel tautan berikut ke peramban Anda:'
       footer: 'Jika Anda tidak meminta tautan masuk ini, abaikan email ini.'
-      heading: 'Tautan masuk instan'
-      intro: 'Klik tombol di bawah untuk masuk ke akun MeracikWeb Anda. Tautan ini berlaku sementara.'
-      subject: 'Tautan Masuk Anda - MeracikWeb'
+      heading: 'Masuk ke {appName}'
+      intro: 'Klik tombol di bawah untuk masuk secara aman ke dasbor merchant {appName} Anda tanpa kata sandi.'
+      subject: 'Tautan masuk untuk {appName}'
     }
     otp: {
       footer: 'Jangan bagikan kode ini kepada siapa pun. Jika Anda tidak memintanya, abaikan email ini.'
-      heading: 'Kode verifikasi Anda'
-      intro: 'Masukkan kode berikut untuk melanjutkan proses autentikasi di MeracikWeb:'
-      subject: 'Kode Verifikasi Anda - MeracikWeb'
+      heading: 'Masuk ke {appName}'
+      intro: 'Gunakan kode verifikasi di bawah ini untuk menyelesaikan permintaan masuk Anda di {appName}. Kode ini berlaku selama 5 menit.'
+      subject: 'Kode verifikasi Anda: {code} - {appName}'
     }
     resetPassword: {
       cta: 'Reset Kata Sandi'
@@ -22,7 +23,7 @@ declare const messages: {
       footer: 'Jika Anda tidak meminta email ini, Anda dapat mengabaikannya.'
       heading: 'Reset kata sandi Anda'
       intro: 'Klik tautan di bawah ini untuk mengatur ulang kata sandi akun MeracikWeb Anda. Tautan berlaku selama 1 jam.'
-      subject: 'Reset Kata Sandi Anda - MeracikWeb'
+      subject: 'Reset kata sandi Anda - MeracikWeb'
     }
     verification: {
       cta: 'Verifikasi Email'
@@ -30,7 +31,7 @@ declare const messages: {
       footer: 'Jika Anda tidak mendaftarkan akun ini, Anda dapat mengabaikan email ini.'
       heading: 'Verifikasi alamat email Anda'
       intro: 'Terima kasih telah mendaftar di MeracikWeb. Klik tautan di bawah ini untuk memverifikasi alamat email Anda.'
-      subject: 'Verifikasi Alamat Email Anda - MeracikWeb'
+      subject: 'Verifikasi alamat email Anda - MeracikWeb'
     }
   }
   login: {

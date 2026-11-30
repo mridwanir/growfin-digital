@@ -49,7 +49,7 @@ describe('sendInvoiceEmail (integration)', () => {
     expect(sendSpy).toHaveBeenCalledOnce()
     const sentPayload = sendSpy.mock.calls[0]?.[0]
     expect(sentPayload).toMatchObject({
-      from: 'MeracikWeb Billing <noreply@growfin.my.id>',
+      from: 'MeracikWeb <noreply@meracikweb.id>',
       subject: '[Lunas] Bukti Pembayaran Website Warung Maju (ORD-BA-123)',
       to: email,
     })

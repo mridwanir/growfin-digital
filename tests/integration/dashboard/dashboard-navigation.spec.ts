@@ -17,7 +17,7 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { userInNeonAuth } from '@/db/schema/auth'
-import { DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
 import { createCategory, createProduct } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
@@ -605,6 +605,40 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('href="/dashboard"')
       expect(html).toContain('Test Merchant')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)
+    })
+  })
+  describe('dashboard overview preview fallback link', () => {
+    it('links draft storefronts to /preview/[slug] instead of retired /demo/[slug]', () => {
+      const markup = renderToStaticMarkup(
+        React.createElement(DashboardOverview, {
+          baseDomain: 'meracikweb.id',
+          tenant: {
+            id: 'tenant-draft-1',
+            name: 'Kopi Senja',
+            slug: 'kopi-senja',
+            status: 'draft',
+          },
+        }),
+      )
+
+      expect(markup).toContain('href="/preview/kopi-senja"')
+      expect(markup).not.toContain('/demo/kopi-senja')
+    })
+
+    it('links published storefronts to https://[slug].[baseDomain]', () => {
+      const markup = renderToStaticMarkup(
+        React.createElement(DashboardOverview, {
+          baseDomain: 'meracikweb.id',
+          tenant: {
+            id: 'tenant-live-1',
+            name: 'Kopi Senja',
+            slug: 'kopi-senja',
+            status: 'published',
+          },
+        }),
+      )
+
+      expect(markup).toContain('href="https://kopi-senja.meracikweb.id"')
     })
   })
 })

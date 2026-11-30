@@ -62,7 +62,7 @@ describe('SEO Domain Module (seo.ts)', () => {
       expect(jsonLd.name).toBe('Toko Keren')
       expect(jsonLd.telephone).toBe('081234567890')
       expect(jsonLd.url).toBe(
-        `https://${env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'}/toko-keren`,
+        `https://${env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'}/toko-keren`,
       )
       expect(jsonLd.address['@type']).toBe('PostalAddress')
       expect(jsonLd.address.addressLocality).toBe('Jakarta')
@@ -101,7 +101,7 @@ describe('SEO Domain Module (seo.ts)', () => {
   describe('buildSiteMetadata', () => {
     it('emits Indonesian metadata by default with id_ID OpenGraph locale, unprefixed canonical, and no hreflang', () => {
       const metadata = buildSiteMetadata(baseMockTenant)
-      const expectedCanonical = `https://${env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'}/toko-keren`
+      const expectedCanonical = `https://${env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'}/toko-keren`
 
       expect(metadata.title).toEqual({
         default: 'Toko Keren | Website Resmi',

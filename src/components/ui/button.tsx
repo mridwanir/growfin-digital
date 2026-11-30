@@ -18,15 +18,6 @@ const buttonVariants = cva(
         md: 'text-ui h-10 gap-2 rounded-md px-4 has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5 [&_svg]:size-4',
         sm: 'text-ui h-8 gap-1.5 rounded-sm px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg]:size-3.5',
         xl: 'text-body h-[52px] gap-2.5 rounded-md px-6 font-medium has-data-[icon=inline-end]:pr-5.5 has-data-[icon=inline-start]:pl-5.5 [&_svg]:size-5',
-
-        // Transitional legacy aliases (removed in #90 after #87-#89 migrate callers)
-        icon: 'size-10 rounded-md [&_svg]:size-4',
-        'icon-lg': 'size-11 rounded-md [&_svg]:size-4',
-        'icon-sm': 'size-8 rounded-sm [&_svg]:size-3.5',
-        'icon-xs': 'size-6 rounded-xs [&_svg]:size-3',
-        xs: 'text-caption h-6 gap-1 rounded-xs px-2 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg]:size-3',
-        default:
-          'text-ui h-10 gap-2 rounded-md px-4 has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5 [&_svg]:size-4',
       },
       variant: {
         // Canonical FigCraft variants
@@ -39,10 +30,6 @@ const buttonVariants = cva(
         spark: 'bg-spark-solid text-on-spark hover:bg-spark-solid-hover',
         outline:
           'border-control bg-card text-primary hover:bg-card-hover hover:border-control-hover',
-
-        // Transitional legacy aliases (removed in #90 after #89 migrates callers)
-        default: 'bg-accent-solid text-on-accent hover:bg-accent-solid-hover',
-        destructive: 'bg-danger-solid text-on-danger hover:bg-danger-solid-hover',
       },
     },
   },

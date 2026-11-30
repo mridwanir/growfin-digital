@@ -30,53 +30,26 @@ const badgeVariants = cva(
   },
 )
 
-type LegacyBadgeVariant = 'default' | 'secondary' | 'destructive' | 'outline' | 'ghost' | 'link'
-
-type BadgeTone = NonNullable<VariantProps<typeof badgeVariants>['tone']>
-
-const legacyVariantToTone: Record<LegacyBadgeVariant, BadgeTone> = {
-  default: 'accent',
-  destructive: 'danger',
-  ghost: 'neutral',
-  link: 'neutral',
-  outline: 'neutral',
-  secondary: 'neutral',
-}
-
 function Badge({
   className,
   size = 'md',
-  tone,
-  variant,
+  tone = 'neutral',
   render,
   ...props
-}: useRender.ComponentProps<'span'> &
-  VariantProps<typeof badgeVariants> & {
-    /**
-     * Transitional legacy prop mapped to `tone` until #89/#90 remove all callers.
-     */
-    variant?: LegacyBadgeVariant
-  }) {
-  const resolvedTone: BadgeTone = tone ?? (variant ? legacyVariantToTone[variant] : 'neutral')
-
+}: useRender.ComponentProps<'span'> & VariantProps<typeof badgeVariants>) {
   return useRender({
     defaultTagName: 'span',
     render,
     props: mergeProps<'span'>(
       {
-        className: cn(
-          badgeVariants({ size, tone: resolvedTone }),
-          // oxlint-disable-next-line tailwindcss/no-unknown-classes -- transitional class for editor.spec.tsx until #89/#90
-          variant === 'destructive' && 'destructive',
-          className,
-        ),
+        className: cn(badgeVariants({ size, tone }), className),
       },
       props,
     ),
     state: {
       size,
       slot: 'badge',
-      tone: resolvedTone,
+      tone,
     },
   })
 }

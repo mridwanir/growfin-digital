@@ -104,6 +104,98 @@ function handleRootDomainRequest(request: NextRequest, pathname: string, search:
   return NextResponse.next()
 }
 
+function parseHostname(rawHost: string): string | null {
+  const trimmedHost = rawHost.trim()
+  if (!trimmedHost) {
+    return null
+  }
+
+  let hostname: string
+  if (trimmedHost.startsWith('[')) {
+    const closingBracketIndex = trimmedHost.indexOf(']')
+    if (closingBracketIndex === -1) {
+      return null
+    }
+
+    hostname = trimmedHost.slice(1, closingBracketIndex).toLowerCase()
+    const remainder = trimmedHost.slice(closingBracketIndex + 1)
+    if (remainder.length > 0 && !/^:\d+$/.test(remainder)) {
+      return null
+    }
+  } else {
+    const portMatch = /^(.*):\d+$/.exec(trimmedHost)
+    hostname = (portMatch ? portMatch[1] : trimmedHost).toLowerCase()
+    if (hostname.endsWith('.')) {
+      hostname = hostname.slice(0, -1)
+    }
+  }
+
+  if (hostname === '::1') {
+    return hostname
+  }
+
+  if (
+    hostname.length === 0 ||
+    !/^[a-z0-9.-]+$/.test(hostname) ||
+    hostname.includes('..') ||
+    hostname.startsWith('.') ||
+    hostname.endsWith('.') ||
+    hostname.startsWith('-') ||
+    hostname.endsWith('-')
+  ) {
+    return null
+  }
+
+  return hostname
+}
+
+function isRootOrLoopbackHost(hostname: string, baseDomain: string): boolean {
+  return (
+    hostname === baseDomain ||
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1'
+  )
+}
+
+function resolveCanonicalRedirectProtocol(urlProtocol: string): 'http:' | 'https:' {
+  if (process.env.NODE_ENV === 'production') {
+    return 'https:'
+  }
+  return urlProtocol === 'http:' ? 'http:' : 'https:'
+}
+
+function handleTenantHostRequest(
+  request: NextRequest,
+  hostname: string,
+  baseDomain: string,
+  pathname: string,
+  search: string,
+) {
+  const rewritePath = pathname === '/' ? '' : pathname
+  const subdomainSuffix = hostname.endsWith('.localhost')
+    ? '.localhost'
+    : hostname.endsWith(`.${baseDomain}`)
+      ? `.${baseDomain}`
+      : null
+
+  if (subdomainSuffix !== null) {
+    const subdomain = hostname.slice(0, -subdomainSuffix.length)
+    if (
+      subdomain.includes('.') ||
+      !TENANT_SLUG_REGEX.test(subdomain) ||
+      (RESERVED_SLUGS as readonly string[]).includes(subdomain)
+    ) {
+      return new NextResponse(null, { status: 404 })
+    }
+
+    return NextResponse.rewrite(new URL(`/site/${subdomain}${rewritePath}${search}`, request.url))
+  }
+
+  const customDomain = hostname.startsWith('www.') ? hostname.slice(4) : hostname
+  return NextResponse.rewrite(new URL(`/site/${customDomain}${rewritePath}${search}`, request.url))
+}
+
 export default async function proxy(request: NextRequest) {
   const url = request.nextUrl
   const pathname = url.pathname
@@ -112,36 +204,25 @@ export default async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
-  const rawHost = request.headers.get('host') || url.host || ''
+  const baseDomain = (env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id').toLowerCase()
+  const headerHost = request.headers.get('host')
+  const rawHost = headerHost !== null ? headerHost : url.host || ''
+  const hostname = parseHostname(rawHost)
 
-  // Normalize host: strip port and normalize local testing aliases (*.localhost)
-  let hostname = rawHost.split(':')[0].toLowerCase()
-  if (hostname.endsWith('.localhost')) {
-    const subdomain = hostname.slice(0, -'.localhost'.length)
-    hostname = `${subdomain}.${baseDomain}`
+  if (hostname === null) {
+    return new NextResponse(null, { status: 400 })
   }
 
-  const isRootDomain =
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === baseDomain ||
-    hostname === `www.${baseDomain}`
-
-  // 1. Subdomains & Custom Domains (e.g. kopisenja.meracikweb.id or kopisenja.com)
-  if (!isRootDomain) {
-    let currentHost = hostname.replace(/^www\./, '')
-    if (currentHost.endsWith(`.${baseDomain}`)) {
-      currentHost = currentHost.slice(0, -(baseDomain.length + 1))
-    }
-
-    const rewritePath = pathname === '/' ? '' : pathname
-    return NextResponse.rewrite(
-      new URL(`/site/${currentHost}${rewritePath}${url.search}`, request.url),
-    )
+  if (hostname === `www.${baseDomain}`) {
+    const protocol = resolveCanonicalRedirectProtocol(url.protocol)
+    return NextResponse.redirect(new URL(`${protocol}//${baseDomain}${pathname}${url.search}`), 308)
   }
 
-  return handleRootDomainRequest(request, pathname, url.search)
+  if (isRootOrLoopbackHost(hostname, baseDomain)) {
+    return handleRootDomainRequest(request, pathname, url.search)
+  }
+
+  return handleTenantHostRequest(request, hostname, baseDomain, pathname, url.search)
 }
 
 export const config = {

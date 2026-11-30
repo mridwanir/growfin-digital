@@ -2,28 +2,31 @@ import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
 
-import { auth } from '@/lib/auth/server'
-import { deleteFromStorage } from '@/lib/storage/s3'
+import { requireActiveTenantApiContext } from '@/features/auth/server'
+import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
+import { deleteFromStorage, isTenantStorageKey } from '@/lib/storage/s3'
+import { storageDeleteSchema } from '@/lib/storage/schemas'
 
 export async function POST(request: NextRequest) {
   try {
-    const { data: session } = await auth.getSession()
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
-    const body = await request.json().catch(() => ({}))
-    const rawKey = body.key || body.public_id || body.storageKey
-
-    if (!rawKey || typeof rawKey !== 'string' || !rawKey.trim()) {
-      return NextResponse.json({ error: 'Storage key is required' }, { status: 400 })
+    const bodyResult = await parseJsonBody(request)
+    if ('response' in bodyResult) {
+      return bodyResult.response
     }
 
-    const key = rawKey.trim()
+    const parsed = storageDeleteSchema.safeParse(bodyResult.data)
+    if (!parsed.success) {
+      return zodValidationErrorResponse(parsed.error, 'Invalid storage delete payload')
+    }
 
-    // Prevent path traversal and dangerous keys
-    if (key.includes('..') || key.includes('\\') || key.startsWith('/')) {
-      return NextResponse.json({ error: 'Invalid storage key' }, { status: 400 })
+    const key = parsed.data.key ?? parsed.data.public_id ?? parsed.data.storageKey ?? ''
+    if (!isTenantStorageKey(authResult.tenantContext.currentTenant.id, key)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     await deleteFromStorage(key)

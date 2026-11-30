@@ -9,7 +9,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { db } from '@/db'
 import { organization as tenants, userInNeonAuth } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
-import { publishStorefrontDraftAction, saveStorefrontDraftAction } from '@/features/editor/server'
+import {
+  discardStorefrontDraftAction,
+  publishStorefrontDraftAction,
+  saveStorefrontDraftAction,
+} from '@/features/editor/server'
 import { getStorefrontDataBySlug, getStorefrontDraftDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 
@@ -412,5 +416,42 @@ describe('Storefront Editor draft save and transactional publish integration sui
     const pubRes = await publishStorefrontDraftAction()
     expect(pubRes.success).toBe(true)
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
+  })
+
+  it('returns sanitized ActionResult failures when server errors occur in save, publish, or discard actions', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
+        new Error('Postgres ECONNREFUSED internal stack'),
+      )
+      const saveErr = await saveStorefrontDraftAction({ theme: { layoutId: 'artisan' } })
+      expect(saveErr).toEqual({
+        error: 'Failed to save storefront draft',
+        success: false,
+      })
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
+      )
+      vi.mocked(revalidatePath).mockImplementationOnce(() => {
+        throw new Error('revalidatePath exploded: table storefront_configs')
+      })
+      const publishErr = await publishStorefrontDraftAction()
+      expect(publishErr).toEqual({
+        error: 'Failed to publish storefront draft',
+        success: false,
+      })
+
+      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
+        new Error('SELECT * FROM storefront_configs failed'),
+      )
+      const discardErr = await discardStorefrontDraftAction()
+      expect(discardErr).toEqual({
+        error: 'Failed to discard storefront draft',
+        success: false,
+      })
+    } finally {
+      consoleErrorSpy.mockRestore()
+    }
   })
 })

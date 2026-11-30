@@ -56,9 +56,10 @@ describe('Checkout funnel analytics integration', () => {
 
   it('tracks checkout_complete event with contextual metadata when checkout CTA is clicked', async () => {
     const metadata = {
-      fulfillmentMode: 'DINE_IN',
+      fulfillmentMode: 'DINE_IN' as const,
       itemCount: 2,
-      total: 45000,
+      items: [{ productId: crypto.randomUUID(), quantity: 2 }],
+      transactionIntent: 'direct_order' as const,
     }
 
     const completeRequest = new NextRequest('http://localhost:3000/api/analytics/track', {
@@ -86,6 +87,33 @@ describe('Checkout funnel analytics integration', () => {
     expect(completeEvent).toBeDefined()
     expect(completeEvent?.organizationId).toBe(tenantId)
     expect(completeEvent?.eventData).toEqual(metadata)
+  })
+
+  it('rejects checkout_complete payloads containing monetary total with 400 and fieldErrors', async () => {
+    const badRequest = new NextRequest('http://localhost:3000/api/analytics/track', {
+      method: 'POST',
+      body: JSON.stringify({
+        event: 'checkout_complete',
+        slug: storeSlug,
+        metadata: {
+          fulfillmentMode: 'DINE_IN',
+          itemCount: 2,
+          items: [{ productId: crypto.randomUUID(), quantity: 2 }],
+          total: 45000,
+          transactionIntent: 'direct_order',
+        },
+      }),
+      headers: {
+        'content-type': 'application/json',
+        'x-forwarded-for': '203.0.113.11',
+      },
+    })
+
+    const response = await trackHandler(badRequest)
+    expect(response.status).toBe(400)
+    const data = await response.json()
+    expect(data.error).toBeDefined()
+    expect(data.fieldErrors).toBeDefined()
   })
 
   it('complete user journey produces page_view, checkout_start, and checkout_complete rows', async () => {
@@ -140,7 +168,8 @@ describe('Checkout funnel analytics integration', () => {
         metadata: {
           fulfillmentMode: 'TAKEAWAY',
           itemCount: 3,
-          total: 75000,
+          items: [{ productId: crypto.randomUUID(), quantity: 3 }],
+          transactionIntent: 'direct_order',
         },
       }),
       headers: {

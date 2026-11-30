@@ -1,6 +1,7 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq } from 'drizzle-orm'
+import { http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,9 +14,12 @@ import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
 import { orders } from '@/db/schema/orders'
 import { ExpiredSiteScreen } from '@/features/storefront'
+import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
+import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { server } from '../setup'
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -46,49 +50,197 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
   })
 
   describe('1. Checkout Token Generation (/api/checkout)', () => {
-    it('returns 400 when slug is missing', async () => {
+    it('returns 401 when user is unauthenticated', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({}),
+        body: JSON.stringify({ package_tier: 'instan' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const res = await checkoutHandler(req)
+      expect(res.status).toBe(401)
+      const data = await res.json()
+      expect(data).toEqual({ error: 'Unauthorized' })
+    })
+
+    it('returns 403 when authenticated user has no tenant', async () => {
+      const userId = crypto.randomUUID()
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+
+      const req = new NextRequest('http://localhost:3000/api/checkout', {
+        body: JSON.stringify({ package_tier: 'instan' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const res = await checkoutHandler(req)
+      expect(res.status).toBe(403)
+      const data = await res.json()
+      expect(data).toEqual({ error: 'Tenant not found or forbidden' })
+    })
+
+    it('returns 403 when client passes a mismatched slug', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Kopi Auth',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+
+      const req = new NextRequest('http://localhost:3000/api/checkout', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          package_tier: 'instan',
+          slug: 'other-tenant-slug',
+        }),
+      })
+
+      const res = await checkoutHandler(req)
+      expect(res.status).toBe(403)
+      const data = await res.json()
+      expect(data).toEqual({ error: 'Tenant not found or forbidden' })
+    })
+
+    it('returns 400 when request body is malformed JSON', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Bad JSON Checkout',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+
+      const req = new NextRequest('http://localhost:3000/api/checkout', {
+        body: '{invalid-json',
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
 
       const res = await checkoutHandler(req)
       expect(res.status).toBe(400)
-      const data = await res.json()
-      expect(data.error).toBeDefined()
+      expect(await res.json()).toEqual({ error: 'Invalid JSON request body' })
     })
 
-    it('returns 404 when tenant slug does not exist', async () => {
-      const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ slug: 'non-existent-tenant-xyz' }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-
-      const res = await checkoutHandler(req)
-      expect(res.status).toBe(404)
-      const data = await res.json()
-      expect(data.error).toBeDefined()
-    })
-
-    it('inserts a pending order and returns Midtrans Snap token on valid request', async () => {
+    it('returns 400 with fieldErrors when client supplies userId or extra keys', async () => {
+      const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
-        name: 'Toko Kopi Test',
+        name: 'Toko Extra Keys Checkout',
         category: 'Cafe & Coffee Shop',
         packageTier: 'free',
         status: 'draft',
+        userId,
       })
       activeFixtures.push(fixture)
-      const testTenant = fixture.tenant
+
+      for (const payload of [
+        { package_tier: 'instan', userId: 'attacker-id' },
+        { package_tier: 'instan', user_id: 'attacker-id' },
+      ]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const req = new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify(payload),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        })
+        const res = await checkoutHandler(req)
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
+    })
+
+    it('returns 400 when client supplies amount in request body', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Anti Tamper',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify({
-          amount: 299000,
+          amount: 100,
           package_tier: 'instan',
-          slug: testTenant.slug,
+        }),
+      })
+
+      const res = await checkoutHandler(req)
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+      const tenantOrders = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.organizationId, fixture.tenant.id))
+      expect(tenantOrders).toHaveLength(0)
+    })
+
+    it('returns 400 when package tier is missing, unknown, or enterprise', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Tier Validation',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      for (const payload of [
+        {},
+        { package_tier: 'unknown-tier' },
+        { package_tier: 'enterprise' },
+      ]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const req = new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify(payload),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        })
+        const res = await checkoutHandler(req)
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
+    })
+
+    it('inserts a pending order with server-calculated pricing and returns Midtrans Snap token on valid request', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Kopi Test',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      const testTenant = fixture.tenant
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+
+      const req = new NextRequest('http://localhost:3000/api/checkout', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          package_tier: 'instan',
         }),
       })
 
@@ -105,12 +257,68 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(savedOrder).toBeDefined()
       expect(savedOrder.status).toBe('pending')
       expect(savedOrder.organizationId).toBe(testTenant.id)
+      expect(savedOrder.userId).toBe(userId)
       expect(savedOrder.amount).toBe(299000)
       expect(savedOrder.snapshotTier).toBe('instant')
+    })
+
+    it('computes server-side amounts for pro-basic and pro-advanced tiers', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Pro Tiers',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const proBasicRes = await checkoutHandler(
+        new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier: 'pro-basic' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(proBasicRes.status).toBe(200)
+      const proBasicData = await proBasicRes.json()
+      const [proBasicOrder] = await db
+        .select()
+        .from(orders)
+        .where(eq(orders.id, proBasicData.orderId))
+      expect(proBasicOrder.amount).toBe(999000)
+      expect(proBasicOrder.snapshotTier).toBe('pro')
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const proAdvRes = await checkoutHandler(
+        new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier: 'pro-advanced' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(proAdvRes.status).toBe(200)
+      const proAdvData = await proAdvRes.json()
+      const [proAdvOrder] = await db.select().from(orders).where(eq(orders.id, proAdvData.orderId))
+      expect(proAdvOrder.amount).toBe(2490000)
+      expect(proAdvOrder.snapshotTier).toBe('pro')
     })
   })
 
   describe('2. Midtrans Webhook Notification (/api/midtrans/notification)', () => {
+    it('returns 400 when webhook body is malformed JSON', async () => {
+      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+        body: '{invalid-json',
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      })
+
+      const res = await notificationHandler(req)
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: 'Invalid JSON request body' })
+    })
+
     it('returns 400 when required fields are missing', async () => {
       const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
         body: JSON.stringify({ order_id: 'some-id' }),
@@ -122,6 +330,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(400)
       const data = await res.json()
       expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+      expect(data.fieldErrors.status_code).toBeDefined()
     })
 
     it('returns 401 when signature is invalid or tampered', async () => {
@@ -141,6 +351,32 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(401)
       const data = await res.json()
       expect(data.error).toBe('Invalid signature')
+    })
+
+    it('returns 400 with fieldErrors when order_id is not a valid UUID on a signed notification', async () => {
+      const orderId = 'not-a-uuid'
+      const statusCode = '200'
+      const grossAmount = '299000.00'
+      const signature = generateSignature(orderId, statusCode, grossAmount)
+
+      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          gross_amount: grossAmount,
+          order_id: orderId,
+          signature_key: signature,
+          status_code: statusCode,
+          transaction_status: 'settlement',
+        }),
+      })
+
+      const res = await notificationHandler(req)
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBe('Invalid order ID format')
+      expect(data.fieldErrors).toBeDefined()
+      expect(data.fieldErrors.order_id).toBeDefined()
     })
 
     it('returns 404 when order does not exist in database', async () => {
@@ -341,50 +577,12 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(updatedOrder.status).toBe('expired')
       expect(updatedTenant.status).toBe('draft')
     })
-  })
 
-  describe('3. Checkout Settlement Polling and Verification (/api/checkout/verify)', () => {
-    it('returns 404 when polled order does not exist', async () => {
-      const req = new NextRequest(
-        'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
-      )
-      const res = await verifyGetHandler(req)
-      expect(res.status).toBe(404)
-    })
-
-    it('returns paid status via GET polling when order is already paid', async () => {
+    it('aborts activation and rolls back cleanly when settled gross_amount does not match order amount', async () => {
       const fixture = await createTestTenant({
-        name: 'Toko Polling Test',
+        name: 'Warung Tamper Webhook',
         category: 'Cafe & Coffee Shop',
-        status: 'published',
-      })
-      activeFixtures.push(fixture)
-      const testTenant = fixture.tenant
-
-      const [testOrder] = await db
-        .insert(orders)
-        .values({
-          amount: 299000,
-          organizationId: testTenant.id,
-          paidAt: new Date(),
-          status: 'paid',
-        })
-        .returning()
-
-      const req = new NextRequest(
-        `http://localhost:3000/api/checkout/verify?order_id=${testOrder.id}`,
-      )
-      const res = await verifyGetHandler(req)
-      expect(res.status).toBe(200)
-      const data = await res.json()
-      expect(data.status).toBe('paid')
-      expect(data.orderId).toBe(testOrder.id)
-    })
-
-    it('verifies pending order via POST, querying Midtrans status and activating tenant', async () => {
-      const fixture = await createTestTenant({
-        name: 'Toko Post Verify',
-        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
         status: 'draft',
       })
       activeFixtures.push(fixture)
@@ -400,12 +598,375 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         })
         .returning()
 
+      const statusCode = '200'
+      const tamperedGrossAmount = '1000.00'
+      const signature = generateSignature(testOrder.id, statusCode, tamperedGrossAmount)
+
+      const req = new NextRequest('http://localhost:3000/api/midtrans/notification', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          gross_amount: tamperedGrossAmount,
+          order_id: testOrder.id,
+          payment_type: 'qris',
+          signature_key: signature,
+          status_code: statusCode,
+          transaction_id: 'midtrans-tampered-ref',
+          transaction_status: 'settlement',
+        }),
+      })
+
+      const errorLogSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      let res: Response
+      try {
+        res = await notificationHandler(req)
+      } finally {
+        errorLogSpy.mockRestore()
+      }
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data).toEqual({ error: 'Payment amount mismatch' })
+      const [unchangedOrder] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [unchangedTenant] = await db.select().from(tenants).where(eq(tenants.id, testTenant.id))
+
+      expect(unchangedOrder.status).toBe('pending')
+      expect(unchangedOrder.paidAt).toBeNull()
+      expect(unchangedTenant.status).toBe('draft')
+      expect(unchangedTenant.packageTier).toBe('free')
+    })
+  })
+
+  describe('3. Checkout Settlement Polling and Verification (/api/checkout/verify)', () => {
+    it('returns 401 on GET and POST when unauthenticated', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      const getRes = await verifyGetHandler(
+        new NextRequest(
+          'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
+        ),
+      )
+      expect(getRes.status).toBe(401)
+      expect(await getRes.json()).toEqual({ error: 'Unauthorized' })
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      const postRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ order_id: '00000000-0000-4000-8000-000000000000' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(postRes.status).toBe(401)
+      expect(await postRes.json()).toEqual({ error: 'Unauthorized' })
+    })
+
+    it('returns 403 on GET and POST when authenticated user has no tenant', async () => {
+      const userId = crypto.randomUUID()
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const getRes = await verifyGetHandler(
+        new NextRequest(
+          'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
+        ),
+      )
+      expect(getRes.status).toBe(403)
+      expect(await getRes.json()).toEqual({ error: 'Tenant not found or forbidden' })
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const postRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ order_id: '00000000-0000-4000-8000-000000000000' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(postRes.status).toBe(403)
+      expect(await postRes.json()).toEqual({ error: 'Tenant not found or forbidden' })
+    })
+
+    it('returns 400 with fieldErrors on GET when order_id is missing or invalid UUID', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Verify Query Validation',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      for (const query of ['', '?order_id=not-a-uuid']) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const res = await verifyGetHandler(
+          new NextRequest(`http://localhost:3000/api/checkout/verify${query}`),
+        )
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
+    })
+
+    it('returns 400 on POST when JSON is malformed, order_id is invalid, or extra keys are passed', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Verify Post Validation',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const badJsonRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: '{bad-json',
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(badJsonRes.status).toBe(400)
+      expect(await badJsonRes.json()).toEqual({ error: 'Invalid JSON request body' })
+
+      for (const payload of [
+        {},
+        { order_id: 'not-a-uuid' },
+        { extraField: 'unexpected', order_id: '00000000-0000-4000-8000-000000000000' },
+        { order_id: '00000000-0000-4000-8000-000000000000', slug: 'some-slug' },
+        {
+          order_id: '00000000-0000-4000-8000-000000000000',
+          payment_method: 'qris',
+        },
+      ]) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        const res = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify(payload),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(400)
+        const data = await res.json()
+        expect(data.error).toBeDefined()
+        expect(data.fieldErrors).toBeDefined()
+      }
+    })
+
+    it('returns 404 when polled order does not exist', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Missing Order',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+
+      const req = new NextRequest(
+        'http://localhost:3000/api/checkout/verify?order_id=00000000-0000-4000-8000-000000000000',
+      )
+      const res = await verifyGetHandler(req)
+      expect(res.status).toBe(404)
+    })
+
+    it('returns 404 on GET and POST when order belongs to another tenant', async () => {
+      const ownerUserId = crypto.randomUUID()
+      const otherUserId = crypto.randomUUID()
+      const ownerFixture = await createTestTenant({
+        name: 'Owner Store',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId: ownerUserId,
+      })
+      const otherFixture = await createTestTenant({
+        name: 'Other Store',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId: otherUserId,
+      })
+      activeFixtures.push(ownerFixture, otherFixture)
+
+      const [ownerOrder] = await db
+        .insert(orders)
+        .values({
+          amount: 299000,
+          organizationId: ownerFixture.tenant.id,
+          snapshotTier: 'instan',
+          status: 'pending',
+        })
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: otherUserId }),
+      )
+      const getRes = await verifyGetHandler(
+        new NextRequest(`http://localhost:3000/api/checkout/verify?order_id=${ownerOrder.id}`),
+      )
+      expect(getRes.status).toBe(404)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: otherUserId }),
+      )
+      const postRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ order_id: ownerOrder.id }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(postRes.status).toBe(404)
+    })
+
+    it('returns paid status via GET polling when order is already paid', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Polling Test',
+        category: 'Cafe & Coffee Shop',
+        status: 'published',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      const testTenant = fixture.tenant
+
+      const [testOrder] = await db
+        .insert(orders)
+        .values({
+          amount: 299000,
+          organizationId: testTenant.id,
+          paidAt: new Date(),
+          status: 'paid',
+        })
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const req = new NextRequest(
+        `http://localhost:3000/api/checkout/verify?order_id=${testOrder.id}`,
+      )
+      const res = await verifyGetHandler(req)
+      expect(res.status).toBe(200)
+      const data = await res.json()
+      expect(data.status).toBe('paid')
+      expect(data.orderId).toBe(testOrder.id)
+    })
+
+    it('returns 400 and rolls back when Midtrans status gross_amount mismatches or is missing', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Post Verify Mismatch',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'free',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      const testTenant = fixture.tenant
+
+      const [testOrder] = await db
+        .insert(orders)
+        .values({
+          amount: 299000,
+          organizationId: testTenant.id,
+          snapshotTier: 'instan',
+          status: 'pending',
+        })
+        .returning()
+
+      server.use(
+        http.get(
+          /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/,
+          ({ params }) => {
+            const orderId = (params.orderId ?? params[0]) as string
+            return HttpResponse.json({
+              fraud_status: 'accept',
+              gross_amount: '1000.00',
+              order_id: orderId,
+              payment_type: 'gopay',
+              status_code: '200',
+              transaction_id: 'midtrans-tampered-verify',
+              transaction_status: 'settlement',
+            })
+          },
+        ),
+      )
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const mismatchRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ order_id: testOrder.id }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(mismatchRes.status).toBe(400)
+      expect(await mismatchRes.json()).toEqual({ error: 'Payment amount mismatch' })
+
+      const [orderAfterMismatch] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      const [tenantAfterMismatch] = await db
+        .select()
+        .from(tenants)
+        .where(eq(tenants.id, testTenant.id))
+      expect(orderAfterMismatch.status).toBe('pending')
+      expect(tenantAfterMismatch.status).toBe('draft')
+      expect(tenantAfterMismatch.packageTier).toBe('free')
+
+      server.use(
+        http.get(
+          /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/,
+          ({ params }) => {
+            const orderId = (params.orderId ?? params[0]) as string
+            return HttpResponse.json({
+              fraud_status: 'accept',
+              order_id: orderId,
+              payment_type: 'gopay',
+              status_code: '200',
+              transaction_id: 'midtrans-missing-amount',
+              transaction_status: 'settlement',
+            })
+          },
+        ),
+      )
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      const missingRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ order_id: testOrder.id }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(missingRes.status).toBe(400)
+      expect(await missingRes.json()).toEqual({ error: 'Payment amount mismatch' })
+
+      const [orderAfterMissing] = await db.select().from(orders).where(eq(orders.id, testOrder.id))
+      expect(orderAfterMissing.status).toBe('pending')
+    })
+
+    it('verifies pending order via POST, querying Midtrans status and activating tenant', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Post Verify',
+        category: 'Cafe & Coffee Shop',
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+      const testTenant = fixture.tenant
+
+      const [testOrder] = await db
+        .insert(orders)
+        .values({
+          amount: 299000,
+          organizationId: testTenant.id,
+          snapshotTier: 'instan',
+          status: 'pending',
+        })
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
       const req = new NextRequest('http://localhost:3000/api/checkout/verify', {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
         body: JSON.stringify({
           order_id: testOrder.id,
-          slug: testTenant.slug,
         }),
       })
 

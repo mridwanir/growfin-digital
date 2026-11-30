@@ -191,6 +191,18 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
     expect(largeOpt.priceModifier).toBe(5000)
   })
 
+  it('returns 400 when request body is malformed JSON', async () => {
+    const request = new NextRequest('http://localhost:3000/api/generate', {
+      body: '{invalid-json',
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    })
+
+    const response = await generateHandler(request)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'Invalid JSON request body' })
+  })
+
   it('rejects invalid or missing business name with 400 Bad Request', async () => {
     const request = new NextRequest('http://localhost:3000/api/generate', {
       headers: { 'Content-Type': 'application/json' },
@@ -206,7 +218,8 @@ describe('Transactional AI Website Generator Pipeline (/api/generate)', () => {
 
     const data = await response.json()
     expect(data.error).toBeDefined()
-
+    expect(data.fieldErrors).toBeDefined()
+    expect(data.fieldErrors.name).toBeDefined()
     // Verify nothing persisted
     const matchingTenants = await db
       .select()

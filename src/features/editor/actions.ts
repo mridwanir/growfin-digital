@@ -57,6 +57,15 @@ function validateInput<T>(
   return { data: parsed.data, success: true }
 }
 
+function handleEditorActionError<T>(
+  actionName: string,
+  error: unknown,
+  fallbackMessage: string,
+): ActionResult<T> {
+  console.error(`[EditorAction:${actionName}]`, error)
+  return { error: fallbackMessage, success: false }
+}
+
 const sectionTypeSchema = z.enum([
   'hero',
   'catalog',
@@ -94,48 +103,185 @@ const saveDraftSchema = z.object({
 export async function saveStorefrontDraftAction(
   input?: unknown,
 ): Promise<ActionResult<StorefrontConfig>> {
-  const auth = await resolveActiveEditorTenant()
-  if (!auth.success) {
-    return auth
-  }
+  try {
+    const auth = await resolveActiveEditorTenant()
+    if (!auth.success) {
+      return auth
+    }
 
-  const validation = validateInput(saveDraftSchema, input ?? {})
-  if (!validation.success) {
-    return validation
-  }
+    const validation = validateInput(saveDraftSchema, input ?? {})
+    if (!validation.success) {
+      return validation
+    }
 
-  const [existingDraft] = await db
-    .select()
-    .from(storefrontConfigs)
-    .where(
-      and(
-        eq(storefrontConfigs.organizationId, auth.tenant.id),
-        eq(storefrontConfigs.status, 'draft'),
-      ),
+    const [existingDraft] = await db
+      .select()
+      .from(storefrontConfigs)
+      .where(
+        and(
+          eq(storefrontConfigs.organizationId, auth.tenant.id),
+          eq(storefrontConfigs.status, 'draft'),
+        ),
+      )
+      .limit(1)
+
+    const now = new Date()
+    let draftRecord: StorefrontConfig
+
+    if (existingDraft) {
+      const updateValues: Partial<typeof storefrontConfigs.$inferInsert> = {
+        updatedAt: now,
+      }
+      if (validation.data.theme !== undefined) {
+        updateValues.theme = validation.data.theme
+      }
+      if (validation.data.sections !== undefined) {
+        updateValues.sections = validation.data.sections
+      }
+
+      const [updated] = await db
+        .update(storefrontConfigs)
+        .set(updateValues)
+        .where(eq(storefrontConfigs.id, existingDraft.id))
+        .returning()
+      draftRecord = updated
+    } else {
+      const [published] = await db
+        .select()
+        .from(storefrontConfigs)
+        .where(
+          and(
+            eq(storefrontConfigs.organizationId, auth.tenant.id),
+            eq(storefrontConfigs.status, 'published'),
+          ),
+        )
+        .limit(1)
+
+      const initialSections =
+        validation.data.sections ?? published?.sections ?? DEFAULT_STOREFRONT_SECTIONS
+      const initialTheme = validation.data.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
+
+      const [inserted] = await db
+        .insert(storefrontConfigs)
+        .values({
+          organizationId: auth.tenant.id,
+          sections: initialSections,
+          status: 'draft',
+          theme: initialTheme,
+          updatedAt: now,
+        })
+        .returning()
+      draftRecord = inserted
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/editor')
+
+    return { data: draftRecord, success: true }
+  } catch (error) {
+    return handleEditorActionError(
+      'saveStorefrontDraftAction',
+      error,
+      'Failed to save storefront draft',
     )
-    .limit(1)
+  }
+}
 
-  const now = new Date()
-  let draftRecord: StorefrontConfig
-
-  if (existingDraft) {
-    const updateValues: Partial<typeof storefrontConfigs.$inferInsert> = {
-      updatedAt: now,
-    }
-    if (validation.data.theme !== undefined) {
-      updateValues.theme = validation.data.theme
-    }
-    if (validation.data.sections !== undefined) {
-      updateValues.sections = validation.data.sections
+export async function publishStorefrontDraftAction(): Promise<ActionResult<StorefrontConfig>> {
+  try {
+    const auth = await resolveActiveEditorTenant()
+    if (!auth.success) {
+      return auth
     }
 
-    const [updated] = await db
-      .update(storefrontConfigs)
-      .set(updateValues)
-      .where(eq(storefrontConfigs.id, existingDraft.id))
-      .returning()
-    draftRecord = updated
-  } else {
+    const publishedRecord = await db.transaction(async tx => {
+      const [draft] = await tx
+        .select()
+        .from(storefrontConfigs)
+        .where(
+          and(
+            eq(storefrontConfigs.organizationId, auth.tenant.id),
+            eq(storefrontConfigs.status, 'draft'),
+          ),
+        )
+        .limit(1)
+
+      if (!draft) {
+        return null
+      }
+
+      const now = new Date()
+
+      const [existingPublished] = await tx
+        .select()
+        .from(storefrontConfigs)
+        .where(
+          and(
+            eq(storefrontConfigs.organizationId, auth.tenant.id),
+            eq(storefrontConfigs.status, 'published'),
+          ),
+        )
+        .limit(1)
+
+      let published: StorefrontConfig
+
+      if (existingPublished) {
+        const [updated] = await tx
+          .update(storefrontConfigs)
+          .set({
+            sections: draft.sections,
+            theme: draft.theme,
+            updatedAt: now,
+          })
+          .where(eq(storefrontConfigs.id, existingPublished.id))
+          .returning()
+        published = updated
+      } else {
+        const [inserted] = await tx
+          .insert(storefrontConfigs)
+          .values({
+            organizationId: auth.tenant.id,
+            sections: draft.sections,
+            status: 'published',
+            theme: draft.theme,
+            updatedAt: now,
+          })
+          .returning()
+        published = inserted
+      }
+
+      await tx.update(tenants).set({ updatedAt: now }).where(eq(tenants.id, auth.tenant.id))
+
+      return published
+    })
+
+    if (!publishedRecord) {
+      return { error: 'Draft configuration not found', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/editor')
+    revalidatePath('/site/[slug]')
+    if (auth.tenant.slug) {
+      revalidatePath(`/site/${auth.tenant.slug}`)
+    }
+    return { data: publishedRecord, success: true }
+  } catch (error) {
+    return handleEditorActionError(
+      'publishStorefrontDraftAction',
+      error,
+      'Failed to publish storefront draft',
+    )
+  }
+}
+
+export async function discardStorefrontDraftAction(): Promise<ActionResult<StorefrontConfig>> {
+  try {
+    const auth = await resolveActiveEditorTenant()
+    if (!auth.success) {
+      return auth
+    }
+
     const [published] = await db
       .select()
       .from(storefrontConfigs)
@@ -147,37 +293,11 @@ export async function saveStorefrontDraftAction(
       )
       .limit(1)
 
-    const initialSections =
-      validation.data.sections ?? published?.sections ?? DEFAULT_STOREFRONT_SECTIONS
-    const initialTheme = validation.data.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
+    if (!published) {
+      return { error: 'No published configuration found to discard to', success: false }
+    }
 
-    const [inserted] = await db
-      .insert(storefrontConfigs)
-      .values({
-        organizationId: auth.tenant.id,
-        sections: initialSections,
-        status: 'draft',
-        theme: initialTheme,
-        updatedAt: now,
-      })
-      .returning()
-    draftRecord = inserted
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/editor')
-
-  return { data: draftRecord, success: true }
-}
-
-export async function publishStorefrontDraftAction(): Promise<ActionResult<StorefrontConfig>> {
-  const auth = await resolveActiveEditorTenant()
-  if (!auth.success) {
-    return auth
-  }
-
-  const publishedRecord = await db.transaction(async tx => {
-    const [draft] = await tx
+    const [existingDraft] = await db
       .select()
       .from(storefrontConfigs)
       .where(
@@ -188,129 +308,42 @@ export async function publishStorefrontDraftAction(): Promise<ActionResult<Store
       )
       .limit(1)
 
-    if (!draft) {
-      return null
-    }
-
     const now = new Date()
+    let draftRecord: StorefrontConfig
 
-    const [existingPublished] = await tx
-      .select()
-      .from(storefrontConfigs)
-      .where(
-        and(
-          eq(storefrontConfigs.organizationId, auth.tenant.id),
-          eq(storefrontConfigs.status, 'published'),
-        ),
-      )
-      .limit(1)
-
-    let published: StorefrontConfig
-
-    if (existingPublished) {
-      const [updated] = await tx
+    if (existingDraft) {
+      const [updated] = await db
         .update(storefrontConfigs)
         .set({
-          sections: draft.sections,
-          theme: draft.theme,
+          sections: published.sections,
+          theme: published.theme,
           updatedAt: now,
         })
-        .where(eq(storefrontConfigs.id, existingPublished.id))
+        .where(eq(storefrontConfigs.id, existingDraft.id))
         .returning()
-      published = updated
+      draftRecord = updated
     } else {
-      const [inserted] = await tx
+      const [inserted] = await db
         .insert(storefrontConfigs)
         .values({
           organizationId: auth.tenant.id,
-          sections: draft.sections,
-          status: 'published',
-          theme: draft.theme,
+          sections: published.sections,
+          status: 'draft',
+          theme: published.theme,
           updatedAt: now,
         })
         .returning()
-      published = inserted
+      draftRecord = inserted
     }
 
-    await tx.update(tenants).set({ updatedAt: now }).where(eq(tenants.id, auth.tenant.id))
-
-    return published
-  })
-
-  if (!publishedRecord) {
-    return { error: 'Draft configuration not found', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/editor')
-  revalidatePath('/site/[slug]')
-  if (auth.tenant.slug) {
-    revalidatePath(`/site/${auth.tenant.slug}`)
-  }
-  return { data: publishedRecord, success: true }
-}
-
-export async function discardStorefrontDraftAction(): Promise<ActionResult<StorefrontConfig>> {
-  const auth = await resolveActiveEditorTenant()
-  if (!auth.success) {
-    return auth
-  }
-
-  const [published] = await db
-    .select()
-    .from(storefrontConfigs)
-    .where(
-      and(
-        eq(storefrontConfigs.organizationId, auth.tenant.id),
-        eq(storefrontConfigs.status, 'published'),
-      ),
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/editor')
+    return { data: draftRecord, success: true }
+  } catch (error) {
+    return handleEditorActionError(
+      'discardStorefrontDraftAction',
+      error,
+      'Failed to discard storefront draft',
     )
-    .limit(1)
-
-  if (!published) {
-    return { error: 'No published configuration found to discard to', success: false }
   }
-
-  const [existingDraft] = await db
-    .select()
-    .from(storefrontConfigs)
-    .where(
-      and(
-        eq(storefrontConfigs.organizationId, auth.tenant.id),
-        eq(storefrontConfigs.status, 'draft'),
-      ),
-    )
-    .limit(1)
-
-  const now = new Date()
-  let draftRecord: StorefrontConfig
-
-  if (existingDraft) {
-    const [updated] = await db
-      .update(storefrontConfigs)
-      .set({
-        sections: published.sections,
-        theme: published.theme,
-        updatedAt: now,
-      })
-      .where(eq(storefrontConfigs.id, existingDraft.id))
-      .returning()
-    draftRecord = updated
-  } else {
-    const [inserted] = await db
-      .insert(storefrontConfigs)
-      .values({
-        organizationId: auth.tenant.id,
-        sections: published.sections,
-        status: 'draft',
-        theme: published.theme,
-        updatedAt: now,
-      })
-      .returning()
-    draftRecord = inserted
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/editor')
-  return { data: draftRecord, success: true }
 }

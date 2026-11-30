@@ -13,19 +13,24 @@ describe('MeracikWordmark component', () => {
     await expect.element(wordmark).toHaveAccessibleName('MeracikWeb')
   })
 
-  it('renders typography with Plus Jakarta Sans ExtraBold and italic Web suffix', async () => {
+  it('renders upright typography with font-heading SemiBold and two-tone Meracik/Web spans', async () => {
     render(<MeracikWordmark />)
 
     const wordmark = page.getByRole('img', { name: 'MeracikWeb' })
-    await expect.element(wordmark).toHaveClass('font-plus-jakarta')
-    await expect.element(wordmark).toHaveClass('font-extrabold')
+    await expect.element(wordmark).toHaveClass('font-heading')
+    await expect.element(wordmark).toHaveClass('font-semibold')
+    await expect.element(wordmark).toHaveClass('text-primary')
+    await expect.element(wordmark).not.toHaveClass('font-plus-jakarta')
+    await expect.element(wordmark).not.toHaveClass('font-extrabold')
 
     const baseText = page.getByText('Meracik')
     await expect.element(baseText).toBeVisible()
+    await expect.element(baseText).toHaveClass('text-primary')
 
-    const italicSuffix = page.getByText('Web')
-    await expect.element(italicSuffix).toBeVisible()
-    await expect.element(italicSuffix).toHaveClass('italic')
+    const suffix = page.getByText('Web')
+    await expect.element(suffix).toBeVisible()
+    await expect.element(suffix).toHaveClass('text-accent-text')
+    await expect.element(suffix).not.toHaveClass('italic')
   })
 
   it('supports size variants and custom className', async () => {

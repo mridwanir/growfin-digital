@@ -15,28 +15,31 @@ export function MeracikWatermark({
   return (
     <aside
       aria-label="Watermark MeracikWeb"
-      className={cn('pointer-events-auto fixed bottom-4 left-1/2 z-45 -translate-x-1/2', className)}
+      className={cn(
+        'pointer-events-auto fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-45 -translate-x-1/2',
+        className,
+      )}
     >
       <Link
         aria-label="Website UMKM oleh MeracikWeb — Buat Web Gratis"
-        className="group border-border/80 bg-card/90 text-card-foreground hover:border-primary/50 hover:bg-card focus-visible:ring-ring flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium whitespace-nowrap shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-105 focus-visible:ring-2 focus-visible:outline-hidden active:scale-95"
+        className="group border-subtle bg-raised/90 text-body hover:border-accent-border hover:bg-raised focus-visible:outline-focus shadow-floating flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium whitespace-nowrap backdrop-blur-md transition-all duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-95"
         href={href}
         rel="noopener noreferrer"
         target="_blank"
       >
         <span
           aria-hidden="true"
-          className="text-sm leading-none font-extrabold text-amber-500 drop-shadow select-none"
+          className="text-warning-solid text-sm leading-none font-extrabold drop-shadow select-none"
         >
           ⚡
         </span>
-        <span className="text-muted-foreground">
+        <span className="text-secondary">
           Website UMKM oleh <MeracikWordmark size="sm" />
         </span>
-        <span aria-hidden="true" className="text-muted-foreground font-bold select-none">
+        <span aria-hidden="true" className="text-secondary font-bold select-none">
           —
         </span>
-        <span className="text-primary decoration-primary/40 group-hover:text-primary/90 font-bold underline underline-offset-2">
+        <span className="text-accent-text decoration-accent-text/40 group-hover:text-accent-text-active font-bold underline underline-offset-2">
           Buat Web Gratis
         </span>
       </Link>

@@ -17,12 +17,13 @@ export default ashtrathLint(
     ignorePatterns: [
       'migrations/**/*',
       'src/db/migrations/**/*',
-      'src/components/ui/**/*.tsx',
       'src/components/demo/**/*',
       'src/lib/site-config.ts',
       'src/lib/themes.ts',
       'src/lib/template-resolver.ts',
       'src/lib/catalog.ts',
+      'src/features/storefront/layouts/retail/**/*.tsx',
+      'src/features/storefront/layouts/fnb/**/*.tsx',
     ],
   },
   {

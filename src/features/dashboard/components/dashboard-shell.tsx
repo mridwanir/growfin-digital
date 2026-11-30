@@ -19,14 +19,14 @@ export function DashboardShell({ children, currentTenant, user }: DashboardShell
   return (
     <SidebarProvider>
       <a
-        className="bg-primary text-primary-foreground focus:ring-ring sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:shadow-md focus:ring-2 focus:outline-hidden"
+        className="bg-accent-solid text-on-accent focus-visible:outline-focus sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2"
         href="#main-content"
       >
         Skip to main content
       </a>
       <DashboardSidebar currentTenant={currentTenant} user={user} />
       <SidebarInset>
-        <header className="bg-background sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4">
+        <header className="bg-card border-separator sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ml-1" />
           <Separator className="mr-2 h-4" orientation="vertical" />
           <div className="flex items-center gap-2 font-medium">

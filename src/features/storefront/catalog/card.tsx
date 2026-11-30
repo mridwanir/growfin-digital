@@ -35,12 +35,10 @@ const cardVariants = cva(
         sm: 'rounded-md',
       },
       variant: {
-        elevated: 'border-border/60 bg-card text-card-foreground border shadow-md hover:shadow-lg',
-        ghost: 'text-foreground hover:bg-muted/40 bg-transparent',
-        horizontal:
-          'border-border bg-card text-card-foreground flex-row items-center border shadow-xs',
-        outline:
-          'border-border bg-card text-card-foreground hover:border-border/80 border shadow-xs',
+        elevated: 'border-subtle bg-card text-body shadow-raised hover:shadow-floating border',
+        ghost: 'text-primary hover:bg-sunken bg-transparent',
+        horizontal: 'border-subtle bg-card text-body shadow-raised flex-row items-center border',
+        outline: 'border-subtle bg-card text-body hover:border-default shadow-raised border',
       },
     },
   },
@@ -104,11 +102,13 @@ export function ProductCatalogCard({
     >
       {/* Product Image / Placeholder */}
       <div
+        data-slot="catalog-card-media"
         className={cn(
-          'bg-muted/60 relative overflow-hidden',
+          'bg-sunken relative overflow-hidden',
+          product.imageUrl && 'outline-image-outline outline-1 -outline-offset-1',
           isHorizontal
-            ? 'size-24 shrink-0 rounded-lg sm:size-28'
-            : 'aspect-4/3 w-full rounded-lg sm:aspect-square',
+            ? 'size-24 shrink-0 rounded-md sm:size-28'
+            : 'aspect-4/3 w-full rounded-md sm:aspect-square',
         )}
       >
         {product.imageUrl ? (
@@ -120,7 +120,7 @@ export function ProductCatalogCard({
             src={product.imageUrl}
           />
         ) : (
-          <div className="text-muted-foreground/40 flex size-full items-center justify-center font-medium">
+          <div className="text-secondary flex size-full items-center justify-center font-medium">
             <span className="text-xs uppercase">{product.name.slice(0, 2)}</span>
           </div>
         )}
@@ -128,7 +128,7 @@ export function ProductCatalogCard({
         {/* Discount Badge */}
         {showDiscountBadge && isDiscounted && (
           <span
-            className="bg-destructive absolute top-2 right-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white shadow-xs"
+            className="bg-danger-solid text-on-danger absolute top-2 right-2 rounded-xs px-1.5 py-0.5 text-[10px] font-bold shadow-xs"
             data-slot="catalog-card-discount"
           >
             -{discountPct}%
@@ -137,7 +137,7 @@ export function ProductCatalogCard({
 
         {/* Category Badge */}
         {showCategoryBadge && product.category && (
-          <span className="bg-background/80 text-foreground absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-xs">
+          <span className="bg-raised/90 text-primary absolute top-2 left-2 rounded-xs px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-xs">
             {product.category.name}
           </span>
         )}
@@ -146,30 +146,30 @@ export function ProductCatalogCard({
       {/* Product Details & Pricing */}
       <div className={cn('flex flex-1 flex-col justify-between', isHorizontal && 'px-3')}>
         <div>
-          <h3 className="text-foreground group-hover:text-primary line-clamp-1 font-semibold transition-colors">
+          <h3 className="text-primary group-hover:text-accent-text line-clamp-1 font-semibold transition-colors">
             {product.name}
           </h3>
 
           {showDescription && product.description && (
-            <p className="text-muted-foreground mt-1 line-clamp-2 text-xs leading-relaxed">
+            <p className="text-secondary mt-1 line-clamp-2 text-xs leading-relaxed">
               {product.description}
             </p>
           )}
         </div>
 
         {/* Footer: Price & Action Trigger */}
-        <div className="border-border/50 mt-3 flex items-center justify-between gap-2 border-t pt-2">
+        <div className="border-separator mt-3 flex items-center justify-between gap-2 border-t pt-2">
           <div className="flex flex-col">
             {isDiscounted && product.originalPrice != null && (
               <span
-                className="text-muted-foreground text-[11px] tabular-nums line-through"
+                className="text-secondary text-[11px] tabular-nums line-through"
                 data-slot="catalog-card-original-price"
               >
                 {formatCurrency(product.originalPrice)}
               </span>
             )}
             <span
-              className="text-foreground font-bold tracking-tight tabular-nums"
+              className="text-primary font-bold tracking-tight tabular-nums"
               data-slot="catalog-card-price"
             >
               {formatCurrency(product.basePrice)}
@@ -184,10 +184,10 @@ export function ProductCatalogCard({
               isCustomizable ? `${customizeLabel}: ${product.name}` : `${addLabel}: ${product.name}`
             }
             className={cn(
-              'focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors outline-none focus-visible:ring-2',
+              'focus-visible:outline-focus inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
               isCustomizable
-                ? 'bg-secondary text-secondary-foreground hover:bg-secondary/80'
-                : 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs',
+                ? 'bg-sunken text-primary hover:bg-separator'
+                : 'bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-xs',
             )}
           >
             {isCustomizable ? (

@@ -22,10 +22,10 @@ export function DynamicThemeProvider({
   const palette = generateThemePalette(themeColor)
 
   const themeStyle = {
-    '--brand-dark': palette.dark,
-    '--brand-hover': palette.hover,
-    '--brand-light': palette.light,
-    '--brand-primary': palette.primary,
+    '--storefront-accent': palette.primary,
+    '--storefront-accent-dark': palette.dark,
+    '--storefront-accent-hover': palette.hover,
+    '--storefront-accent-subtle': palette.light,
     ...explicitStyle,
   } as CSSProperties
 

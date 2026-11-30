@@ -5,6 +5,8 @@ import type { ProductCatalogSearchInputProps } from './types'
 import { cn } from 'cn'
 import { SearchIcon, XIcon } from 'lucide-react'
 
+import { IconButton } from '@/components/ui/icon-button'
+
 import { useProductCatalog } from './context'
 
 export function ProductCatalogSearchInput({
@@ -34,7 +36,7 @@ export function ProductCatalogSearchInput({
       {showIcon && (
         <SearchIcon
           aria-hidden="true"
-          className="text-muted-foreground pointer-events-none absolute left-3 size-4"
+          className="text-secondary pointer-events-none absolute left-3 size-4"
           data-icon="inline-start"
         />
       )}
@@ -48,22 +50,24 @@ export function ProductCatalogSearchInput({
         value={value}
         onChange={e => onChange(e.target.value)}
         className={cn(
-          'border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-lg border py-1.5 text-sm transition-colors outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50',
+          'border-control bg-card text-primary placeholder:text-secondary hover:border-control-hover focus-visible:outline-focus h-11 w-full rounded-md border py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45',
           showIcon ? 'pl-9' : 'pl-3',
-          clearable && value ? 'pr-9' : 'pr-3',
+          clearable && value ? 'pr-11' : 'pr-3',
         )}
         {...props}
       />
 
       {clearable && Boolean(value) && (
-        <button
+        <IconButton
           aria-label="Hapus pencarian"
-          className="text-muted-foreground hover:text-foreground absolute right-2.5 flex size-5 items-center justify-center rounded-full transition-colors"
+          className="absolute right-1"
+          size="close"
+          tone="subtle"
           type="button"
           onClick={handleClear}
         >
-          <XIcon className="size-3.5" />
-        </button>
+          <XIcon />
+        </IconButton>
       )}
     </div>
   )

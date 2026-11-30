@@ -9,7 +9,7 @@ import { GoogleIcon } from '@/components/brand'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { authClient } from '@/lib/auth/client'
@@ -41,28 +41,28 @@ function WizardHeader({ step }: { step: 1 | 2 }) {
   const isStep1 = step === 1
   return (
     <CardHeader className="text-center">
-      <div className="bg-primary/10 text-primary mx-auto flex size-12 items-center justify-center rounded-xl">
+      <div className="bg-accent-subtle text-accent-text mx-auto flex size-12 items-center justify-center rounded-xl">
         {isStep1 ? <UserCheck className="size-6" /> : <Store className="size-6" />}
       </div>
 
       <div className="mt-4 flex items-center justify-center gap-2">
         <span
           className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${
-            isStep1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+            isStep1 ? 'bg-accent-solid text-on-accent' : 'bg-sunken text-secondary'
           }`}
         >
           1
         </span>
-        <span className="text-muted-foreground text-xs font-medium">Buat Akun</span>
-        <ChevronRight className="text-muted-foreground size-3.5" />
+        <span className="text-secondary text-xs font-medium">Buat Akun</span>
+        <ChevronRight className="text-secondary size-3.5" />
         <span
           className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${
-            !isStep1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+            !isStep1 ? 'bg-accent-solid text-on-accent' : 'bg-sunken text-secondary'
           }`}
         >
           2
         </span>
-        <span className="text-muted-foreground text-xs font-medium">Informasi Toko</span>
+        <span className="text-secondary text-xs font-medium">Informasi Toko</span>
       </div>
 
       <CardTitle aria-level={1} className="mt-4 text-2xl font-bold tracking-tight" role="heading">
@@ -75,6 +75,14 @@ function WizardHeader({ step }: { step: 1 | 2 }) {
       </CardDescription>
     </CardHeader>
   )
+}
+
+function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
+  const hasError = Boolean(errors?.length)
+  return {
+    'aria-describedby': hasError ? errorId : undefined,
+    'aria-invalid': hasError,
+  }
 }
 
 export function OnboardingWizard({
@@ -201,8 +209,8 @@ export function OnboardingWizard({
   }
 
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-lg shadow-md">
+    <div className="bg-page flex min-h-screen items-center justify-center px-4 py-12">
+      <Card className="w-full max-w-lg">
         <WizardHeader step={step} />
 
         <CardContent className="flex flex-col gap-6">
@@ -226,10 +234,9 @@ export function OnboardingWizard({
                     placeholder="Contoh: Budi Santoso"
                     value={name}
                     onChange={e => setName(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.name, 'name-error')}
                   />
-                  {fieldErrors.name && (
-                    <p className="text-destructive text-xs">{fieldErrors.name.join(', ')}</p>
-                  )}
+                  <FieldError id="name-error">{fieldErrors.name?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.email ? true : undefined}>
@@ -244,10 +251,9 @@ export function OnboardingWizard({
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.email, 'email-error')}
                   />
-                  {fieldErrors.email && (
-                    <p className="text-destructive text-xs">{fieldErrors.email.join(', ')}</p>
-                  )}
+                  <FieldError id="email-error">{fieldErrors.email?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.password ? true : undefined}>
@@ -262,11 +268,10 @@ export function OnboardingWizard({
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.password, 'password-error')}
                   />
                   <FieldDescription>Gunakan kombinasi huruf, angka, dan simbol.</FieldDescription>
-                  {fieldErrors.password && (
-                    <p className="text-destructive text-xs">{fieldErrors.password.join(', ')}</p>
-                  )}
+                  <FieldError id="password-error">{fieldErrors.password?.join(', ')}</FieldError>
                 </Field>
               </FieldGroup>
 
@@ -283,10 +288,10 @@ export function OnboardingWizard({
 
               <div className="relative my-1">
                 <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t" />
+                  <span className="border-separator w-full border-t" />
                 </div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card text-muted-foreground px-2">Atau</span>
+                  <span className="bg-card text-secondary px-2">Atau</span>
                 </div>
               </div>
 
@@ -305,9 +310,12 @@ export function OnboardingWizard({
                 <span>Daftar dengan Google</span>
               </Button>
 
-              <div className="text-muted-foreground text-center text-xs">
+              <div className="text-secondary text-center text-xs">
                 Sudah memiliki akun?{' '}
-                <Link className="text-primary font-medium hover:underline" href="/login">
+                <Link
+                  className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                  href="/login"
+                >
                   Masuk di sini
                 </Link>
               </div>
@@ -328,10 +336,9 @@ export function OnboardingWizard({
                     placeholder="Contoh: Kopi Kenangan Mantap"
                     value={storeName}
                     onChange={handleStoreNameChange}
+                    {...getFieldErrorProps(fieldErrors.name, 'store-name-error')}
                   />
-                  {fieldErrors.name && (
-                    <p className="text-destructive text-xs">{fieldErrors.name.join(', ')}</p>
-                  )}
+                  <FieldError id="store-name-error">{fieldErrors.name?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.slug ? true : undefined}>
@@ -340,35 +347,35 @@ export function OnboardingWizard({
                     <Input
                       required
                       autoComplete="off"
-                      className="font-mono text-sm"
+                      className="font-mono"
                       disabled={loading}
                       id="store-slug"
                       name="slug"
                       placeholder="kopi-kenangan-mantap"
                       value={slug}
                       onChange={handleSlugChange}
+                      {...getFieldErrorProps(fieldErrors.slug, 'store-slug-error')}
                     />
                   </div>
                   <FieldDescription>
                     Alamat toko online Anda:{' '}
-                    <span className="text-foreground font-mono font-medium">
+                    <span className="text-primary font-mono font-medium">
                       {slug ? `${slug}.growfin.my.id` : 'namatoko.growfin.my.id'}
                     </span>
                   </FieldDescription>
-                  {fieldErrors.slug && (
-                    <p className="text-destructive text-xs">{fieldErrors.slug.join(', ')}</p>
-                  )}
+                  <FieldError id="store-slug-error">{fieldErrors.slug?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.category ? true : undefined}>
                   <FieldLabel htmlFor="store-category">Kategori Usaha</FieldLabel>
                   <select
-                    className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus aria-invalid:border-danger-solid disabled:bg-sunken flex h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
                     disabled={loading}
                     id="store-category"
                     name="category"
                     value={category}
                     onChange={e => setCategory(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.category, 'store-category-error')}
                   >
                     {STORE_CATEGORIES.map(cat => (
                       <option key={cat} value={cat}>
@@ -379,9 +386,9 @@ export function OnboardingWizard({
                   <FieldDescription>
                     Pilih kategori yang paling sesuai untuk menyesuaikan tampilan katalog dan order.
                   </FieldDescription>
-                  {fieldErrors.category && (
-                    <p className="text-destructive text-xs">{fieldErrors.category.join(', ')}</p>
-                  )}
+                  <FieldError id="store-category-error">
+                    {fieldErrors.category?.join(', ')}
+                  </FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.phone ? true : undefined}>
@@ -396,14 +403,13 @@ export function OnboardingWizard({
                     type="tel"
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.phone, 'store-phone-error')}
                   />
                   <FieldDescription>
                     Nomor WhatsApp aktif untuk menerima notifikasi dan pesanan langsung dari
                     pelanggan.
                   </FieldDescription>
-                  {fieldErrors.phone && (
-                    <p className="text-destructive text-xs">{fieldErrors.phone.join(', ')}</p>
-                  )}
+                  <FieldError id="store-phone-error">{fieldErrors.phone?.join(', ')}</FieldError>
                 </Field>
               </FieldGroup>
 

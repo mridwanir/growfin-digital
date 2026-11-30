@@ -23,12 +23,12 @@ export function TenantSwitcher({ currentTenant }: TenantSwitcherProps) {
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton size="lg">
-          <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg">
+          <div className="bg-accent-solid text-on-accent flex aspect-square size-8 items-center justify-center rounded-lg">
             <Store className="size-4" />
           </div>
           <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate font-semibold">{currentTenant.name}</span>
-            <span className="text-muted-foreground truncate text-xs">
+            <span className="text-secondary truncate text-xs">
               {(currentTenant.packageTier
                 ? currentTenant.packageTier.toUpperCase()
                 : currentTenant.category) || 'Tenant'}

@@ -106,21 +106,21 @@ export function Reviews({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left">
           <div>
-            <div className="text-primary inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
-              <Heart className="size-3.5 fill-red-500 text-red-500" />
+            <div className="text-accent-text inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+              <Heart className="fill-danger-solid text-danger-solid size-3.5" />
               <span>Testimoni & Pengalaman</span>
             </div>
-            <h2 className="text-foreground mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <h2 className="text-primary mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
               {sectionTitle}
             </h2>
             {sectionDescription && (
-              <p className="text-muted-foreground mt-2 max-w-2xl text-base">{sectionDescription}</p>
+              <p className="text-secondary mt-2 max-w-2xl text-base">{sectionDescription}</p>
             )}
           </div>
 
           {googleMapsUrl && (
             <a
-              className="text-primary hover:text-primary/80 inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold hover:underline"
+              className="text-accent-text hover:text-accent-text-active inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold hover:underline"
               href={googleMapsUrl}
               rel="noopener noreferrer"
               target="_blank"
@@ -148,40 +148,40 @@ export function Reviews({
                 key={`${author}-${review.time || ''}-${review.text.slice(0, 16)}`}
                 data-slot="review-card"
                 className={cn(
-                  'border-border/60 bg-card text-card-foreground flex flex-col justify-between rounded-2xl border p-6 shadow-xs transition-all hover:shadow-md',
+                  'border-subtle bg-card text-body shadow-raised hover:shadow-floating flex flex-col justify-between rounded-2xl border p-6 transition-all',
                   effectiveVariant === 'scroll' && 'w-80 shrink-0 snap-start',
                 )}
               >
                 <div>
                   <div className="mb-4 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold">
+                      <div className="bg-accent-subtle text-accent-text flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold">
                         {initial}
                       </div>
                       <div>
-                        <h4 className="text-foreground text-sm font-bold">{author}</h4>
+                        <h4 className="text-primary text-sm font-bold">{author}</h4>
                         {review.time && (
-                          <span className="text-muted-foreground text-xs">{review.time}</span>
+                          <span className="text-secondary text-xs">{review.time}</span>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex gap-0.5 text-amber-500">
+                    <div className="text-warning-solid flex gap-0.5">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star
                           key={`star-${author}-${i + 1}`}
                           className={cn(
                             'size-4',
                             i < ratingScore
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-muted-foreground/30',
+                              ? 'fill-warning-solid text-warning-solid'
+                              : 'text-disabled',
                           )}
                         />
                       ))}
                     </div>
                   </div>
 
-                  <p className="text-muted-foreground text-sm leading-relaxed">
+                  <p className="text-secondary text-sm leading-relaxed">
                     &ldquo;{review.text}&rdquo;
                   </p>
                 </div>

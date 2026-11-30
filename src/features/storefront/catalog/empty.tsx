@@ -38,10 +38,10 @@ export function ProductCatalogEmpty({
   const handleReset = explicitOnReset ?? contextReset
 
   return (
-    <Empty className={cn('border-muted py-12', className)} data-slot="catalog-empty" {...props}>
+    <Empty className={cn('border-subtle py-12', className)} data-slot="catalog-empty" {...props}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
-          {icon ?? <PackageOpenIcon className="text-muted-foreground size-5" />}
+          {icon ?? <PackageOpenIcon className="text-secondary size-5" />}
         </EmptyMedia>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>

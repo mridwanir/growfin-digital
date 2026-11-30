@@ -53,15 +53,17 @@ export function DashboardOverview({
     tenant.status === 'published' ? `https://${tenant.slug}.${baseDomain}` : `/demo/${tenant.slug}`
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="font-heading text-2xl font-bold tracking-tight">{tenant.name}</h1>
+            <h1 className="font-heading text-primary text-2xl font-bold tracking-tight">
+              {tenant.name}
+            </h1>
             <TenantStatusBadge status={tenant.status} />
             <TenantTierBadge tier={tenant.packageTier} />
           </div>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-secondary mt-1 text-sm">
             Ringkasan performa harian dan akses cepat pengelolaan toko.
           </p>
         </div>
@@ -104,30 +106,34 @@ export function DashboardOverview({
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Tayangan Hari Ini</CardDescription>
-            <CardTitle className="text-2xl font-bold">{analytics.pageViews}</CardTitle>
+            <CardTitle className="text-2xl font-bold tabular-nums">{analytics.pageViews}</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-xs">Total kunjungan halaman storefront</p>
+            <p className="text-secondary text-xs">Total kunjungan halaman storefront</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Pengunjung Unik</CardDescription>
-            <CardTitle className="text-2xl font-bold">{analytics.uniqueVisitors}</CardTitle>
+            <CardTitle className="text-2xl font-bold tabular-nums">
+              {analytics.uniqueVisitors}
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-xs">Pengunjung teridentifikasi berbeda</p>
+            <p className="text-secondary text-xs">Pengunjung teridentifikasi berbeda</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Mulai Checkout</CardDescription>
-            <CardTitle className="text-2xl font-bold">{analytics.checkoutStarts}</CardTitle>
+            <CardTitle className="text-2xl font-bold tabular-nums">
+              {analytics.checkoutStarts}
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-secondary text-xs tabular-nums">
               {analytics.checkoutCompletes} transaksi selesai
             </p>
           </CardContent>
@@ -136,10 +142,12 @@ export function DashboardOverview({
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Tingkat Konversi</CardDescription>
-            <CardTitle className="text-2xl font-bold">{analytics.conversionRate}%</CardTitle>
+            <CardTitle className="text-2xl font-bold tabular-nums">
+              {analytics.conversionRate}%
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground text-xs">Rasio penyelesaian dari checkout</p>
+            <p className="text-secondary text-xs">Rasio penyelesaian dari checkout</p>
           </CardContent>
         </Card>
       </div>
@@ -150,37 +158,39 @@ export function DashboardOverview({
             <CardTitle className="text-base font-semibold">Profil Toko</CardTitle>
             <CardDescription>Informasi ringkas usaha dan alamat storefront</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <div className="flex items-center justify-between border-b pb-2">
-              <span className="text-muted-foreground">Kategori</span>
-              <span className="font-medium">{tenant.category}</span>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <div className="border-separator flex items-center justify-between border-b pb-2">
+              <span className="text-secondary">Kategori</span>
+              <span className="text-primary font-medium">{tenant.category}</span>
             </div>
-            <div className="flex items-center justify-between border-b pb-2">
-              <span className="text-muted-foreground">Domain Slug</span>
-              <span className="font-mono text-xs">{tenant.slug}</span>
+            <div className="border-separator flex items-center justify-between border-b pb-2">
+              <span className="text-secondary">Domain Slug</span>
+              <span className="text-primary font-mono text-xs">{tenant.slug}</span>
             </div>
             {tenant.customDomain && (
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-muted-foreground">Custom Domain</span>
-                <span className="text-primary font-mono text-xs">{tenant.customDomain}</span>
+              <div className="border-separator flex items-center justify-between border-b pb-2">
+                <span className="text-secondary">Custom Domain</span>
+                <span className="text-accent-text font-mono text-xs">{tenant.customDomain}</span>
               </div>
             )}
             {tenant.city && (
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-muted-foreground">Kota</span>
-                <span>{tenant.city}</span>
+              <div className="border-separator flex items-center justify-between border-b pb-2">
+                <span className="text-secondary">Kota</span>
+                <span className="text-primary">{tenant.city}</span>
               </div>
             )}
             {tenant.phone && (
-              <div className="flex items-center justify-between border-b pb-2">
-                <span className="text-muted-foreground">Telepon / WhatsApp</span>
-                <span>{tenant.phone}</span>
+              <div className="border-separator flex items-center justify-between border-b pb-2">
+                <span className="text-secondary">Telepon / WhatsApp</span>
+                <span className="text-primary tabular-nums">{tenant.phone}</span>
               </div>
             )}
             {tenant.address && (
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Alamat</span>
-                <span className="max-w-[200px] truncate text-right">{tenant.address}</span>
+                <span className="text-secondary">Alamat</span>
+                <span className="text-primary max-w-[200px] truncate text-right">
+                  {tenant.address}
+                </span>
               </div>
             )}
           </CardContent>
@@ -193,21 +203,21 @@ export function DashboardOverview({
           </CardHeader>
           <CardContent>
             {analytics.topSources.length > 0 ? (
-              <div className="space-y-3">
+              <div className="flex flex-col gap-3">
                 {analytics.topSources.map(source => (
                   <div
                     key={source.source}
-                    className="flex items-center justify-between border-b pb-2 text-sm last:border-0 last:pb-0"
+                    className="border-separator flex items-center justify-between border-b pb-2 text-sm last:border-0 last:pb-0"
                   >
-                    <span className="font-medium">{source.source}</span>
-                    <span className="text-muted-foreground font-mono text-xs">
+                    <span className="text-primary font-medium">{source.source}</span>
+                    <span className="text-secondary font-mono text-xs tabular-nums">
                       {source.count} kunjungan
                     </span>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center py-6 text-center text-sm">
+              <div className="text-secondary flex flex-col items-center justify-center py-6 text-center text-sm">
                 <p>Belum ada sumber rujukan tercatat hari ini.</p>
               </div>
             )}

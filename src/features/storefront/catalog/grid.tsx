@@ -31,12 +31,14 @@ const gridVariants = cva('grid w-full', {
 })
 
 export function ProductCatalogGrid({
+  addLabel,
   cardDensity,
   cardRadius,
   cardVariant,
   children,
   className,
   cols = 4,
+  customizeLabel,
   gap = 'default',
   ...props
 }: ProductCatalogGridProps & VariantProps<typeof gridVariants>) {
@@ -52,6 +54,8 @@ export function ProductCatalogGrid({
     renderedChildren = filteredProducts.map(product => (
       <ProductCatalogCard
         key={product.id}
+        addLabel={addLabel}
+        customizeLabel={customizeLabel}
         density={cardDensity}
         product={product}
         radius={cardRadius}

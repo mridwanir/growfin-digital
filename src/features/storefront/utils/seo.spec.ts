@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { env } from '@/lib/env'
 
-import { buildLocalBusinessJsonLd, getLocalBusinessType } from './seo'
+import { buildLocalBusinessJsonLd, buildSiteMetadata, getLocalBusinessType } from './seo'
 
 const baseMockTenant: Tenant = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -14,6 +14,7 @@ const baseMockTenant: Tenant = {
   city: 'Jakarta',
   createdAt: new Date('2025-01-01T00:00:00Z'),
   customDomain: null,
+  defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: 'https://maps.google.com/?q=test',
   logo: null,
@@ -82,6 +83,70 @@ describe('SEO Domain Module (seo.ts)', () => {
     it('defaults archetype to retail if not specified', () => {
       const jsonLd = buildLocalBusinessJsonLd(baseMockTenant)
       expect(jsonLd['@type']).toBe('Store')
+    })
+
+    it('localizes fallback description in Indonesian and English', () => {
+      const idJsonLd = buildLocalBusinessJsonLd(baseMockTenant, 'retail', undefined, {
+        locale: 'id',
+      })
+      const enJsonLd = buildLocalBusinessJsonLd(baseMockTenant, 'retail', undefined, {
+        locale: 'en',
+      })
+
+      expect(idJsonLd.description).toBe('Website resmi Toko Keren')
+      expect(enJsonLd.description).toBe('Official storefront of Toko Keren')
+    })
+  })
+
+  describe('buildSiteMetadata', () => {
+    it('emits Indonesian metadata by default with id_ID OpenGraph locale, unprefixed canonical, and no hreflang', () => {
+      const metadata = buildSiteMetadata(baseMockTenant)
+      const expectedCanonical = `https://${env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'}/toko-keren`
+
+      expect(metadata.title).toEqual({
+        default: 'Toko Keren | Website Resmi',
+        template: '%s | Toko Keren',
+      })
+      expect(metadata.description).toBe(
+        'Website resmi Toko Keren. Temukan informasi, produk, promo, dan layanan terbaik kami di sini.',
+      )
+      expect(metadata.openGraph?.locale).toBe('id_ID')
+      expect(metadata.openGraph?.title).toBe('Toko Keren | Website Resmi')
+      expect(metadata.twitter?.title).toBe('Toko Keren | Website Resmi')
+      expect(metadata.alternates?.canonical).toBe(expectedCanonical)
+      expect(metadata.alternates?.languages).toBeUndefined()
+    })
+
+    it('emits English metadata with en_US OpenGraph locale and single unprefixed canonical when locale is en', () => {
+      const customDomainTenant: Tenant = {
+        ...baseMockTenant,
+        customDomain: 'tokokeren.id',
+      }
+      const metadata = buildSiteMetadata(customDomainTenant, undefined, { locale: 'en' })
+
+      expect(metadata.title).toEqual({
+        default: 'Toko Keren | Official Website',
+        template: '%s | Toko Keren',
+      })
+      expect(metadata.description).toBe(
+        'Official storefront of Toko Keren. Discover our products, offers, and services here.',
+      )
+      expect(metadata.openGraph?.locale).toBe('en_US')
+      expect(metadata.openGraph?.title).toBe('Toko Keren | Official Website')
+      expect(metadata.twitter?.title).toBe('Toko Keren | Official Website')
+      expect(metadata.alternates?.canonical).toBe('https://tokokeren.id')
+      expect(metadata.alternates?.languages).toBeUndefined()
+    })
+
+    it('falls back to tenant.defaultLocale when options.locale is omitted', () => {
+      const tenantWithLocale = { ...baseMockTenant, defaultLocale: 'en' as const }
+      const metadata = buildSiteMetadata(tenantWithLocale)
+
+      expect(metadata.openGraph?.locale).toBe('en_US')
+      expect(metadata.title).toEqual({
+        default: 'Toko Keren | Official Website',
+        template: '%s | Toko Keren',
+      })
     })
   })
 })

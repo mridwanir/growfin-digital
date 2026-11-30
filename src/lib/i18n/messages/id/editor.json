@@ -1,0 +1,48 @@
+{
+  "inspector": {
+    "descriptionLabel": "Deskripsi",
+    "empty": "Pilih blok di sebelah kiri untuk mengubah konten dan tampilannya.",
+    "primaryButtonLabel": "Teks Tombol Utama",
+    "subtitleLabel": "Subjudul",
+    "title": "Inspektur Blok",
+    "titleLabel": "Judul",
+    "variantLabel": "Gaya Tampilan",
+    "whatsappButtonLabel": "Teks Tombol WhatsApp"
+  },
+  "sections": {
+    "catalog": "Katalog",
+    "footer": "Kaki Halaman",
+    "gallery": "Galeri",
+    "hero": "Hero",
+    "operating_hours": "Jam Operasional",
+    "reviews": "Ulasan"
+  },
+  "sidebar": {
+    "ariaLabel": "Blok etalase",
+    "description": "Atur urutan blok atau aktif-nonaktifkan tampilannya.",
+    "moveDown": "Geser ke bawah",
+    "moveUp": "Geser ke atas",
+    "title": "Blok Etalase",
+    "toggleVisibility": "Ubah visibilitas {section}"
+  },
+  "theme": {
+    "accentColor": "Warna Aksen",
+    "label": "Tema Etalase",
+    "radius": "Kelengkungan Sudut"
+  },
+  "toolbar": {
+    "discardChanges": "Buang Perubahan",
+    "discardConfirm": "Buang semua perubahan draf yang belum dipublikasikan?",
+    "publish": "Publikasikan",
+    "publishSuccess": "Perubahan etalase berhasil dipublikasikan.",
+    "publishing": "Memublikasikan...",
+    "saveError": "Gagal menyimpan draf",
+    "saved": "Tersimpan",
+    "saving": "Menyimpan...",
+    "viewport": {
+      "desktop": "Desktop",
+      "mobile": "Seluler",
+      "tablet": "Tablet"
+    }
+  }
+}

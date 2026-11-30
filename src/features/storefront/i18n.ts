@@ -1,0 +1,283 @@
+import idStorefront from '@/lib/i18n/messages/id/storefront.json'
+
+export interface StorefrontHeroLabels {
+  closed: string
+  defaultTitle: string
+  defaultWhatsAppGreeting: string
+  openNow: string
+  primaryButtonText: string
+  whatsappButtonText: string
+}
+
+export interface StorefrontCatalogLabels {
+  add: string
+  allCategory: string
+  chooseOptions: string
+  clearSearch: string
+  defaultTitle: string
+  emptyAction: string
+  emptyDescription: string
+  emptyTitle: string
+  searchPlaceholder: string
+}
+
+export interface StorefrontGalleryLabels {
+  badge: string
+  defaultCaption: string
+  defaultDescription: string
+  defaultTitle: string
+  photoAlt: string
+}
+
+export interface StorefrontDefaultReview {
+  readonly authorName: string
+  readonly rating: number
+  readonly text: string
+  readonly time: string
+}
+
+export interface StorefrontReviewsLabels {
+  badge: string
+  defaultCustomerName: string
+  defaultDescription: string
+  defaultTitle: string
+  defaultReviews: readonly StorefrontDefaultReview[]
+  googleMapsLink: string
+}
+
+export interface StorefrontOperatingHoursLabels {
+  badge: string
+  closed: string
+  closedDay: string
+  defaultDescription: string
+  defaultTitle: string
+  fullAddressLabel: string
+  locationContactTitle: string
+  openInGoogleMaps: string
+  openNow: string
+  phoneLabel: string
+  timezoneLabel: string
+  weekdays: readonly [string, string, string, string, string, string, string]
+  weeklyScheduleTitle: string
+}
+
+export interface StorefrontFooterLabels {
+  contactTitle: string
+  copyright: string
+  defaultTitle: string
+  directionsLink: string
+  navigation: {
+    catalog: string
+    gallery: string
+    home: string
+    operatingHours: string
+    reviews: string
+  }
+  navigationTitle: string
+  poweredBy: string
+}
+
+export interface StorefrontWatermarkLabels {
+  asideLabel: string
+  createFreeCta: string
+  linkLabel: string
+  madeWith: string
+}
+
+export interface StorefrontExpiredLabels {
+  dashboardCta: string
+  description: string
+  fallbackBusinessName: string
+  footerBrand: string
+  heading: string
+  supportCta: string
+  supportWhatsAppGreeting: string
+}
+
+export interface StorefrontCartLabels {
+  checkoutButton: string
+  closeButtonLabel: string
+  customerNameLabel: string
+  customerNamePlaceholder: string
+  decreaseQuantityLabel: string
+  deliveryAddressLabel: string
+  deliveryAddressPlaceholder: string
+  emptyCta: string
+  emptyDescription: string
+  emptyTitle: string
+  fulfillmentModeLabel: string
+  increaseQuantityLabel: string
+  modes: {
+    DELIVERY: string
+    DINE_IN: string
+    PICKUP: string
+    TAKEAWAY: string
+  }
+  optionalBadge: string
+  orderTotalLabel: string
+  pickupPreferencesLabel: string
+  pickupPreferencesPlaceholder: string
+  removeItemLabel: string
+  tableNumberLabel: string
+  tableNumberPlaceholder: string
+  title: string
+}
+
+export interface StorefrontCustomizationLabels {
+  addToCart: string
+  addonsOptional: string
+  closeButtonLabel: string
+  decreaseQuantityLabel: string
+  galleryAlt: string
+  increaseQuantityLabel: string
+  notesOptional: string
+  notesPlaceholder: string
+  subtotal: string
+}
+
+export interface StorefrontMobileCartBarLabels {
+  ariaLabel: string
+  itemCount: string
+  viewCart: string
+}
+
+export interface StorefrontValidationLabels {
+  addressMinLength: string
+  customerNameRequired: string
+  tableNumberRequired: string
+}
+
+export interface StorefrontWhatsAppLabels {
+  addonsLabel: string
+  addressLabel: string
+  customerHeading: string
+  customerNameLabel: string
+  greeting: string
+  modeLabel: string
+  modes: {
+    DELIVERY: string
+    DINE_IN: string
+    PICKUP: string
+    TAKEAWAY: string
+  }
+  notesLabel: string
+  preferencesLabel: string
+  subtotalLabel: string
+  tableNumberLabel: string
+  totalLabel: string
+  variantsLabel: string
+}
+
+export interface StorefrontChromeLabels {
+  cart: StorefrontCartLabels
+  catalog: StorefrontCatalogLabels
+  customization: StorefrontCustomizationLabels
+  expired: StorefrontExpiredLabels
+  footer: StorefrontFooterLabels
+  gallery: StorefrontGalleryLabels
+  hero: StorefrontHeroLabels
+  mobileCartBar: StorefrontMobileCartBarLabels
+  operatingHours: StorefrontOperatingHoursLabels
+  reviews: StorefrontReviewsLabels
+  validation: StorefrontValidationLabels
+  watermark: StorefrontWatermarkLabels
+  whatsapp: StorefrontWhatsAppLabels
+}
+
+export function formatChromeTemplate(
+  template: string,
+  values: Record<string, string | number>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
+    key in values ? String(values[key]) : `{${key}}`,
+  )
+}
+
+export interface StorefrontCatalogMessages {
+  readonly cart: StorefrontCartLabels
+  readonly catalog: StorefrontCatalogLabels
+  readonly customization: StorefrontCustomizationLabels
+  readonly expired: StorefrontExpiredLabels
+  readonly footer: StorefrontFooterLabels
+  readonly gallery: StorefrontGalleryLabels
+  readonly hero: StorefrontHeroLabels
+  readonly mobileCartBar: StorefrontMobileCartBarLabels
+  readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'weekdays'> & {
+    readonly weekdays: {
+      readonly friday: string
+      readonly monday: string
+      readonly saturday: string
+      readonly sunday: string
+      readonly thursday: string
+      readonly tuesday: string
+      readonly wednesday: string
+    }
+  }
+  readonly reviews: StorefrontReviewsLabels
+  readonly validation: StorefrontValidationLabels
+  readonly watermark: StorefrontWatermarkLabels
+  readonly whatsapp: StorefrontWhatsAppLabels
+}
+
+export function mapStorefrontMessagesToChromeLabels(
+  storefront: StorefrontCatalogMessages,
+): StorefrontChromeLabels {
+  return {
+    catalog: { ...storefront.catalog },
+    customization: { ...storefront.customization },
+    expired: { ...storefront.expired },
+    gallery: { ...storefront.gallery },
+    hero: { ...storefront.hero },
+    mobileCartBar: { ...storefront.mobileCartBar },
+    validation: { ...storefront.validation },
+    watermark: { ...storefront.watermark },
+    cart: {
+      ...storefront.cart,
+      modes: { ...storefront.cart.modes },
+    },
+    footer: {
+      ...storefront.footer,
+      navigation: { ...storefront.footer.navigation },
+    },
+    operatingHours: {
+      ...storefront.operatingHours,
+      weekdays: [
+        storefront.operatingHours.weekdays.monday,
+        storefront.operatingHours.weekdays.tuesday,
+        storefront.operatingHours.weekdays.wednesday,
+        storefront.operatingHours.weekdays.thursday,
+        storefront.operatingHours.weekdays.friday,
+        storefront.operatingHours.weekdays.saturday,
+        storefront.operatingHours.weekdays.sunday,
+      ],
+    },
+    reviews: {
+      ...storefront.reviews,
+      defaultReviews: storefront.reviews.defaultReviews.map(review => ({ ...review })),
+    },
+    whatsapp: {
+      ...storefront.whatsapp,
+      modes: { ...storefront.whatsapp.modes },
+    },
+  }
+}
+
+export const DEFAULT_CHROME_LABELS: StorefrontChromeLabels =
+  mapStorefrontMessagesToChromeLabels(idStorefront)
+export const DEFAULT_HERO_LABELS: StorefrontHeroLabels = DEFAULT_CHROME_LABELS.hero
+export const DEFAULT_CATALOG_LABELS: StorefrontCatalogLabels = DEFAULT_CHROME_LABELS.catalog
+export const DEFAULT_GALLERY_LABELS: StorefrontGalleryLabels = DEFAULT_CHROME_LABELS.gallery
+export const DEFAULT_REVIEWS_LABELS: StorefrontReviewsLabels = DEFAULT_CHROME_LABELS.reviews
+export const DEFAULT_OPERATING_HOURS_LABELS: StorefrontOperatingHoursLabels =
+  DEFAULT_CHROME_LABELS.operatingHours
+export const DEFAULT_FOOTER_LABELS: StorefrontFooterLabels = DEFAULT_CHROME_LABELS.footer
+export const DEFAULT_WATERMARK_LABELS: StorefrontWatermarkLabels = DEFAULT_CHROME_LABELS.watermark
+export const DEFAULT_EXPIRED_LABELS: StorefrontExpiredLabels = DEFAULT_CHROME_LABELS.expired
+export const DEFAULT_CART_LABELS: StorefrontCartLabels = DEFAULT_CHROME_LABELS.cart
+export const DEFAULT_CUSTOMIZATION_LABELS: StorefrontCustomizationLabels =
+  DEFAULT_CHROME_LABELS.customization
+export const DEFAULT_MOBILE_CART_BAR_LABELS: StorefrontMobileCartBarLabels =
+  DEFAULT_CHROME_LABELS.mobileCartBar
+export const DEFAULT_VALIDATION_LABELS: StorefrontValidationLabels =
+  DEFAULT_CHROME_LABELS.validation
+export const DEFAULT_WHATSAPP_LABELS: StorefrontWhatsAppLabels = DEFAULT_CHROME_LABELS.whatsapp

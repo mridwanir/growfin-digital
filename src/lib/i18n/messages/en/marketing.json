@@ -1,0 +1,52 @@
+{
+  "footer": {
+    "copyright": "© {year} MeracikWeb. All rights reserved.",
+    "helpLink": "Help & Docs",
+    "privacyLink": "Privacy Policy",
+    "tagline": "AI storefront builder and WhatsApp ordering platform built for Indonesian businesses.",
+    "termsLink": "Terms of Service"
+  },
+  "home": {
+    "ctaPrimary": "Get Started",
+    "ctaSecondary": "Explore Features",
+    "subtitle": "AI-powered SaaS storefront builder for Indonesian SMBs. Launch your product catalog and receive WhatsApp orders in minutes.",
+    "title": "MeracikWeb — Ready-to-Use Business Storefronts & WhatsApp Catalogs"
+  },
+  "navbar": {
+    "features": "Features",
+    "help": "Help",
+    "login": "Sign In",
+    "pricing": "Pricing",
+    "register": "Start Free",
+    "themes": "Themes"
+  },
+  "notFound": {
+    "backHome": "Back to Home",
+    "description": "The page you are looking for could not be found or has been moved.",
+    "title": "Page Not Found"
+  },
+  "pages": {
+    "help": {
+      "description": "Guides for setting up your storefront, managing product catalogs, WhatsApp order summaries, custom domains, and MeracikWeb subscriptions.",
+      "heading": "Help & Documentation",
+      "subtitle": "Find quick answers to launch and manage your storefront on MeracikWeb.",
+      "title": "Help & Documentation | MeracikWeb"
+    },
+    "home": {
+      "description": "Build a storefront with product catalogs, price modifiers, and direct WhatsApp ordering. Start free on MeracikWeb.",
+      "title": "MeracikWeb — Storefront & WhatsApp Catalog Platform"
+    },
+    "privacy": {
+      "description": "MeracikWeb privacy policy covering data collection, usage, and protection for merchants and storefront visitors.",
+      "heading": "Privacy Policy",
+      "subtitle": "How MeracikWeb protects your account data, storefront content, and visitor information.",
+      "title": "Privacy Policy | MeracikWeb"
+    },
+    "terms": {
+      "description": "MeracikWeb terms of service covering platform usage, subscription tiers, custom domains, and storefront hosting.",
+      "heading": "Terms of Service",
+      "subtitle": "Terms governing the use of the MeracikWeb platform for merchants and visitors.",
+      "title": "Terms of Service | MeracikWeb"
+    }
+  }
+}

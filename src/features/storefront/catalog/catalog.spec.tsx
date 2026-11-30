@@ -289,4 +289,47 @@ describe('ProductCatalog Compound Components Browser Mode Tests', () => {
       })
     })
   })
+
+  describe('english Storefront Chrome props', () => {
+    it('renders English labels across CategoryBar, SearchInput, Grid/Card, and Empty state', async () => {
+      render(
+        <ProductCatalog.Root
+          allCategoryLabel="All"
+          categories={mockFnbCategories}
+          products={fnbProducts}
+        >
+          <ProductCatalog.SearchInput
+            clearSearchLabel="Clear search"
+            placeholder="Search products..."
+          />
+          <ProductCatalog.CategoryBar />
+          <ProductCatalog.Grid addLabel="Add" customizeLabel="Choose Options" />
+          <ProductCatalog.Empty
+            actionLabel="Reset Filters"
+            description="No products match your selected category or search query."
+            title="No Products Found"
+          />
+        </ProductCatalog.Root>,
+      )
+
+      await expect.element(page.getByRole('tab', { name: 'All' })).toBeVisible()
+      await expect.element(page.getByPlaceholder('Search products...')).toBeVisible()
+      await expect
+        .element(page.getByRole('button', { name: 'Choose Options: Kopi Susu Gula Aren' }))
+        .toBeVisible()
+      await expect.element(page.getByRole('button', { name: 'Add: Donat Cokelat' })).toBeVisible()
+
+      const searchInput = page.getByRole('searchbox')
+      await searchInput.fill('NoSuchItemXYZ')
+
+      await expect.element(page.getByRole('button', { name: 'Clear search' })).toBeVisible()
+      await expect.element(page.getByText('No Products Found')).toBeVisible()
+      await expect
+        .element(page.getByText('No products match your selected category or search query.'))
+        .toBeVisible()
+
+      await page.getByRole('button', { name: 'Reset Filters' }).click()
+      await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    })
+  })
 })

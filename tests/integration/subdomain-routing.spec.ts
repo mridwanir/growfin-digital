@@ -100,7 +100,7 @@ describe('stateless subdomain & custom domain routing (edge seam)', () => {
       expect(rewrite).toBeNull()
     })
 
-    it('does not rewrite public root homepage', async () => {
+    it('routes public root homepage to marketing locale instead of /site/', async () => {
       const request = new NextRequest(`https://${baseDomain}/`, {
         headers: { host: baseDomain },
       })
@@ -108,7 +108,8 @@ describe('stateless subdomain & custom domain routing (edge seam)', () => {
 
       expect(response.status).toBe(200)
       const rewrite = response.headers.get('x-middleware-rewrite')
-      expect(rewrite).toBeNull()
+      expect(rewrite).toContain('/id')
+      expect(rewrite).not.toContain('/site/')
     })
   })
 })

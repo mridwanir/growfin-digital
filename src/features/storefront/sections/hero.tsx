@@ -1,3 +1,4 @@
+import type { StorefrontHeroLabels } from '../i18n'
 /* oxlint-disable next/no-img-element -- Dynamic storefront images require raw img elements for CDN URLs */
 import type { OperatingHours, Tenant } from '@/db/schema/auth'
 import type { BrandingContent, HeroSectionContent } from '@/db/schema/storefront'
@@ -5,16 +6,21 @@ import type { BrandingContent, HeroSectionContent } from '@/db/schema/storefront
 import { cn } from 'cn'
 import { ArrowRight, MessageCircle, ShoppingBag } from 'lucide-react'
 
+import { DEFAULT_HERO_LABELS, formatChromeTemplate } from '../i18n'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
 
 function OperationalBadge({
   appearance,
+  closedLabel,
   hoursText,
   isOpen,
+  openNowLabel,
 }: {
   appearance: 'light' | 'overlay'
+  closedLabel: string
   hoursText: string
   isOpen: boolean
+  openNowLabel: string
 }) {
   return (
     <div
@@ -37,7 +43,7 @@ function OperationalBadge({
           )}
         />
       </span>
-      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
+      <span>{isOpen ? `${openNowLabel} • ${hoursText}` : closedLabel}</span>
     </div>
   )
 }
@@ -47,6 +53,7 @@ export interface HeroSectionProps {
   content?: HeroSectionContent
   variant?: 'default' | 'centered' | 'split' | 'minimal' | 'bold'
   catalogAnchorId?: string
+  labels?: Partial<StorefrontHeroLabels>
   className?: string
 }
 
@@ -55,13 +62,15 @@ export function Hero({
   content,
   variant = 'default',
   catalogAnchorId = 'catalog',
+  labels,
   className,
 }: HeroSectionProps) {
+  const resolvedLabels = { ...DEFAULT_HERO_LABELS, ...labels }
   const branding =
     'brandingContent' in tenant ? (tenant.brandingContent as BrandingContent) || {} : {}
   const operatingHours = (tenant.operatingHours as OperatingHours) || {}
 
-  const name = content?.title || tenant.name || 'Storefront'
+  const name = content?.title || tenant.name || resolvedLabels.defaultTitle
   const tagline = content?.subtitle || branding.tagline || branding.heroSubtitle || ''
   const description =
     content?.description ||
@@ -76,8 +85,8 @@ export function Hero({
   const logoUrl = content?.logoUrl || branding.logoUrl || null
   const iconEmoji = content?.iconEmoji || branding.iconEmoji || '🏪'
   const effectiveCatalogAnchorId = content?.catalogAnchorId || catalogAnchorId
-  const primaryButtonText = content?.primaryButtonText || 'Lihat Produk & Menu'
-  const whatsappButtonText = content?.whatsappButtonText || 'WhatsApp'
+  const primaryButtonText = content?.primaryButtonText || resolvedLabels.primaryButtonText
+  const whatsappButtonText = content?.whatsappButtonText || resolvedLabels.whatsappButtonText
   const showOperationalBadge = content?.showOperationalBadge ?? true
   const isOpen = operatingHours.isOpen !== false
   const openTime = operatingHours.openTime || '08:00'
@@ -85,10 +94,10 @@ export function Hero({
   const hoursText = operatingHours.raw || `${openTime} - ${closeTime}`
 
   const waNumber = resolveTenantWhatsAppNumber(tenant)
+  const waMessage = formatChromeTemplate(resolvedLabels.defaultWhatsAppGreeting, { name })
   const waUrl = waNumber
-    ? `https://wa.me/${waNumber}?text=Halo%20${encodeURIComponent(name)},%20saya%20tertarik%20dengan%20produk%20Anda.`
+    ? `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`
     : undefined
-
   if (variant === 'split') {
     return (
       <section
@@ -100,7 +109,13 @@ export function Hero({
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
             <div className="flex flex-col items-start gap-6">
               {showOperationalBadge && (
-                <OperationalBadge appearance="light" hoursText={hoursText} isOpen={isOpen} />
+                <OperationalBadge
+                  appearance="light"
+                  closedLabel={resolvedLabels.closed}
+                  hoursText={hoursText}
+                  isOpen={isOpen}
+                  openNowLabel={resolvedLabels.openNow}
+                />
               )}
               <div className="flex items-center gap-4">
                 {logoUrl ? (
@@ -187,7 +202,13 @@ export function Hero({
       <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 text-center sm:px-6">
         {showOperationalBadge && (
           <div className="mb-6">
-            <OperationalBadge appearance="overlay" hoursText={hoursText} isOpen={isOpen} />
+            <OperationalBadge
+              appearance="overlay"
+              closedLabel={resolvedLabels.closed}
+              hoursText={hoursText}
+              isOpen={isOpen}
+              openNowLabel={resolvedLabels.openNow}
+            />
           </div>
         )}
 
@@ -221,7 +242,7 @@ export function Hero({
             href={`#${effectiveCatalogAnchorId}`}
           >
             <ShoppingBag className="size-5" />
-            <span>{content?.primaryButtonText || 'Lihat Menu & Katalog'}</span>
+            <span>{primaryButtonText}</span>
           </a>
           {waUrl && (
             <a

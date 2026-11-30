@@ -1,13 +1,15 @@
 'use client'
 
 import type { ProductWithVariants } from '../catalog'
+import type { StorefrontChromeLabels } from '../i18n'
 import type { Tenant } from '@/db/schema/auth'
 import type { ThemeConfig } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { useEffect, useState } from 'react'
 
 import { resolveFulfillmentModes } from '../utils/fulfillment'
-import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
+import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 import {
   MobileCartBar,
   ProductCustomizationDialog,
@@ -28,9 +30,12 @@ export interface StorefrontClientIslandsProps {
         phone?: string | null
         themeConfig?: ThemeConfig | Record<string, unknown> | null
       }
+  chrome?: Pick<StorefrontChromeLabels, 'cart' | 'customization' | 'mobileCartBar'> &
+    Partial<Pick<StorefrontChromeLabels, 'validation' | 'whatsapp'>>
+  locale?: AppLocale
 }
 
-function StorefrontClientIslandsContent({ tenant }: StorefrontClientIslandsProps) {
+function StorefrontClientIslandsContent({ chrome, locale, tenant }: StorefrontClientIslandsProps) {
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [customizingProduct, setCustomizingProduct] = useState<ProductWithVariants | null>(null)
   const { addItem } = useCartActions()
@@ -85,9 +90,13 @@ function StorefrontClientIslandsContent({ tenant }: StorefrontClientIslandsProps
   const fulfillmentModes = resolveFulfillmentModes(tenant.category, themeConfig)
   return (
     <>
-      <MobileCartBar onOpenCart={() => setIsCartOpen(true)} />
+      <MobileCartBar labels={chrome?.mobileCartBar} onOpenCart={() => setIsCartOpen(true)} />
       <StorefrontCartDrawer
+        labels={chrome?.cart}
+        locale={locale}
         open={isCartOpen}
+        validationLabels={chrome?.validation}
+        whatsappLabels={chrome?.whatsapp}
         onOpenChange={setIsCartOpen}
         tenant={{
           name: tenant.name,
@@ -97,6 +106,7 @@ function StorefrontClientIslandsContent({ tenant }: StorefrontClientIslandsProps
         }}
       />
       <ProductCustomizationDialog
+        labels={chrome?.customization}
         open={Boolean(customizingProduct)}
         product={customizingProduct}
         onOpenChange={open => {
@@ -109,12 +119,12 @@ function StorefrontClientIslandsContent({ tenant }: StorefrontClientIslandsProps
   )
 }
 
-export function StorefrontClientIslands({ tenant }: StorefrontClientIslandsProps) {
+export function StorefrontClientIslands({ chrome, locale, tenant }: StorefrontClientIslandsProps) {
   const tenantId = tenant.id || 'default'
 
   return (
     <StorefrontCartProvider tenantId={tenantId}>
-      <StorefrontClientIslandsContent tenant={tenant} />
+      <StorefrontClientIslandsContent chrome={chrome} locale={locale} tenant={tenant} />
     </StorefrontCartProvider>
   )
 }

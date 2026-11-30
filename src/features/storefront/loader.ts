@@ -2,8 +2,10 @@ import type { ProductWithVariants } from './catalog'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { and, eq, inArray, or } from 'drizzle-orm'
+import { cacheLife, cacheTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { cache } from 'react'
 
@@ -11,6 +13,7 @@ import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
+import { DEFAULT_LOCALE, resolveTenantLocale } from '@/lib/i18n/locales'
 
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from './constants'
 
@@ -21,6 +24,24 @@ export interface StorefrontData {
   config: StorefrontConfig
   products: ProductWithVariants[]
   tenant: Tenant
+}
+
+export async function getCachedStorefrontLocaleBySlug(slugOrDomain: string): Promise<AppLocale> {
+  'use cache'
+  cacheLife('minutes')
+  cacheTag(`storefront-${slugOrDomain}`)
+
+  if (slugOrDomain === '__placeholder__') {
+    return DEFAULT_LOCALE
+  }
+
+  const [tenant] = await db
+    .select({ defaultLocale: tenants.defaultLocale })
+    .from(tenants)
+    .where(or(eq(tenants.slug, slugOrDomain), eq(tenants.customDomain, slugOrDomain)))
+    .limit(1)
+
+  return resolveTenantLocale(tenant)
 }
 
 /**

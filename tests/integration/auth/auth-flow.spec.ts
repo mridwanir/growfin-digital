@@ -33,6 +33,9 @@ vi.mock('next/cache', () => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => ''),
+  permanentRedirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_PERMANENT_REDIRECT:${url}`)
+  }),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`)
   }),

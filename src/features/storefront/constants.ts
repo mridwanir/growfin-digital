@@ -10,48 +10,37 @@ export const DEFAULT_STOREFRONT_SECTIONS: StorefrontSection[] = [
   {
     id: 'sec-hero',
     type: 'hero',
+    content: {},
     isVisible: true,
     sortOrder: 1,
-    content: {
-      subtitle: 'Belanja mudah dan cepat',
-      title: 'Toko Online',
-    },
   },
   {
     id: 'sec-catalog',
     type: 'catalog',
+    content: {},
     isVisible: true,
     sortOrder: 2,
-    content: {
-      title: 'Katalog Produk',
-    },
   },
   {
     id: 'sec-reviews',
     type: 'reviews',
+    content: {},
     isVisible: true,
     sortOrder: 3,
-    content: {
-      title: 'Ulasan Pelanggan',
-    },
   },
   {
     id: 'sec-gallery',
     type: 'gallery',
+    content: {},
     isVisible: true,
     sortOrder: 4,
-    content: {
-      title: 'Galeri Foto',
-    },
   },
   {
     id: 'sec-hours',
     type: 'operating_hours',
+    content: {},
     isVisible: true,
     sortOrder: 5,
-    content: {
-      title: 'Jam Operasional',
-    },
   },
   {
     id: 'sec-footer',

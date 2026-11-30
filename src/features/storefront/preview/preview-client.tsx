@@ -1,11 +1,13 @@
 'use client'
 
 import type { ProductWithVariants } from '../catalog'
+import type { StorefrontChromeLabels } from '../i18n'
 import type { Serializable } from '../utils/serialization'
 import type { MeracikPreviewUpdateMessage } from './preview-protocol'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createElement, useEffect, useState } from 'react'
 
@@ -20,11 +22,15 @@ export interface StorefrontPreviewClientProps {
   config: StorefrontConfig | Serializable<StorefrontConfig>
   products?: (ProductWithVariants | Serializable<ProductWithVariants>)[]
   tenant: Tenant | Serializable<Tenant>
+  chrome?: StorefrontChromeLabels
+  locale?: AppLocale
 }
 
 export function StorefrontPreviewClient({
   categories = [],
+  chrome,
   config: initialConfig,
+  locale,
   products = [],
   tenant,
 }: StorefrontPreviewClientProps) {
@@ -128,12 +134,14 @@ export function StorefrontPreviewClient({
         LayoutComponent,
         {
           categories: categories as Category[],
+          chrome,
           config,
+          locale,
           products: products as ProductWithVariants[],
           tenant: normalizedTenant,
         },
-        <StorefrontClientIslands tenant={normalizedTenant} />,
-        <MeracikWatermark />,
+        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={normalizedTenant} />,
+        <MeracikWatermark labels={chrome?.watermark} />,
       )}
     </StorefrontCartProvider>
   )

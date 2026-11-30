@@ -1,0 +1,39 @@
+{
+  "checkout": {
+    "failed": "Failed to process payment. Please try again.",
+    "payNow": "Pay Now",
+    "pending": "Waiting for your payment to be completed.",
+    "processing": "Processing payment...",
+    "success": "Payment succeeded and your subscription is now active."
+  },
+  "invoice": {
+    "cta": "Visit Your Public Storefront",
+    "defaultPaymentMethod": "Online Payment",
+    "footerNote": "If you have questions about activation or custom domains, please contact our team via WhatsApp or reply to this email.",
+    "heading": "Payment Confirmed & Storefront Active!",
+    "intro": "Hello {businessName}, we have received your payment for your MeracikWeb subscription.",
+    "orderIdLabel": "Transaction / Order ID:",
+    "paidAtLabel": "Payment Date:",
+    "paidAtValue": "{dateTime} WIB",
+    "paymentMethodLabel": "Payment Method:",
+    "subject": "[Paid] Payment Receipt for {businessName} ({orderId})",
+    "tierLabel": "Subscription Tier:",
+    "totalLabel": "Total Paid:"
+  },
+  "tiers": {
+    "defaultTitle": "MeracikWeb Subscription",
+    "enterprise": "Enterprise Tier",
+    "free": "Starter Tier",
+    "growth": "Growth Tier",
+    "instant": "Growth Tier",
+    "pro": "Scale Tier",
+    "pro_custom": "Scale Custom Tier",
+    "scale": "Scale Tier",
+    "starter": "Starter Tier"
+  },
+  "validation": {
+    "invalidOrderId": "Invalid order ID format",
+    "orderIdRequired": "Order ID is required",
+    "packageTierRequired": "Subscription tier is required"
+  }
+}

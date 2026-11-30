@@ -1,12 +1,14 @@
 import type { CartLineItem } from '../cart/domain'
-import type { FulfillmentData, FulfillmentInput } from './whatsapp'
+import type { FulfillmentData, FulfillmentInput, WhatsAppOrderMessages } from './whatsapp'
 
 import { describe, expect, it } from 'vitest'
 
 import {
   buildOrderSummary,
+  createFulfillmentErrorMap,
   FulfillmentSchema,
   normalizeWaNumber,
+  parseFulfillment,
   resolveTenantWhatsAppNumber,
 } from './whatsapp'
 
@@ -65,7 +67,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects empty or whitespace-only tableNumber', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = parseFulfillment({
           customerName: 'Budi Santoso',
           mode: 'DINE_IN',
           tableNumber: '   ',
@@ -79,7 +81,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing or empty customerName', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = parseFulfillment({
           customerName: '',
           mode: 'DINE_IN',
           tableNumber: '12',
@@ -123,7 +125,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing or whitespace customerName', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = parseFulfillment({
           customerName: '   ',
           mode: 'TAKEAWAY',
         })
@@ -166,7 +168,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing customerName', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = parseFulfillment({
           customerName: '',
           mode: 'PICKUP',
         })
@@ -195,7 +197,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects address shorter than 5 characters', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = parseFulfillment({
           address: 'Jl.',
           customerName: 'Dewi Lestari',
           mode: 'DELIVERY',
@@ -209,7 +211,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing customerName in DELIVERY mode', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = parseFulfillment({
           address: 'Jl. Dipati Ukur No. 10',
           customerName: '  ',
           mode: 'DELIVERY',
@@ -237,6 +239,40 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'DRIVE_THRU',
       })
       expect(result.success).toBe(false)
+    })
+
+    it('resolves English validation messages via createFulfillmentErrorMap and parseFulfillment', () => {
+      const dineInResult = FulfillmentSchema.safeParse(
+        {
+          customerName: '   ',
+          mode: 'DINE_IN',
+          tableNumber: ' ',
+        },
+        { error: createFulfillmentErrorMap('en') },
+      )
+      expect(dineInResult.success).toBe(false)
+      if (dineInResult.success) {
+        throw new Error('Expected failure')
+      }
+      const dineInMessages = dineInResult.error.issues.map(i => i.message)
+      expect(dineInMessages).toContain('Customer name is required')
+      expect(dineInMessages).toContain('Table number is required')
+
+      const deliveryResult = parseFulfillment(
+        {
+          address: 'Jl.',
+          customerName: 'Dewi',
+          mode: 'DELIVERY',
+        },
+        'en',
+      )
+      expect(deliveryResult.success).toBe(false)
+      if (deliveryResult.success) {
+        throw new Error('Expected failure')
+      }
+      expect(deliveryResult.error.issues.map(i => i.message)).toContain(
+        'Complete delivery address is required',
+      )
     })
   })
 
@@ -549,6 +585,121 @@ describe('WhatsApp Domain Engine', () => {
       expect(message).toContain('Metode: Delivery (Pengiriman)')
       expect(message).toContain('Alamat: Jl. Merdeka No. 10')
       expect(waUrl).toContain('https://wa.me/6281234567890?text=')
+    })
+
+    it('compiles localized English order summary across all 4 fulfillment modes while keeping Rp 299.000', () => {
+      const enItem: CartLineItem = {
+        id: 'en-1',
+        name: 'Signature Matcha Latte',
+        notes: 'Extra hot',
+        productId: 'prod-matcha',
+        quantity: 1,
+        selectedAddons: ['Oat Milk'],
+        selectedVariants: { Size: 'Large' },
+        subtotal: 299000,
+      }
+
+      const dineIn = buildOrderSummary({
+        cartItems: [enItem],
+        fulfillment: { customerName: 'Alice', mode: 'DINE_IN', tableNumber: 'A4' },
+        locale: 'en',
+        tenant: mockTenant,
+      })
+      expect(dineIn.message).toContain('Hello Kopi Artisan Nusantara, I would like to order:')
+      expect(dineIn.message).toContain('   Options: Size: Large')
+      expect(dineIn.message).toContain('   Add-ons: Oat Milk')
+      expect(dineIn.message).toContain('   Notes: Extra hot')
+      expect(dineIn.message).toContain('   Subtotal: Rp 299.000')
+      expect(dineIn.message).toContain('*Total: Rp 299.000*')
+      expect(dineIn.message).toContain('*Customer Details:*')
+      expect(dineIn.message).toContain('- Name: Alice')
+      expect(dineIn.message).toContain('- Fulfillment: Dine In')
+      expect(dineIn.message).toContain('- Table No.: A4')
+
+      const takeaway = buildOrderSummary({
+        cartItems: [enItem],
+        locale: 'en',
+        tenant: mockTenant,
+        fulfillment: {
+          customerName: 'Bob',
+          mode: 'TAKEAWAY',
+          pickupPreferences: 'No straw',
+        },
+      })
+      expect(takeaway.message).toContain('- Fulfillment: Takeaway')
+      expect(takeaway.message).toContain('- Preferences: No straw')
+
+      const pickup = buildOrderSummary({
+        cartItems: [enItem],
+        locale: 'en',
+        tenant: mockTenant,
+        fulfillment: {
+          customerName: 'Charlie',
+          mode: 'PICKUP',
+          pickupPreferences: 'At counter',
+        },
+      })
+      expect(pickup.message).toContain('- Fulfillment: Pickup')
+      expect(pickup.message).toContain('- Preferences: At counter')
+
+      const delivery = buildOrderSummary({
+        cartItems: [enItem],
+        locale: 'en',
+        tenant: mockTenant,
+        fulfillment: {
+          address: 'Jl. Kemang Raya No. 12',
+          customerName: 'Dana',
+          mode: 'DELIVERY',
+        },
+      })
+      expect(delivery.message).toContain('- Fulfillment: Delivery')
+      expect(delivery.message).toContain('- Address: Jl. Kemang Raya No. 12')
+    })
+
+    it('supports custom messages and formatPrice overrides', () => {
+      const customMessages: WhatsAppOrderMessages = {
+        addonsLabel: 'Extras: {addons}',
+        addressLabel: 'Ship to: {address}',
+        customerHeading: 'Buyer:',
+        customerNameLabel: 'Buyer Name: {customerName}',
+        greeting: 'New order for {tenantName}',
+        modeLabel: 'Method: {mode}',
+        notesLabel: 'Remark: {notes}',
+        preferencesLabel: 'Pref: {preferences}',
+        subtotalLabel: 'Line: {subtotal}',
+        tableNumberLabel: 'Seat: {tableNumber}',
+        totalLabel: 'Grand Total: {total}',
+        variantsLabel: 'Specs: {variants}',
+        modes: {
+          DELIVERY: 'Courier',
+          DINE_IN: 'Table Service',
+          PICKUP: 'Self Collect',
+          TAKEAWAY: 'To Go',
+        },
+      }
+
+      const { message } = buildOrderSummary({
+        cartItems: [mockCartItems[0]],
+        messages: customMessages,
+        tenant: mockTenant,
+        fulfillment: {
+          address: 'Jl. Jenderal Sudirman Kav 1',
+          customerName: 'Eko',
+          mode: 'DELIVERY',
+        },
+        formatPrice: amount => `IDR ${amount}`,
+      })
+
+      expect(message).toContain('New order for Kopi Artisan Nusantara')
+      expect(message).toContain('   Specs: Suhu: Less Ice, Ukuran: Large')
+      expect(message).toContain('   Extras: Extra Shot, Oat Milk')
+      expect(message).toContain('   Remark: Jangan terlalu manis')
+      expect(message).toContain('   Line: IDR 54000')
+      expect(message).toContain('Grand Total: IDR 54000')
+      expect(message).toContain('Buyer:')
+      expect(message).toContain('Buyer Name: Eko')
+      expect(message).toContain('Method: Courier')
+      expect(message).toContain('Ship to: Jl. Jenderal Sudirman Kav 1')
     })
   })
 })

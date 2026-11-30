@@ -58,7 +58,7 @@ function collectLeafEntries(
 }
 
 function extractIcuPlaceholders(template: string): string[] {
-  const stripped = template.replace(/'[{}]/g, '')
+  const stripped = template.replace(/''/g, '').replace(/'[{}]/g, '')
   const names = new Set<string>()
   let depth = 0
   let start = -1

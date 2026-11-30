@@ -28,6 +28,40 @@
     "updateStock": "Perbarui stok",
     "updating": "Memperbarui..."
   },
+  "categoriesManager": {
+    "backToProducts": "Kembali ke produk",
+    "breadcrumbCategories": "Kategori",
+    "breadcrumbHome": "Beranda",
+    "breadcrumbProducts": "Produk",
+    "clearSearch": "Hapus filter",
+    "columns": {
+      "actions": "AKSI",
+      "category": "KATEGORI",
+      "order": "URUTAN",
+      "products": "PRODUK"
+    },
+    "deleteLabel": "Hapus {name}",
+    "dragHandleLabel": "Ubah urutan {name}",
+    "editLabel": "Ubah {name}",
+    "emptyDescription": "Buat kategori untuk mengelompokkan produk dan mengatur urutan tampil di etalase.",
+    "emptyTitle": "Belum ada kategori",
+    "filteredEmptyTitle": "Tidak ada kategori yang cocok dengan \"{query}\"",
+    "limitReached": "Batas kategori paket tercapai.",
+    "moveDownLabel": "Turunkan {name}",
+    "moveUpLabel": "Naikkan {name}",
+    "newCategory": "Kategori baru",
+    "quotaBadge": "Kategori: {count} / {cap}",
+    "reorderErrorFallback": "Gagal menyimpan urutan kategori. Silakan coba lagi.",
+    "reorderSaved": "Urutan kategori diperbarui",
+    "reorderSaving": "Menyimpan urutan kategori...",
+    "searchLabel": "Cari kategori",
+    "searchPlaceholder": "Cari kategori...",
+    "searchReorderHint": "Hapus filter pencarian untuk mengubah urutan kategori.",
+    "subtitle": "Atur kelompok katalog dan urutan tampil di etalase.",
+    "tableAriaLabel": "Daftar kategori produk",
+    "title": "Kategori",
+    "upgradePlan": "Tingkatkan paket"
+  },
   "category": {
     "empty": "Belum ada kategori produk.",
     "nameLabel": "Nama Kategori",
@@ -37,6 +71,34 @@
   "csv": {
     "filenamePrefix": "meracikweb-catalog",
     "uncategorized": "Tanpa Kategori"
+  },
+  "categoryFormDialog": {
+    "cancel": "Batal",
+    "createDescription": "Tambahkan kategori untuk mengelompokkan produk di katalog dan etalase.",
+    "createTitle": "Kategori baru",
+    "editDescription": "Perbarui nama kategori dan slug pengenal.",
+    "editTitle": "Ubah kategori",
+    "nameLabel": "Nama kategori",
+    "namePlaceholder": "Contoh: Biji Kopi Pilihan",
+    "nameRequiredError": "Nama kategori wajib diisi",
+    "saveFailedFallback": "Gagal menyimpan kategori. Silakan coba lagi.",
+    "slugHint": "Gunakan huruf kecil, angka, dan tanda hubung saja.",
+    "slugInvalidError": "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung",
+    "slugLabel": "Slug",
+    "slugPlaceholder": "biji-kopi-pilihan",
+    "submitCreate": "Buat kategori",
+    "submitEdit": "Simpan perubahan",
+    "submitting": "Menyimpan..."
+  },
+  "deleteCategoryDialog": {
+    "cancel": "Batal",
+    "confirmDelete": "Hapus kategori",
+    "consequence": "Produk tetap ada di katalog dan dapat dipindahkan ke kategori lain kapan saja.",
+    "deleteFailedFallback": "Gagal menghapus kategori. Silakan coba lagi.",
+    "deleting": "Menghapus...",
+    "title": "Hapus kategori",
+    "warningNoProducts": "Hapus ''{name}''? Tidak ada produk yang terhubung dengan kategori ini.",
+    "warningWithProducts": "Hapus ''{name}''? {count, plural, other {# produk}} akan menjadi Tanpa Kategori."
   },
   "errors": {
     "bulkDeleteProductsFailed": "Gagal menghapus produk terpilih",

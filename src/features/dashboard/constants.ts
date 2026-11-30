@@ -1,6 +1,10 @@
 import type { DailySchedule, OperatingHours } from '@/db/schema/auth'
 
-import { normalizeWaNumber } from '@/features/storefront'
+export {
+  INDONESIAN_MOBILE_REGEX,
+  isIndonesianMobileNumber,
+  stripIndonesianPhonePrefix,
+} from '@/features/storefront'
 
 export {
   BUSINESS_TYPE_GROUPS,
@@ -12,26 +16,6 @@ export {
   OTHER_BUSINESS_CATEGORY,
   resolveBusinessTypeForCategory,
 } from '@/lib/config/business-types'
-
-export const INDONESIAN_MOBILE_REGEX = /^628\d{7,12}$/
-
-export function isIndonesianMobileNumber(phone?: string | null): boolean {
-  const normalized = normalizeWaNumber(phone)
-  return INDONESIAN_MOBILE_REGEX.test(normalized)
-}
-
-export function stripIndonesianPhonePrefix(phone?: string | null): string {
-  if (!phone) return ''
-  let digits = phone.replace(/\D/g, '')
-  if (digits.startsWith('620')) {
-    digits = digits.slice(3)
-  } else if (digits.startsWith('62')) {
-    digits = digits.slice(2)
-  } else if (digits.startsWith('0')) {
-    digits = digits.slice(1)
-  }
-  return digits
-}
 
 export const WEEKDAY_KEYS = [
   'monday',

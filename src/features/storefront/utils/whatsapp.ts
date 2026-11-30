@@ -23,9 +23,12 @@ import {
   buildOrderSummaryWithLabels,
   createFulfillmentValidationErrorMap,
   FulfillmentSchema,
+  INDONESIAN_MOBILE_REGEX,
+  isIndonesianMobileNumber,
   normalizeWaNumber,
   parseFulfillmentWithLabels,
   resolveTenantWhatsAppNumber,
+  stripIndonesianPhonePrefix,
 } from './whatsapp-client'
 
 export {
@@ -36,9 +39,12 @@ export {
   type FulfillmentData,
   type FulfillmentInput,
   FulfillmentSchema,
+  INDONESIAN_MOBILE_REGEX,
+  isIndonesianMobileNumber,
   normalizeWaNumber,
   parseFulfillmentWithLabels,
   resolveTenantWhatsAppNumber,
+  stripIndonesianPhonePrefix,
   type TenantContactInfo,
   type WhatsAppOrderMessages,
 }
@@ -144,8 +150,7 @@ export function buildOrderSummary(
   )
 
   const message = lines.join('\n')
-  const rawPhone = tenant.waNumber || tenant.phone || ''
-  const normalizedPhone = normalizeWaNumber(rawPhone)
+  const normalizedPhone = resolveTenantWhatsAppNumber(tenant)
   const encodedText = encodeURIComponent(message)
   const waUrl = normalizedPhone
     ? `https://wa.me/${normalizedPhone}?text=${encodedText}`

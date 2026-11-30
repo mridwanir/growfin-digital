@@ -1,3 +1,4 @@
+import type { SubscriptionTier } from '@/features/billing/plans'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { sql } from 'drizzle-orm'
@@ -17,8 +18,24 @@ import {
 } from 'drizzle-orm/pg-core'
 
 export type StoreStatus = 'draft' | 'published' | 'suspended' | 'locked'
-export type PackageTier = 'free' | 'instant' | 'pro'
+export type { SubscriptionTier }
 
+export const BUSINESS_TYPES = [
+  'fnb',
+  'beauty_wellness',
+  'services',
+  'hospitality',
+  'retail',
+] as const
+export type BusinessType = (typeof BUSINESS_TYPES)[number]
+
+export const TRANSACTION_INTENTS = [
+  'direct_order',
+  'appointment_booking',
+  'inquiry_quote',
+  'reservation',
+] as const
+export type TransactionIntent = (typeof TRANSACTION_INTENTS)[number]
 export interface DailySchedule {
   day?: string
   open: string
@@ -81,6 +98,7 @@ export const organization = pgTable('organization', {
     .$defaultFn(() => crypto.randomUUID()),
   name: text('name').notNull(),
   address: text('address'),
+  businessType: text('business_type').$type<BusinessType | null>(),
   category: text('category'),
   city: varchar('city', { length: 100 }),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
@@ -91,12 +109,16 @@ export const organization = pgTable('organization', {
   logo: text('logo'),
   metadata: text('metadata'),
   operatingHours: jsonb('operating_hours').$type<OperatingHours>().default({}),
-  packageTier: text('package_tier').$type<PackageTier>().default('free').notNull(),
+  packageTier: text('package_tier').$type<SubscriptionTier | null>(),
   phone: varchar('phone', { length: 32 }),
   siteActiveUntil: timestamp('site_active_until', { mode: 'date', withTimezone: true }),
   slug: text('slug').notNull().unique(),
   status: text('status').$type<StoreStatus>().default('draft').notNull(),
   updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
+  transactionIntent: text('transaction_intent')
+    .$type<TransactionIntent>()
+    .default('direct_order')
+    .notNull(),
 })
 export type Tenant = typeof organization.$inferSelect
 export type NewTenant = typeof organization.$inferInsert

@@ -18,6 +18,7 @@ import {
   updateTenantSettingsAction,
 } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
+import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -27,7 +28,7 @@ vi.mock('next/cache', () => ({
 }))
 const mockCookieStore = {
   delete: vi.fn(),
-  get: vi.fn(),
+  get: vi.fn((name: string) => (name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined)),
   getAll: vi.fn(() => []),
   has: vi.fn(() => false),
   set: vi.fn(),
@@ -55,16 +56,15 @@ beforeAll(async () => {
     id: mockTenantId,
     name: 'Test Store',
     address: 'Jl. Senopati No. 10',
-    category: 'Retail & Fashion',
+    businessType: 'retail',
+    category: 'Fashion, Beauty & Lifestyle Retail',
     city: 'Jakarta Selatan',
-    phone: '08123456789',
+    customDomain: 'teststore.meracik.example',
+    defaultLocale: 'id',
+    phone: '628123456789',
     status: 'published',
+    transactionIntent: 'direct_order',
     userId: mockUserId,
-    brandingContent: {
-      socialLinks: {
-        instagram: { active: true, url: 'https://instagram.com/test' },
-      },
-    },
     operatingHours: {
       closeTime: '21:00',
       isOpen: true,
@@ -93,6 +93,9 @@ afterAll(async () => {
 describe('updateTenantSettingsAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -103,7 +106,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -117,7 +120,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -165,44 +168,128 @@ describe('updateTenantSettingsAction seam', () => {
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
-  it('updates tenant settings, calls revalidatePath, and returns success result object', async () => {
+  it('updates tenant settings, normalizes +62 phone, persists weekly schedules, and revalidates routes', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ userId: mockUserId }),
     )
 
+    const weeklySchedules = [
+      { close: '21:00', closed: false, day: 'monday', open: '08:00' },
+      { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
+      { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
+      { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
+      { close: '22:00', closed: false, day: 'friday', open: '08:00' },
+      { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
+      { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+    ]
+
     const payload = {
+      name: 'Kopi Senopati',
       address: 'Jl. Senopati No. 42',
+      businessType: 'fnb',
+      category: 'Coffee Shop & Roastery',
       city: 'Jakarta Selatan',
+      defaultLocale: 'en',
       phone: '08123456789',
+      transactionIntent: 'appointment_booking',
       operatingHours: {
-        closeTime: '21:00',
         isOpen: true,
-        openTime: '08:00',
-        raw: '08:00 - 21:00',
-      },
-      socialLinks: {
-        instagram: { active: true, url: 'https://instagram.com/test' },
+        schedules: weeklySchedules,
       },
     }
 
     const result = await updateTenantSettingsAction(payload)
 
+    expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/settings')
+    expect(revalidatePath).toHaveBeenCalledWith(`/site/${tenantFixture.slug}`)
+    expect(revalidatePath).toHaveBeenCalledWith(`/preview/${tenantFixture.slug}`)
+    expect(revalidatePath).toHaveBeenCalledWith('/site/teststore.meracik.example')
+
     expect(result).toMatchObject({
       success: true,
       data: {
         id: mockTenantId,
+        name: 'Kopi Senopati',
         address: 'Jl. Senopati No. 42',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
         city: 'Jakarta Selatan',
-        phone: '08123456789',
+        defaultLocale: 'en',
+        phone: '628123456789',
+        transactionIntent: 'appointment_booking',
+        operatingHours: expect.objectContaining({
+          isOpen: true,
+          schedules: weeklySchedules,
+        }),
       },
     })
 
     const [updated] = await db.select().from(tenants).where(eq(tenants.id, mockTenantId))
+    expect(updated.name).toBe('Kopi Senopati')
+    expect(updated.businessType).toBe('fnb')
+    expect(updated.category).toBe('Coffee Shop & Roastery')
+    expect(updated.transactionIntent).toBe('appointment_booking')
+    expect(updated.defaultLocale).toBe('en')
     expect(updated.address).toBe('Jl. Senopati No. 42')
     expect(updated.city).toBe('Jakarta Selatan')
-    expect(updated.phone).toBe('08123456789')
+    expect(updated.phone).toBe('628123456789')
+    expect(updated.operatingHours?.schedules).toEqual(weeklySchedules)
   })
+
+  it('preserves weekly schedules when toggling temporarily closed (isOpen: false)', async () => {
+    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      createMerchantSession({ userId: mockUserId }),
+    )
+
+    const result = await updateTenantSettingsAction({
+      operatingHours: {
+        isOpen: false,
+      },
+    })
+
+    expect(result).toMatchObject({
+      success: true,
+      data: {
+        operatingHours: {
+          isOpen: false,
+          schedules: expect.arrayContaining([
+            expect.objectContaining({
+              close: '21:00',
+              closed: false,
+              day: 'monday',
+              open: '08:00',
+            }),
+          ]),
+        },
+      },
+    })
+    if (!result.success) {
+      throw new Error('Expected updateTenantSettingsAction to succeed')
+    }
+    expect(result.data.operatingHours?.schedules).toHaveLength(7)
+  })
+
+  it.each(['0215551234', '0812', 'abc123'])(
+    'rejects invalid Indonesian mobile phone %j with fieldErrors.phone',
+    async badPhone => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: mockUserId }),
+      )
+
+      const result = await updateTenantSettingsAction({
+        phone: badPhone,
+      })
+
+      expect(result).toMatchObject({
+        success: false,
+        fieldErrors: {
+          phone: expect.any(Array),
+        },
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+    },
+  )
 
   it('resolves active organization from session.activeOrganizationId when tenantId is omitted', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -310,6 +397,9 @@ describe('updateTenantSettingsAction seam', () => {
 describe('createProductCategoryAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -318,7 +408,7 @@ describe('createProductCategoryAction seam', () => {
     const result = await createProductCategoryAction({ name: 'Makanan' })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -434,6 +524,9 @@ describe('createProductCategoryAction seam', () => {
 describe('updateProductCategoryAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -444,7 +537,7 @@ describe('updateProductCategoryAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -484,7 +577,7 @@ describe('updateProductCategoryAction seam', () => {
 
       expect(result).toEqual({
         error: 'Invalid category ID',
-        fieldErrors: { categoryId: ['Invalid UUID'] },
+        fieldErrors: { categoryId: ['Invalid UUID format'] },
         success: false,
       })
       expect(revalidatePath).not.toHaveBeenCalled()
@@ -586,6 +679,9 @@ describe('updateProductCategoryAction seam', () => {
 describe('deleteProductCategoryAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -594,7 +690,7 @@ describe('deleteProductCategoryAction seam', () => {
     const result = await deleteProductCategoryAction(crypto.randomUUID())
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -611,7 +707,7 @@ describe('deleteProductCategoryAction seam', () => {
 
       expect(result).toEqual({
         error: 'Invalid category ID',
-        fieldErrors: { categoryId: ['Invalid UUID'] },
+        fieldErrors: { categoryId: ['Invalid UUID format'] },
         success: false,
       })
       expect(revalidatePath).not.toHaveBeenCalled()
@@ -679,6 +775,9 @@ describe('deleteProductCategoryAction seam', () => {
 describe('createProductAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -690,7 +789,7 @@ describe('createProductAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -705,7 +804,7 @@ describe('createProductAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -855,6 +954,9 @@ describe('createProductAction seam', () => {
 describe('deleteProductAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -863,7 +965,7 @@ describe('deleteProductAction seam', () => {
     const result = await deleteProductAction(crypto.randomUUID())
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -875,7 +977,7 @@ describe('deleteProductAction seam', () => {
     const result = await deleteProductAction(crypto.randomUUID())
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -892,7 +994,7 @@ describe('deleteProductAction seam', () => {
 
       expect(result).toEqual({
         error: 'Invalid product ID',
-        fieldErrors: { productId: ['Invalid UUID'] },
+        fieldErrors: { productId: ['Invalid UUID format'] },
         success: false,
       })
       expect(revalidatePath).not.toHaveBeenCalled()
@@ -960,6 +1062,9 @@ describe('deleteProductAction seam', () => {
 describe('updateProductAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
@@ -971,7 +1076,7 @@ describe('updateProductAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -986,7 +1091,7 @@ describe('updateProductAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Unauthorized',
+      error: 'Your session has expired. Please sign in again.',
       success: false,
     })
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -1006,7 +1111,7 @@ describe('updateProductAction seam', () => {
 
       expect(result).toEqual({
         error: 'Invalid product ID',
-        fieldErrors: { productId: ['Invalid UUID'] },
+        fieldErrors: { productId: ['Invalid UUID format'] },
         success: false,
       })
       expect(revalidatePath).not.toHaveBeenCalled()
@@ -1179,5 +1284,205 @@ describe('updateProductAction seam', () => {
     } finally {
       consoleErrorSpy.mockRestore()
     }
+  })
+})
+
+describe('catalog cap enforcement seam', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+  })
+
+  it('blocks createProductAction and createProductCategoryAction at draft preview cap (7/5) while allowing edits and deletes on grandfathered items', async () => {
+    const draftUserId = crypto.randomUUID()
+    await db.insert(userInNeonAuth).values({
+      id: draftUserId,
+      name: 'Draft Cap Merchant',
+      email: `draft-cap-${Date.now()}@example.com`,
+      emailVerified: true,
+    })
+
+    const draftFixture = await createTestTenant({
+      packageTier: null,
+      status: 'draft',
+      userId: draftUserId,
+    })
+
+    try {
+      const insertedCategories = await db
+        .insert(categories)
+        .values(
+          Array.from({ length: 6 }, (_, idx) => ({
+            name: `Draft Cat ${idx + 1}`,
+            organizationId: draftFixture.tenantId,
+            slug: `draft-cat-${idx + 1}-${Date.now()}`,
+            sortOrder: idx,
+          })),
+        )
+        .returning()
+
+      const insertedProducts = await db
+        .insert(products)
+        .values(
+          Array.from({ length: 8 }, (_, idx) => ({
+            name: `Draft Prod ${idx + 1}`,
+            basePrice: 10000 + idx * 1000,
+            isActive: idx % 2 === 0,
+            organizationId: draftFixture.tenantId,
+          })),
+        )
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: draftFixture.tenantId, userId: draftUserId }),
+      )
+
+      const catCapResult = await createProductCategoryAction({ name: 'Blocked Category' })
+      expect(catCapResult).toEqual({
+        error: expect.stringContaining('5'),
+        success: false,
+      })
+
+      const prodCapResult = await createProductAction({ name: 'Blocked Product', basePrice: 15000 })
+      expect(prodCapResult).toEqual({
+        error: expect.stringContaining('7'),
+        success: false,
+      })
+
+      // Grandfathered edits and deletes remain unrestricted above cap
+      const updateProdRes = await updateProductAction(insertedProducts[0].id, {
+        name: 'Grandfathered Updated Product',
+      })
+      expect(updateProdRes.success).toBe(true)
+
+      const updateCatRes = await updateProductCategoryAction(insertedCategories[0].id, {
+        name: 'Grandfathered Updated Category',
+      })
+      expect(updateCatRes.success).toBe(true)
+
+      const deleteProdRes = await deleteProductAction(insertedProducts[0].id)
+      expect(deleteProdRes).toEqual({ data: { success: true }, success: true })
+
+      const deleteCatRes = await deleteProductCategoryAction(insertedCategories[0].id)
+      expect(deleteCatRes).toEqual({ data: { success: true }, success: true })
+    } finally {
+      await draftFixture.cleanup()
+      await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, draftUserId))
+    }
+  })
+
+  it('enforces starter cap (20 products, 5 categories) on creation', async () => {
+    const starterUserId = crypto.randomUUID()
+    await db.insert(userInNeonAuth).values({
+      id: starterUserId,
+      name: 'Starter Cap Merchant',
+      email: `starter-cap-${Date.now()}@example.com`,
+      emailVerified: true,
+    })
+
+    const starterFixture = await createTestTenant({
+      packageTier: 'starter',
+      status: 'published',
+      userId: starterUserId,
+    })
+
+    try {
+      await db.insert(categories).values(
+        Array.from({ length: 5 }, (_, idx) => ({
+          name: `Starter Cat ${idx + 1}`,
+          organizationId: starterFixture.tenantId,
+          slug: `starter-cat-${idx + 1}-${Date.now()}`,
+          sortOrder: idx,
+        })),
+      )
+
+      await db.insert(products).values(
+        Array.from({ length: 19 }, (_, idx) => ({
+          name: `Starter Prod ${idx + 1}`,
+          basePrice: 20000,
+          organizationId: starterFixture.tenantId,
+        })),
+      )
+
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: starterFixture.tenantId,
+          userId: starterUserId,
+        }),
+      )
+
+      const blockedCategory = await createProductCategoryAction({ name: 'Starter Cat 6' })
+      expect(blockedCategory).toEqual({
+        error: expect.stringContaining('5'),
+        success: false,
+      })
+
+      // 20th product allowed
+      const twentiethProduct = await createProductAction({
+        name: 'Starter Prod 20',
+        basePrice: 25000,
+      })
+      expect(twentiethProduct.success).toBe(true)
+
+      // 21st product blocked
+      const blockedProduct = await createProductAction({
+        name: 'Starter Prod 21',
+        basePrice: 25000,
+      })
+      expect(blockedProduct).toEqual({
+        error: expect.stringContaining('20'),
+        success: false,
+      })
+    } finally {
+      await starterFixture.cleanup()
+      await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, starterUserId))
+    }
+  })
+})
+
+describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockCookieStore.get.mockReturnValue(undefined)
+  })
+
+  it('returns Indonesian unauthorized, validation, and Zod error map messages when NEXT_LOCALE is id or absent', async () => {
+    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    const unauth = await updateTenantSettingsAction({ city: 'Bandung' })
+    expect(unauth).toEqual({
+      error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+      success: false,
+    })
+
+    vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: mockUserId }))
+
+    const settingsValidation = await updateTenantSettingsAction({ phone: '0215551234' })
+    expect(settingsValidation).toMatchObject({
+      error: 'Nomor HP Indonesia tidak valid',
+      success: false,
+      fieldErrors: {
+        phone: ['Nomor HP Indonesia tidak valid'],
+      },
+    })
+
+    const categoryValidation = await createProductCategoryAction({ name: '' })
+    expect(categoryValidation).toMatchObject({
+      error: 'Nama kategori wajib diisi',
+      success: false,
+      fieldErrors: {
+        name: ['Nama kategori wajib diisi'],
+      },
+    })
+
+    const productValidation = await createProductAction({ name: '', basePrice: -10 })
+    expect(productValidation).toMatchObject({
+      success: false,
+      fieldErrors: {
+        name: ['Nama produk wajib diisi'],
+        basePrice: ['Harga dasar harus berupa bilangan bulat non-negatif'],
+      },
+    })
   })
 })

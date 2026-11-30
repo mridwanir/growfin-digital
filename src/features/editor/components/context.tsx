@@ -5,6 +5,7 @@ import type { RefObject } from 'react'
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 import type { MeracikPreviewUpdatePayload } from '@/features/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createContext, use } from 'react'
 
@@ -18,6 +19,7 @@ export interface StorefrontEditorContextValue {
   iframeRef: RefObject<HTMLIFrameElement | null>
   isPending: boolean
   isPublishing: boolean
+  locale: AppLocale
   moveSection: (sectionId: string, direction: 'up' | 'down') => void
   publishDraft: () => Promise<void>
   publishError: string | null

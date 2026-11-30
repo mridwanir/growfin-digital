@@ -1,47 +1,35 @@
 import { z } from 'zod'
 
-export const SELF_SERVE_TIERS = ['instan', 'instant', 'pro', 'pro-basic', 'pro-advanced'] as const
+export const SELF_SERVE_TIERS = ['starter', 'growth', 'scale'] as const
 
-export const orderUuidSchema = z.string().uuid('Invalid order ID format')
+export const paymentUuidSchema = z.string().uuid('Invalid payment ID format')
 
 export const checkoutRequestSchema = z
   .object({
-    package_tier: z.enum(SELF_SERVE_TIERS).optional(),
-    packageTier: z.enum(SELF_SERVE_TIERS).optional(),
-    slug: z.string().trim().min(1).optional(),
+    packageTier: z.enum(SELF_SERVE_TIERS),
   })
   .strict()
+
+export const verifyPaymentIdSchema = z
+  .object({
+    order_id: paymentUuidSchema.optional(),
+    payment_id: paymentUuidSchema.optional(),
+  })
   .superRefine((data, ctx) => {
-    if (!data.packageTier && !data.package_tier) {
+    if (!data.payment_id && !data.order_id) {
       ctx.addIssue({
         code: 'custom',
-        message: 'Package tier is required',
-        path: ['packageTier'],
+        message: 'Payment ID is required',
+        path: ['payment_id'],
       })
     }
   })
 
-const verifyOrderIdBaseSchema = z.object({
-  order_id: orderUuidSchema.optional(),
-  orderId: orderUuidSchema.optional(),
-})
-
-function refineVerifyOrderId(data: { order_id?: string; orderId?: string }, ctx: z.RefinementCtx) {
-  if (!data.order_id && !data.orderId) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Order ID is required',
-      path: ['orderId'],
-    })
-  }
-}
-
-export const verifyOrderIdSchema = verifyOrderIdBaseSchema.superRefine(refineVerifyOrderId)
-
-export const verifyCheckoutBodySchema = verifyOrderIdBaseSchema
+export const verifyCheckoutBodySchema = z
+  .object({
+    paymentId: paymentUuidSchema,
+  })
   .strict()
-  .superRefine(refineVerifyOrderId)
-
 export const midtransNotificationSchema = z.object({
   fraud_status: z.string().optional(),
   gross_amount: z.union([z.string().trim().min(1), z.number().finite()]),

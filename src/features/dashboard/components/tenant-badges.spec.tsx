@@ -17,89 +17,114 @@ function measureBadgeMetrics(el: Element) {
 }
 
 describe('TenantStatusBadge component', () => {
-  it('renders Aktif (Live) for published status with >= 4.5:1 contrast', async () => {
+  it('renders localized Live status in id and en with >= 4.5:1 contrast', async () => {
     render(
-      <div className="bg-page p-4">
-        <TenantStatusBadge status="published" />
+      <div className="bg-page flex gap-2 p-4">
+        <TenantStatusBadge locale="id" status="published" />
+        <TenantStatusBadge locale="en" status="published" />
       </div>,
     )
-    const badge = page.getByText('Aktif (Live)')
-    await expect.element(badge).toBeVisible()
-    const metrics = measureBadgeMetrics(badge.element())
-    expect(metrics.slot).toBe('badge')
-    expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+
+    for (const label of ['Aktif', 'Live']) {
+      const badge = page.getByText(label, { exact: true })
+      await expect.element(badge).toBeVisible()
+      const metrics = measureBadgeMetrics(badge.element())
+      expect(metrics.slot).toBe('badge')
+      expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
-  it('renders Terkunci (Expired) for locked status with >= 4.5:1 contrast', async () => {
+  it('renders localized Expired status when isPlanExpired is true even if status is published', async () => {
     render(
-      <div className="bg-page p-4">
-        <TenantStatusBadge status="locked" />
+      <div className="bg-page flex gap-2 p-4">
+        <TenantStatusBadge isPlanExpired locale="id" status="published" />
+        <TenantStatusBadge isPlanExpired locale="en" status="published" />
       </div>,
     )
-    const badge = page.getByText('Terkunci (Expired)')
-    await expect.element(badge).toBeVisible()
-    const metrics = measureBadgeMetrics(badge.element())
-    expect(metrics.slot).toBe('badge')
-    expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+
+    for (const label of ['Kedaluwarsa', 'Expired']) {
+      const badge = page.getByText(label, { exact: true })
+      await expect.element(badge).toBeVisible()
+      const metrics = measureBadgeMetrics(badge.element())
+      expect(metrics.slot).toBe('badge')
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
-  it('renders Draft for default or unknown status with >= 4.5:1 contrast', async () => {
+  it('renders localized Locked status in id and en with >= 4.5:1 contrast', async () => {
     render(
-      <div className="bg-page p-4">
-        <TenantStatusBadge status="draft" />
+      <div className="bg-page flex gap-2 p-4">
+        <TenantStatusBadge locale="id" status="locked" />
+        <TenantStatusBadge locale="en" status="locked" />
       </div>,
     )
-    const badge = page.getByText('Draft')
-    await expect.element(badge).toBeVisible()
-    const metrics = measureBadgeMetrics(badge.element())
-    expect(metrics.slot).toBe('badge')
-    expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+
+    for (const label of ['Terkunci', 'Locked']) {
+      const badge = page.getByText(label, { exact: true })
+      await expect.element(badge).toBeVisible()
+      const metrics = measureBadgeMetrics(badge.element())
+      expect(metrics.slot).toBe('badge')
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('renders localized Draft status and supports explicit label override', async () => {
+    render(
+      <div className="bg-page flex gap-2 p-4">
+        <TenantStatusBadge locale="id" status="draft" />
+        <TenantStatusBadge locale="en" status="draft" />
+        <TenantStatusBadge label="Custom Status" status="draft" />
+      </div>,
+    )
+
+    for (const label of ['Draf', 'Draft', 'Custom Status']) {
+      const badge = page.getByText(label, { exact: true })
+      await expect.element(badge).toBeVisible()
+      const metrics = measureBadgeMetrics(badge.element())
+      expect(metrics.slot).toBe('badge')
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
 
 describe('TenantTierBadge component', () => {
-  it('renders PRO for pro tier with >= 4.5:1 contrast', async () => {
+  it('renders localized Draft badge for null tier in id and en with >= 4.5:1 contrast', async () => {
     render(
-      <div className="bg-card p-4">
-        <TenantTierBadge tier="pro" />
+      <div className="bg-card flex gap-2 p-4">
+        <TenantTierBadge locale="id" tier={null} />
+        <TenantTierBadge locale="en" tier={null} />
       </div>,
     )
-    const badge = page.getByText('PRO')
-    await expect.element(badge).toBeVisible()
-    const metrics = measureBadgeMetrics(badge.element())
-    expect(metrics.slot).toBe('badge')
-    expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+
+    for (const label of ['Draf', 'Draft']) {
+      const badge = page.getByText(label, { exact: true })
+      await expect.element(badge).toBeVisible()
+      const metrics = measureBadgeMetrics(badge.element())
+      expect(metrics.slot).toBe('badge')
+      expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    }
   })
 
-  it('renders INSTANT for instant tier with >= 4.5:1 contrast', async () => {
+  it('renders Starter, Growth, Scale, and Enterprise badges with >= 4.5:1 contrast', async () => {
     render(
-      <div className="bg-card p-4">
-        <TenantTierBadge tier="instant" />
+      <div className="bg-card flex gap-2 p-4">
+        <TenantTierBadge locale="en" tier="starter" />
+        <TenantTierBadge locale="en" tier="growth" />
+        <TenantTierBadge locale="en" tier="scale" />
+        <TenantTierBadge locale="en" tier="enterprise" />
+        <TenantTierBadge label="Partner" tier="enterprise" />
       </div>,
     )
-    const badge = page.getByText('INSTANT')
-    await expect.element(badge).toBeVisible()
-    const metrics = measureBadgeMetrics(badge.element())
-    expect(metrics.slot).toBe('badge')
-    expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
-  })
 
-  it('renders FREE DEMO for default or unknown tier with >= 4.5:1 contrast', async () => {
-    render(
-      <div className="bg-card p-4">
-        <TenantTierBadge tier="free" />
-      </div>,
-    )
-    const badge = page.getByText('FREE DEMO')
-    await expect.element(badge).toBeVisible()
-    const metrics = measureBadgeMetrics(badge.element())
-    expect(metrics.slot).toBe('badge')
-    expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
-    expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    for (const label of ['Starter', 'Growth', 'Scale', 'Enterprise', 'Partner']) {
+      const badge = page.getByText(label, { exact: true })
+      await expect.element(badge).toBeVisible()
+      const metrics = measureBadgeMetrics(badge.element())
+      expect(metrics.slot).toBe('badge')
+      expect(metrics.backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      expect(metrics.contrast).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })

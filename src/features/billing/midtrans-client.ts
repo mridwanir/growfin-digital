@@ -22,10 +22,24 @@ function getBasicAuthHeader(): string {
   return `Basic ${authBuffer}`
 }
 
+function isMidtransProduction(): boolean {
+  const value: unknown = env.MIDTRANS_IS_PRODUCTION
+  if (typeof value === 'boolean') {
+    return value
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    return (
+      normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'on'
+    )
+  }
+  return false
+}
+
 export async function createSnapTransaction(
   params: CreateSnapTransactionParams,
 ): Promise<SnapTransactionResponse> {
-  const isProd = env.MIDTRANS_IS_PRODUCTION
+  const isProd = isMidtransProduction()
   const endpoint = isProd ? MIDTRANS_SNAP_PRODUCTION_URL : MIDTRANS_SNAP_SANDBOX_URL
 
   const payload = {
@@ -66,7 +80,7 @@ export async function createSnapTransaction(
 }
 
 export async function fetchMidtransStatus(orderId: string): Promise<MidtransStatusResponse> {
-  const isProd = env.MIDTRANS_IS_PRODUCTION
+  const isProd = isMidtransProduction()
   const baseUrl = isProd ? MIDTRANS_STATUS_PRODUCTION_URL : MIDTRANS_STATUS_SANDBOX_URL
   const endpoint = `${baseUrl}/${encodeURIComponent(orderId)}/status`
 

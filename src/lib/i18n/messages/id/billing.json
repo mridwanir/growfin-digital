@@ -20,14 +20,112 @@
     "tierLabel": "Paket Langganan:",
     "totalLabel": "Total Dibayar:"
   },
+  "planBilling": {
+    "categoriesQuotaLabel": "Kategori",
+    "checkoutError": "Gagal memulai transaksi pembayaran. Silakan coba lagi.",
+    "choosePlan": "Pilih {tier}",
+    "contactSales": "Hubungi sales",
+    "currentPlan": "Paket saat ini",
+    "currentPlanDescription": "Ringkasan status paket, masa aktif, dan batas katalog etalase Anda.",
+    "currentPlanTitle": "Paket Saat Ini",
+    "draftBannerDescription": "Etalase Anda sedang dalam Pratinjau Draf. Pilih paket untuk mempublikasikan {domain} secara langsung.",
+    "draftBannerTitle": "Etalase dalam Pratinjau Draf",
+    "draftValidity": "Hanya pratinjau — pilih paket untuk publikasi",
+    "enterpriseWhatsAppMessage": "Halo MeracikWeb, saya tertarik berdiskusi tentang paket Enterprise untuk bisnis {name} ({slug}).",
+    "expiredBannerDescription": "Paket langganan Anda berakhir pada {date}. Pilih paket di bawah untuk mengaktifkan kembali etalase publik Anda.",
+    "expiredBannerTitle": "Masa aktif paket telah berakhir",
+    "expiresOn": "Aktif hingga {date}",
+    "features": {
+      "enterprise": {
+        "f1": "Hingga 1.000 produk dan 100 kategori",
+        "f2": "Onboarding multi-cabang dan alur kerja khusus",
+        "f3": "Perangkat lunak dan integrasi API kustom",
+        "f4": "Dukungan teknis khusus",
+        "f5": "Tanpa watermark MeracikWeb"
+      },
+      "growth": {
+        "f1": "Gratis domain .com selama 1 tahun",
+        "f2": "Hingga 100 produk dan 20 kategori",
+        "f3": "Label tombol CTA kustom",
+        "f4": "Tanpa watermark MeracikWeb",
+        "f5": "Semua fitur Starter termasuk"
+      },
+      "scale": {
+        "f1": "Gratis domain .com atau .id selama 1 tahun",
+        "f2": "Hingga 300 produk dan 50 kategori",
+        "f3": "Label tombol CTA kustom",
+        "f4": "Tanpa watermark MeracikWeb",
+        "f5": "Prioritas onboarding dan pengaturan"
+      },
+      "starter": {
+        "f1": "1 etalase di .meracikweb.id",
+        "f2": "Hingga 20 produk dan 5 kategori",
+        "f3": "Editor etalase langsung dan tema terkurasi",
+        "f4": "Checkout ringkasan pesanan WhatsApp",
+        "f5": "Tanpa komisi transaksi"
+      }
+    },
+    "historyDescription": "Daftar transaksi aktivasi paket, upgrade, dan perpanjangan domain untuk bisnis ini.",
+    "historyEmpty": "Belum ada riwayat pembayaran langganan.",
+    "historyHeaders": {
+      "amount": "Jumlah",
+      "date": "Tanggal",
+      "method": "Metode",
+      "planType": "Paket & Jenis",
+      "reference": "Referensi",
+      "status": "Status"
+    },
+    "historyTitle": "Riwayat Pembayaran Langganan",
+    "includedInPlan": "Termasuk di paket Anda",
+    "letsTalk": "Hubungi Kami",
+    "lifetime": "Seumur Hidup",
+    "mostPopular": "Paling Populer",
+    "paidAtValue": "{dateTime} WIB",
+    "paymentKinds": {
+      "domain_renewal": "Perpanjangan Domain",
+      "tier_activation": "Aktivasi Paket",
+      "tier_upgrade": "Upgrade Paket"
+    },
+    "paymentStatuses": {
+      "expired": "Kedaluwarsa",
+      "failed": "Gagal",
+      "paid": "Lunas",
+      "pending": "Menunggu"
+    },
+    "planDescriptions": {
+      "enterprise": "Arsitektur khusus dan integrasi untuk bisnis multi-cabang dengan alur kerja kompleks.",
+      "growth": "Tampil profesional dengan domain .com sendiri, katalog lebih besar, dan bebas watermark.",
+      "scale": "Skalakan katalog besar dengan domain .com atau .id serta pendampingan prioritas.",
+      "starter": "Luncurkan katalog online dan terima pesanan WhatsApp di tautan .meracikweb.id."
+    },
+    "plansSectionDescription": "Pembayaran satu kali untuk masa aktif website selamanya. Upgrade cukup membayar selisih harga.",
+    "plansSectionTitle": "Pilih atau Tingkatkan Paket",
+    "productsQuotaLabel": "Produk",
+    "quotaUsage": "{count} / {cap}",
+    "snapLoadError": "Gagal memuat layanan pembayaran Midtrans Snap. Periksa koneksi Anda dan coba lagi.",
+    "upgradeFor": "Upgrade dengan {amount}",
+    "validityLabel": "Masa Aktif",
+    "validityExpiredOn": "Berakhir pada {date}",
+    "verifyError": "Pembayaran tercatat, namun verifikasi status belum berhasil. Muat ulang halaman untuk memperbarui."
+  },
+  "statuses": {
+    "draft": "Draf",
+    "expired": "Kedaluwarsa",
+    "live": "Aktif",
+    "locked": "Terkunci"
+  },
+  "tierBadges": {
+    "draft": "Draf",
+    "enterprise": "Enterprise",
+    "growth": "Growth",
+    "scale": "Scale",
+    "starter": "Starter"
+  },
   "tiers": {
     "defaultTitle": "Langganan Website MeracikWeb",
+    "draft": "Pratinjau Draf",
     "enterprise": "Paket Enterprise",
-    "free": "Paket Starter",
     "growth": "Paket Growth",
-    "instant": "Paket Growth",
-    "pro": "Paket Scale",
-    "pro_custom": "Paket Scale Custom",
     "scale": "Paket Scale",
     "starter": "Paket Starter"
   },

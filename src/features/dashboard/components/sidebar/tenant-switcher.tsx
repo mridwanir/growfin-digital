@@ -1,9 +1,14 @@
 'use client'
 
+import type { AppLocale } from '@/lib/i18n/locales'
+
 import { Store } from 'lucide-react'
 import * as React from 'react'
 
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { isSubscriptionTier } from '@/features/billing'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 export interface TenantSwitcherTenant {
   id: string
@@ -16,9 +21,15 @@ export interface TenantSwitcherTenant {
 
 export interface TenantSwitcherProps {
   currentTenant: TenantSwitcherTenant
+  locale?: AppLocale
 }
 
-export function TenantSwitcher({ currentTenant }: TenantSwitcherProps) {
+export function TenantSwitcher({ currentTenant, locale }: TenantSwitcherProps) {
+  const t = createLocaleTranslator(resolveSupportedLocale(locale), 'billing')
+  const tierLabel = isSubscriptionTier(currentTenant.packageTier)
+    ? t(`tiers.${currentTenant.packageTier}`)
+    : t('tiers.draft')
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -28,11 +39,7 @@ export function TenantSwitcher({ currentTenant }: TenantSwitcherProps) {
           </div>
           <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate font-semibold">{currentTenant.name}</span>
-            <span className="text-secondary truncate text-xs">
-              {(currentTenant.packageTier
-                ? currentTenant.packageTier.toUpperCase()
-                : currentTenant.category) || 'Tenant'}
-            </span>
+            <span className="text-secondary truncate text-xs">{tierLabel}</span>
           </div>
         </SidebarMenuButton>
       </SidebarMenuItem>

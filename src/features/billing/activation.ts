@@ -1,48 +1,67 @@
-import type { ActivateOrderAndTenantParams, ActivationResult } from './types'
+import type { SubscriptionTier } from './plans'
+import type { ActivateSubscriptionPaymentParams, ActivationResult } from './types'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
-import { orders } from '@/db/schema/orders'
+import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { tenants } from '@/features/auth/server'
 
 import { sendInvoiceEmail } from './invoice'
-import { normalizePackageTier } from './tier'
-import { PaymentAmountMismatchError } from './types'
+import { isSubscriptionTier, PLAN_DEFINITIONS } from './plans'
+import { InvalidSubscriptionTierError, PaymentAmountMismatchError } from './types'
 
 import 'server-only'
 
-export { PaymentAmountMismatchError }
+const MS_PER_DAY = 24 * 60 * 60 * 1000
 
-export async function activateOrderAndTenant({
+function computeExtendedDate(
+  currentExpiry: Date | string | null | undefined,
+  durationDays: number,
+  now: Date,
+): Date {
+  const currentDate = currentExpiry ? new Date(currentExpiry) : null
+  const baseMs =
+    currentDate && Number.isFinite(currentDate.getTime()) && currentDate.getTime() > now.getTime()
+      ? currentDate.getTime()
+      : now.getTime()
+  return new Date(baseMs + durationDays * MS_PER_DAY)
+}
+
+export { InvalidSubscriptionTierError, PaymentAmountMismatchError }
+
+export async function activateSubscriptionPayment({
   grossAmount,
-  orderId,
   paymentGatewayRef,
+  paymentId,
   paymentMethod,
-}: ActivateOrderAndTenantParams): Promise<ActivationResult> {
+}: ActivateSubscriptionPaymentParams): Promise<ActivationResult> {
   const result = await db.transaction(async tx => {
-    const [existingOrder] = await tx.select().from(orders).where(eq(orders.id, orderId))
+    const [existingPayment] = await tx
+      .select()
+      .from(subscriptionPayments)
+      .where(eq(subscriptionPayments.id, paymentId))
 
-    if (!existingOrder) {
-      throw new Error(`Order ${orderId} not found`)
+    if (!existingPayment) {
+      throw new Error(`Subscription payment ${paymentId} not found`)
     }
 
     const [existingTenant] = await tx
       .select()
       .from(tenants)
-      .where(eq(tenants.id, existingOrder.organizationId))
+      .where(eq(tenants.id, existingPayment.organizationId))
 
     if (!existingTenant) {
-      throw new Error(`Tenant ${existingOrder.organizationId} not found`)
+      throw new Error(`Tenant ${existingPayment.organizationId} not found`)
     }
 
     // Idempotency: if already paid, return without mutating
-    if (existingOrder.status === 'paid') {
+    if (existingPayment.status === 'paid') {
       return {
         alreadyPaid: true,
-        order: existingOrder,
+        payment: existingPayment,
         tenant: existingTenant,
       }
     }
@@ -50,59 +69,72 @@ export async function activateOrderAndTenant({
     if (
       typeof grossAmount !== 'number' ||
       !Number.isFinite(grossAmount) ||
-      Math.round(grossAmount) !== existingOrder.amount
+      Math.round(grossAmount) !== existingPayment.amount
     ) {
       throw new PaymentAmountMismatchError({
-        expectedAmount: existingOrder.amount,
-        orderId: existingOrder.id,
+        expectedAmount: existingPayment.amount,
+        paymentId: existingPayment.id,
         receivedAmount: grossAmount,
       })
     }
 
-    const now = new Date()
-    const oneYearFromNow = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
-
-    let siteActiveUntil: Date
-    if (existingTenant.siteActiveUntil && new Date(existingTenant.siteActiveUntil) > now) {
-      siteActiveUntil = new Date(
-        new Date(existingTenant.siteActiveUntil).getTime() + 365 * 24 * 60 * 60 * 1000,
-      )
-    } else {
-      siteActiveUntil = oneYearFromNow
+    if (!isSubscriptionTier(existingPayment.snapshotTier)) {
+      throw new InvalidSubscriptionTierError(existingPayment.snapshotTier)
     }
 
-    const tier = normalizePackageTier(existingOrder.snapshotTier || existingTenant.packageTier)
+    const snapshotTier: SubscriptionTier = existingPayment.snapshotTier
+    const targetPlan = PLAN_DEFINITIONS[snapshotTier]
+    const now = new Date()
+
+    const siteActiveUntil =
+      targetPlan.durationDays === null
+        ? null
+        : computeExtendedDate(existingTenant.siteActiveUntil, targetPlan.durationDays, now)
+
+    const previousTier = existingPayment.fromTier ?? existingTenant.packageTier
+    const hadCustomDomain = Boolean(
+      previousTier &&
+      isSubscriptionTier(previousTier) &&
+      PLAN_DEFINITIONS[previousTier].capabilities.customDomain,
+    )
+
     let domainActiveUntil: Date | null = null
-    if (tier === 'pro') {
-      if (existingTenant.domainActiveUntil && new Date(existingTenant.domainActiveUntil) > now) {
-        domainActiveUntil = new Date(
-          new Date(existingTenant.domainActiveUntil).getTime() + 365 * 24 * 60 * 60 * 1000,
+    if (targetPlan.includedDomainYears !== null) {
+      if (
+        existingPayment.paymentKind === 'domain_renewal' ||
+        existingTenant.domainActiveUntil === null ||
+        !hadCustomDomain
+      ) {
+        domainActiveUntil = computeExtendedDate(
+          existingTenant.domainActiveUntil,
+          365 * targetPlan.includedDomainYears,
+          now,
         )
       } else {
-        domainActiveUntil = oneYearFromNow
+        domainActiveUntil = new Date(existingTenant.domainActiveUntil)
       }
     }
 
-    const [updatedOrder] = await tx
-      .update(orders)
+    const [updatedPayment] = await tx
+      .update(subscriptionPayments)
       .set({
         paidAt: now,
-        paymentGatewayRef: paymentGatewayRef ?? existingOrder.paymentGatewayRef,
-        paymentMethod: paymentMethod ?? existingOrder.paymentMethod,
+        paymentGatewayRef: paymentGatewayRef ?? existingPayment.paymentGatewayRef,
+        paymentMethod: paymentMethod ?? existingPayment.paymentMethod,
         status: 'paid',
         updatedAt: now,
       })
-      .where(eq(orders.id, orderId))
+      .where(eq(subscriptionPayments.id, paymentId))
       .returning()
 
-    if (existingOrder.userId) {
+    if (existingPayment.userId) {
       const [existingMember] = await tx
         .select()
         .from(member)
         .where(
           and(
             eq(member.organizationId, existingTenant.id),
-            eq(member.userId, existingOrder.userId),
+            eq(member.userId, existingPayment.userId),
           ),
         )
         .limit(1)
@@ -112,7 +144,7 @@ export async function activateOrderAndTenant({
           id: crypto.randomUUID(),
           organizationId: existingTenant.id,
           role: 'owner',
-          userId: existingOrder.userId,
+          userId: existingPayment.userId,
         })
       }
     }
@@ -121,7 +153,7 @@ export async function activateOrderAndTenant({
       .update(tenants)
       .set({
         domainActiveUntil,
-        packageTier: tier,
+        packageTier: snapshotTier,
         siteActiveUntil,
         status: 'published',
         updatedAt: now,
@@ -131,29 +163,37 @@ export async function activateOrderAndTenant({
 
     return {
       alreadyPaid: false,
-      order: updatedOrder,
+      payment: updatedPayment,
       tenant: updatedTenant,
     }
   })
 
   if (!result.alreadyPaid) {
     try {
-      revalidatePath(`/${result.tenant.slug}`)
+      revalidatePath('/dashboard')
+      revalidatePath('/dashboard/settings')
+      revalidatePath('/dashboard/products')
+      revalidatePath('/dashboard/editor')
       revalidatePath(`/site/${result.tenant.slug}`)
+      revalidatePath(`/preview/${result.tenant.slug}`)
+      if (result.tenant.customDomain) {
+        revalidatePath(`/site/${result.tenant.customDomain}`)
+      }
     } catch {
       // Revalidation errors are non-critical outside server request context
     }
 
     try {
       await sendInvoiceEmail({
-        amount: result.order.amount,
+        amount: result.payment.amount,
         businessName: result.tenant.name,
-        orderId: result.order.id,
-        packageTier: result.order.snapshotTier || result.tenant.packageTier,
-        paidAt: result.order.paidAt ?? new Date(),
-        paymentMethod: result.order.paymentMethod,
+        locale: result.tenant.defaultLocale,
+        orderId: result.payment.id,
+        packageTier: result.payment.snapshotTier,
+        paidAt: result.payment.paidAt ?? new Date(),
+        paymentMethod: result.payment.paymentMethod,
         slug: result.tenant.slug,
-        userId: result.order.userId,
+        userId: result.payment.userId,
       })
     } catch (err) {
       console.error('[Invoice Email] Failed to send invoice email:', err)
@@ -163,21 +203,21 @@ export async function activateOrderAndTenant({
   return result
 }
 
-export async function markOrderFailedOrExpired({
-  orderId,
+export async function markSubscriptionPaymentFailedOrExpired({
+  paymentId,
   status,
 }: {
-  orderId: string
+  paymentId: string
   status: 'failed' | 'expired'
 }) {
-  const [updatedOrder] = await db
-    .update(orders)
+  const [updatedPayment] = await db
+    .update(subscriptionPayments)
     .set({
       status,
       updatedAt: new Date(),
     })
-    .where(eq(orders.id, orderId))
+    .where(and(eq(subscriptionPayments.id, paymentId), ne(subscriptionPayments.status, 'paid')))
     .returning()
 
-  return updatedOrder
+  return updatedPayment
 }

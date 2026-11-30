@@ -8,9 +8,28 @@ declare const messages: {
     title: '{feature} akan segera hadir'
   }
   errors: {
+    categoryDoesNotExist: 'Kategori tidak ditemukan'
+    categoryLimitReached: 'Batas kategori tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah kategori.'
+    categoryNotFound: 'Kategori atau bisnis tidak ditemukan'
+    categorySlugExists: 'Slug kategori sudah digunakan'
+    createCategoryFailed: 'Gagal membuat kategori'
+    createProductFailed: 'Gagal membuat produk'
+    deleteCategoryFailed: 'Gagal menghapus kategori'
+    deleteProductFailed: 'Gagal menghapus produk'
+    duplicateRecord: 'Data duplikat sudah ada'
+    invalidIdentifier: 'Format ID tidak valid'
     invalidInput: 'Data pengaturan tidak valid'
+    invalidPhone: 'Nomor HP Indonesia tidak valid'
+    productLimitReached: 'Batas produk tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah produk.'
+    productNotFound: 'Produk atau bisnis tidak ditemukan'
+    referencedCategoryNotFound: 'Kategori referensi tidak ditemukan'
+    referencedRecordNotFound: 'Data referensi tidak ditemukan'
     saveFailed: 'Gagal menyimpan pengaturan'
+    tenantNotFound: 'Bisnis tidak ditemukan atau akses ditolak'
     unauthorized: 'Sesi Anda telah berakhir. Silakan masuk kembali.'
+    updateCategoryFailed: 'Gagal memperbarui kategori'
+    updateProductFailed: 'Gagal memperbarui produk'
+    updateSettingsFailed: 'Gagal memperbarui pengaturan bisnis'
   }
   overview: {
     actions: {
@@ -34,51 +53,188 @@ declare const messages: {
     }
     subtitle: 'Ringkasan performa harian dan akses cepat pengelolaan etalase.'
   }
+  products: {
+    feedback: {
+      categoryCreated: 'Kategori "{name}" berhasil dibuat'
+      categoryDeleted: 'Kategori "{name}" berhasil dihapus'
+      categoryUpdated: 'Kategori berhasil diubah menjadi "{name}"'
+      productCreated: 'Produk "{name}" berhasil ditambahkan'
+      productDeleted: 'Produk "{name}" berhasil dihapus'
+      productUpdated: 'Produk "{name}" berhasil diperbarui'
+    }
+    pageDescription: 'Kelola kategori, daftar menu, variasi harga, dan stok barang untuk etalase Anda.'
+    pageTitle: 'Katalog Produk: {name}'
+    quota: {
+      categoriesBadge: 'Kategori: {count} / {cap}'
+      categoryLimitReached: 'Batas kategori paket Anda telah tercapai.'
+      productLimitReached: 'Batas produk paket Anda telah tercapai.'
+      productsBadge: 'Produk: {count} / {cap}'
+      upgradeLink: 'Tingkatkan paket'
+    }
+  }
   settings: {
     contact: {
       addressLabel: 'Alamat Lengkap'
       addressPlaceholder: 'Jl. Kemang Raya No. 10'
       cityLabel: 'Kota / Kabupaten'
       cityPlaceholder: 'Jakarta Selatan'
-      description: 'Detail kontak dan alamat yang ditampilkan di bagian atas, kaki halaman, dan etalase Anda.'
-      phoneLabel: 'Nomor Telepon / WhatsApp'
-      phonePlaceholder: '08123456789'
+      description: 'Nomor WhatsApp untuk menerima pesanan dan alamat usaha yang tampil di etalase.'
+      phoneHint: 'Masukkan nomor ponsel Indonesia tanpa awalan 0 atau +62 (contoh: 81234567890).'
+      phoneInvalid: 'Masukkan nomor ponsel Indonesia yang valid (dimulai dengan 8, 9–15 digit setelah 62).'
+      phoneLabel: 'Nomor Telepon'
+      phonePlaceholder: '81234567890'
       title: 'Kontak & Lokasi Usaha'
     }
     customDomain: {
-      description: 'Hubungkan domain pribadi Anda agar etalase tampil di alamat merek sendiri.'
-      label: 'Domain Kustom'
-      placeholder: 'tokoanda.com'
-      title: 'Domain Kustom'
+      activeBadge: 'Aktif'
+      activeUntilLabel: 'Berlaku hingga'
+      adminProvisionedNote: 'Demi keamanan dan mencegah penyalahgunaan domain, aktivasi dan verifikasi domain kustom dilakukan oleh tim MeracikWeb setelah konfirmasi via WhatsApp.'
+      allowedTldsLabel: 'Ekstensi domain yang didukung'
+      cnameGuidanceDescription: 'Arahkan record DNS domain Anda ke target CNAME berikut pada penyedia domain Anda.'
+      cnameGuidanceTitle: 'Panduan Pengaturan DNS (CNAME)'
+      cnameHostLabel: 'Host / Nama'
+      cnameHostValue: '@ atau www'
+      cnameTargetLabel: 'Target / Tujuan'
+      cnameTargetValue: 'cname.meracikweb.id'
+      cnameTypeLabel: 'Tipe'
+      cnameTypeValue: 'CNAME'
+      connectedDescription: 'Domain kustom Anda terhubung ke etalase {slug}.{baseDomain}.'
+      connectedDomainLabel: 'Domain Kustom Terhubung'
+      connectedTitle: 'Domain Kustom Aktif'
+      currentSubdomainLabel: 'Alamat etalase default'
+      domainInputLabel: 'Nama domain yang diinginkan'
+      domainInputPlaceholder: 'namausaha.com'
+      enterpriseDescription: 'Masukkan domain kustom yang ingin dihubungkan ke etalase Anda dan ajukan aktivasi bersama tim kami melalui WhatsApp.'
+      enterpriseTitle: 'Hubungkan domain kustom Anda'
+      expiredAlertDescription: 'Masa aktif domain {domain} telah berakhir pada {date}. Perpanjang domain Anda agar pengunjung tetap dapat mengaksesnya. Etalase tetap dapat diakses melalui {slug}.{baseDomain}.'
+      expiredAlertTitle: 'Masa aktif domain kustom telah berakhir'
+      expiredBadge: 'Kedaluwarsa'
+      growthDescription: 'Paket Growth Anda sudah termasuk gratis registrasi domain .com selama 1 tahun. Masukkan nama domain .com yang Anda inginkan lalu ajukan setup via WhatsApp.'
+      growthTitle: 'Klaim domain .com gratis 1 tahun Anda'
+      includedNoExpiry: 'Termasuk dalam paket aktif'
+      lockedBadge: 'Growth & Scale'
+      lockedCta: 'Upgrade Paket'
+      lockedDescription: 'Dukungan domain kustom tersedia mulai paket Growth (gratis domain .com 1 tahun) dan Scale (gratis domain .com atau .id 1 tahun). Upgrade paket Anda untuk mengganti {slug}.{baseDomain} dengan domain merek Anda sendiri.'
+      lockedTitle: 'Upgrade paket untuk menghubungkan domain kustom'
+      requestWhatsappCta: 'Ajukan setup domain via WhatsApp'
+      requestWhatsappMessage: 'Halo tim MeracikWeb, saya ingin mengajukan setup domain kustom untuk {name} (slug: {slug}, tenant ID: {tenantId}, paket: {plan}): {domain}'
+      renewWhatsappCta: 'Perpanjang domain via WhatsApp'
+      renewWhatsappMessage: 'Halo tim MeracikWeb, saya ingin memperpanjang domain kustom untuk {name} (slug: {slug}, tenant ID: {tenantId}): {domain}'
+      scaleDescription: 'Paket Scale Anda sudah termasuk gratis registrasi domain .com atau .id selama 1 tahun. Masukkan nama domain yang Anda inginkan lalu ajukan setup via WhatsApp.'
+      scaleTitle: 'Klaim domain .com atau .id gratis 1 tahun Anda'
+      validationEmpty: 'Masukkan nama domain yang diinginkan terlebih dahulu.'
+      validationGrowthDotId: 'Paket Growth hanya mencakup domain .com. Upgrade ke paket Scale untuk domain .id, atau masukkan domain berakhiran .com.'
+      validationGrowthTld: 'Paket Growth hanya mencakup domain berakhiran .com. Masukkan domain .com yang valid.'
+      validationInvalid: 'Masukkan format nama domain yang valid (contoh: namausaha.com).'
+      validationScaleTld: 'Paket Scale hanya mencakup domain berakhiran .com atau .id.'
+    }
+    feedback: {
+      errorTitle: 'Gagal'
+      successTitle: 'Sukses'
+    }
+    general: {
+      businessNameLabel: 'Nama Bisnis'
+      businessNamePlaceholder: 'Contoh: Kopi Toko Djawa'
+      businessPresets: {
+        automotiveEquipmentServices: 'Bengkel Otomotif & Peralatan'
+        bakeryPastryDessert: 'Toko Roti, Kue & Dessert'
+        barLoungeWinery: 'Bar, Lounge & Minuman'
+        beautySalonSkincare: 'Salon Kecantikan & Skincare'
+        boutiqueHotelVilla: 'Hotel Butik & Vila'
+        cateringMealPrep: 'Katering & Meal Prep'
+        clinicHealthcare: 'Klinik & Kesehatan'
+        coffeeShopRoastery: 'Kedai Kopi & Roastery'
+        customInteriorRenovation: 'Interior Kustom & Renovasi'
+        electronicsHomeHobbyRetail: 'Ritel Elektronik, Rumah & Hobi'
+        eventWeddingVenue: 'Gedung Acara, Pernikahan & Hiburan'
+        fashionBeautyLifestyleRetail: 'Ritel Fesyen, Kecantikan & Gaya Hidup'
+        fastFoodTakeaway: 'Makanan Cepat Saji & Takeaway'
+        fineDiningBuffet: 'Fine Dining & Prasmanan'
+        fitnessGymYoga: 'Gym, Fitness & Studio Yoga'
+        fullServiceRestaurant: 'Restoran Lengkap'
+        groceryPharmacyDailyNeeds: 'Toko Kelontong, Apotek & Kebutuhan Harian'
+        hairSalonBarbershop: 'Salon Rambut & Barbershop'
+        laundryPetChildcare: 'Laundry, Hewan & Penitipan Anak'
+        other: 'Lainnya'
+        professionalB2bAgency: 'Jasa Profesional, B2B & Agensi'
+        spaMassageWellness: 'Spa, Pijat & Kebugaran'
+        wholesaleVehiclesBuildingMaterials: 'Grosir, Kendaraan & Bahan Bangunan'
+      }
+      businessTypeBadgeLabel: 'Tipe usaha: {group}'
+      businessTypeGroups: {
+        beauty_wellness: 'Kecantikan & Kebugaran'
+        fnb: 'Makanan & Minuman'
+        hospitality: 'Perhotelan & Venue'
+        other: 'Lainnya'
+        retail: 'Ritel & Toko'
+        services: 'Jasa & Layanan'
+      }
+      businessTypeLabel: 'Jenis & Kategori Usaha'
+      businessTypePlaceholder: 'Pilih kategori usaha'
+      profileDescription: 'Identitas utama, jenis usaha, dan alur transaksi untuk etalase publik Anda.'
+      profileTitle: 'Profil Bisnis'
+      storefrontUrlHint: 'Alamat web bawaan bersifat tetap setelah toko dibuat.'
+      storefrontUrlLabel: 'Alamat Web Etalase'
+      transactionIntentDescription: 'Menentukan cara tombol aksi utama melayani pelanggan di etalase Anda.'
+      transactionIntentLabel: 'Tujuan Transaksi'
+      transactionIntents: {
+        appointment_booking: {
+          description: 'Layanan terjadwal, durasi, dan konfirmasi WhatsApp'
+          label: 'Janji Temu & Booking'
+        }
+        direct_order: {
+          description: 'Keranjang belanja & ringkasan pesanan WhatsApp'
+          label: 'Pesan Langsung'
+        }
+        inquiry_quote: {
+          description: 'Paket layanan dengan harga mulai & konsultasi WhatsApp'
+          label: 'Permintaan Penawaran'
+        }
+        reservation: {
+          description: 'Pilihan reservasi kamar atau meja via WhatsApp'
+          label: 'Reservasi Kamar / Meja'
+        }
+      }
     }
     hours: {
-      closeTimeLabel: 'Jam Tutup'
-      description: 'Atur jadwal operasional yang tampil di halaman etalase publik.'
-      isOpenLabel: 'Sedang buka untuk menerima pesanan'
-      openTimeLabel: 'Jam Buka'
-      rawLabel: 'Ringkasan Jam Operasional'
-      rawPlaceholder: 'Senin–Minggu, 08:00 - 21:00 WIB'
-      title: 'Jam Operasional'
+      closeLabel: 'Jam Tutup'
+      closedDayLabel: 'Tutup'
+      description: 'Atur jadwal operasional Senin–Minggu yang tampil di halaman etalase publik.'
+      openDayLabel: 'Buka'
+      openLabel: 'Jam Buka'
+      temporarilyClosedHint: 'Menampilkan status tutup sementara di etalase tanpa menghapus jadwal mingguan Anda.'
+      temporarilyClosedLabel: 'Tutup sementara'
+      title: 'Jam Operasional Mingguan'
+      weekdays: {
+        friday: 'Jumat'
+        monday: 'Senin'
+        saturday: 'Sabtu'
+        sunday: 'Minggu'
+        thursday: 'Kamis'
+        tuesday: 'Selasa'
+        wednesday: 'Rabu'
+      }
     }
     language: {
-      description: 'Pilih bahasa untuk antarmuka bawaan etalase publik, pesan ringkasan WhatsApp, dan metadata SEO.'
-      enOption: 'English'
-      idOption: 'Bahasa Indonesia'
+      description: 'Mengubah bahasa antarmuka etalase publik, ringkasan pesanan WhatsApp, metadata SEO, dan email faktur.'
+      enOption: 'English (en)'
+      idOption: 'Bahasa Indonesia (id)'
       label: 'Bahasa Etalase'
+      scopeNote: 'Pengaturan ini tidak menerjemahkan teks konten produk, kategori, atau etalase yang Anda tulis sendiri.'
       title: 'Bahasa Etalase'
     }
+    pageDescription: 'Perbarui profil usaha, bahasa etalase, jam operasional, paket langganan, dan domain kustom Anda.'
+    pageTitle: 'Pengaturan Bisnis: {name}'
     saveSuccess: 'Pengaturan bisnis berhasil disimpan.'
-    social: {
-      description: 'Tautan media sosial dan WhatsApp untuk tombol kontak di etalase.'
-      facebookLabel: 'Facebook'
-      instagramLabel: 'Instagram'
-      tiktokLabel: 'TikTok'
-      title: 'Media Sosial & WhatsApp'
-      whatsappLabel: 'WhatsApp'
+    tabPlaceholders: {
+      billingDescription: 'Ringkasan paket langganan, peningkatan paket, dan riwayat pembayaran tersedia di tab ini.'
+      billingTitle: 'Paket & Tagihan'
+      domainDescription: 'Kelola domain kustom dan panduan DNS etalase Anda di tab ini.'
+      domainTitle: 'Domain Kustom'
     }
     tabs: {
-      billing: 'Langganan & Tagihan'
-      domains: 'Domain'
+      billing: 'Paket & Tagihan'
+      domain: 'Domain Kustom'
       general: 'Umum'
       hours: 'Jam Operasional'
     }

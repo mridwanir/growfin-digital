@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 
-import type { PackageTier } from '@/lib/site-config'
-
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { createElement } from 'react'
 
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
   buildLocalBusinessJsonLd,
   buildSiteMetadata,
@@ -17,8 +16,9 @@ import {
   StorefrontClientIslands,
 } from '@/features/storefront'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
+import { env } from '@/lib/env'
 import { resolveTenantLocale } from '@/lib/i18n/locales'
-import { PACKAGE_LIMITS } from '@/lib/site-config'
 // oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
 export const instant = false
 
@@ -38,12 +38,9 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
 
   const { config, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const now = new Date()
-  const isLockedOrExpired =
-    tenant.status === 'locked' ||
-    (Boolean(tenant.siteActiveUntil) && new Date(tenant.siteActiveUntil!) < now)
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
-  if (isLockedOrExpired) {
+  if (entitlements.isLocked || entitlements.isPlanExpired) {
     const chrome = getStorefrontChromeLabels(tenantLocale)
     return {
       description: formatChromeTemplate(chrome.expired.description, { businessName: tenant.name }),
@@ -52,8 +49,17 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
     }
   }
 
-  if (tenant.status !== 'published') {
+  if (!entitlements.isPublished || entitlements.isDraftPreview) {
     return { title: 'Site Not Found' }
+  }
+
+  const isCustomDomainRequest =
+    Boolean(tenant.customDomain) && slug.toLowerCase() === tenant.customDomain!.toLowerCase()
+  if (isCustomDomainRequest && !entitlements.hasActiveCustomDomain) {
+    return {
+      robots: { follow: false, index: false },
+      title: tenant.name,
+    }
   }
 
   return buildSiteMetadata(tenant, config, { locale: tenantLocale })
@@ -70,22 +76,23 @@ export default async function SitePage({ params }: SitePageProps) {
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale)
-  const now = new Date()
-  const isLocked = tenant.status === 'locked'
-  const isExpired = Boolean(tenant.siteActiveUntil && new Date(tenant.siteActiveUntil) < now)
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
-  if (isLocked || isExpired) {
+  if (entitlements.isLocked || entitlements.isPlanExpired) {
     return <ExpiredSiteScreen businessName={tenant.name} labels={chrome.expired} />
   }
-  if (tenant.status !== 'published') {
+  if (!entitlements.isPublished || entitlements.isDraftPreview) {
     notFound()
   }
 
+  const isCustomDomainRequest =
+    Boolean(tenant.customDomain) && slug.toLowerCase() === tenant.customDomain!.toLowerCase()
+  if (isCustomDomainRequest && !entitlements.hasActiveCustomDomain) {
+    const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
+    redirect(`https://${tenant.slug}.${baseDomain}`)
+  }
+
   const archetype = resolveArchetype(tenant.category)
-
-  const activeTier: PackageTier = (tenant.packageTier as PackageTier) || 'instan'
-  const tierLimits = PACKAGE_LIMITS[activeTier] || PACKAGE_LIMITS.instan
-
   const jsonLd = buildLocalBusinessJsonLd(tenant, archetype, config, { locale: tenantLocale })
   return (
     <StorefrontCartProvider tenantId={tenant.id}>
@@ -103,7 +110,7 @@ export default async function SitePage({ params }: SitePageProps) {
         ),
         { categories, chrome, config, locale: tenantLocale, products, tenant },
         <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />,
-        !tierLimits.removeBranding && <MeracikWatermark labels={chrome.watermark} />,
+        !entitlements.capabilities.removeBranding && <MeracikWatermark labels={chrome.watermark} />,
       )}
     </StorefrontCartProvider>
   )

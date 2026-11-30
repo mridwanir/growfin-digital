@@ -1,0 +1,287 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "38a3bac5-4c97-4a54-8296-f961fec52fc4",
+  "prevIds": [
+    "e9a26eaa-8248-4e61-b3ba-ccad75aa8215"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "orders"
+      ],
+      "writes": [
+        "s|tbl|public.orders",
+        "n|tbl|public.orders",
+        "n|rel|public.orders",
+        "n|type|public.orders",
+        "s|tbl|public.subscription_payments",
+        "n|tbl|public.subscription_payments",
+        "n|rel|public.subscription_payments",
+        "n|type|public.subscription_payments"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "subscription_payments",
+        "orders_organization_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.orders_organization_id_idx",
+        "n|idx|public.orders_organization_id_idx",
+        "n|rel|public.orders_organization_id_idx",
+        "s|idx|public.subscription_payments_organization_id_idx",
+        "n|idx|public.subscription_payments_organization_id_idx",
+        "n|rel|public.subscription_payments_organization_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.subscription_payments",
+        "n|sch|public",
+        "e|col|public.subscription_payments.organization_id"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "subscription_payments",
+        "orders_user_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.orders_user_id_idx",
+        "n|idx|public.orders_user_id_idx",
+        "n|rel|public.orders_user_id_idx",
+        "s|idx|public.subscription_payments_user_id_idx",
+        "n|idx|public.subscription_payments_user_id_idx",
+        "n|rel|public.subscription_payments_user_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.subscription_payments",
+        "n|sch|public",
+        "e|col|public.subscription_payments.user_id"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization",
+        "business_type"
+      ],
+      "writes": [
+        "s|col|public.organization.business_type",
+        "n|col|public.organization.business_type",
+        "e|col|public.organization.business_type"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization",
+        "transaction_intent"
+      ],
+      "writes": [
+        "s|col|public.organization.transaction_intent",
+        "n|col|public.organization.transaction_intent",
+        "e|col|public.organization.transaction_intent"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "subscription_payments",
+        "from_tier"
+      ],
+      "writes": [
+        "s|col|public.subscription_payments.from_tier",
+        "n|col|public.subscription_payments.from_tier",
+        "e|col|public.subscription_payments.from_tier"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "subscription_payments",
+        "payment_kind"
+      ],
+      "writes": [
+        "s|col|public.subscription_payments.payment_kind",
+        "n|col|public.subscription_payments.payment_kind",
+        "e|col|public.subscription_payments.payment_kind"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "subscription_payments",
+        "snapshot_tier"
+      ],
+      "writes": [
+        "s|colprop|public.subscription_payments.snapshot_tier.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public",
+        "n|col|public.subscription_payments.snapshot_tier"
+      ],
+      "sqlHash": "508e6d3a1a354633"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization",
+        "package_tier"
+      ],
+      "writes": [
+        "s|colprop|public.organization.package_tier.notNull",
+        "s|colprop|public.organization.package_tier.default"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.organization.package_tier"
+      ],
+      "sqlHash": "2b0d93a9a19c50ca"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"orders\"]",
+      "set": {
+        "name": "subscription_payments"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"orders_organization_id_idx\"]",
+      "set": {
+        "name": "subscription_payments_organization_id_idx"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"orders_user_id_idx\"]",
+      "set": {
+        "name": "subscription_payments_user_id_idx"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization",
+        "name": "business_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization",
+        "name": "transaction_intent",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'direct_order'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "subscription_payments",
+        "name": "from_tier",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "subscription_payments",
+        "name": "payment_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'tier_activation'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"subscription_payments\",\"snapshot_tier\"]",
+      "set": {
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organization\",\"package_tier\"]",
+      "set": {
+        "notNull": false,
+        "default": null
+      }
+    }
+  ]
+}

@@ -267,14 +267,14 @@ Shared boundary with `#60` (detailed in `docs/specs/dashboard-and-analytics.md`)
 
 ### FigCraft updates (`docs/design/meracikweb-platform.figcraft`)
 
-1. **`Marketing` (`06 · Pricing`, `02 · Hero`, `07 · FAQ`)**:
+1. **`Marketing` (`06 · Pricing`, `02 · Hero`, `07 · FAQ`, see full inventory in `docs/specs/marketing-and-public-pages.md`)**:
    - Rebuild `Pricing Grid` (`id: 18022`) from 3 cards to a 4-column `1248px` grid (`4 x 294px`, `24px` gap):
-     - `Card · Starter` (`Rp 299.000/lifetime`, `20` products, `5` categories, `.meracikweb.id` link, live editor + `N+ Themes`, WhatsApp `Order Summary`, zero commission, CTA `Choose Starter`).
+     - `Card · Starter` (`Rp 299.000/lifetime`, `20` products, `5` categories, `.meracikweb.id` link, `Live storefront editor and curated themes`, WhatsApp `Order Summary`, zero commission, CTA `Choose Starter`).
      - `Card · Growth` (`Rp 999.000/lifetime`, free `.com` domain 1 year, `100` products, `20` categories, custom CTA button labels, no MeracikWeb watermark, CTA `Choose Growth`).
      - `Card · Scale (Featured)` (Electric Azure `#0D65E9` fill + `Most Popular` badge, `Rp 2.460.000/lifetime`, free `.com` or `.id` domain 1 year, `300` products, `50` categories, all Growth features plus priority onboarding & setup, CTA `Choose Scale`).
-     - `Card · Enterprise` (`Let's Talk`, `1,000` products, `100` categories, custom software & API integrations, multi-branch / custom workflows, dedicated technical support, CTA `Contact sales`).
-   - Remove free-forever claims and `+Rp` Enterprise-only bullets from `06 · Pricing`; update `"Start free"` Marketing CTA copy to preview-before-publish messaging (`"Build & preview free"` / `"Launch from Rp 299k"`).
-   - Remove `"8 themes"` references in `06 · Pricing` and `07 · FAQ` in favor of `N+ Themes` (`#61`).
+     - `Card · Enterprise` (`Let's Talk`, `1,000` products, `100` categories, `Multi-branch onboarding and tailored workflows`, custom software and API integrations, dedicated technical support, CTA `Contact sales`).
+   - Remove free-forever claims and `+Rp` Enterprise-only bullets from `06 · Pricing`; update `"Start free"` Marketing CTA copy to `"Build and preview free"` and `"Build and preview free with up to 7 products. Publish from Rp 299.000."`.
+   - Remove `"8 themes"` references in `06 · Pricing` and `07 · FAQ` (`"Live storefront editor and curated themes"` and `"Can I switch between storefront themes after publishing?"`), keeping `05 · Storefront Themes` unchanged per `#61`.
 2. **Missing `Dashboard` frames to add during final FigCraft reconciliation**:
    - `MeracikWeb - Settings · General` (`1920px` desktop shell, `?tab=general` active).
    - `MeracikWeb - Settings · Operating Hours` (`?tab=hours` active).

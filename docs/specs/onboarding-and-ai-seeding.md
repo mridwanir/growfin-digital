@@ -32,7 +32,7 @@ Version 1 unifies account sign-up, Google Maps import, manual business setup, an
 
 Align `Platform UI` registration fields directly with FigCraft:
 
-1. **Email registration fields**: Collect `Email address` and `Password` (minimum 8 characters), plus a required `Terms` and `Privacy Policy` consent checkbox.
+1. **Email registration fields**: Collect `Email address` and `Password` (minimum 8 characters), plus a required `Terms` (`/terms`) and `Privacy Policy` (`/privacy`) consent checkbox (`docs/specs/marketing-and-public-pages.md`).
 2. **No `Full name` input**: Drop the `Full name` input from email registration. Derive the initial `user.name` column from the email local-part until the user edits their profile, while Google OAuth sign-ups populate `user.name` from the Google profile.
 3. **Google SSO**: `Continue with Google` authenticates via Better Auth (`callbackURL: '/onboarding'`). First-time Google OAuth merchants without a `Tenant` land directly on post-auth `Step 1 of 2`.
 

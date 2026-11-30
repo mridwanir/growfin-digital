@@ -10,7 +10,7 @@ export const checkoutRequestSchema = z
   })
   .strict()
 
-export const verifyOrderIdSchema = z
+export const verifyPaymentIdSchema = z
   .object({
     order_id: paymentUuidSchema.optional(),
     payment_id: paymentUuidSchema.optional(),

@@ -14,7 +14,6 @@ import SitePage, {
 import { db } from '@/db'
 import { member, organization as tenants, user } from '@/db/schema/auth'
 import { persistGeneratedWebsite } from '@/features/generator/server'
-import { ExpiredSiteScreen } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -234,8 +233,9 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       await db.update(tenants).set({ status: 'locked' }).where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
-      expect(element).toBeDefined()
-      expect(element.type).toBe(ExpiredSiteScreen)
+      const expiredMarkup = renderToStaticMarkup(element)
+      expect(expiredMarkup).toContain('Kopi Senja Nusantara')
+      expect(expiredMarkup).toContain('Masa Pembaruan Layanan')
     })
 
     it('renders ExpiredSiteScreen on SitePage when siteActiveUntil is in the past', async () => {
@@ -248,8 +248,9 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
-      expect(element).toBeDefined()
-      expect(element.type).toBe(ExpiredSiteScreen)
+      const expiredMarkup = renderToStaticMarkup(element)
+      expect(expiredMarkup).toContain('Kopi Senja Nusantara')
+      expect(expiredMarkup).toContain('Masa Pembaruan Layanan')
     })
 
     it('renders storefront successfully on SitePage for published tenant with RSC islands', async () => {
@@ -261,10 +262,8 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
-      expect(element).toBeDefined()
-      expect(element.type).not.toBe(ExpiredSiteScreen)
-
       const markup = renderToStaticMarkup(element)
+      expect(markup).not.toContain('Masa Pembaruan Layanan')
       expect(markup).toContain('Kopi Senja Nusantara')
       expect(markup).toContain('Kopi Susu Gula Aren')
       expect(markup).toContain('application/ld+json')
@@ -301,14 +300,26 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       const subdomainElement = await SitePage({
         params: Promise.resolve({ slug: persisted.tenant.slug }),
       })
-      expect(subdomainElement.type).not.toBe(ExpiredSiteScreen)
       const growthMarkup = renderToStaticMarkup(subdomainElement)
+      expect(growthMarkup).not.toContain('Masa Pembaruan Layanan')
       expect(growthMarkup).not.toContain('Buat Web Gratis')
 
       await db
         .update(tenants)
-        .set({ packageTier: 'starter' })
+        .set({
+          domainActiveUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          packageTier: 'starter',
+        })
         .where(eq(tenants.id, persisted.tenant.id))
+
+      const starterCustomMeta = await generateSiteMetadata({
+        params: Promise.resolve({ slug: customDomain }),
+      })
+      expect(starterCustomMeta.robots).toEqual({ follow: false, index: false })
+
+      await expect(SitePage({ params: Promise.resolve({ slug: customDomain }) })).rejects.toThrow(
+        `NEXT_REDIRECT:https://${persisted.tenant.slug}.${baseDomain}`,
+      )
 
       const starterElement = await SitePage({
         params: Promise.resolve({ slug: persisted.tenant.slug }),

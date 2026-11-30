@@ -105,7 +105,7 @@ function stripUnauthorizedCustomCtaOverrides(
   sections: z.infer<typeof storefrontSectionSchema>[],
 ): z.infer<typeof storefrontSectionSchema>[] {
   return sections.map(section => {
-    const sectionType = section.type as string
+    const sectionType: string = section.type
     if (sectionType === 'hero') {
       const nextContent = { ...section.content }
       delete nextContent.primaryButtonText

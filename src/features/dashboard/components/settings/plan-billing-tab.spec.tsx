@@ -77,6 +77,7 @@ function renderPlanBilling(
           payments={props.payments ?? []}
           productCount={props.productCount ?? 0}
           tenant={props.tenant ?? createMockTenant()}
+          verifyPollIntervalMs={10}
         />
       </div>
     </NextIntlClientProvider>,
@@ -185,7 +186,7 @@ describe('PlanBillingTab component', () => {
       .toBeVisible()
   })
 
-  it('shows Expired status and renewal alert when siteActiveUntil is in the past', async () => {
+  it('shows Expired status, expired validity copy, and renewal alert when siteActiveUntil is in the past', async () => {
     renderPlanBilling({
       locale: 'en',
       tenant: createMockTenant({
@@ -197,7 +198,32 @@ describe('PlanBillingTab component', () => {
 
     await expect.element(page.getByText('Expired', { exact: true })).toBeVisible()
     await expect.element(page.getByText('Subscription plan expired')).toBeVisible()
+    await expect
+      .element(page.getByText(/Expired on (January 15, 2025|15 January 2025)/))
+      .toBeVisible()
+    expect(page.getByText(/Active until/).query()).toBeNull()
     await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeVisible()
+  })
+
+  it('allows selecting Starter/Growth/Scale at full price for an active timed plan (siteActiveUntil future)', async () => {
+    renderPlanBilling({
+      locale: 'en',
+      tenant: createMockTenant({
+        packageTier: 'starter',
+        siteActiveUntil: '2027-12-31T10:00:00.000Z',
+        status: 'published',
+      }),
+    })
+
+    await expect.element(page.getByText('Live', { exact: true })).toBeVisible()
+    await expect
+      .element(page.getByText(/Active until (December 31, 2027|31 December 2027)/))
+      .toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeEnabled()
+    await expect.element(page.getByRole('button', { name: 'Choose Growth' })).toBeEnabled()
+    await expect.element(page.getByRole('button', { name: 'Choose Scale' })).toBeEnabled()
+    expect(page.getByRole('button', { name: 'Current plan' }).query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Included in your plan' }).query()).toBeNull()
   })
 
   it('runs POST /api/checkout -> window.snap.pay -> POST /api/checkout/verify -> router.refresh on settlement', async () => {
@@ -269,6 +295,116 @@ describe('PlanBillingTab component', () => {
       .toBeVisible()
   })
 
+  it('polls /api/checkout/verify up to settlement when initially pending and stops immediately on success', async () => {
+    let verifyCalls = 0
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/checkout') {
+        return new Response(
+          JSON.stringify({
+            amount: 299000,
+            paymentId: 'pay-uuid-poll',
+            redirectUrl: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-poll',
+            token: 'snap-token-poll',
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      if (url === '/api/checkout/verify') {
+        verifyCalls += 1
+        if (verifyCalls < 3) {
+          return new Response(
+            JSON.stringify({
+              error: 'Payment status not accepted: pending',
+              paymentId: 'pay-uuid-poll',
+              status: 'pending',
+              success: false,
+            }),
+            { headers: { 'Content-Type': 'application/json' }, status: 400 },
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            alreadyPaid: false,
+            paymentId: 'pay-uuid-poll',
+            status: 'paid',
+            success: true,
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response('{}', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    window.snap = {
+      pay: vi.fn((_token: string, callbacks?: { onSuccess?: () => void }) => {
+        callbacks?.onSuccess?.()
+      }),
+    }
+
+    renderPlanBilling({
+      locale: 'en',
+      tenant: createMockTenant({ packageTier: null, status: 'draft' }),
+    })
+
+    await page.getByRole('button', { name: 'Choose Starter' }).click()
+
+    await vi.waitFor(() => {
+      expect(verifyCalls).toBe(3)
+      expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
+    })
+    await expect
+      .element(page.getByText('Payment succeeded and your subscription is now active.'))
+      .toBeVisible()
+  })
+
+  it('stops polling immediately on non-retryable 400 error from /api/checkout/verify', async () => {
+    let verifyCalls = 0
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/checkout') {
+        return new Response(
+          JSON.stringify({
+            amount: 299000,
+            paymentId: 'pay-uuid-fail',
+            redirectUrl: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-fail',
+            token: 'snap-token-fail',
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      if (url === '/api/checkout/verify') {
+        verifyCalls += 1
+        return new Response(
+          JSON.stringify({
+            error: 'Payment amount mismatch',
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 400 },
+        )
+      }
+      return new Response('{}', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    window.snap = {
+      pay: vi.fn((_token: string, callbacks?: { onSuccess?: () => void }) => {
+        callbacks?.onSuccess?.()
+      }),
+    }
+
+    renderPlanBilling({
+      locale: 'en',
+      tenant: createMockTenant({ packageTier: null, status: 'draft' }),
+    })
+
+    await page.getByRole('button', { name: 'Choose Starter' }).click()
+
+    await expect.element(page.getByText('Payment amount mismatch')).toBeVisible()
+    expect(verifyCalls).toBe(1)
+    expect(mockRouterRefresh).not.toHaveBeenCalled()
+  })
+
   it('calls /api/checkout/verify on onPending and shows failure feedback on onError', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input.toString()
@@ -337,31 +473,23 @@ describe('PlanBillingTab component', () => {
           id: 'pay-2',
           amount: 700000,
           createdAt: '2026-11-15T07:30:00.000Z',
-          fromTier: 'starter',
-          organizationId: 'tenant-1',
           paidAt: '2026-11-15T07:35:00.000Z',
           paymentGatewayRef: 'midtrans-tx-200',
           paymentKind: 'tier_upgrade',
           paymentMethod: 'bank_transfer',
           snapshotTier: 'growth',
           status: 'paid',
-          updatedAt: '2026-11-15T07:35:00.000Z',
-          userId: 'user-1',
         },
         {
           id: 'pay-1',
           amount: 299000,
           createdAt: '2026-11-01T03:00:00.000Z',
-          fromTier: null,
-          organizationId: 'tenant-1',
           paidAt: null,
           paymentGatewayRef: 'midtrans-tx-100',
           paymentKind: 'tier_activation',
           paymentMethod: 'gopay',
           snapshotTier: 'starter',
           status: 'pending',
-          updatedAt: '2026-11-01T03:00:00.000Z',
-          userId: 'user-1',
         },
       ],
       tenant: createMockTenant({

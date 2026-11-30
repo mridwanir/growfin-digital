@@ -1,5 +1,8 @@
 'use client'
 
+import type { AppLocale } from '@/lib/i18n/locales'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
+
 import {
   AlertCircle,
   Check,
@@ -38,6 +41,8 @@ import { FieldError } from '@/components/ui/field'
 import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import {
   createProductAction,
@@ -100,6 +105,7 @@ export interface ProductsQuotaLabels {
 export interface ProductsClientProps {
   initialCategories: CategoryItem[]
   initialProducts: ProductItem[]
+  locale?: AppLocale
   maxCategories?: number
   maxProducts?: number
   quotaLabels?: ProductsQuotaLabels
@@ -119,10 +125,10 @@ function resolveQuotaBadge(
   count: number,
   cap: number | undefined,
   template: string | undefined,
-  fallbackPrefix: string,
+  fallbackTemplate: string,
 ): string | null {
   if (cap === undefined) return null
-  const raw = template ?? `${fallbackPrefix}: ${count} / ${cap}`
+  const raw = template ?? fallbackTemplate
   return raw.replace('{count}', String(count)).replace('{cap}', String(cap))
 }
 
@@ -132,26 +138,33 @@ function resolveCatalogQuota(
   maxCategories: number | undefined,
   maxProducts: number | undefined,
   quotaLabels: ProductsQuotaLabels | undefined,
+  tDashboard: LocaleTranslator<'dashboard'>,
 ) {
   return {
     isAtCategoryCap: maxCategories !== undefined && categoryCount >= maxCategories,
     isAtProductCap: maxProducts !== undefined && productCount >= maxProducts,
-    upgradeLinkText: quotaLabels?.upgradeLink ?? 'Tingkatkan paket',
+    upgradeLinkText: quotaLabels?.upgradeLink ?? tDashboard('products.quota.upgradeLink'),
     categoriesBadgeText: resolveQuotaBadge(
       categoryCount,
       maxCategories,
       quotaLabels?.categoriesBadge,
-      'Kategori',
+      tDashboard('products.quota.categoriesBadge', {
+        cap: String(maxCategories ?? 0),
+        count: String(categoryCount),
+      }),
     ),
     categoryLimitReachedText:
-      quotaLabels?.categoryLimitReached ?? 'Batas kategori paket Anda telah tercapai.',
+      quotaLabels?.categoryLimitReached ?? tDashboard('products.quota.categoryLimitReached'),
     productLimitReachedText:
-      quotaLabels?.productLimitReached ?? 'Batas produk paket Anda telah tercapai.',
+      quotaLabels?.productLimitReached ?? tDashboard('products.quota.productLimitReached'),
     productsBadgeText: resolveQuotaBadge(
       productCount,
       maxProducts,
       quotaLabels?.productsBadge,
-      'Produk',
+      tDashboard('products.quota.productsBadge', {
+        cap: String(maxProducts ?? 0),
+        count: String(productCount),
+      }),
     ),
   }
 }
@@ -189,9 +202,13 @@ function QuotaLimitNotice({
 }
 
 function FeedbackAlert({
+  errorTitle,
   feedback,
+  successTitle,
 }: {
+  errorTitle: string
   feedback: { type: 'error' | 'success'; message: string } | null
+  successTitle: string
 }) {
   if (!feedback) return null
   const isSuccess = feedback.type === 'success'
@@ -203,7 +220,7 @@ function FeedbackAlert({
       }
     >
       {isSuccess ? <CheckCircle2 className="size-4" /> : <AlertCircle className="size-4" />}
-      <AlertTitle className="font-semibold">{isSuccess ? 'Sukses' : 'Gagal'}</AlertTitle>
+      <AlertTitle className="font-semibold">{isSuccess ? successTitle : errorTitle}</AlertTitle>
       <AlertDescription>{feedback.message}</AlertDescription>
     </Alert>
   )
@@ -212,12 +229,18 @@ function FeedbackAlert({
 export function ProductsClient({
   initialCategories,
   initialProducts,
+  locale,
   maxCategories,
   maxProducts,
   quotaLabels,
   tenantId: _tenantId,
   tenantSlug: _tenantSlug,
 }: ProductsClientProps) {
+  const activeLocale = resolveSupportedLocale(locale)
+  const tDashboard = createLocaleTranslator(activeLocale, 'dashboard')
+  const tCatalog = createLocaleTranslator(activeLocale, 'catalog')
+  const tCommon = createLocaleTranslator(activeLocale, 'common')
+
   const [categories, setCategories] = useState<CategoryItem[]>(initialCategories)
   const [products, setProducts] = useState<ProductItem[]>(initialProducts)
   const {
@@ -234,6 +257,7 @@ export function ProductsClient({
     maxCategories,
     maxProducts,
     quotaLabels,
+    tDashboard,
   )
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
@@ -273,7 +297,7 @@ export function ProductsClient({
           }
           setFeedback({
             type: 'error',
-            message: res.error || 'Gagal memperbarui kategori',
+            message: res.error || tDashboard('errors.updateCategoryFailed'),
           })
           return
         }
@@ -284,12 +308,12 @@ export function ProductsClient({
         setEditingCategoryName('')
         setFeedback({
           type: 'success',
-          message: `Kategori berhasil diubah menjadi "${res.data.name}"`,
+          message: tDashboard('products.feedback.categoryUpdated', { name: res.data.name }),
         })
       } catch (err: unknown) {
         setFeedback({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Gagal memperbarui kategori',
+          message: err instanceof Error ? err.message : tDashboard('errors.updateCategoryFailed'),
         })
       } finally {
         setActiveCategoryId(null)
@@ -341,7 +365,7 @@ export function ProductsClient({
           }
           setFeedback({
             type: 'error',
-            message: res.error || 'Gagal menambahkan kategori',
+            message: res.error || tDashboard('errors.createCategoryFailed'),
           })
           return
         }
@@ -349,11 +373,14 @@ export function ProductsClient({
         setCategoryFieldErrors({})
         setCategories(prev => [...prev, res.data])
         setNewCategoryName('')
-        setFeedback({ type: 'success', message: `Kategori "${res.data.name}" berhasil dibuat` })
+        setFeedback({
+          type: 'success',
+          message: tDashboard('products.feedback.categoryCreated', { name: res.data.name }),
+        })
       } catch (err: unknown) {
         setFeedback({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Gagal menambahkan kategori',
+          message: err instanceof Error ? err.message : tDashboard('errors.createCategoryFailed'),
         })
       }
     })
@@ -369,7 +396,7 @@ export function ProductsClient({
         if (!res.success) {
           setFeedback({
             type: 'error',
-            message: res.error || 'Gagal menghapus kategori',
+            message: res.error || tDashboard('errors.deleteCategoryFailed'),
           })
           return
         }
@@ -378,11 +405,14 @@ export function ProductsClient({
         setProducts(prev =>
           prev.map(p => (p.categoryId === catId ? { ...p, categoryId: null } : p)),
         )
-        setFeedback({ type: 'success', message: `Kategori "${catName}" berhasil dihapus` })
+        setFeedback({
+          type: 'success',
+          message: tDashboard('products.feedback.categoryDeleted', { name: catName }),
+        })
       } catch (err: unknown) {
         setFeedback({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Gagal menghapus kategori',
+          message: err instanceof Error ? err.message : tDashboard('errors.deleteCategoryFailed'),
         })
       } finally {
         setActiveCategoryId(null)
@@ -505,13 +535,13 @@ export function ProductsClient({
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
-      setFeedback({ type: 'error', message: 'Nama produk wajib diisi' })
+      setFeedback({ type: 'error', message: tCatalog('validation.productNameRequired') })
       return
     }
 
     const parsedBase = Number.parseInt(basePrice, 10)
     if (Number.isNaN(parsedBase) || parsedBase < 0) {
-      setFeedback({ type: 'error', message: 'Harga dasar harus berupa angka non-negatif' })
+      setFeedback({ type: 'error', message: tCatalog('validation.basePriceNonNegative') })
       return
     }
     const parsedOrig = originalPrice ? Number.parseInt(originalPrice, 10) : null
@@ -558,7 +588,7 @@ export function ProductsClient({
             }
             setFeedback({
               type: 'error',
-              message: res.error || 'Gagal menyimpan produk',
+              message: res.error || tDashboard('errors.updateProductFailed'),
             })
             return
           }
@@ -568,13 +598,13 @@ export function ProductsClient({
           setProducts(prev => prev.map(p => (p.id === res.data.id ? res.data : p)))
           setFeedback({
             type: 'success',
-            message: `Produk "${res.data.name}" berhasil diperbarui`,
+            message: tDashboard('products.feedback.productUpdated', { name: res.data.name }),
           })
           setIsFormOpen(false)
         } catch (err: unknown) {
           setFeedback({
             type: 'error',
-            message: err instanceof Error ? err.message : 'Gagal menyimpan produk',
+            message: err instanceof Error ? err.message : tDashboard('errors.updateProductFailed'),
           })
         }
       })
@@ -592,7 +622,7 @@ export function ProductsClient({
           }
           setFeedback({
             type: 'error',
-            message: res.error || 'Gagal membuat produk',
+            message: res.error || tDashboard('errors.createProductFailed'),
           })
           return
         }
@@ -602,13 +632,13 @@ export function ProductsClient({
         setProducts(prev => [res.data, ...prev])
         setFeedback({
           type: 'success',
-          message: `Produk "${res.data.name}" berhasil ditambahkan`,
+          message: tDashboard('products.feedback.productCreated', { name: res.data.name }),
         })
         setIsFormOpen(false)
       } catch (err: unknown) {
         setFeedback({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Gagal membuat produk',
+          message: err instanceof Error ? err.message : tDashboard('errors.createProductFailed'),
         })
       }
     })
@@ -623,17 +653,20 @@ export function ProductsClient({
         if (!res.success) {
           setFeedback({
             type: 'error',
-            message: res.error || 'Gagal menghapus produk',
+            message: res.error || tDashboard('errors.deleteProductFailed'),
           })
           return
         }
 
         setProducts(prev => prev.filter(p => p.id !== prodId))
-        setFeedback({ type: 'success', message: `Produk "${prodName}" berhasil dihapus` })
+        setFeedback({
+          type: 'success',
+          message: tDashboard('products.feedback.productDeleted', { name: prodName }),
+        })
       } catch (err: unknown) {
         setFeedback({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Gagal menghapus produk',
+          message: err instanceof Error ? err.message : tDashboard('errors.deleteProductFailed'),
         })
       } finally {
         setDeletingProductId(null)
@@ -652,7 +685,11 @@ export function ProductsClient({
   return (
     <div className="flex flex-col gap-8">
       {/* Global Feedback Alert */}
-      <FeedbackAlert feedback={feedback} />
+      <FeedbackAlert
+        errorTitle={tCommon('status.error')}
+        feedback={feedback}
+        successTitle={tCommon('status.success')}
+      />
 
       {/* Section 1: Categories Management */}
       <Card>

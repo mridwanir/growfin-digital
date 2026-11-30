@@ -36,6 +36,7 @@ export default async function TenantProductsPage() {
       <ProductsClient
         initialCategories={categories || []}
         initialProducts={products || []}
+        locale={platformLocale}
         maxCategories={maxCategories}
         maxProducts={maxProducts}
         tenantId={tenant.id}

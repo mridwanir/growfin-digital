@@ -11,7 +11,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createElement, useEffect, useState } from 'react'
 
-import { resolveTenantEntitlements } from '@/features/billing'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 
 import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
 import { getStorefrontLayout } from '../layouts'
@@ -120,7 +120,7 @@ export function StorefrontPreviewClient({
     updatedAt:
       tenant.updatedAt instanceof Date ? tenant.updatedAt : new Date(tenant.updatedAt ?? 0),
   } as Tenant
-  const entitlements = resolveTenantEntitlements(normalizedTenant)
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   return (
     <StorefrontCartProvider tenantId={tenant.id}>

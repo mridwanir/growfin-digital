@@ -1,4 +1,3 @@
-import type { StoreStatus } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { ExternalLink, Package, Palette, Settings } from 'lucide-react'
@@ -6,7 +5,7 @@ import Link from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { isSubscriptionTier, resolveTenantEntitlements } from '@/features/billing'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { env } from '@/lib/env'
 
 import { TenantStatusBadge, TenantTierBadge } from './tenant-badges'
@@ -47,13 +46,7 @@ export function DashboardOverview({
   metrics,
   tenant,
 }: DashboardOverviewProps) {
-  const entitlements = resolveTenantEntitlements({
-    customDomain: tenant.customDomain ?? null,
-    domainActiveUntil: null,
-    packageTier: isSubscriptionTier(tenant.packageTier) ? tenant.packageTier : null,
-    siteActiveUntil: tenant.siteActiveUntil ?? null,
-    status: (tenant.status as StoreStatus) ?? 'draft',
-  })
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   const analytics: DashboardOverviewMetrics = metrics ?? {
     checkoutCompletes: 0,

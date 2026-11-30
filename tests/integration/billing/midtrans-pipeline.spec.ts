@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm'
 import { http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SitePage from '@/app/(storefront)/site/[slug]/page'
@@ -13,7 +14,6 @@ import { POST as notificationHandler } from '@/app/api/midtrans/notification/rou
 import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
-import { ExpiredSiteScreen } from '@/features/storefront'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
@@ -1308,8 +1308,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         params: Promise.resolve({ slug: testTenant.slug }),
       })
 
-      expect(renderedPage).toBeDefined()
-      expect(renderedPage.type).not.toBe(ExpiredSiteScreen)
+      const markup = renderToStaticMarkup(renderedPage)
+      expect(markup).toContain('Resto Sukses Lifetime')
+      expect(markup).not.toContain('Masa Pembaruan Layanan')
     })
 
     it('renders ExpiredSiteScreen on SitePage when paid website siteActiveUntil has passed', async () => {
@@ -1328,8 +1329,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         params: Promise.resolve({ slug: testTenant.slug }),
       })
 
-      expect(renderedPage).toBeDefined()
-      expect(renderedPage.type).toBe(ExpiredSiteScreen)
+      const markup = renderToStaticMarkup(renderedPage)
+      expect(markup).toContain('Resto Kadaluarsa')
+      expect(markup).toContain('Masa Pembaruan Layanan')
     })
 
     it('redirects custom domain when domainActiveUntil has passed while keeping <slug>.meracikweb.id live', async () => {
@@ -1357,8 +1359,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const subdomainPage = await SitePage({
         params: Promise.resolve({ slug: testTenant.slug }),
       })
-      expect(subdomainPage).toBeDefined()
-      expect(subdomainPage.type).not.toBe(ExpiredSiteScreen)
+      const markup = renderToStaticMarkup(subdomainPage)
+      expect(markup).toContain('Resto Domain Kadaluarsa')
+      expect(markup).not.toContain('Masa Pembaruan Layanan')
     })
   })
 })

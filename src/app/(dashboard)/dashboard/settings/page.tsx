@@ -1,4 +1,4 @@
-import type { TenantSettingsData } from '@/features/dashboard'
+import type { SerializedSubscriptionPayment, TenantSettingsData } from '@/features/dashboard'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { getLocale } from 'next-intl/server'
@@ -64,11 +64,16 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
     transactionIntent: fullSettings.transactionIntent,
   }
 
-  const serializedPayments = payments.map(payment => ({
-    ...payment,
+  const serializedPayments: SerializedSubscriptionPayment[] = payments.map(payment => ({
+    id: payment.id,
+    amount: payment.amount,
     createdAt: payment.createdAt.toISOString(),
     paidAt: payment.paidAt?.toISOString() ?? null,
-    updatedAt: payment.updatedAt.toISOString(),
+    paymentGatewayRef: payment.paymentGatewayRef,
+    paymentKind: payment.paymentKind,
+    paymentMethod: payment.paymentMethod,
+    snapshotTier: payment.snapshotTier,
+    status: payment.status,
   }))
 
   return (

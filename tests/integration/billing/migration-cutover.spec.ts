@@ -60,18 +60,26 @@ describe('Database schema cutover migration (Ticket 101)', () => {
         INSERT INTO "organization" ("id", "name", "slug", "package_tier", "status") VALUES
           ('org-free', 'Free Store', 'free-store', 'free', 'published'),
           ('org-trial', 'Trial Store', 'trial-store', 'free_trial', 'published'),
+          ('org-basic', 'Basic Store', 'basic-store', 'basic', 'published'),
           ('org-instant', 'Instant Store', 'instant-store', 'instant', 'published'),
           ('org-instan', 'Instan Store', 'instan-store', 'instan', 'published'),
           ('org-pro', 'Pro Store', 'pro-store', 'pro', 'published'),
           ('org-pro-basic', 'Pro Basic Store', 'pro-basic-store', 'pro-basic', 'published'),
-          ('org-pro-adv', 'Pro Adv Store', 'pro-adv-store', 'pro-advanced', 'published');
+          ('org-professional', 'Professional Store', 'professional-store', 'professional', 'published'),
+          ('org-pro-annual', 'Pro Annual Store', 'pro-annual-store', 'pro_annual', 'published'),
+          ('org-pro-adv', 'Pro Adv Store', 'pro-adv-store', 'pro-advanced', 'published'),
+          ('org-pro-custom', 'Pro Custom Store', 'pro-custom-store', 'pro_custom', 'published');
 
         INSERT INTO "orders" ("id", "organization_id", "amount", "snapshot_tier", "status") VALUES
           ('00000000-0000-4000-8000-000000000001', 'org-free', 299000, NULL, 'paid'),
           ('00000000-0000-4000-8000-000000000002', 'org-trial', 299000, 'free_trial', 'paid'),
           ('00000000-0000-4000-8000-000000000003', 'org-instant', 299000, 'instan', 'paid'),
           ('00000000-0000-4000-8000-000000000004', 'org-pro', 999000, 'pro', 'paid'),
-          ('00000000-0000-4000-8000-000000000005', 'org-pro-adv', 2490000, 'pro-advanced', 'paid');
+          ('00000000-0000-4000-8000-000000000005', 'org-pro-adv', 2490000, 'pro-advanced', 'paid'),
+          ('00000000-0000-4000-8000-000000000006', 'org-basic', 299000, 'basic', 'paid'),
+          ('00000000-0000-4000-8000-000000000007', 'org-professional', 999000, 'professional', 'paid'),
+          ('00000000-0000-4000-8000-000000000008', 'org-pro-annual', 999000, 'pro_annual', 'paid'),
+          ('00000000-0000-4000-8000-000000000009', 'org-pro-custom', 2490000, 'pro_custom', 'paid');
       `)
 
       const cutoverSql = fs.readFileSync(
@@ -119,6 +127,22 @@ describe('Database schema cutover migration (Ticket 101)', () => {
         package_tier: 'scale',
         status: 'published',
       })
+      expect(orgById.get('org-basic')).toMatchObject({
+        package_tier: 'starter',
+        status: 'published',
+      })
+      expect(orgById.get('org-professional')).toMatchObject({
+        package_tier: 'growth',
+        status: 'published',
+      })
+      expect(orgById.get('org-pro-annual')).toMatchObject({
+        package_tier: 'growth',
+        status: 'published',
+      })
+      expect(orgById.get('org-pro-custom')).toMatchObject({
+        package_tier: 'scale',
+        status: 'published',
+      })
 
       const paymentRows = await migrationDb.execute<{
         id: string
@@ -156,6 +180,30 @@ describe('Database schema cutover migration (Ticket 101)', () => {
         },
         {
           id: '00000000-0000-4000-8000-000000000005',
+          from_tier: null,
+          payment_kind: 'tier_activation',
+          snapshot_tier: 'scale',
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000006',
+          from_tier: null,
+          payment_kind: 'tier_activation',
+          snapshot_tier: 'starter',
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000007',
+          from_tier: null,
+          payment_kind: 'tier_activation',
+          snapshot_tier: 'growth',
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000008',
+          from_tier: null,
+          payment_kind: 'tier_activation',
+          snapshot_tier: 'growth',
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000009',
           from_tier: null,
           payment_kind: 'tier_activation',
           snapshot_tier: 'scale',

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 
 import type { SettingsTab, TenantSettings } from '../types'
 import type { BusinessType, OperatingHours, StoreStatus, TransactionIntent } from '@/db/schema/auth'
-import type { SubscriptionTier } from '@/features/billing/plans'
+import type { SubscriptionTier } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { AlertCircle, CheckCircle2, Clock, CreditCard, Globe, Store } from 'lucide-react'
@@ -28,13 +28,13 @@ export interface TenantSettingsData {
   city: string | null
   customDomain?: string | null
   defaultLocale?: AppLocale
-  domainActiveUntil?: Date | string | null
+  domainActiveUntil?: string | null
   id: string
   name: string
   operatingHours: OperatingHours | null
   packageTier?: SubscriptionTier | null
   phone: string | null
-  siteActiveUntil?: Date | string | null
+  siteActiveUntil?: string | null
   slug: string
   status?: StoreStatus | null
   transactionIntent?: TransactionIntent
@@ -101,6 +101,14 @@ export function SettingsClient({
     setTenant(prev => ({
       ...prev,
       ...updated,
+      domainActiveUntil:
+        updated.domainActiveUntil instanceof Date
+          ? updated.domainActiveUntil.toISOString()
+          : (updated.domainActiveUntil ?? null),
+      siteActiveUntil:
+        updated.siteActiveUntil instanceof Date
+          ? updated.siteActiveUntil.toISOString()
+          : (updated.siteActiveUntil ?? null),
     }))
     setErrorMessage('')
     setSuccessMessage(t('settings.saveSuccess'))

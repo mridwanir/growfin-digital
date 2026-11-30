@@ -9,6 +9,7 @@ import type {
   ReviewsSectionContent,
   SectionType,
 } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import Link from 'next/link'
@@ -17,7 +18,9 @@ import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { resolveTenantEntitlements } from '@/features/billing'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { useStorefrontEditor } from './context'
 
@@ -79,13 +82,20 @@ function getFooterContent(content: unknown): FooterSectionContent {
 
 export interface StorefrontEditorInspectorProps {
   className?: string
+  locale?: AppLocale
 }
 
-export function StorefrontEditorInspector({ className }: StorefrontEditorInspectorProps) {
-  const { sections, selectedSectionId, tenant, updateSectionContent } = useStorefrontEditor()
-  const entitlements = resolveTenantEntitlements(tenant)
+export function StorefrontEditorInspector({ className, locale }: StorefrontEditorInspectorProps) {
+  const {
+    locale: editorLocale,
+    sections,
+    selectedSectionId,
+    tenant,
+    updateSectionContent,
+  } = useStorefrontEditor()
+  const t = createLocaleTranslator(resolveSupportedLocale(locale ?? editorLocale), 'editor')
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
-
   const selectedSection = sections.find(s => s.id === selectedSectionId)
 
   if (!selectedSection) {
@@ -197,12 +207,12 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                 />
                 {!canCustomizeCtaLabels && (
                   <p className="text-secondary text-xs" id="hero-cta-upgrade-hint">
-                    Custom CTA labels:{' '}
+                    {t('inspector.customCtaLabelPrefix')}{' '}
                     <Link
                       className="text-accent-text font-medium underline underline-offset-2"
                       href="/dashboard/settings?tab=billing"
                     >
-                      Available on Growth &amp; above
+                      {t('inspector.customCtaUpgradeHint')}
                     </Link>
                   </p>
                 )}

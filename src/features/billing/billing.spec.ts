@@ -22,6 +22,8 @@ import {
   canCreateProduct,
   getSelectableUpgradeTiers,
   resolveTenantEntitlements,
+  toStoreStatus,
+  toTenantEntitlementInput,
 } from './policy'
 import {
   buildInvoiceEmailPayload,
@@ -871,18 +873,41 @@ describe('Billing feature slice - domain unit logic', () => {
   })
 
   describe('paymentAmountMismatchError', () => {
-    it('captures orderId, expectedAmount, and receivedAmount', () => {
+    it('captures paymentId, expectedAmount, and receivedAmount', () => {
       const error = new PaymentAmountMismatchError({
         expectedAmount: 299000,
-        orderId: '00000000-0000-4000-8000-000000000001',
+        paymentId: '00000000-0000-4000-8000-000000000001',
         receivedAmount: 100,
       })
 
       expect(error).toBeInstanceOf(Error)
       expect(error.name).toBe('PaymentAmountMismatchError')
-      expect(error.orderId).toBe('00000000-0000-4000-8000-000000000001')
+      expect(error.paymentId).toBe('00000000-0000-4000-8000-000000000001')
       expect(error.expectedAmount).toBe(299000)
       expect(error.receivedAmount).toBe(100)
+    })
+  })
+
+  describe('toStoreStatus & toTenantEntitlementInput', () => {
+    it('normalizes unknown statuses and tiers into TenantEntitlementInput safely', () => {
+      expect(toStoreStatus('published')).toBe('published')
+      expect(toStoreStatus('locked')).toBe('locked')
+      expect(toStoreStatus('suspended')).toBe('suspended')
+      expect(toStoreStatus('unknown')).toBe('draft')
+      expect(toStoreStatus(null)).toBe('draft')
+
+      expect(
+        toTenantEntitlementInput({
+          packageTier: 'legacy-tier',
+          status: 'unknown',
+        }),
+      ).toEqual({
+        customDomain: null,
+        domainActiveUntil: null,
+        packageTier: null,
+        siteActiveUntil: null,
+        status: 'draft',
+      })
     })
   })
 

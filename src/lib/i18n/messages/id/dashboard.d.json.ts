@@ -8,9 +8,28 @@ declare const messages: {
     title: '{feature} akan segera hadir'
   }
   errors: {
+    categoryDoesNotExist: 'Kategori tidak ditemukan'
+    categoryLimitReached: 'Batas kategori tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah kategori.'
+    categoryNotFound: 'Kategori atau bisnis tidak ditemukan'
+    categorySlugExists: 'Slug kategori sudah digunakan'
+    createCategoryFailed: 'Gagal membuat kategori'
+    createProductFailed: 'Gagal membuat produk'
+    deleteCategoryFailed: 'Gagal menghapus kategori'
+    deleteProductFailed: 'Gagal menghapus produk'
+    duplicateRecord: 'Data duplikat sudah ada'
+    invalidIdentifier: 'Format ID tidak valid'
     invalidInput: 'Data pengaturan tidak valid'
+    invalidPhone: 'Nomor HP Indonesia tidak valid'
+    productLimitReached: 'Batas produk tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah produk.'
+    productNotFound: 'Produk atau bisnis tidak ditemukan'
+    referencedCategoryNotFound: 'Kategori referensi tidak ditemukan'
+    referencedRecordNotFound: 'Data referensi tidak ditemukan'
     saveFailed: 'Gagal menyimpan pengaturan'
+    tenantNotFound: 'Bisnis tidak ditemukan atau akses ditolak'
     unauthorized: 'Sesi Anda telah berakhir. Silakan masuk kembali.'
+    updateCategoryFailed: 'Gagal memperbarui kategori'
+    updateProductFailed: 'Gagal memperbarui produk'
+    updateSettingsFailed: 'Gagal memperbarui pengaturan bisnis'
   }
   overview: {
     actions: {
@@ -35,6 +54,14 @@ declare const messages: {
     subtitle: 'Ringkasan performa harian dan akses cepat pengelolaan etalase.'
   }
   products: {
+    feedback: {
+      categoryCreated: 'Kategori "{name}" berhasil dibuat'
+      categoryDeleted: 'Kategori "{name}" berhasil dihapus'
+      categoryUpdated: 'Kategori berhasil diubah menjadi "{name}"'
+      productCreated: 'Produk "{name}" berhasil ditambahkan'
+      productDeleted: 'Produk "{name}" berhasil dihapus'
+      productUpdated: 'Produk "{name}" berhasil diperbarui'
+    }
     pageDescription: 'Kelola kategori, daftar menu, variasi harga, dan stok barang untuk etalase Anda.'
     pageTitle: 'Katalog Produk: {name}'
     quota: {
@@ -197,7 +224,7 @@ declare const messages: {
       title: 'Bahasa Etalase'
     }
     pageDescription: 'Perbarui profil usaha, bahasa etalase, jam operasional, paket langganan, dan domain kustom Anda.'
-    pageTitle: 'Pengaturan Toko: {name}'
+    pageTitle: 'Pengaturan Bisnis: {name}'
     saveSuccess: 'Pengaturan bisnis berhasil disimpan.'
     tabPlaceholders: {
       billingDescription: 'Ringkasan paket langganan, peningkatan paket, dan riwayat pembayaran tersedia di tab ini.'

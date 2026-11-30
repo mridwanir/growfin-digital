@@ -16,6 +16,36 @@ export interface TenantEntitlementInput {
   domainActiveUntil: Date | string | null
 }
 
+export interface TenantEntitlementSource {
+  customDomain?: string | null
+  domainActiveUntil?: Date | string | null
+  packageTier?: string | null
+  siteActiveUntil?: Date | string | null
+  status?: string | null
+}
+
+export function toStoreStatus(status: string | null | undefined): StoreStatus {
+  if (
+    status === 'published' ||
+    status === 'suspended' ||
+    status === 'locked' ||
+    status === 'draft'
+  ) {
+    return status
+  }
+  return 'draft'
+}
+
+export function toTenantEntitlementInput(tenant: TenantEntitlementSource): TenantEntitlementInput {
+  return {
+    customDomain: tenant.customDomain ?? null,
+    domainActiveUntil: tenant.domainActiveUntil ?? null,
+    packageTier: isSubscriptionTier(tenant.packageTier) ? tenant.packageTier : null,
+    siteActiveUntil: tenant.siteActiveUntil ?? null,
+    status: toStoreStatus(tenant.status),
+  }
+}
+
 export interface TenantEntitlements {
   tier: SubscriptionTier | null
   plan: PlanDefinition | null
@@ -121,7 +151,7 @@ export function calculateCheckoutAmount(
   const normalizedTarget = typeof targetTier === 'string' ? targetTier.trim() : ''
   if (!normalizedTarget) {
     return {
-      error: 'Package tier is required',
+      error: 'Subscription tier is required',
       status: 400,
       success: false,
     }
@@ -129,7 +159,7 @@ export function calculateCheckoutAmount(
 
   if (!isSubscriptionTier(normalizedTarget)) {
     return {
-      error: `Unsupported package tier: ${normalizedTarget}`,
+      error: `Unsupported subscription tier: ${normalizedTarget}`,
       status: 400,
       success: false,
     }
@@ -146,7 +176,7 @@ export function calculateCheckoutAmount(
   const targetPlan = PLAN_DEFINITIONS[normalizedTarget]
   if (!targetPlan.selfServeCheckout || targetPlan.priceIdr === null) {
     return {
-      error: `Package tier is not available for self-serve checkout: ${normalizedTarget}`,
+      error: `Subscription tier is not available for self-serve checkout: ${normalizedTarget}`,
       status: 400,
       success: false,
     }

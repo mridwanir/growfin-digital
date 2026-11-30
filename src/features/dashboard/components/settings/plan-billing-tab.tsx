@@ -1,9 +1,7 @@
 'use client'
 
 import type { TenantSettingsData } from '../settings-client'
-import type { StoreStatus } from '@/db/schema/auth'
 import type { PaymentKind, SubscriptionPaymentStatus, SubscriptionTier } from '@/features/billing'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import {
   AlertCircle,
@@ -19,7 +17,8 @@ import {
 } from 'lucide-react'
 import { useFormatter, useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { z } from 'zod'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -34,10 +33,10 @@ import {
 } from '@/components/ui/card'
 import {
   calculateCheckoutAmount,
-  isSubscriptionTier,
   PLAN_DEFINITIONS,
   resolveTenantEntitlements,
   SUBSCRIPTION_TIERS,
+  toTenantEntitlementInput,
 } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
@@ -65,18 +64,14 @@ declare global {
 
 export interface SerializedSubscriptionPayment {
   amount: number
-  createdAt: Date | string
-  fromTier: SubscriptionTier | null
+  createdAt: string
   id: string
-  organizationId: string
-  paidAt: Date | string | null
+  paidAt: string | null
   paymentGatewayRef: string | null
   paymentKind: PaymentKind
   paymentMethod: string | null
   snapshotTier: SubscriptionTier
   status: SubscriptionPaymentStatus
-  updatedAt: Date | string
-  userId: string | null
 }
 
 export interface PlanBillingTabProps {
@@ -87,6 +82,7 @@ export interface PlanBillingTabProps {
   payments: SerializedSubscriptionPayment[]
   productCount: number
   tenant: TenantSettingsData
+  verifyPollIntervalMs?: number
 }
 
 const MIDTRANS_SANDBOX_SNAP_URL = 'https://app.sandbox.midtrans.com/snap/snap.js'
@@ -94,6 +90,20 @@ const MIDTRANS_PRODUCTION_SNAP_URL = 'https://app.midtrans.com/snap/snap.js'
 
 const TIER_FEATURE_KEYS = ['f1', 'f2', 'f3', 'f4', 'f5'] as const
 
+const DEFAULT_VERIFY_POLL_INTERVAL_MS = 1500
+const MAX_VERIFY_ATTEMPTS = 4
+
+const checkoutResponseSchema = z.object({
+  error: z.string().optional(),
+  paymentId: z.string().optional(),
+  token: z.string().optional(),
+})
+
+const verifyResponseSchema = z.object({
+  error: z.string().optional(),
+  status: z.string().optional(),
+  success: z.boolean().optional(),
+})
 type FeedbackState = { kind: 'error' | 'pending' | 'success'; message: string } | null
 
 function ensureMidtransSnapScript(
@@ -169,6 +179,76 @@ function resolvePaymentStatusTone(
   }
 }
 
+type VerifyAttemptOutcome =
+  | { kind: 'error'; message?: string }
+  | { kind: 'retry'; message?: string; pending: boolean }
+  | { kind: 'settled' }
+
+async function verifyCheckoutAttempt(paymentId: string): Promise<VerifyAttemptOutcome> {
+  try {
+    const verifyResponse = await fetch('/api/checkout/verify', {
+      body: JSON.stringify({ paymentId }),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+    })
+    const rawVerify: unknown = await verifyResponse.json().catch(() => null)
+    const parsedVerify = verifyResponseSchema.safeParse(rawVerify)
+    const verifyBody = parsedVerify.success ? parsedVerify.data : {}
+
+    if (verifyResponse.ok && verifyBody.success) {
+      return { kind: 'settled' }
+    }
+
+    const isPending = verifyBody.status === 'pending'
+    const isNonRetryableClientError =
+      verifyResponse.status >= 400 && verifyResponse.status < 500 && !isPending
+
+    if (isNonRetryableClientError) {
+      return { kind: 'error', message: verifyBody.error }
+    }
+
+    return { kind: 'retry', message: verifyBody.error, pending: isPending }
+  } catch {
+    return { kind: 'retry', pending: false }
+  }
+}
+
+function QuotaProgressBar({
+  cap,
+  count,
+  label,
+  usageText,
+}: {
+  cap: number
+  count: number
+  label: string
+  usageText: string
+}) {
+  const percent = cap > 0 ? Math.min(100, Math.round((count / cap) * 100)) : 0
+
+  return (
+    <div className="border-subtle flex flex-col gap-2 rounded-lg border p-4">
+      <div className="flex items-center justify-between gap-2 text-sm">
+        <span className="text-primary font-medium">{label}</span>
+        <span className="text-secondary font-semibold tabular-nums">{usageText}</span>
+      </div>
+      <div
+        aria-label={label}
+        aria-valuemax={cap}
+        aria-valuemin={0}
+        aria-valuenow={count}
+        className="bg-sunken h-2 w-full overflow-hidden rounded-full"
+        role="progressbar"
+      >
+        <div
+          className={`h-full rounded-full transition-all ${getQuotaBarClass(count, cap)}`}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  )
+}
+
 export function PlanBillingTab({
   baseDomain = DEFAULT_BASE_DOMAIN,
   categoryCount,
@@ -177,23 +257,26 @@ export function PlanBillingTab({
   payments,
   productCount,
   tenant,
+  verifyPollIntervalMs = DEFAULT_VERIFY_POLL_INTERVAL_MS,
 }: PlanBillingTabProps) {
   const t = useTranslations('billing')
   const tDashboard = useTranslations('dashboard')
   const formatter = useFormatter()
-  const locale = resolveSupportedLocale(useLocale()) as AppLocale
+  const locale = resolveSupportedLocale(useLocale())
   const router = useRouter()
 
   const [pendingTier, setPendingTier] = useState<SubscriptionTier | null>(null)
   const [feedback, setFeedback] = useState<FeedbackState>(null)
+  const isMountedRef = useRef(true)
 
-  const entitlementInput = {
-    customDomain: tenant.customDomain ?? null,
-    domainActiveUntil: tenant.domainActiveUntil ?? null,
-    packageTier: isSubscriptionTier(tenant.packageTier) ? tenant.packageTier : null,
-    siteActiveUntil: tenant.siteActiveUntil ?? null,
-    status: (tenant.status as StoreStatus) ?? 'draft',
-  }
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
+
+  const entitlementInput = toTenantEntitlementInput(tenant)
   const entitlements = resolveTenantEntitlements(entitlementInput)
 
   const currentPlanName =
@@ -213,55 +296,59 @@ export function PlanBillingTab({
     entitlements.isDraftPreview && !formattedExpiryDate
       ? t('planBilling.draftValidity')
       : formattedExpiryDate
-        ? t('planBilling.expiresOn', { date: formattedExpiryDate })
+        ? entitlements.isPlanExpired
+          ? t('planBilling.validityExpiredOn', { date: formattedExpiryDate })
+          : t('planBilling.expiresOn', { date: formattedExpiryDate })
         : t('planBilling.lifetime')
 
   const maxProducts = entitlements.capabilities.maxProducts
   const maxCategories = entitlements.capabilities.maxCategories
-  const productPercent =
-    maxProducts > 0 ? Math.min(100, Math.round((productCount / maxProducts) * 100)) : 0
-  const categoryPercent =
-    maxCategories > 0 ? Math.min(100, Math.round((categoryCount / maxCategories) * 100)) : 0
 
   const verifyPaymentStatus = async (paymentId: string, treatPendingAsInfo: boolean) => {
-    try {
-      const verifyResponse = await fetch('/api/checkout/verify', {
-        body: JSON.stringify({ paymentId }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-      const verifyBody = (await verifyResponse.json().catch(() => ({}))) as {
-        error?: string
-        status?: string
-        success?: boolean
+    let lastError: string | undefined
+    let lastWasPending = false
+
+    for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
+      const outcome = await verifyCheckoutAttempt(paymentId)
+      if (!isMountedRef.current) {
+        return
       }
 
-      if (verifyResponse.ok && verifyBody.success) {
+      if (outcome.kind === 'settled') {
         setFeedback({ kind: 'success', message: t('checkout.success') })
         setPendingTier(null)
         router.refresh()
         return
       }
 
-      if (treatPendingAsInfo) {
-        setFeedback({ kind: 'pending', message: t('checkout.pending') })
+      if (outcome.kind === 'error') {
+        setFeedback({ kind: 'error', message: outcome.message || t('planBilling.verifyError') })
         setPendingTier(null)
-        router.refresh()
         return
       }
 
-      setFeedback({
-        kind: 'error',
-        message: verifyBody.error || t('planBilling.verifyError'),
-      })
-      setPendingTier(null)
-    } catch {
-      setFeedback({
-        kind: treatPendingAsInfo ? 'pending' : 'error',
-        message: treatPendingAsInfo ? t('checkout.pending') : t('planBilling.verifyError'),
-      })
-      setPendingTier(null)
+      lastError = outcome.message
+      lastWasPending = outcome.pending
+
+      if (attempt < MAX_VERIFY_ATTEMPTS && verifyPollIntervalMs > 0) {
+        const { promise, resolve } = Promise.withResolvers<void>()
+        setTimeout(resolve, verifyPollIntervalMs)
+        await promise
+      }
     }
+
+    if (!isMountedRef.current) {
+      return
+    }
+
+    setPendingTier(null)
+    if (treatPendingAsInfo || lastWasPending) {
+      setFeedback({ kind: 'pending', message: t('checkout.pending') })
+      router.refresh()
+      return
+    }
+
+    setFeedback({ kind: 'error', message: lastError || t('planBilling.verifyError') })
   }
 
   const handleSelfServeCheckout = async (tier: Exclude<SubscriptionTier, 'enterprise'>) => {
@@ -278,12 +365,9 @@ export function PlanBillingTab({
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
-      const data = (await response.json().catch(() => ({}))) as {
-        error?: string
-        paymentId?: string
-        token?: string
-      }
-
+      const rawData: unknown = await response.json().catch(() => null)
+      const parsedData = checkoutResponseSchema.safeParse(rawData)
+      const data = parsedData.success ? parsedData.data : {}
       if (!response.ok || !data.token || !data.paymentId) {
         setFeedback({
           kind: 'error',
@@ -359,8 +443,12 @@ export function PlanBillingTab({
       )
     }
 
-    const isActivePaidPlan = !entitlements.isDraftPreview && !entitlements.isPlanExpired
-    if (isActivePaidPlan && entitlements.tier === tier) {
+    const isActiveLifetimePlan =
+      entitlements.tier !== null &&
+      !entitlements.isDraftPreview &&
+      !entitlements.isPlanExpired &&
+      entitlementInput.siteActiveUntil === null
+    if (isActiveLifetimePlan && entitlements.tier === tier) {
       return (
         <Button disabled className="w-full" size="lg" variant="outline">
           {t('planBilling.currentPlan')}
@@ -371,7 +459,7 @@ export function PlanBillingTab({
     const currentRank = entitlements.tier ? SUBSCRIPTION_TIERS.indexOf(entitlements.tier) : -1
     const targetRank = SUBSCRIPTION_TIERS.indexOf(tier)
 
-    if (isActivePaidPlan && currentRank > targetRank) {
+    if (isActiveLifetimePlan && currentRank > targetRank) {
       return (
         <Button disabled className="w-full" size="lg" variant="secondary">
           {t('planBilling.includedInPlan')}
@@ -502,59 +590,24 @@ export function PlanBillingTab({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="border-subtle flex flex-col gap-2 rounded-lg border p-4">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-primary font-medium">
-                  {t('planBilling.productsQuotaLabel')}
-                </span>
-                <span className="text-secondary font-semibold tabular-nums">
-                  {t('planBilling.quotaUsage', {
-                    cap: String(maxProducts),
-                    count: String(productCount),
-                  })}
-                </span>
-              </div>
-              <div
-                aria-label={t('planBilling.productsQuotaLabel')}
-                aria-valuemax={maxProducts}
-                aria-valuemin={0}
-                aria-valuenow={productCount}
-                className="bg-sunken h-2 w-full overflow-hidden rounded-full"
-                role="progressbar"
-              >
-                <div
-                  className={`h-full rounded-full transition-all ${getQuotaBarClass(productCount, maxProducts)}`}
-                  style={{ width: `${productPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="border-subtle flex flex-col gap-2 rounded-lg border p-4">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="text-primary font-medium">
-                  {t('planBilling.categoriesQuotaLabel')}
-                </span>
-                <span className="text-secondary font-semibold tabular-nums">
-                  {t('planBilling.quotaUsage', {
-                    cap: String(maxCategories),
-                    count: String(categoryCount),
-                  })}
-                </span>
-              </div>
-              <div
-                aria-label={t('planBilling.categoriesQuotaLabel')}
-                aria-valuemax={maxCategories}
-                aria-valuemin={0}
-                aria-valuenow={categoryCount}
-                className="bg-sunken h-2 w-full overflow-hidden rounded-full"
-                role="progressbar"
-              >
-                <div
-                  className={`h-full rounded-full transition-all ${getQuotaBarClass(categoryCount, maxCategories)}`}
-                  style={{ width: `${categoryPercent}%` }}
-                />
-              </div>
-            </div>
+            <QuotaProgressBar
+              cap={maxProducts}
+              count={productCount}
+              label={t('planBilling.productsQuotaLabel')}
+              usageText={t('planBilling.quotaUsage', {
+                cap: String(maxProducts),
+                count: String(productCount),
+              })}
+            />
+            <QuotaProgressBar
+              cap={maxCategories}
+              count={categoryCount}
+              label={t('planBilling.categoriesQuotaLabel')}
+              usageText={t('planBilling.quotaUsage', {
+                cap: String(maxCategories),
+                count: String(categoryCount),
+              })}
+            />
           </div>
         </CardContent>
       </Card>

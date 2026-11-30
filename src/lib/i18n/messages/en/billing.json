@@ -105,6 +105,7 @@
     "snapLoadError": "Failed to load Midtrans Snap payment script. Please check your connection and try again.",
     "upgradeFor": "Upgrade for {amount}",
     "validityLabel": "Plan validity",
+    "validityExpiredOn": "Expired on {date}",
     "verifyError": "Payment recorded, but status verification failed. Refresh the page to check your status."
   },
   "statuses": {

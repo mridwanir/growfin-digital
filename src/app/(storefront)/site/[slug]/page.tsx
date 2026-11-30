@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { createElement } from 'react'
 
-import { resolveTenantEntitlements } from '@/features/billing'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
   buildLocalBusinessJsonLd,
   buildSiteMetadata,
@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
 
   const { config, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const entitlements = resolveTenantEntitlements(tenant)
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
     const chrome = getStorefrontChromeLabels(tenantLocale)
@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
 
   const isCustomDomainRequest =
     Boolean(tenant.customDomain) && slug.toLowerCase() === tenant.customDomain!.toLowerCase()
-  if (isCustomDomainRequest && entitlements.isDomainExpired) {
+  if (isCustomDomainRequest && !entitlements.hasActiveCustomDomain) {
     return {
       robots: { follow: false, index: false },
       title: tenant.name,
@@ -76,7 +76,7 @@ export default async function SitePage({ params }: SitePageProps) {
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale)
-  const entitlements = resolveTenantEntitlements(tenant)
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
     return <ExpiredSiteScreen businessName={tenant.name} labels={chrome.expired} />
@@ -87,7 +87,7 @@ export default async function SitePage({ params }: SitePageProps) {
 
   const isCustomDomainRequest =
     Boolean(tenant.customDomain) && slug.toLowerCase() === tenant.customDomain!.toLowerCase()
-  if (isCustomDomainRequest && entitlements.isDomainExpired) {
+  if (isCustomDomainRequest && !entitlements.hasActiveCustomDomain) {
     const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
     redirect(`https://${tenant.slug}.${baseDomain}`)
   }

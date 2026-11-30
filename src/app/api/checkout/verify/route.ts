@@ -7,7 +7,7 @@ import {
   getCheckoutPaymentStatus,
   verifyCheckoutBodySchema,
   verifyCheckoutPayment,
-  verifyOrderIdSchema,
+  verifyPaymentIdSchema,
 } from '@/features/billing/server'
 import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
 
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
       rawQuery.order_id = orderIdParam
     }
 
-    const parsedQuery = verifyOrderIdSchema.safeParse(rawQuery)
+    const parsedQuery = verifyPaymentIdSchema.safeParse(rawQuery)
     if (!parsedQuery.success) {
       return zodValidationErrorResponse(parsedQuery.error, 'Invalid verification query parameters')
     }

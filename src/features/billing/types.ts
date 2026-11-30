@@ -6,24 +6,20 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 export class PaymentAmountMismatchError extends Error {
   readonly expectedAmount: number
-  readonly orderId: string
   readonly paymentId: string
   readonly receivedAmount: number | null | undefined
 
-  constructor(
-    params: {
-      expectedAmount: number
-      receivedAmount: number | null | undefined
-    } & ({ orderId?: string; paymentId: string } | { orderId: string; paymentId?: string }),
-  ) {
-    const id = params.paymentId ?? params.orderId ?? ''
+  constructor(params: {
+    expectedAmount: number
+    paymentId: string
+    receivedAmount: number | null | undefined
+  }) {
     super(
-      `Payment amount mismatch for payment ${id}: expected ${params.expectedAmount}, received ${String(params.receivedAmount)}`,
+      `Payment amount mismatch for payment ${params.paymentId}: expected ${params.expectedAmount}, received ${String(params.receivedAmount)}`,
     )
     this.name = 'PaymentAmountMismatchError'
     this.expectedAmount = params.expectedAmount
-    this.orderId = id
-    this.paymentId = id
+    this.paymentId = params.paymentId
     this.receivedAmount = params.receivedAmount
   }
 }

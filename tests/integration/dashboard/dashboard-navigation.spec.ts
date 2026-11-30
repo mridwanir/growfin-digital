@@ -420,7 +420,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
-      expect(html).toContain(`Pengaturan Toko: ${singleTenantFixture.tenant.name}`)
+      expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
       expect(html).toContain('Jl. Riau No. 45')
       expect(html).toContain('Bandung')
       expect(html).toContain('+62')

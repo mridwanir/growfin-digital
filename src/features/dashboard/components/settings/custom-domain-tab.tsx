@@ -25,7 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { resolveTenantEntitlements } from '@/features/billing'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 import { createLocaleFormatter } from '@/lib/i18n/format'
@@ -148,24 +148,26 @@ function LockedCustomDomainCard({
   )
 }
 
-function resolveClaimHeadingKey(tier: SubscriptionTier | null) {
-  if (tier === 'scale') {
-    return 'settings.customDomain.scaleTitle' as const
-  }
-  if (tier === 'enterprise') {
-    return 'settings.customDomain.enterpriseTitle' as const
-  }
-  return 'settings.customDomain.growthTitle' as const
-}
+const CLAIM_CARD_COPY_KEYS = {
+  enterprise: {
+    description: 'settings.customDomain.enterpriseDescription',
+    heading: 'settings.customDomain.enterpriseTitle',
+  },
+  growth: {
+    description: 'settings.customDomain.growthDescription',
+    heading: 'settings.customDomain.growthTitle',
+  },
+  scale: {
+    description: 'settings.customDomain.scaleDescription',
+    heading: 'settings.customDomain.scaleTitle',
+  },
+} as const
 
-function resolveClaimDescriptionKey(tier: SubscriptionTier | null) {
-  if (tier === 'scale') {
-    return 'settings.customDomain.scaleDescription' as const
+function resolveClaimCopyKeys(tier: SubscriptionTier | null) {
+  if (tier === 'scale' || tier === 'enterprise') {
+    return CLAIM_CARD_COPY_KEYS[tier]
   }
-  if (tier === 'enterprise') {
-    return 'settings.customDomain.enterpriseDescription' as const
-  }
-  return 'settings.customDomain.growthDescription' as const
+  return CLAIM_CARD_COPY_KEYS.growth
 }
 
 function UnconnectedCustomDomainCard({
@@ -178,6 +180,7 @@ function UnconnectedCustomDomainCard({
   tenant: TenantSettingsData
 }) {
   const t = useTranslations('dashboard')
+  const claimCopy = resolveClaimCopyKeys(entitlements.tier)
   const [desiredDomain, setDesiredDomain] = useState('')
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
   const [isBlurred, setIsBlurred] = useState(false)
@@ -212,15 +215,11 @@ function UnconnectedCustomDomainCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Globe className="text-accent-text size-5" />
-            <CardTitle className="text-balance">
-              {t(resolveClaimHeadingKey(entitlements.tier))}
-            </CardTitle>
+            <CardTitle className="text-balance">{t(claimCopy.heading)}</CardTitle>
           </div>
           {entitlements.plan && <Badge tone="accent">{entitlements.plan.name}</Badge>}
         </div>
-        <CardDescription className="text-pretty">
-          {t(resolveClaimDescriptionKey(entitlements.tier))}
-        </CardDescription>
+        <CardDescription className="text-pretty">{t(claimCopy.description)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="border-subtle bg-sunken flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
@@ -353,14 +352,14 @@ function ConnectedCustomDomainCard({
               })}
             </span>
             <a
-              className={buttonVariants({ size: 'sm', variant: 'danger' })}
+              className={buttonVariants({ variant: 'danger' })}
               href={renewalWhatsappUrl}
               rel="noopener noreferrer"
               target="_blank"
             >
               <MessageCircle className="size-4" />
               <span>{t('settings.customDomain.renewWhatsappCta')}</span>
-              <ExternalLink className="size-3.5" />
+              <ExternalLink className="size-4" />
             </a>
           </AlertDescription>
         </Alert>
@@ -402,7 +401,7 @@ function ConnectedCustomDomainCard({
               </Label>
               <Input
                 readOnly
-                className="bg-sunken font-mono text-sm"
+                className="bg-sunken font-mono"
                 id="connectedCustomDomain"
                 value={connectedDomain}
               />
@@ -477,13 +476,7 @@ export function CustomDomainTab({
   const intlLocale = useLocale()
   const activeLocale = resolveSupportedLocale(locale ?? intlLocale)
 
-  const entitlements = resolveTenantEntitlements({
-    customDomain: tenant.customDomain ?? null,
-    domainActiveUntil: tenant.domainActiveUntil ?? null,
-    packageTier: tenant.packageTier ?? null,
-    siteActiveUntil: tenant.siteActiveUntil ?? null,
-    status: tenant.status ?? 'draft',
-  })
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (!entitlements.capabilities.customDomain) {
     return (

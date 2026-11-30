@@ -33,7 +33,9 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { TRANSACTION_INTENTS } from '@/db/schema/auth'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { normalizeWaNumber } from '@/features/storefront'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { updateTenantSettingsAction } from '../../actions'
 import {
@@ -58,10 +60,11 @@ export function GeneralSettingsTab({
   onSaveSuccess,
   tenant,
 }: GeneralSettingsTabProps) {
-  const locale = useLocale() as AppLocale
+  const locale = resolveSupportedLocale(useLocale())
   const t = useTranslations('dashboard')
   const tCommon = useTranslations('common')
 
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const [name, setName] = useState(tenant.name)
   const [category, setCategory] = useState<string>(tenant.category || OTHER_BUSINESS_CATEGORY)
   const [businessType, setBusinessType] = useState<BusinessType | null>(
@@ -194,12 +197,16 @@ export function GeneralSettingsTab({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="storefrontUrl">{t('settings.general.storefrontUrlLabel')}</Label>
-                <TenantStatusBadge locale={locale} status={tenant.status} />
+                <TenantStatusBadge
+                  isPlanExpired={entitlements.isPlanExpired}
+                  locale={locale}
+                  status={tenant.status}
+                />
               </div>
               <Input
                 readOnly
                 aria-describedby="storefrontUrl-hint"
-                className="bg-sunken font-mono text-sm"
+                className="bg-sunken font-mono"
                 id="storefrontUrl"
                 value={storefrontUrl}
               />

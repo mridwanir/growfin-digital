@@ -108,6 +108,7 @@ declare const messages: {
     snapLoadError: 'Gagal memuat layanan pembayaran Midtrans Snap. Periksa koneksi Anda dan coba lagi.'
     upgradeFor: 'Upgrade dengan {amount}'
     validityLabel: 'Masa Aktif'
+    validityExpiredOn: 'Berakhir pada {date}'
     verifyError: 'Pembayaran tercatat, namun verifikasi status belum berhasil. Muat ulang halaman untuk memperbarui.'
   }
   statuses: {

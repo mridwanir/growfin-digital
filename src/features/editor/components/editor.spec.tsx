@@ -495,5 +495,15 @@ describe('StorefrontEditor compound components and context', () => {
     await expect
       .element(page.getByRole('link', { name: 'Available on Growth & above' }))
       .not.toBeInTheDocument()
+
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={starterTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect
+      .element(page.getByRole('link', { name: 'Tersedia di paket Growth ke atas' }))
+      .toBeVisible()
   })
 })

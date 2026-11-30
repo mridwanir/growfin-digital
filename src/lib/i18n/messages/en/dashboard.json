@@ -5,9 +5,28 @@
     "title": "{feature} is coming soon"
   },
   "errors": {
+    "categoryDoesNotExist": "Category does not exist",
+    "categoryLimitReached": "Category limit reached ({count}/{max}). Upgrade your plan to add more categories.",
+    "categoryNotFound": "Category or tenant not found",
+    "categorySlugExists": "Category slug already exists",
+    "createCategoryFailed": "Failed to create category",
+    "createProductFailed": "Failed to create product",
+    "deleteCategoryFailed": "Failed to delete category",
+    "deleteProductFailed": "Failed to delete product",
+    "duplicateRecord": "Duplicate record already exists",
+    "invalidIdentifier": "Invalid identifier format",
     "invalidInput": "Invalid settings data",
+    "invalidPhone": "Invalid Indonesian mobile number",
+    "productLimitReached": "Product limit reached ({count}/{max}). Upgrade your plan to add more products.",
+    "productNotFound": "Product or tenant not found",
+    "referencedCategoryNotFound": "Referenced category not found",
+    "referencedRecordNotFound": "Referenced record not found",
     "saveFailed": "Failed to save settings",
-    "unauthorized": "Your session has expired. Please sign in again."
+    "tenantNotFound": "Tenant not found or forbidden",
+    "unauthorized": "Your session has expired. Please sign in again.",
+    "updateCategoryFailed": "Failed to update category",
+    "updateProductFailed": "Failed to update product",
+    "updateSettingsFailed": "Failed to update tenant settings"
   },
   "overview": {
     "actions": {
@@ -32,6 +51,14 @@
     "subtitle": "Daily performance overview and quick access to manage your storefront."
   },
   "products": {
+    "feedback": {
+      "categoryCreated": "Category \"{name}\" created successfully",
+      "categoryDeleted": "Category \"{name}\" deleted successfully",
+      "categoryUpdated": "Category renamed to \"{name}\"",
+      "productCreated": "Product \"{name}\" added successfully",
+      "productDeleted": "Product \"{name}\" deleted successfully",
+      "productUpdated": "Product \"{name}\" updated successfully"
+    },
     "pageDescription": "Manage categories, menu items, variant pricing, and inventory for your storefront.",
     "pageTitle": "Product Catalog: {name}",
     "quota": {
@@ -194,7 +221,7 @@
       "title": "Storefront language"
     },
     "pageDescription": "Manage your business profile, storefront language, operating hours, subscription plan, and custom domain.",
-    "pageTitle": "Store Settings: {name}",
+    "pageTitle": "Business Settings: {name}",
     "saveSuccess": "Business settings saved successfully.",
     "tabPlaceholders": {
       "billingDescription": "Your subscription summary, plan upgrades, and payment history appear here.",

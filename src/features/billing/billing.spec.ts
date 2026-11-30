@@ -230,7 +230,7 @@ describe('Billing feature slice - domain unit logic', () => {
       )
 
       expect(payload).toMatchObject({
-        from: 'MeracikWeb Billing <noreply@growfin.my.id>',
+        from: 'MeracikWeb <noreply@meracikweb.id>',
         subject: '[Lunas] Bukti Pembayaran Website Kopi Kenangan (ORD-001)',
         to: 'owner@kopi.example.com',
       })

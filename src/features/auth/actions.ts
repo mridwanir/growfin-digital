@@ -13,6 +13,7 @@ import { member, organization, session as sessionTable } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 import { auth, getSessionCookieDomain } from '@/lib/auth/server'
+import { isReservedSlug, TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
@@ -51,12 +52,7 @@ const createStoreOnboardingSchema = z.object({
   category: z.string().trim().min(1),
   locale: z.enum(SUPPORTED_LOCALES).optional(),
   phone: z.string().trim().min(1).max(32),
-  slug: z
-    .string()
-    .trim()
-    .min(1)
-    .max(50)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug: z.string().trim().min(1).max(50).regex(TENANT_SLUG_REGEX),
 })
 
 const ONBOARDING_FIELD_MESSAGES: Record<string, string> = {
@@ -114,6 +110,17 @@ export async function createStoreOnboardingAction(
   const { category, locale, name, phone, slug } = parsed.data
   const normalizedSlug = slug.toLowerCase()
   const resolvedLocale = locale ?? activeLocale
+
+  if (isReservedSlug(normalizedSlug)) {
+    const reservedSlugError = t('onboarding.errors.reservedSlug')
+    return {
+      error: reservedSlugError,
+      success: false,
+      fieldErrors: {
+        slug: [reservedSlugError],
+      },
+    }
+  }
 
   // 3. Validate slug uniqueness
   const [existingOrg] = await db

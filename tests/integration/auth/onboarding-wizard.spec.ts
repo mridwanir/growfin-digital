@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import React from 'react'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -160,6 +160,56 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(failure.fieldErrors?.slug?.[0]).toContain('sudah digunakan')
 
       await existingFixture.cleanup()
+    })
+
+    it('rejects reserved platform and locale slugs with localized error and zero DB insert', async () => {
+      const reservedSlugs = ['id', 'en', 'admin', 'help', 'api', 'static'] as const
+
+      for (const reservedSlug of reservedSlugs) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: createdUserId || 'test-user-id' }),
+        )
+
+        const result = await createStoreOnboardingAction({
+          name: 'Reserved Store Attempt',
+          category: 'Retail',
+          phone: '081234567890',
+          slug: reservedSlug,
+        })
+
+        expect(result.success).toBe(false)
+        expect(result).toEqual({
+          error: 'Alamat link ini tidak dapat digunakan karena dipesan sistem.',
+          success: false,
+          fieldErrors: {
+            slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+          },
+        })
+      }
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: createdUserId || 'test-user-id' }),
+      )
+      const englishResult = await createStoreOnboardingAction({
+        name: 'Reserved English Store',
+        category: 'Retail',
+        locale: 'en',
+        phone: '081234567890',
+        slug: 'admin',
+      })
+      expect(englishResult).toEqual({
+        error: 'This link slug is reserved by the system and cannot be used.',
+        success: false,
+        fieldErrors: {
+          slug: ['This link slug is reserved by the system and cannot be used.'],
+        },
+      })
+
+      const inserted = await db
+        .select({ id: organization.id })
+        .from(organization)
+        .where(inArray(organization.slug, [...reservedSlugs]))
+      expect(inserted).toHaveLength(0)
     })
 
     it('provisions organization, owner membership, storefront configs, active org session, and returns success redirect', async () => {

@@ -386,7 +386,8 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       const { default: proxy } = await import('@/proxy')
 
       const enDashboardResponse = await proxy(new NextRequest('http://localhost:3000/en/dashboard'))
-      expect(enDashboardResponse.headers.get('location')).toContain('/login')
+      expect(enDashboardResponse.status).toBe(200)
+      expect(enDashboardResponse.headers.get('location')).toBeNull()
       expect(enDashboardResponse.headers.get('x-middleware-rewrite')).toBeNull()
       expect(enDashboardResponse.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
     })

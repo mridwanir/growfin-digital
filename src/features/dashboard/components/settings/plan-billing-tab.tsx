@@ -646,14 +646,14 @@ export function PlanBillingTab({
                       </Badge>
                     )}
                   </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-heading text-primary text-2xl font-bold tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    <span className="font-heading text-primary text-2xl font-bold whitespace-nowrap tabular-nums">
                       {plan.priceIdr !== null
                         ? formatCurrency(plan.priceIdr)
                         : t('planBilling.letsTalk')}
                     </span>
                     {plan.priceIdr !== null && (
-                      <span className="text-secondary text-xs font-medium">
+                      <span className="text-secondary text-xs font-medium whitespace-nowrap">
                         / {t('planBilling.lifetime')}
                       </span>
                     )}

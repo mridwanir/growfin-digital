@@ -130,7 +130,7 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
                   <div className="flex items-center gap-2">
                     <Input
                       aria-label={`${dayLabel} ${t('settings.hours.openLabel')}`}
-                      className="w-32 tabular-nums"
+                      className="w-full tabular-nums sm:w-40"
                       disabled={row.closed}
                       type="time"
                       value={row.open}
@@ -139,7 +139,7 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
                     <span className="text-secondary text-sm">-</span>
                     <Input
                       aria-label={`${dayLabel} ${t('settings.hours.closeLabel')}`}
-                      className="w-32 tabular-nums"
+                      className="w-full tabular-nums sm:w-40"
                       disabled={row.closed}
                       type="time"
                       value={row.close}

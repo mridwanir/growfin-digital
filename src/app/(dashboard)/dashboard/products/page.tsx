@@ -1,16 +1,22 @@
+import { NextIntlClientProvider } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
+import { ProductsWorkspace } from '@/features/catalog'
 import { getTenantCategories, getTenantProducts } from '@/features/catalog/server'
-import { ProductsClient } from '@/features/dashboard'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { getMessagesForLocale } from '@/lib/i18n/messages'
 
-export default async function TenantProductsPage() {
-  const [{ currentTenant: tenant, session }, rawLocale] = await Promise.all([
+interface TenantProductsPageProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
+}
+
+export default async function TenantProductsPage(props?: TenantProductsPageProps) {
+  const [{ currentTenant: tenant, session }, rawLocale, resolvedSearchParams] = await Promise.all([
     requireActiveTenantContext(),
     getLocale(),
+    props?.searchParams ?? Promise.resolve(undefined),
   ])
 
   const [categories, products] = await Promise.all([
@@ -20,41 +26,23 @@ export default async function TenantProductsPage() {
 
   const entitlements = resolveTenantEntitlements(tenant)
   const platformLocale = resolveSupportedLocale(rawLocale)
-  const t = createLocaleTranslator(platformLocale, 'dashboard')
-  const maxCategories = entitlements.capabilities.maxCategories
-  const maxProducts = entitlements.capabilities.maxProducts
+  const messages = getMessagesForLocale(platformLocale)
 
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="font-heading text-primary text-2xl font-bold tracking-tight text-balance">
-          {t('products.pageTitle', { name: tenant.name })}
-        </h1>
-        <p className="text-secondary mt-1 text-sm text-pretty">{t('products.pageDescription')}</p>
-      </div>
-
-      <ProductsClient
-        initialCategories={categories || []}
-        initialProducts={products || []}
-        locale={platformLocale}
-        maxCategories={maxCategories}
-        maxProducts={maxProducts}
-        tenantId={tenant.id}
-        tenantSlug={tenant.slug}
-        quotaLabels={{
-          categoryLimitReached: t('products.quota.categoryLimitReached'),
-          productLimitReached: t('products.quota.productLimitReached'),
-          upgradeLink: t('products.quota.upgradeLink'),
-          categoriesBadge: t('products.quota.categoriesBadge', {
-            cap: String(maxCategories),
-            count: String(categories?.length ?? 0),
-          }),
-          productsBadge: t('products.quota.productsBadge', {
-            cap: String(maxProducts),
-            count: String(products?.length ?? 0),
-          }),
-        }}
+    <NextIntlClientProvider
+      locale={platformLocale}
+      timeZone="Asia/Jakarta"
+      messages={{
+        catalog: messages.catalog,
+        common: messages.common,
+      }}
+    >
+      <ProductsWorkspace
+        initialCategories={categories ?? []}
+        initialProducts={products ?? []}
+        initialSearchParams={resolvedSearchParams}
+        maxProducts={entitlements.capabilities.maxProducts}
       />
-    </div>
+    </NextIntlClientProvider>
   )
 }

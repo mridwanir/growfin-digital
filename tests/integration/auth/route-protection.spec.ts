@@ -786,7 +786,8 @@ describe('Route Protection & Authorization Seam', () => {
         expect(redirect).not.toHaveBeenCalled()
 
         const html = renderToStaticMarkup(element)
-        expect(html).toContain(`Katalog Produk: ${singleTenantFixture.tenant.name}`)
+        expect(html).toContain('Produk')
+        expect(html).toContain('Total Produk')
         expect(html).toContain('Kopi Susu Spesial')
         expect(html).toContain('Kopi Susu Gula Aren Enak')
         expect(html).not.toContain('?tenant=')

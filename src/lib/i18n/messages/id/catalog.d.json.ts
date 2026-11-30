@@ -4,12 +4,22 @@
 declare const messages: {
   actions: {
     addCategory: 'Tambah Kategori'
-    addProduct: 'Tambah Produk'
+    addProduct: 'Tambah produk'
     archive: 'Arsipkan'
     bulkActions: 'Aksi Massal'
+    clearSearchAndFilters: 'Hapus pencarian & filter'
+    delete: 'Hapus'
     duplicate: 'Duplikat'
+    edit: 'Edit'
+    exportCatalog: 'Ekspor katalog'
     exportCsv: 'Ekspor CSV'
+    manageCategories: 'Kelola kategori'
     publish: 'Aktifkan'
+    rowMenuLabel: 'Aksi untuk {name}'
+    selectAll: 'Pilih semua produk di halaman ini'
+    selectProduct: 'Pilih {name}'
+    updateStock: 'Perbarui stok'
+    upgradePlan: 'Tingkatkan paket'
   }
   category: {
     empty: 'Belum ada kategori produk.'
@@ -45,6 +55,43 @@ declare const messages: {
     updateProductFailed: 'Gagal memperbarui produk'
     updateStockFailed: 'Gagal memperbarui stok produk'
   }
+  filters: {
+    apply: 'Terapkan filter'
+    button: 'Filter'
+    buttonWithCount: 'Filter ({count})'
+    categoryLabel: 'Kategori'
+    chipCategory: 'Kategori: {label}'
+    chipSearch: 'Pencarian: {query}'
+    chipStatus: 'Status: {label}'
+    chipStock: 'Stok: {label}'
+    clearAll: 'Hapus semua'
+    removeFilter: 'Hapus filter {label}'
+    reset: 'Reset'
+    statusLabel: 'Status'
+    stockLabel: 'Level stok'
+    stockLow: 'Stok menipis'
+    stockOut: 'Stok habis'
+    stockUntracked: 'Tidak dilacak'
+    uncategorized: 'Tanpa Kategori'
+  }
+  kpis: {
+    activeProductsBreakdown: '{drafts} draf · {archived} diarsipkan'
+    activeProductsPercent: '{percent} dari katalog'
+    activeProductsTitle: 'Produk Aktif'
+    inventoryValueNotTracked: 'Tidak dilacak'
+    inventoryValueTitle: 'Nilai Inventaris'
+    inventoryValueUnits: '{units} unit terlacak di {products} produk'
+    lowStockSubtitle: '{count} stok habis'
+    lowStockTitle: 'Stok Menipis'
+    totalProductsSubtitle: 'di {count} kategori'
+    totalProductsTitle: 'Total Produk'
+  }
+  pagination: {
+    next: 'Berikutnya'
+    pageOf: 'Halaman {page} dari {totalPages}'
+    previous: 'Sebelumnya'
+    summary: 'Menampilkan {start}-{end} dari {total}'
+  }
   product: {
     basePriceLabel: 'Harga Dasar (IDR)'
     categoryLabel: 'Kategori Produk'
@@ -58,10 +105,38 @@ declare const messages: {
     stockUnlimited: 'Stok tidak terbatas'
     uncategorized: 'Tanpa Kategori'
   }
+  sort: {
+    default: 'Urutan default'
+    label: 'Urutkan'
+    name_asc: 'Nama (A-Z)'
+    newest: 'Terbaru'
+    price_asc: 'Harga: Terendah'
+    price_desc: 'Harga: Tertinggi'
+    stock_asc: 'Stok: Terendah'
+  }
+  statusBadges: {
+    active: 'Aktif'
+    archived: 'Diarsipkan'
+    draft: 'Draf'
+  }
   table: {
+    columnActions: 'Aksi'
+    columnCategory: 'Kategori'
+    columnInventory: 'Inventaris'
+    columnPrice: 'Harga'
+    columnProduct: 'Produk'
+    columnStatus: 'Status'
+    discountBadge: '-{percent}%'
     emptyDescription: 'Tambahkan produk pertama Anda agar pelanggan dapat memesan melalui etalase.'
     emptyTitle: 'Belum ada produk'
-    searchPlaceholder: 'Cari nama produk...'
+    inStock: '{count} tersedia'
+    noMatchDescription: 'Coba ubah kata kunci pencarian atau hapus filter aktif.'
+    noMatchFilteredTitle: 'Tidak ada produk yang sesuai filter'
+    noMatchTitle: 'Tidak ada produk yang cocok dengan "{query}"'
+    outOfStock: 'Stok habis'
+    searchPlaceholder: 'Cari produk, SKU, atau kategori...'
+    uncategorized: 'Tanpa Kategori'
+    unlimitedStock: 'Tidak terbatas'
   }
   validation: {
     basePriceNonNegative: 'Harga dasar harus berupa bilangan bulat non-negatif'
@@ -92,6 +167,16 @@ declare const messages: {
     optionLabel: 'Label Opsi'
     priceModifierLabel: 'Selisih Harga (IDR)'
     requiredLabel: 'Wajib dipilih pelanggan'
+  }
+  workspace: {
+    breadcrumbHome: 'Beranda'
+    breadcrumbProducts: 'Produk'
+    clearSelection: 'Bersihkan'
+    productLimitReached: 'Batas produk tercapai.'
+    quotaBadge: 'Produk: {count} / {cap}'
+    selectedCount: '{count} dipilih'
+    subtitle: 'Kelola harga produk, stok, kategori, dan status katalog.'
+    title: 'Produk'
   }
 }
 export default messages

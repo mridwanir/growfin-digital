@@ -1,6 +1,9 @@
+import type * as NextNavigationModule from 'next/navigation'
+
 import type { GeneratedWebsiteData } from '@/features/generator/server'
 
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import crypto from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -9,16 +12,39 @@ import SitePage, {
   generateMetadata as generateSiteMetadata,
 } from '@/app/(storefront)/site/[slug]/page'
 import { db } from '@/db'
-import { organization as tenants } from '@/db/schema/auth'
+import { member, organization as tenants, user } from '@/db/schema/auth'
 import { persistGeneratedWebsite } from '@/features/generator/server'
 import { ExpiredSiteScreen } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
+import { auth } from '@/lib/auth/server'
 
-vi.mock('next/navigation', () => ({
-  notFound: vi.fn(() => {
-    throw new Error('NEXT_NOT_FOUND')
-  }),
+import { createMerchantSession } from '../../fixtures/session-fixture'
+
+const mockCookieStore = {
+  delete: vi.fn(),
+  get: vi.fn(),
+  getAll: vi.fn(() => []),
+  has: vi.fn(() => false),
+  set: vi.fn(),
+}
+
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(async () => mockCookieStore),
+  headers: vi.fn(async () => new Headers()),
 }))
+
+vi.mock('next/navigation', async importOriginal => {
+  const actual = await importOriginal<typeof NextNavigationModule>()
+  return {
+    ...actual,
+    notFound: vi.fn(() => {
+      throw new Error('NEXT_NOT_FOUND')
+    }),
+    redirect: vi.fn((url: string) => {
+      throw new Error(`NEXT_REDIRECT:${url}`)
+    }),
+  }
+})
 
 const mockWebsiteData: GeneratedWebsiteData = {
   categories: [{ name: 'Espresso Based', sortOrder: 0 }],
@@ -73,6 +99,7 @@ const mockWebsiteData: GeneratedWebsiteData = {
 
 describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
   const createdTenantIds: string[] = []
+  const createdUserIds: string[] = []
 
   beforeAll(async () => {
     await db.delete(tenants).where(eq(tenants.googleMapsUrl, 'https://maps.google.com/?cid=123'))
@@ -83,6 +110,10 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       await db.delete(tenants).where(eq(tenants.id, id))
     }
     createdTenantIds.length = 0
+    if (createdUserIds.length > 0) {
+      await db.delete(user).where(inArray(user.id, createdUserIds))
+      createdUserIds.length = 0
+    }
   })
 
   describe('data Loader Seam', () => {
@@ -339,6 +370,9 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
     })
 
     it('renders PreviewPage with Storefront Chrome driven by organization.defaultLocale', async () => {
+      const ownerId = crypto.randomUUID()
+      createdUserIds.push(ownerId)
+
       const persisted = await persistGeneratedWebsite({
         ...mockWebsiteData,
         business: {
@@ -348,6 +382,29 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       })
       createdTenantIds.push(persisted.tenant.id)
 
+      await db
+        .insert(user)
+        .values({
+          id: ownerId,
+          name: 'RSC Preview Owner',
+          email: `rsc-preview-${ownerId}@growfin.test`,
+          emailVerified: true,
+        })
+        .onConflictDoNothing()
+
+      await db.insert(member).values({
+        id: crypto.randomUUID(),
+        organizationId: persisted.tenant.id,
+        role: 'owner',
+        userId: ownerId,
+      })
+
+      const ownerSession = createMerchantSession({
+        activeOrganizationId: persisted.tenant.id,
+        userId: ownerId,
+      })
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(ownerSession)
       const enPreview = await PreviewPage({
         params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
       })
@@ -362,6 +419,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .set({ defaultLocale: 'id' })
         .where(eq(tenants.id, persisted.tenant.id))
 
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(ownerSession)
       const idPreview = await PreviewPage({
         params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
       })

@@ -52,16 +52,16 @@ const mockFnbCategories: Category[] = [
   {
     id: 'cat-fnb-1',
     name: 'Coffee',
+    organizationId: mockFnbTenant.id,
     slug: 'coffee',
     sortOrder: 0,
-    tenantId: mockFnbTenant.id,
   },
   {
     id: 'cat-fnb-2',
     name: 'Snacks',
+    organizationId: mockFnbTenant.id,
     slug: 'snacks',
     sortOrder: 1,
-    tenantId: mockFnbTenant.id,
   },
 ]
 
@@ -100,9 +100,9 @@ const mockRetailCategories: Category[] = [
   {
     id: 'cat-ret-1',
     name: 'Apparel',
+    organizationId: mockRetailTenant.id,
     slug: 'apparel',
     sortOrder: 0,
-    tenantId: mockRetailTenant.id,
   },
 ]
 

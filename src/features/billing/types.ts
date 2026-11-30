@@ -1,5 +1,30 @@
 import type { PackageTier, Tenant } from '@/db/schema/auth'
 import type { orders } from '@/db/schema/orders'
+import type { TenantContextResult } from '@/features/auth'
+
+export class PaymentAmountMismatchError extends Error {
+  readonly expectedAmount: number
+  readonly orderId: string
+  readonly receivedAmount: number | null | undefined
+
+  constructor({
+    expectedAmount,
+    orderId,
+    receivedAmount,
+  }: {
+    expectedAmount: number
+    orderId: string
+    receivedAmount: number | null | undefined
+  }) {
+    super(
+      `Payment amount mismatch for order ${orderId}: expected ${expectedAmount}, received ${String(receivedAmount)}`,
+    )
+    this.name = 'PaymentAmountMismatchError'
+    this.expectedAmount = expectedAmount
+    this.orderId = orderId
+    this.receivedAmount = receivedAmount
+  }
+}
 
 export interface CreateSnapTransactionParams {
   orderId: string
@@ -55,16 +80,27 @@ export interface InvoiceEmailParams {
   slug: string
 }
 
+export type ServerCheckoutPricingResult =
+  | {
+      amount: number
+      pricingId: string
+      success: true
+      targetTier: PackageTier
+    }
+  | {
+      error: string
+      success: false
+    }
+
 export interface CreateCheckoutSessionParams {
-  slug: string
-  amount?: number
+  slug?: string
   packageTier?: string
-  userId?: string
-  cookieHeader?: string | null
+  tenantContext?: TenantContextResult
 }
 
 export type CreateCheckoutSessionResult =
   | {
+      amount: number
       orderId: string
       redirectUrl: string
       success: true
@@ -109,6 +145,7 @@ export interface MidtransNotificationPayload {
 export interface MidtransNotificationResult {
   message?: string
   error?: string
+  fieldErrors?: Record<string, string[] | undefined>
   status: number
 }
 

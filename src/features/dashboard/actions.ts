@@ -96,6 +96,98 @@ function validateInput<T>(
   return { data: parsed.data, success: true }
 }
 
+const uuidSchema = z.string().uuid('Invalid UUID')
+
+function validateEntityId(
+  id: unknown,
+  field: 'categoryId' | 'productId',
+  errorMessage: string,
+):
+  | { data: string; success: true }
+  | { error: string; fieldErrors: Record<string, string[]>; success: false } {
+  const parsed = uuidSchema.safeParse(id)
+  if (!parsed.success) {
+    return {
+      error: errorMessage,
+      fieldErrors: { [field]: ['Invalid UUID'] },
+      success: false,
+    }
+  }
+  return { data: parsed.data, success: true }
+}
+
+interface PgErrorInfo {
+  code?: string
+  constraint?: string
+  detail?: string
+}
+
+function readStringProperty(target: object, key: string): string | undefined {
+  const value: unknown = Reflect.get(target, key)
+  return typeof value === 'string' ? value : undefined
+}
+
+function extractPgErrorInfo(error: unknown): PgErrorInfo {
+  let current: unknown = error
+  for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth++) {
+    const code = readStringProperty(current, 'code')
+    if (code !== undefined) {
+      return {
+        code,
+        constraint: readStringProperty(current, 'constraint'),
+        detail: readStringProperty(current, 'detail'),
+      }
+    }
+    current = Reflect.get(current, 'cause')
+  }
+  return {}
+}
+
+function handleDashboardActionError<T>(
+  actionName: string,
+  error: unknown,
+  fallbackMessage: string,
+): ActionResult<T> {
+  console.error(`[DashboardAction:${actionName}]`, error)
+
+  const pgError = extractPgErrorInfo(error)
+
+  if (pgError.code === '23505') {
+    if (
+      pgError.constraint === 'categories_organization_id_slug_idx' ||
+      pgError.detail?.includes('slug')
+    ) {
+      return {
+        error: 'Category slug already exists',
+        fieldErrors: { slug: ['Category slug already exists'] },
+        success: false,
+      }
+    }
+    return { error: 'Duplicate record already exists', success: false }
+  }
+
+  if (pgError.code === '23503') {
+    if (
+      pgError.constraint === 'products_category_id_categories_id_fkey' ||
+      pgError.constraint === 'products_category_id_categories_id_fk' ||
+      pgError.detail?.includes('category_id')
+    ) {
+      return {
+        error: 'Referenced category not found',
+        fieldErrors: { categoryId: ['Category does not exist'] },
+        success: false,
+      }
+    }
+    return { error: 'Referenced record not found', success: false }
+  }
+
+  if (pgError.code === '22P02') {
+    return { error: 'Invalid identifier format', success: false }
+  }
+
+  return { error: fallbackMessage, success: false }
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -426,167 +518,235 @@ const updateProductSchema = z.object({
 export async function updateTenantSettingsAction(
   input: unknown,
 ): Promise<ActionResult<TenantSettings>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const validation = validateInput(updateSettingsSchema, input)
+    if (!validation.success) {
+      return validation
+    }
+
+    const updated = await updateTenantSettings(
+      auth.data.tenantId,
+      auth.data.userId,
+      validation.data,
+    )
+    if (!updated) {
+      return { error: 'Tenant not found or forbidden', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/settings')
+
+    return { data: updated, success: true }
+  } catch (error) {
+    return handleDashboardActionError(
+      'updateTenantSettingsAction',
+      error,
+      'Failed to update tenant settings',
+    )
   }
-
-  const validation = validateInput(updateSettingsSchema, input)
-  if (!validation.success) {
-    return validation
-  }
-
-  const updated = await updateTenantSettings(auth.data.tenantId, auth.data.userId, validation.data)
-  if (!updated) {
-    return { error: 'Tenant not found or forbidden', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/settings')
-
-  return { data: updated, success: true }
 }
 
 export async function createProductCategoryAction(input: unknown): Promise<ActionResult<Category>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const validation = validateInput(createProductCategorySchema, input)
+    if (!validation.success) {
+      return validation
+    }
+
+    const created = await createCategory(auth.data.tenantId, auth.data.userId, validation.data)
+    if (!created) {
+      return { error: 'Tenant not found or forbidden', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/products')
+
+    return { data: created, success: true }
+  } catch (error) {
+    return handleDashboardActionError(
+      'createProductCategoryAction',
+      error,
+      'Failed to create category',
+    )
   }
-
-  const validation = validateInput(createProductCategorySchema, input)
-  if (!validation.success) {
-    return validation
-  }
-
-  const created = await createCategory(auth.data.tenantId, auth.data.userId, validation.data)
-  if (!created) {
-    return { error: 'Tenant not found or forbidden', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/products')
-
-  return { data: created, success: true }
 }
 
 export async function updateProductCategoryAction(
   categoryId: string,
   input: unknown,
 ): Promise<ActionResult<Category>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const idValidation = validateEntityId(categoryId, 'categoryId', 'Invalid category ID')
+    if (!idValidation.success) {
+      return idValidation
+    }
+
+    const validation = validateInput(updateProductCategorySchema, input)
+    if (!validation.success) {
+      return validation
+    }
+
+    const updated = await updateCategory(
+      auth.data.tenantId,
+      auth.data.userId,
+      idValidation.data,
+      validation.data,
+    )
+    if (!updated) {
+      return { error: 'Category or tenant not found', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/products')
+
+    return { data: updated, success: true }
+  } catch (error) {
+    return handleDashboardActionError(
+      'updateProductCategoryAction',
+      error,
+      'Failed to update category',
+    )
   }
-
-  const validation = validateInput(updateProductCategorySchema, input)
-  if (!validation.success) {
-    return validation
-  }
-
-  const updated = await updateCategory(
-    auth.data.tenantId,
-    auth.data.userId,
-    categoryId,
-    validation.data,
-  )
-  if (!updated) {
-    return { error: 'Category or tenant not found', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/products')
-
-  return { data: updated, success: true }
 }
 
 export async function deleteProductCategoryAction(
   categoryId: string,
 ): Promise<ActionResult<{ success: true }>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const idValidation = validateEntityId(categoryId, 'categoryId', 'Invalid category ID')
+    if (!idValidation.success) {
+      return idValidation
+    }
+
+    const deleted = await deleteCategory(auth.data.tenantId, auth.data.userId, idValidation.data)
+    if (!deleted) {
+      return { error: 'Category or tenant not found', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/products')
+
+    return { data: { success: true }, success: true }
+  } catch (error) {
+    return handleDashboardActionError(
+      'deleteProductCategoryAction',
+      error,
+      'Failed to delete category',
+    )
   }
-
-  const deleted = await deleteCategory(auth.data.tenantId, auth.data.userId, categoryId)
-  if (!deleted) {
-    return { error: 'Category or tenant not found', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/products')
-
-  return { data: { success: true }, success: true }
 }
 
 export async function createProductAction(
   input: unknown,
 ): Promise<ActionResult<ProductWithVariants>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const validation = validateInput(createProductSchema, input)
+    if (!validation.success) {
+      return validation
+    }
+
+    const created = await createProduct(auth.data.tenantId, auth.data.userId, validation.data)
+    if (!created) {
+      return { error: 'Tenant not found or forbidden', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/products')
+
+    return { data: created, success: true }
+  } catch (error) {
+    return handleDashboardActionError('createProductAction', error, 'Failed to create product')
   }
-
-  const validation = validateInput(createProductSchema, input)
-  if (!validation.success) {
-    return validation
-  }
-
-  const created = await createProduct(auth.data.tenantId, auth.data.userId, validation.data)
-  if (!created) {
-    return { error: 'Tenant not found or forbidden', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/products')
-
-  return { data: created, success: true }
 }
 
 export async function deleteProductAction(
   productId: string,
 ): Promise<ActionResult<{ success: true }>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const idValidation = validateEntityId(productId, 'productId', 'Invalid product ID')
+    if (!idValidation.success) {
+      return idValidation
+    }
+
+    const deleted = await deleteProduct(auth.data.tenantId, auth.data.userId, idValidation.data)
+    if (!deleted) {
+      return { error: 'Product or tenant not found', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/products')
+
+    return { data: { success: true }, success: true }
+  } catch (error) {
+    return handleDashboardActionError('deleteProductAction', error, 'Failed to delete product')
   }
-
-  const deleted = await deleteProduct(auth.data.tenantId, auth.data.userId, productId)
-  if (!deleted) {
-    return { error: 'Product or tenant not found', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/products')
-
-  return { data: { success: true }, success: true }
 }
 
 export async function updateProductAction(
   productId: string,
   input: unknown,
 ): Promise<ActionResult<ProductWithVariants>> {
-  const auth = await resolveActiveStore()
-  if (!auth.success) {
-    return auth
+  try {
+    const auth = await resolveActiveStore()
+    if (!auth.success) {
+      return auth
+    }
+
+    const idValidation = validateEntityId(productId, 'productId', 'Invalid product ID')
+    if (!idValidation.success) {
+      return idValidation
+    }
+
+    const validation = validateInput(updateProductSchema, input)
+    if (!validation.success) {
+      return validation
+    }
+
+    const updated = await updateProduct(
+      auth.data.tenantId,
+      auth.data.userId,
+      idValidation.data,
+      validation.data,
+    )
+    if (!updated) {
+      return { error: 'Product or tenant not found', success: false }
+    }
+
+    revalidatePath('/dashboard')
+    revalidatePath('/dashboard/products')
+
+    return { data: updated, success: true }
+  } catch (error) {
+    return handleDashboardActionError('updateProductAction', error, 'Failed to update product')
   }
-
-  const validation = validateInput(updateProductSchema, input)
-  if (!validation.success) {
-    return validation
-  }
-
-  const updated = await updateProduct(
-    auth.data.tenantId,
-    auth.data.userId,
-    productId,
-    validation.data,
-  )
-  if (!updated) {
-    return { error: 'Product or tenant not found', success: false }
-  }
-
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/products')
-
-  return { data: updated, success: true }
 }

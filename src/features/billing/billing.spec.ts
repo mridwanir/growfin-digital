@@ -1,7 +1,14 @@
 import crypto from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
-import { isSettlementOrAccept, normalizePackageTier, verifyMidtransSignature } from './server'
+import {
+  buildInvoiceEmailPayload,
+  isSettlementOrAccept,
+  normalizePackageTier,
+  PaymentAmountMismatchError,
+  resolveServerCheckoutPricing,
+  verifyMidtransSignature,
+} from './server'
 
 vi.mock('server-only', () => ({}))
 
@@ -138,6 +145,155 @@ describe('Billing feature slice - domain unit logic', () => {
           transaction_status: 'expire',
         }),
       ).toBe(false)
+    })
+  })
+
+  describe('resolveServerCheckoutPricing', () => {
+    it('resolves self-serve pricing from server siteConfig for instant and pro tiers', () => {
+      expect(resolveServerCheckoutPricing('instan')).toEqual({
+        amount: 299000,
+        pricingId: 'instan',
+        success: true,
+        targetTier: 'instant',
+      })
+      expect(resolveServerCheckoutPricing('instant')).toEqual({
+        amount: 299000,
+        pricingId: 'instan',
+        success: true,
+        targetTier: 'instant',
+      })
+      expect(resolveServerCheckoutPricing('pro-basic')).toEqual({
+        amount: 999000,
+        pricingId: 'pro-basic',
+        success: true,
+        targetTier: 'pro',
+      })
+      expect(resolveServerCheckoutPricing('pro')).toEqual({
+        amount: 999000,
+        pricingId: 'pro-basic',
+        success: true,
+        targetTier: 'pro',
+      })
+      expect(resolveServerCheckoutPricing('pro-advanced')).toEqual({
+        amount: 2490000,
+        pricingId: 'pro-advanced',
+        success: true,
+        targetTier: 'pro',
+      })
+    })
+
+    it('rejects enterprise self-serve checkout attempts', () => {
+      const result = resolveServerCheckoutPricing('enterprise')
+      expect(result.success).toBe(false)
+    })
+
+    it('rejects missing, free, or unknown tiers without silently defaulting to 299000', () => {
+      expect(resolveServerCheckoutPricing(undefined).success).toBe(false)
+      expect(resolveServerCheckoutPricing(null).success).toBe(false)
+      expect(resolveServerCheckoutPricing('').success).toBe(false)
+      expect(resolveServerCheckoutPricing('   ').success).toBe(false)
+      expect(resolveServerCheckoutPricing('free').success).toBe(false)
+      expect(resolveServerCheckoutPricing('unknown-tier').success).toBe(false)
+      expect(resolveServerCheckoutPricing('toString').success).toBe(false)
+    })
+  })
+
+  describe('paymentAmountMismatchError', () => {
+    it('captures orderId, expectedAmount, and receivedAmount', () => {
+      const error = new PaymentAmountMismatchError({
+        expectedAmount: 299000,
+        orderId: '00000000-0000-4000-8000-000000000001',
+        receivedAmount: 100,
+      })
+
+      expect(error).toBeInstanceOf(Error)
+      expect(error.name).toBe('PaymentAmountMismatchError')
+      expect(error.orderId).toBe('00000000-0000-4000-8000-000000000001')
+      expect(error.expectedAmount).toBe(299000)
+      expect(error.receivedAmount).toBe(100)
+    })
+  })
+
+  describe('buildInvoiceEmailPayload', () => {
+    it('builds formatted invoice email payload from string recipient and instant tier', () => {
+      const payload = buildInvoiceEmailPayload(
+        {
+          amount: 299000,
+          businessName: 'Kopi Kenangan',
+          orderId: 'ORD-001',
+          packageTier: 'instant',
+          paidAt: new Date('2026-11-30T07:00:00.000Z'),
+          paymentMethod: 'QRIS',
+          slug: 'kopi-kenangan',
+        },
+        'owner@kopi.example.com',
+      )
+
+      expect(payload).toMatchObject({
+        from: 'MeracikWeb Billing <noreply@growfin.my.id>',
+        subject: '[Lunas] Bukti Pembayaran Website Kopi Kenangan (ORD-001)',
+        to: 'owner@kopi.example.com',
+      })
+      expect(payload.html).toContain('Rp 299.000')
+      expect(payload.html).toContain('Paket Instan')
+      expect(payload.html).toContain('QRIS')
+      expect(payload.html).toContain('WIB')
+      expect(payload.html).toContain('https://kopi-kenangan.')
+    })
+
+    it('accepts recipient object with email and name and falls back payment method to Online Payment', () => {
+      const payload = buildInvoiceEmailPayload(
+        {
+          amount: 999000,
+          businessName: 'Toko Pro',
+          orderId: 'ORD-002',
+          packageTier: 'pro',
+          slug: 'toko-pro',
+        },
+        { name: 'Merchant Pro', email: 'merchant@meracikweb.id' },
+      )
+
+      expect(payload.to).toBe('merchant@meracikweb.id')
+      expect(payload.html).toContain('Rp 999.000')
+      expect(payload.html).toContain('Paket Pro')
+      expect(payload.html).toContain('Online Payment')
+    })
+
+    it('maps pro_custom, enterprise, and unknown package tiers in email content', () => {
+      const proCustomPayload = buildInvoiceEmailPayload(
+        {
+          amount: 2490000,
+          businessName: 'Custom Store',
+          orderId: 'ORD-003',
+          packageTier: 'pro_custom',
+          slug: 'custom-store',
+        },
+        'a@example.com',
+      )
+      const enterprisePayload = buildInvoiceEmailPayload(
+        {
+          amount: 15000000,
+          businessName: 'Enterprise Store',
+          orderId: 'ORD-004',
+          packageTier: 'enterprise',
+          slug: 'ent-store',
+        },
+        'b@example.com',
+      )
+      const fallbackPayload = buildInvoiceEmailPayload(
+        {
+          amount: 299000,
+          businessName: 'Fallback Store',
+          orderId: 'ORD-005',
+          packageTier: null,
+          slug: 'fallback-store',
+        },
+        'c@example.com',
+      )
+
+      expect(proCustomPayload.html).toContain('Paket Pro Custom')
+      expect(enterprisePayload.html).toContain('Paket Enterprise')
+      expect(fallbackPayload.html).toContain('Langganan Website Growfin')
     })
   })
 })

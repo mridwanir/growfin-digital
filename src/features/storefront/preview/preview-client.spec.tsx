@@ -38,9 +38,9 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
   const initialConfig: StorefrontConfig = {
     id: 'cfg-preview-1',
+    organizationId: mockStorefrontTenant.id,
     sections: initialSections,
     status: 'draft',
-    tenantId: mockStorefrontTenant.id,
     updatedAt: new Date(),
     theme: {
       fontFamily: 'font-sans',

@@ -204,17 +204,5 @@ export const storefrontConfigs = pgTable(
   ],
 )
 
-Object.defineProperty(storefrontConfigs, 'tenantId', {
-  configurable: true,
-  get() {
-    return this.organizationId
-  },
-})
-export type StorefrontConfig = Omit<typeof storefrontConfigs.$inferSelect, 'organizationId'> & {
-  organizationId?: string
-  tenantId?: string
-}
-export type NewStorefrontConfig = Omit<typeof storefrontConfigs.$inferInsert, 'organizationId'> & {
-  organizationId?: string
-  tenantId?: string
-}
+export type StorefrontConfig = typeof storefrontConfigs.$inferSelect
+export type NewStorefrontConfig = typeof storefrontConfigs.$inferInsert

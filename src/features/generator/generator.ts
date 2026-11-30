@@ -22,6 +22,7 @@ export type GenerateWebsiteDraftResult =
     }
   | {
       error: string
+      fieldErrors?: Record<string, string[] | undefined>
       status: number
       success: false
     }
@@ -32,6 +33,7 @@ export async function generateStorefrontDraft(input: unknown): Promise<GenerateW
     const firstIssue = validationResult.error.issues[0]
     return {
       error: firstIssue?.message || 'Invalid input parameters',
+      fieldErrors: validationResult.error.flatten().fieldErrors,
       status: 400,
       success: false,
     }

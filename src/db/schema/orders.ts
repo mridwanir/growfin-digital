@@ -30,11 +30,5 @@ export const orders = pgTable(
   ],
 )
 
-Object.defineProperty(orders, 'tenantId', {
-  configurable: true,
-  get() {
-    return this.organizationId
-  },
-})
-
 export type Order = typeof orders.$inferSelect
+export type NewOrder = typeof orders.$inferInsert

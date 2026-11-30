@@ -1,6 +1,6 @@
 # English-first i18n and unprefixed storefront routing
 
-> Status: Accepted
+> Status: Superseded by [ADR-0014](./0014-bilingual-i18n-with-next-intl-and-tenant-locale.md)
 
 MeracikWeb sets English as the baseline language across platform and storefront interfaces with `<html lang="en">` while keeping parameterized Indonesian Rupiah formatting through `Intl`. All text separates into three ownership boundaries: `Platform UI`, `Storefront Chrome`, and `Merchant Content`. Storefront and dashboard URLs remain unprefixed without `Accept-Language` or locale cookie rewrites, and localization runs through a lightweight typed catalog under `src/lib/i18n/messages/en/` until a second language ships.
 

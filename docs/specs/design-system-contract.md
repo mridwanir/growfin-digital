@@ -1,6 +1,6 @@
 # Design system and Tailwind v4 token contract
 
-> Status: Accepted specification (Wayfinder ticket #55, ADR-0010 companion)
+> Status: Accepted specification (Wayfinder ticket #55; companions ADR-0010, ADR-0014 / #66, and docs/specs/i18n-and-localization.md)
 
 This specification defines the Tailwind CSS v4 token contract, font configuration, UI component specifications, accessibility rules, and migration inventory for MeracikWeb. Every value aligns with `docs/design/meracikweb-design-system.figcraft` and `docs/research/design-system-tokens.md`.
 
@@ -340,27 +340,34 @@ Keep `-webkit-font-smoothing: antialiased` and `-moz-osx-font-smoothing: graysca
 
 ## Typography and brand wordmark
 
-### Root font loading in `src/app/layout.tsx`
+### Shared font loading and multiple root layouts
 
-Update `src/app/layout.tsx` to align with `ADR-0009` (`<html lang="en">`) and load `DM_Sans` and `Bricolage_Grotesque` from `next/font/google`. Remove `Geist` and `Plus_Jakarta_Sans`.
+Delete the single `src/app/layout.tsx`, enable `experimental.globalNotFound: true` in `next.config.ts`, and extract font loading into a shared module (`src/lib/fonts.ts`) per `ADR-0014` (`#66`). Load `DM_Sans` and `Bricolage_Grotesque` from `next/font/google`, and remove `Geist` and `Plus_Jakarta_Sans`.
 
 ```tsx
 import { Bricolage_Grotesque, DM_Sans } from 'next/font/google'
 
-const dmSans = DM_Sans({
+export const dmSans = DM_Sans({
   axes: ['opsz'],
   subsets: ['latin'],
   variable: '--font-sans',
 })
 
-const bricolageGrotesque = Bricolage_Grotesque({
+export const bricolageGrotesque = Bricolage_Grotesque({
   axes: ['opsz'],
   subsets: ['latin'],
   variable: '--font-heading',
 })
 ```
 
-Apply `className={cn('font-sans antialiased', dmSans.variable, bricolageGrotesque.variable)}` and `lang="en"` on `<html>`. Do not hardcode `font-variation-settings: "opsz"` in CSS so `font-optical-sizing: auto` remains active.
+Import `dmSans`, `bricolageGrotesque`, and `src/styles/globals.css` in every route-group root layout and in `src/app/global-not-found.tsx`, applying `className={cn('font-sans antialiased', dmSans.variable, bricolageGrotesque.variable)}` and dynamic `<html lang={locale}>` with `'id'` as the default locale. Do not hardcode `font-variation-settings: "opsz"` in CSS so `font-optical-sizing: auto` remains active.
+
+- `src/app/(marketing)/[locale]/layout.tsx`: sets `<html lang={locale}>` from `next/root-params` with `generateStaticParams()` returning `[{ locale: 'id' }, { locale: 'en' }]`.
+- `src/app/(auth)/layout.tsx`: sets `<html lang={platformLocale}>` from the `NEXT_LOCALE` cookie with `'id'` fallback.
+- `src/app/(dashboard)/layout.tsx`: sets `<html lang={platformLocale}>` from the `NEXT_LOCALE` cookie with `'id'` fallback.
+- `src/app/(storefront)/site/[slug]/layout.tsx`: sets `<html lang={tenantLocale}>` deterministically from `organization.defaultLocale` (`'id' | 'en'`) with zero `cookies()` or `headers()` reads.
+- `src/app/(storefront)/preview/[tenantSlug]/layout.tsx`: sets `<html lang={tenantLocale}>` deterministically from `organization.defaultLocale`.
+- `src/app/global-not-found.tsx`: renders fallback root HTML with `lang="id"`, shared font variables, and `globals.css`.
 
 ### Type scale in `@theme inline`
 
@@ -589,8 +596,14 @@ Create `src/components/ui/dialog.tsx` wrapping `@base-ui/react/dialog` and updat
 4. **Content image outlines.** Apply `outline-1 outline-image-outline -outline-offset-1` on content photos in catalog cards, product previews, and storefront gallery cards while skipping transparent logos and icons.
 5. **Active file migration off shadcn color names, `dark:` modifiers, and `space-y-*`**: migrate `space-y-*` to `flex flex-col gap-*` or `grid gap-*`, remove all `dark:` modifiers, and replace legacy `bg-background`, `text-foreground`, `bg-muted`, `text-muted-foreground`, `bg-primary`, `text-primary-foreground`, `bg-destructive`, `border-input`, and `border-border` utilities across all active files:
    - `src/styles/globals.css`
-   - `src/app/layout.tsx`
-   - `src/app/(marketing)/page.tsx`
+   - `src/lib/fonts.ts`
+   - `src/app/global-not-found.tsx`
+   - `src/app/(marketing)/[locale]/layout.tsx`
+   - `src/app/(marketing)/[locale]/page.tsx`
+   - `src/app/(auth)/layout.tsx`
+   - `src/app/(dashboard)/layout.tsx`
+   - `src/app/(storefront)/site/[slug]/layout.tsx`
+   - `src/app/(storefront)/preview/[tenantSlug]/layout.tsx`
    - `src/app/(dashboard)/dashboard/products/page.tsx`
    - `src/app/(dashboard)/dashboard/settings/page.tsx`
    - `src/components/brand/meracik-wordmark.tsx`

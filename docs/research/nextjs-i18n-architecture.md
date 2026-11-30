@@ -1,5 +1,8 @@
 # Next.js 16 App Router i18n architecture research report
 
+> Note: Version 1 implementation requirements changed in Wayfinder ticket #66 (`ADR-0014` and `docs/specs/i18n-and-localization.md`).
+> Version 1 ships bilingual Indonesian (`id`, default) and English (`en`) UI immediately with `next-intl` v4.
+
 ## Executive summary
 
 MeracikWeb runs on Next.js `16.4.5` with `cacheComponents: true` and `partialPrefetching: true` enabled (`next.config.ts:14-15`), a multi-tenant rewrite proxy (`src/proxy.ts:34-81`), and a React Server Component (RSC) islands storefront (`docs/adr/0001-rsc-islands-and-scope-consolidation.md:12`). Today the codebase mixes hardcoded Indonesian and English copy across routes, validation schemas, currency formatting, and SEO metadata while hardcoding `<html lang="id">` at the root layout (`src/app/layout.tsx:27`).

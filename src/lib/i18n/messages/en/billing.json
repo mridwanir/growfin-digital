@@ -23,11 +23,7 @@
   "tiers": {
     "defaultTitle": "MeracikWeb Subscription",
     "enterprise": "Enterprise Tier",
-    "free": "Starter Tier",
     "growth": "Growth Tier",
-    "instant": "Growth Tier",
-    "pro": "Scale Tier",
-    "pro_custom": "Scale Custom Tier",
     "scale": "Scale Tier",
     "starter": "Starter Tier"
   },

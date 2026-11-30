@@ -26,11 +26,7 @@ declare const messages: {
   tiers: {
     defaultTitle: 'Langganan Website MeracikWeb'
     enterprise: 'Paket Enterprise'
-    free: 'Paket Starter'
     growth: 'Paket Growth'
-    instant: 'Paket Growth'
-    pro: 'Paket Scale'
-    pro_custom: 'Paket Scale Custom'
     scale: 'Paket Scale'
     starter: 'Paket Starter'
   }

@@ -2,6 +2,7 @@ import type { SubscriptionTier } from './plans'
 import type { Tenant } from '@/db/schema/auth'
 import type { subscriptionPayments } from '@/db/schema/subscription-payments'
 import type { TenantContextResult } from '@/features/auth'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 export class PaymentAmountMismatchError extends Error {
   readonly expectedAmount: number
@@ -82,6 +83,7 @@ export interface ActivationResult {
 export interface InvoiceEmailParams {
   toEmail?: string
   userId?: string | null
+  locale?: AppLocale | null
   businessName: string
   orderId: string
   paidAt?: Date | string

@@ -187,6 +187,7 @@ export async function activateSubscriptionPayment({
       await sendInvoiceEmail({
         amount: result.payment.amount,
         businessName: result.tenant.name,
+        locale: result.tenant.defaultLocale,
         orderId: result.payment.id,
         packageTier: result.payment.snapshotTier,
         paidAt: result.payment.paidAt ?? new Date(),

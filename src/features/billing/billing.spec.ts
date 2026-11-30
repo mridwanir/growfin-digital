@@ -605,6 +605,96 @@ describe('Billing feature slice - domain unit logic', () => {
     })
   })
 
+  describe('midtrans-client environment endpoint selection', () => {
+    const mockFetchJson = (payload: unknown) =>
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify(payload), {
+          headers: { 'Content-Type': 'application/json' },
+          status: 200,
+        }),
+      )
+
+    it('uses sandbox endpoints when MIDTRANS_IS_PRODUCTION is false even in test or production NODE_ENV', async () => {
+      for (const nodeEnv of ['test', 'production'] as const) {
+        vi.resetModules()
+        vi.stubEnv('MIDTRANS_IS_PRODUCTION', 'false')
+        vi.stubEnv('MIDTRANS_SERVER_KEY', 'SB-Mid-server-test-key')
+        vi.stubEnv('NODE_ENV', nodeEnv)
+        vi.stubEnv('SKIP_ENV_VALIDATION', '')
+
+        const fetchSpy = mockFetchJson({
+          redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-1',
+          token: 'tok-1',
+        })
+        // Dynamic import required to re-evaluate env and midtrans-client after stubbing process.env.
+        const { createSnapTransaction, fetchMidtransStatus } = await import('./midtrans-client')
+
+        await createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-sandbox-1',
+        })
+        expect(fetchSpy).toHaveBeenCalledWith(
+          'https://app.sandbox.midtrans.com/snap/v1/transactions',
+          expect.objectContaining({ method: 'POST' }),
+        )
+
+        const statusSpy = mockFetchJson({
+          order_id: 'pay-sandbox-1',
+          status_code: '200',
+          transaction_status: 'settlement',
+        })
+        await fetchMidtransStatus('pay-sandbox-1')
+        expect(statusSpy).toHaveBeenCalledWith(
+          'https://api.sandbox.midtrans.com/v2/pay-sandbox-1/status',
+          expect.objectContaining({ method: 'GET' }),
+        )
+
+        vi.unstubAllEnvs()
+        vi.restoreAllMocks()
+      }
+    })
+
+    it('uses production endpoints when MIDTRANS_IS_PRODUCTION is true regardless of NODE_ENV', async () => {
+      for (const nodeEnv of ['test', 'development', 'production'] as const) {
+        vi.resetModules()
+        vi.stubEnv('MIDTRANS_IS_PRODUCTION', 'true')
+        vi.stubEnv('MIDTRANS_SERVER_KEY', 'Mid-server-test-key')
+        vi.stubEnv('NODE_ENV', nodeEnv)
+        vi.stubEnv('SKIP_ENV_VALIDATION', '')
+
+        const fetchSpy = mockFetchJson({
+          redirect_url: 'https://app.midtrans.com/snap/v2/vtweb/tok-2',
+          token: 'tok-2',
+        })
+        // Dynamic import required to re-evaluate env and midtrans-client after stubbing process.env.
+        const { createSnapTransaction, fetchMidtransStatus } = await import('./midtrans-client')
+
+        await createSnapTransaction({
+          grossAmount: 999000,
+          orderId: 'pay-prod-1',
+        })
+        expect(fetchSpy).toHaveBeenCalledWith(
+          'https://app.midtrans.com/snap/v1/transactions',
+          expect.objectContaining({ method: 'POST' }),
+        )
+
+        const statusSpy = mockFetchJson({
+          order_id: 'pay-prod-1',
+          status_code: '200',
+          transaction_status: 'settlement',
+        })
+        await fetchMidtransStatus('pay-prod-1')
+        expect(statusSpy).toHaveBeenCalledWith(
+          'https://api.midtrans.com/v2/pay-prod-1/status',
+          expect.objectContaining({ method: 'GET' }),
+        )
+
+        vi.unstubAllEnvs()
+        vi.restoreAllMocks()
+      }
+    })
+  })
+
   describe('calculateCheckoutAmount', () => {
     const now = new Date('2026-11-30T12:00:00.000Z')
 
@@ -797,85 +887,164 @@ describe('Billing feature slice - domain unit logic', () => {
   })
 
   describe('buildInvoiceEmailPayload', () => {
-    it('builds formatted invoice email payload from string recipient and instant tier', () => {
+    it('defaults to id locale with localized labels, canonical tier titles, Rp formatting, WIB time, and MeracikWeb branding', () => {
       const payload = buildInvoiceEmailPayload(
         {
           amount: 299000,
-          businessName: 'Kopi Kenangan',
-          orderId: 'ORD-001',
-          packageTier: 'instant',
-          paidAt: new Date('2026-11-30T07:00:00.000Z'),
+          businessName: 'Kopi Senja',
+          orderId: 'ORD-ID-001',
+          packageTier: 'starter',
+          paidAt: new Date('2026-03-15T17:30:00.000Z'),
           paymentMethod: 'QRIS',
-          slug: 'kopi-kenangan',
+          slug: 'kopi-senja',
         },
         'owner@kopi.example.com',
       )
 
       expect(payload).toMatchObject({
         from: 'MeracikWeb <noreply@meracikweb.id>',
-        subject: '[Lunas] Bukti Pembayaran Website Kopi Kenangan (ORD-001)',
+        subject: '[Lunas] Bukti Pembayaran Website Kopi Senja (ORD-ID-001)',
         to: 'owner@kopi.example.com',
       })
+      expect(payload.html).toContain('Pembayaran Berhasil & Website Aktif!')
+      expect(payload.html).toContain('No. Transaksi / Order ID:')
+      expect(payload.html).toContain('Paket Langganan:')
+      expect(payload.html).toContain('Metode Pembayaran:')
+      expect(payload.html).toContain('Tanggal Pembayaran:')
+      expect(payload.html).toContain('Total Dibayar:')
+      expect(payload.html).toContain('Paket Starter')
       expect(payload.html).toContain('Rp 299.000')
-      expect(payload.html).toContain('Paket Instan')
       expect(payload.html).toContain('QRIS')
-      expect(payload.html).toContain('WIB')
-      expect(payload.html).toContain('https://kopi-kenangan.')
+      expect(payload.html).toContain('16 Maret 2026')
+      expect(payload.html).toMatch(/00[.:]30 WIB/)
+      expect(payload.html).toContain('Kunjungi Website Publik Anda')
+      expect(payload.html).toContain('https://kopi-senja.')
+      expect(payload.html).not.toContain('🎉')
+      expect(payload.html).not.toContain('Growfin')
     })
 
-    it('accepts recipient object with email and name and falls back payment method to Online Payment', () => {
+    it('renders en locale invoice subject, labels, canonical tiers, Rp dot formatting, and WIB Jakarta time', () => {
       const payload = buildInvoiceEmailPayload(
         {
           amount: 999000,
-          businessName: 'Toko Pro',
-          orderId: 'ORD-002',
-          packageTier: 'pro',
-          slug: 'toko-pro',
+          businessName: 'Roast Craft',
+          locale: 'en',
+          orderId: 'ORD-EN-002',
+          packageTier: 'growth',
+          paidAt: new Date('2026-03-15T17:30:00.000Z'),
+          slug: 'roast-craft',
         },
-        { name: 'Merchant Pro', email: 'merchant@meracikweb.id' },
+        { name: 'Merchant', email: 'merchant@meracikweb.id' },
       )
 
-      expect(payload.to).toBe('merchant@meracikweb.id')
-      expect(payload.html).toContain('Rp 999.000')
-      expect(payload.html).toContain('Paket Pro')
+      expect(payload).toMatchObject({
+        from: 'MeracikWeb <noreply@meracikweb.id>',
+        subject: '[Paid] Payment Receipt for Roast Craft (ORD-EN-002)',
+        to: 'merchant@meracikweb.id',
+      })
+      expect(payload.html).toContain('Payment Confirmed & Storefront Active!')
+      expect(payload.html).toContain('Transaction / Order ID:')
+      expect(payload.html).toContain('Subscription Tier:')
+      expect(payload.html).toContain('Payment Method:')
+      expect(payload.html).toContain('Payment Date:')
+      expect(payload.html).toContain('Total Paid:')
+      expect(payload.html).toContain('Growth Tier')
       expect(payload.html).toContain('Online Payment')
+      expect(payload.html).toContain('Rp 999.000')
+      expect(payload.html).toContain('March 16, 2026')
+      expect(payload.html).toContain('00:30 WIB')
+      expect(payload.html).toContain('Visit Your Public Storefront')
+      expect(payload.html).not.toContain('🎉')
     })
 
-    it('maps pro_custom, enterprise, and unknown package tiers in email content', () => {
-      const proCustomPayload = buildInvoiceEmailPayload(
-        {
-          amount: 2490000,
-          businessName: 'Custom Store',
-          orderId: 'ORD-003',
-          packageTier: 'pro_custom',
-          slug: 'custom-store',
-        },
-        'a@example.com',
-      )
-      const enterprisePayload = buildInvoiceEmailPayload(
-        {
-          amount: 15000000,
-          businessName: 'Enterprise Store',
-          orderId: 'ORD-004',
-          packageTier: 'enterprise',
-          slug: 'ent-store',
-        },
-        'b@example.com',
-      )
-      const fallbackPayload = buildInvoiceEmailPayload(
+    it('maps all canonical tiers and rejects legacy aliases by falling back to localized defaultTitle', () => {
+      const cases = [
+        { expected: 'Paket Starter', locale: 'id' as const, tier: 'starter' },
+        { expected: 'Paket Growth', locale: 'id' as const, tier: 'growth' },
+        { expected: 'Paket Scale', locale: 'id' as const, tier: 'scale' },
+        { expected: 'Paket Enterprise', locale: 'id' as const, tier: 'enterprise' },
+        { expected: 'Langganan Website MeracikWeb', locale: 'id' as const, tier: 'instant' },
+        { expected: 'Langganan Website MeracikWeb', locale: 'id' as const, tier: null },
+        { expected: 'Starter Tier', locale: 'en' as const, tier: 'starter' },
+        { expected: 'Growth Tier', locale: 'en' as const, tier: 'growth' },
+        { expected: 'Scale Tier', locale: 'en' as const, tier: 'scale' },
+        { expected: 'Enterprise Tier', locale: 'en' as const, tier: 'enterprise' },
+        { expected: 'MeracikWeb Subscription', locale: 'en' as const, tier: 'pro_custom' },
+        { expected: 'MeracikWeb Subscription', locale: 'en' as const, tier: null },
+      ]
+
+      for (const testCase of cases) {
+        const payload = buildInvoiceEmailPayload(
+          {
+            amount: 2460000,
+            businessName: 'Tier Check',
+            locale: testCase.locale,
+            orderId: `ORD-${testCase.locale}-${String(testCase.tier)}`,
+            packageTier: testCase.tier,
+            slug: 'tier-check',
+          },
+          'tier@example.com',
+        )
+        expect(payload.html).toContain(testCase.expected)
+      }
+    })
+
+    it('falls back to MeracikWeb domain and support metadata when NEXT_PUBLIC_BASE_DOMAIN is empty', async () => {
+      vi.resetModules()
+      vi.stubEnv('NEXT_PUBLIC_BASE_DOMAIN', '')
+      vi.stubEnv('EMAIL_FROM', '')
+      vi.stubEnv('NODE_ENV', 'test')
+
+      try {
+        // Dynamic import required to evaluate env fallbacks after stubbing process.env.
+        const { buildInvoiceEmailPayload: buildWithFallback } = await import('./invoice')
+        const payload = buildWithFallback(
+          {
+            amount: 299000,
+            businessName: 'Kopi Meracik',
+            locale: 'id',
+            orderId: 'ORD-DOMAIN-1',
+            packageTier: 'starter',
+            slug: 'kopi-meracik',
+          },
+          'owner@meracikweb.id',
+        )
+
+        expect(payload.from).toBe('MeracikWeb <noreply@meracikweb.id>')
+        expect(payload.html).toContain('https://kopi-meracik.meracikweb.id')
+        expect(payload.html).toContain('support@meracikweb.id')
+      } finally {
+        vi.unstubAllEnvs()
+        vi.resetModules()
+      }
+    })
+
+    it('escapes interpolated dynamic HTML fields while keeping plain-text subject unescaped', () => {
+      const payload = buildInvoiceEmailPayload(
         {
           amount: 299000,
-          businessName: 'Fallback Store',
-          orderId: 'ORD-005',
-          packageTier: null,
-          slug: 'fallback-store',
+          businessName: '<script>alert("xss")</script> & Kopi',
+          locale: 'en',
+          orderId: 'ORD-<123>&"',
+          packageTier: 'starter',
+          paymentMethod: '<img src=x onerror=alert(1)>',
+          slug: 'kopi"onclick="alert(1)',
         },
-        'c@example.com',
+        'xss@example.com',
       )
 
-      expect(proCustomPayload.html).toContain('Paket Pro Custom')
-      expect(enterprisePayload.html).toContain('Paket Enterprise')
-      expect(fallbackPayload.html).toContain('Langganan Website Growfin')
+      expect(payload.subject).toBe(
+        '[Paid] Payment Receipt for <script>alert("xss")</script> & Kopi (ORD-<123>&")',
+      )
+      expect(payload.html).not.toContain('<script>')
+      expect(payload.html).not.toContain('<img src=x')
+      expect(payload.html).not.toContain('href="https://kopi"onclick="')
+      expect(payload.html).toContain(
+        '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; Kopi',
+      )
+      expect(payload.html).toContain('ORD-&lt;123&gt;&amp;&quot;')
+      expect(payload.html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+      expect(payload.html).toContain('https://kopi&quot;onclick=&quot;alert(1).')
     })
   })
 })

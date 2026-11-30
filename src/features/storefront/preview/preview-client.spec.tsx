@@ -147,11 +147,18 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
       '*',
     )
 
-    // DynamicThemeProvider sets --brand-primary
+    // DynamicThemeProvider sets --storefront-accent* and omits legacy --brand-* names
     await expect
       .poll(() => {
-        const themedElement = container.querySelector('[style*="--brand-primary"]')
-        return themedElement?.getAttribute('style')?.includes('--brand-primary')
+        const themedElement = container.querySelector('[style*="--storefront-accent"]')
+        const styleAttr = themedElement?.getAttribute('style') ?? ''
+        return (
+          styleAttr.includes('--storefront-accent:') &&
+          styleAttr.includes('--storefront-accent-hover:') &&
+          styleAttr.includes('--storefront-accent-subtle:') &&
+          styleAttr.includes('--storefront-accent-dark:') &&
+          !styleAttr.includes('--brand-primary')
+        )
       })
       .toBe(true)
   })

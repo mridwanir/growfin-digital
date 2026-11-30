@@ -88,12 +88,13 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
     return (
       <aside
         aria-label="Section inspector"
-        className={cn('bg-background flex w-80 shrink-0 flex-col border-l p-4', className)}
         data-slot="storefront-editor-inspector"
+        className={cn(
+          'border-separator bg-card flex w-80 shrink-0 flex-col border-l p-4',
+          className,
+        )}
       >
-        <p className="text-muted-foreground text-center text-sm">
-          Select a section to edit its content.
-        </p>
+        <p className="text-secondary text-center text-sm">Select a section to edit its content.</p>
       </aside>
     )
   }
@@ -109,12 +110,12 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
   return (
     <aside
       aria-label="Section inspector"
-      className={cn('bg-background flex w-80 shrink-0 flex-col border-l', className)}
+      className={cn('border-separator bg-card flex w-80 shrink-0 flex-col border-l', className)}
       data-slot="storefront-editor-inspector"
     >
-      <div className="border-b px-4 py-3">
-        <h2 className="text-sm font-semibold">{sectionTitle}</h2>
-        <p className="text-muted-foreground text-xs">
+      <div className="border-separator border-b px-4 py-3">
+        <h2 className="text-primary text-sm font-semibold">{sectionTitle}</h2>
+        <p className="text-secondary text-xs">
           Edit text, copywriting, and options for this section.
         </p>
       </div>

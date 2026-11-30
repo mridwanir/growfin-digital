@@ -10,6 +10,8 @@ import {
 } from '../__fixtures__/storefront-fixtures'
 import { ProductCatalog } from './index'
 
+import '@/styles/globals.css'
+
 describe('ProductCatalog Compound Components Browser Mode Tests', () => {
   const fnbProducts = [mockFnbProduct, mockSimpleProduct]
 
@@ -235,6 +237,56 @@ describe('ProductCatalog Compound Components Browser Mode Tests', () => {
 
       await page.getByRole('button', { name: /Tambah: Overdose Boxy Tee/i }).click()
       expect(onAddToCart).toHaveBeenCalledWith(mockRetailProduct)
+    })
+
+    it('applies outline-image-outline on product photo container only when imageUrl is present', async () => {
+      const { container } = await render(
+        <div>
+          <ProductCatalog.Card product={mockFnbProduct} />
+          <ProductCatalog.Card product={{ ...mockSimpleProduct, imageUrl: null }} />
+        </div>,
+      )
+
+      const mediaContainers = container.querySelectorAll('[data-slot="catalog-card-media"]')
+      expect(mediaContainers).toHaveLength(2)
+      expect(mediaContainers[0].className).toContain('outline-1')
+      expect(mediaContainers[0].className).toContain('outline-image-outline')
+      expect(mediaContainers[0].className).toContain('-outline-offset-1')
+      expect(mediaContainers[1].className).not.toContain('outline-image-outline')
+    })
+
+    it('renders SearchInput with 44px height, 16px base text, MeracikWeb tokens, and 44px clear button hit target', async () => {
+      await render(
+        <ProductCatalog.Root categories={mockFnbCategories} products={fnbProducts}>
+          <ProductCatalog.SearchInput />
+          <ProductCatalog.Grid />
+        </ProductCatalog.Root>,
+      )
+
+      const searchInput = page.getByRole('searchbox')
+      await expect
+        .element(searchInput)
+        .toHaveClass(
+          'h-11',
+          'rounded-md',
+          'text-base',
+          'border-control',
+          'bg-card',
+          'text-primary',
+          'focus-visible:outline-focus',
+        )
+      await searchInput.fill('Donat')
+
+      const clearBtn = page.getByRole('button', { name: 'Hapus pencarian' })
+      await expect.element(clearBtn).toBeVisible()
+      await vi.waitFor(() => {
+        const afterStyle = window.getComputedStyle(clearBtn.element(), '::after')
+        const rect = clearBtn.element().getBoundingClientRect()
+        const hitWidth = Math.max(rect.width, Number.parseFloat(afterStyle.width) || 0)
+        const hitHeight = Math.max(rect.height, Number.parseFloat(afterStyle.height) || 0)
+        expect(hitWidth).toBeGreaterThanOrEqual(44)
+        expect(hitHeight).toBeGreaterThanOrEqual(44)
+      })
     })
   })
 })

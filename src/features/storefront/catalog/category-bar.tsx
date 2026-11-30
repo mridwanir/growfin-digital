@@ -10,7 +10,7 @@ import { cn } from 'cn'
 import { useProductCatalog } from './context'
 
 const categoryBarVariants = cva(
-  'focus-visible:ring-ring inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap transition-all outline-none select-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50',
+  'focus-visible:outline-focus inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap transition-all select-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-45',
   {
     defaultVariants: {
       size: 'default',
@@ -23,19 +23,18 @@ const categoryBarVariants = cva(
         sm: 'h-7 px-3 text-xs font-medium',
       },
       variant: {
-        ghost: 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded-lg',
-        tabs: 'text-muted-foreground hover:text-foreground hover:border-muted rounded-none border-b-2 border-transparent px-3 pb-2',
-        pills:
-          'text-muted-foreground bg-muted hover:bg-muted/80 hover:text-foreground rounded-full',
+        ghost: 'text-secondary hover:bg-sunken hover:text-primary rounded-md',
+        pills: 'text-secondary bg-sunken hover:bg-separator hover:text-primary rounded-full',
+        tabs: 'text-secondary hover:text-primary hover:border-default rounded-none border-b-2 border-transparent px-3 pb-2',
       },
     },
   },
 )
 
 const activeVariants = {
-  ghost: 'bg-accent text-accent-foreground font-semibold',
-  pills: 'bg-primary text-primary-foreground font-semibold shadow-xs',
-  tabs: 'border-primary text-primary font-semibold',
+  ghost: 'bg-accent-subtle text-accent-text font-semibold',
+  pills: 'bg-accent-solid text-on-accent hover:bg-accent-solid-hover font-semibold shadow-xs',
+  tabs: 'border-accent-solid text-accent-text font-semibold',
 }
 
 export function ProductCatalogCategoryBar({
@@ -69,7 +68,7 @@ export function ProductCatalogCategoryBar({
       role="tablist"
       className={cn(
         'flex w-full min-w-0 scrollbar-none items-center gap-2 overflow-x-auto scroll-smooth py-1 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
-        variant === 'tabs' && 'border-border/60 border-b pb-0',
+        variant === 'tabs' && 'border-separator border-b pb-0',
         className,
       )}
       {...props}

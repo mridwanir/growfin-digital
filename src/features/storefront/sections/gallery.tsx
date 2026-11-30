@@ -104,15 +104,15 @@ export function Gallery({
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-10 text-center">
-          <div className="text-primary inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
+          <div className="text-accent-text inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
             <Camera className="size-3.5" />
             <span>Dokumentasi & Suasana</span>
           </div>
-          <h2 className="text-foreground mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h2 className="text-primary mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {sectionTitle}
           </h2>
           {sectionDescription && (
-            <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-base sm:text-lg">
+            <p className="text-secondary mx-auto mt-3 max-w-2xl text-base sm:text-lg">
               {sectionDescription}
             </p>
           )}
@@ -124,7 +124,7 @@ export function Gallery({
               <div
                 key={item.imageUrl}
                 className={cn(
-                  'group border-border/40 bg-muted relative overflow-hidden rounded-2xl border shadow-xs transition-all hover:shadow-md',
+                  'group bg-sunken outline-image-outline shadow-raised hover:shadow-floating relative overflow-hidden rounded-2xl outline-1 -outline-offset-1 transition-all',
                   idx === 0 ? 'col-span-2 row-span-2 aspect-square' : 'aspect-square',
                 )}
               >
@@ -147,7 +147,7 @@ export function Gallery({
             {displayItems.slice(0, 6).map((item, idx) => (
               <div
                 key={item.imageUrl}
-                className="group border-border/40 bg-muted relative aspect-square overflow-hidden rounded-xl border shadow-xs"
+                className="group bg-sunken outline-image-outline shadow-raised relative aspect-square overflow-hidden rounded-xl outline-1 -outline-offset-1"
               >
                 <img
                   alt={item.caption || `Foto galeri ${idx + 1}`}
@@ -163,7 +163,7 @@ export function Gallery({
             {displayItems.slice(0, 6).map((item, idx) => (
               <div
                 key={item.imageUrl}
-                className="group border-border/40 bg-muted relative aspect-4/3 overflow-hidden rounded-2xl border shadow-xs transition-all duration-300 hover:shadow-md"
+                className="group bg-sunken outline-image-outline shadow-raised hover:shadow-floating relative aspect-4/3 overflow-hidden rounded-2xl outline-1 -outline-offset-1 transition-all duration-300"
               >
                 <img
                   alt={item.caption || `Foto galeri ${idx + 1}`}

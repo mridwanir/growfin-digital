@@ -7,6 +7,19 @@ import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useMemo, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { IconButton } from '@/components/ui/icon-button'
+
 import { getDiscountPercentage } from '../utils/currency'
 import { calculateItemSubtotal, formatCurrency, useCartActions } from './index'
 
@@ -78,16 +91,15 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
   const discountPercentage = getDiscountPercentage(product?.basePrice, product?.originalPrice)
   const hasDiscount = discountPercentage > 0
 
-  if (!open || !product) {
-    return null
-  }
   const handleToggleAddon = (addonName: string) => {
     setSelectedAddons(prev =>
       prev.includes(addonName) ? prev.filter(name => name !== addonName) : [...prev, addonName],
     )
   }
-
   const handleSubmit = (event?: { preventDefault?: () => void }) => {
+    if (!product) {
+      return
+    }
     event?.preventDefault?.()
     addItem({
       name: product.name,
@@ -103,74 +115,66 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
     onOpenChange(false)
   }
 
-  const dialogElement = (
-    <div
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-xs"
-      data-slot="customization-dialog"
-      role="dialog"
-    >
-      <div
-        className="border-border bg-card text-card-foreground relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-2xl"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header bar with close button */}
-        <div className="absolute top-3 right-3 z-10">
-          <button
-            aria-label="Tutup dialog kustomisasi"
-            className="bg-background/80 text-foreground hover:bg-background flex size-8 items-center justify-center rounded-full shadow-xs transition-colors"
+  return (
+    <Dialog open={open && Boolean(product)} onOpenChange={nextOpen => onOpenChange(nextOpen)}>
+      {product && (
+        <DialogContent data-slot="customization-dialog" showCloseButton={false}>
+          <DialogClose
             data-slot="customization-close-button"
-            type="button"
-            onClick={() => onOpenChange(false)}
-          >
-            <XIcon className="size-4" />
-          </button>
-        </div>
-
-        {/* Scrollable content body */}
-        <div className="flex-1 overflow-y-auto">
-          {/* Product Media */}
-          {product.imageUrl && (
-            <div className="bg-muted relative h-56 w-full">
-              <Image
-                fill
-                alt={product.name}
-                className="object-cover"
-                sizes="(max-width: 768px) 100vw, 500px"
-                src={product.imageUrl}
+            render={
+              <IconButton
+                aria-label="Tutup dialog kustomisasi"
+                className="absolute top-3 right-3 z-10"
+                size="close"
+                tone="subtle"
               />
-              {hasDiscount && (
-                <div className="bg-destructive absolute top-3 left-3 rounded-md px-2 py-1 text-xs font-bold text-white">
-                  -{discountPercentage}%
-                </div>
-              )}
-            </div>
-          )}
+            }
+          >
+            <XIcon />
+          </DialogClose>
 
-          {/* Product Info */}
-          <div className="space-y-4 p-5">
-            <div>
-              <h2 className="text-foreground text-xl font-bold">{product.name}</h2>
-              {product.description && (
-                <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                  {product.description}
-                </p>
-              )}
-              <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-foreground text-lg font-bold tabular-nums">
-                  {formatCurrency(product.basePrice)}
-                </span>
-                {hasDiscount && product.originalPrice && (
-                  <span className="text-muted-foreground text-sm tabular-nums line-through">
-                    {formatCurrency(product.originalPrice)}
-                  </span>
-                )}
-                {hasDiscount && !product.imageUrl && (
-                  <span className="bg-destructive rounded-md px-1.5 py-0.5 text-xs font-bold text-white">
+          <DialogHeader>
+            <DialogTitle>{product.name}</DialogTitle>
+            {product.description && <DialogDescription>{product.description}</DialogDescription>}
+          </DialogHeader>
+
+          <DialogBody className="flex flex-col gap-4">
+            {/* Product Media */}
+            {product.imageUrl && (
+              <div
+                className="bg-sunken outline-image-outline relative h-56 w-full shrink-0 overflow-hidden rounded-md outline-1 -outline-offset-1"
+                data-slot="customization-product-image"
+              >
+                <Image
+                  fill
+                  alt={product.name}
+                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 500px"
+                  src={product.imageUrl}
+                />
+                {hasDiscount && (
+                  <div className="bg-danger-solid text-on-danger absolute top-3 left-3 rounded-xs px-2 py-1 text-xs font-bold">
                     -{discountPercentage}%
-                  </span>
+                  </div>
                 )}
               </div>
+            )}
+
+            {/* Product Price */}
+            <div className="flex items-baseline gap-2">
+              <span className="text-primary text-lg font-bold tabular-nums">
+                {formatCurrency(product.basePrice)}
+              </span>
+              {hasDiscount && product.originalPrice && (
+                <span className="text-secondary text-sm tabular-nums line-through">
+                  {formatCurrency(product.originalPrice)}
+                </span>
+              )}
+              {hasDiscount && !product.imageUrl && (
+                <span className="bg-danger-solid text-on-danger rounded-xs px-1.5 py-0.5 text-xs font-bold">
+                  -{discountPercentage}%
+                </span>
+              )}
             </div>
 
             {/* Gallery previews if available */}
@@ -180,7 +184,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                   <Image
                     key={imgUrl}
                     alt={`${product.name} gallery`}
-                    className="border-border size-16 shrink-0 rounded-lg border object-cover"
+                    className="outline-image-outline size-16 shrink-0 rounded-md object-cover outline-1 -outline-offset-1"
                     height={64}
                     src={imgUrl}
                     width={64}
@@ -191,12 +195,12 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
 
             {/* Variants */}
             {product.variants && product.variants.length > 0 && (
-              <div className="border-border space-y-4 border-t pt-2">
+              <div className="border-separator flex flex-col gap-4 border-t pt-3">
                 {product.variants.map(variant => (
-                  <div key={variant.id || variant.name} className="space-y-2">
-                    <div className="text-foreground text-sm font-semibold">
+                  <div key={variant.id || variant.name} className="flex flex-col gap-2">
+                    <div className="text-primary text-sm font-semibold">
                       {variant.name}
-                      {variant.required && <span className="text-destructive ml-1">*</span>}
+                      {variant.required && <span className="text-danger-text ml-1">*</span>}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {variant.options?.map(option => {
@@ -212,10 +216,10 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                               }))
                             }
                             className={cn(
-                              'rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
+                              'focus-visible:outline-focus rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                               isSelected
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-background hover:bg-muted text-foreground',
+                                ? 'border-accent-solid bg-accent-solid text-on-accent'
+                                : 'border-control bg-card text-primary hover:bg-sunken hover:border-control-hover',
                             )}
                           >
                             <span>{option.label}</span>
@@ -235,9 +239,9 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
 
             {/* Addons */}
             {product.addons && product.addons.length > 0 && (
-              <div className="border-border space-y-3 border-t pt-2">
-                <div className="text-foreground text-sm font-semibold">Tambahan (Opsional)</div>
-                <div className="space-y-2">
+              <div className="border-separator flex flex-col gap-3 border-t pt-3">
+                <div className="text-primary text-sm font-semibold">Tambahan (Opsional)</div>
+                <div className="flex flex-col gap-2">
                   {product.addons.map(addon => {
                     const isSelected = selectedAddons.includes(addon.name)
                     return (
@@ -246,14 +250,14 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                         type="button"
                         onClick={() => handleToggleAddon(addon.name)}
                         className={cn(
-                          'flex w-full items-center justify-between rounded-lg border p-3 text-left text-sm transition-colors',
+                          'focus-visible:outline-focus flex w-full items-center justify-between rounded-md border p-3 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                           isSelected
-                            ? 'border-primary bg-primary/10 text-foreground'
-                            : 'border-border bg-background hover:bg-muted text-foreground',
+                            ? 'border-accent-solid bg-accent-subtle text-primary'
+                            : 'border-control bg-card text-primary hover:bg-sunken hover:border-control-hover',
                         )}
                       >
                         <span className="font-medium">{addon.name}</span>
-                        <span className="text-muted-foreground font-medium tabular-nums">
+                        <span className="text-secondary font-medium tabular-nums">
                           +{formatCurrency(addon.price)}
                         </span>
                       </button>
@@ -264,15 +268,15 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
             )}
 
             {/* Notes */}
-            <div className="border-border space-y-2 border-t pt-2">
+            <div className="border-separator flex flex-col gap-2 border-t pt-3">
               <label
-                className="text-foreground text-sm font-semibold"
+                className="text-primary text-sm font-semibold"
                 htmlFor="customization-notes-input"
               >
                 Catatan Khusus (Opsional)
               </label>
               <textarea
-                className="border-border bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary w-full rounded-lg border p-2.5 text-sm focus:ring-2 focus:outline-none"
+                className="border-control bg-card text-primary placeholder:text-secondary hover:border-control-hover focus-visible:outline-focus w-full rounded-md border p-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                 id="customization-notes-input"
                 placeholder="Contoh: Kurangi gula, sedikit es batu..."
                 rows={2}
@@ -280,57 +284,58 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
                 onChange={e => setNotes(e.target.value)}
               />
             </div>
-          </div>
-        </div>
+          </DialogBody>
 
-        {/* Footer with quantity stepper, subtotal, and submit button */}
-        <div className="border-border bg-background space-y-3 border-t p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3" data-slot="customization-quantity-stepper">
-              <button
-                aria-label="Kurangi jumlah"
-                className="border-border bg-background text-foreground hover:bg-muted flex size-9 items-center justify-center rounded-lg border disabled:opacity-40"
-                data-slot="customization-quantity-decrement"
-                disabled={quantity <= 1}
-                type="button"
-                onClick={() => setQuantity(prev => Math.max(1, prev - 1))}
-              >
-                <MinusIcon className="size-4" />
-              </button>
-              <span className="text-foreground w-8 text-center font-bold">{quantity}</span>
-              <button
-                aria-label="Tambah jumlah"
-                className="border-border bg-background text-foreground hover:bg-muted flex size-9 items-center justify-center rounded-lg border"
-                data-slot="customization-quantity-increment"
-                type="button"
-                onClick={() => setQuantity(prev => prev + 1)}
-              >
-                <PlusIcon className="size-4" />
-              </button>
-            </div>
-            <div className="text-right">
-              <div className="text-muted-foreground text-xs">Subtotal</div>
-              <div
-                className="text-foreground text-lg font-bold tabular-nums"
-                data-slot="customization-subtotal"
-              >
-                {formatCurrency(subtotal)}
+          <DialogFooter className="flex-col gap-3 sm:flex-col sm:justify-normal">
+            <div className="flex w-full items-center justify-between">
+              <div className="flex items-center gap-3" data-slot="customization-quantity-stepper">
+                <button
+                  aria-label="Kurangi jumlah"
+                  className="border-control bg-card text-primary hover:bg-sunken focus-visible:outline-focus flex size-9 items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45"
+                  data-slot="customization-quantity-decrement"
+                  disabled={quantity <= 1}
+                  type="button"
+                  onClick={() => setQuantity(prev => Math.max(1, prev - 1))}
+                >
+                  <MinusIcon className="size-4" />
+                </button>
+                <span className="text-primary w-8 text-center font-bold tabular-nums">
+                  {quantity}
+                </span>
+                <button
+                  aria-label="Tambah jumlah"
+                  className="border-control bg-card text-primary hover:bg-sunken focus-visible:outline-focus flex size-9 items-center justify-center rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  data-slot="customization-quantity-increment"
+                  type="button"
+                  onClick={() => setQuantity(prev => prev + 1)}
+                >
+                  <PlusIcon className="size-4" />
+                </button>
+              </div>
+              <div className="text-right">
+                <div className="text-secondary text-xs">Subtotal</div>
+                <div
+                  className="text-primary text-lg font-bold tabular-nums"
+                  data-slot="customization-subtotal"
+                >
+                  {formatCurrency(subtotal)}
+                </div>
               </div>
             </div>
-          </div>
 
-          <button
-            className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-xl px-4 py-3 font-semibold shadow-xs transition-colors"
-            data-slot="customization-submit-button"
-            type="button"
-            onClick={handleSubmit}
-          >
-            Tambahkan ke Keranjang
-          </button>
-        </div>
-      </div>
-    </div>
+            <Button
+              className="w-full"
+              data-slot="customization-submit-button"
+              size="lg"
+              type="button"
+              variant="primary"
+              onClick={handleSubmit}
+            >
+              Tambahkan ke Keranjang
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
   )
-
-  return dialogElement
 }

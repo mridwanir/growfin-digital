@@ -5,7 +5,7 @@ import type { SectionType, StorefrontSection } from '@/db/schema/storefront'
 import { cn } from 'cn'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 
-import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { Switch } from '@/components/ui/switch'
 
 import { useStorefrontEditor } from './context'
@@ -35,17 +35,15 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
   return (
     <aside
       aria-label="Storefront sections"
-      className={cn('bg-background flex w-64 shrink-0 flex-col border-r', className)}
+      className={cn('border-separator bg-card flex w-64 shrink-0 flex-col border-r', className)}
       data-slot="storefront-editor-sidebar"
     >
-      <div className="border-b px-4 py-3">
-        <h2 className="text-sm font-semibold">Sections</h2>
-        <p className="text-muted-foreground text-xs">
-          Reorder sections or toggle their visibility.
-        </p>
+      <div className="border-separator border-b px-4 py-3">
+        <h2 className="text-primary text-sm font-semibold">Sections</h2>
+        <p className="text-secondary text-xs">Reorder sections or toggle their visibility.</p>
       </div>
 
-      <div className="flex-1 space-y-1 overflow-y-auto p-2">
+      <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-2">
         {sections.map((section: StorefrontSection, index: number) => {
           const label = SECTION_LABELS[section.type] ?? section.type
           const isSelected = selectedSectionId === section.id
@@ -59,41 +57,41 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
               className={cn(
                 'flex items-center justify-between gap-1 rounded-lg border p-2 transition-colors',
                 isSelected
-                  ? 'border-primary/50 bg-primary/5'
-                  : 'border-border/60 hover:bg-muted/40',
+                  ? 'border-accent-border bg-accent-subtle'
+                  : 'border-subtle hover:bg-sunken',
                 !section.isVisible && 'opacity-60',
               )}
             >
               <button
-                className="flex flex-1 items-center gap-2 text-left text-sm font-medium focus-visible:outline-hidden"
+                className="focus-visible:outline-focus text-primary flex flex-1 items-center gap-2 rounded-sm text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                 type="button"
                 onClick={() => setSelectedSectionId(section.id)}
               >
                 <span>{label}</span>
               </button>
 
-              <div className="flex items-center gap-0.5">
-                <Button
+              <div className="flex items-center gap-3">
+                <IconButton
                   aria-label={`Move ${label} up`}
                   disabled={isFirst}
-                  size="icon-xs"
+                  size="sm"
+                  tone="subtle"
                   type="button"
-                  variant="ghost"
                   onClick={() => moveSection(section.id, 'up')}
                 >
-                  <ChevronUp className="size-3.5" />
-                </Button>
+                  <ChevronUp />
+                </IconButton>
 
-                <Button
+                <IconButton
                   aria-label={`Move ${label} down`}
                   disabled={isLast}
-                  size="icon-xs"
+                  size="sm"
+                  tone="subtle"
                   type="button"
-                  variant="ghost"
                   onClick={() => moveSection(section.id, 'down')}
                 >
-                  <ChevronDown className="size-3.5" />
-                </Button>
+                  <ChevronDown />
+                </IconButton>
 
                 <div className="ml-1 flex items-center">
                   <Switch

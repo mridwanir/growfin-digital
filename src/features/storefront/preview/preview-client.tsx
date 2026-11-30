@@ -118,7 +118,7 @@ export function StorefrontPreviewClient({
       {!isInIframe && (
         <aside
           aria-label="Editor canvas preview notice"
-          className="bg-muted text-muted-foreground border-b px-4 py-2 text-center text-xs font-medium"
+          className="border-separator bg-sunken text-secondary border-b px-4 py-2 text-center text-xs font-medium"
           data-slot="preview-frame-isolation-notice"
         >
           Storefront preview is intended to be viewed within the editor canvas.

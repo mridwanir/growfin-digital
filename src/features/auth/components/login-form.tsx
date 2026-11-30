@@ -119,10 +119,10 @@ export function LoginForm() {
   }
 
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center px-4 py-12">
+    <div className="bg-page flex min-h-screen items-center justify-center px-4 py-12">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="bg-primary text-primary-foreground mx-auto flex size-12 items-center justify-center rounded-xl">
+          <div className="bg-accent-solid text-on-accent mx-auto flex size-12 items-center justify-center rounded-xl">
             <Mail className="size-6" />
           </div>
           <CardTitle className="text-2xl font-bold tracking-tight">
@@ -212,10 +212,10 @@ export function LoginForm() {
 
                 <div className="relative my-1">
                   <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t" />
+                    <span className="border-separator w-full border-t" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card text-muted-foreground px-2">Atau</span>
+                    <span className="bg-card text-secondary px-2">Atau</span>
                   </div>
                 </div>
 
@@ -235,9 +235,12 @@ export function LoginForm() {
                   <span>Masuk dengan Google</span>
                 </Button>
 
-                <div className="text-muted-foreground text-center text-xs">
+                <div className="text-secondary text-center text-xs">
                   Belum memiliki akun?{' '}
-                  <Link className="text-primary font-medium hover:underline" href="/onboarding">
+                  <Link
+                    className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href="/onboarding"
+                  >
                     Daftar di sini
                   </Link>
                 </div>
@@ -249,13 +252,13 @@ export function LoginForm() {
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
-                  <CheckCircle2 className="text-primary" />
+                  <CheckCircle2 className="text-accent-text" />
                 </EmptyMedia>
                 <EmptyTitle>Reset link dispatched</EmptyTitle>
                 <EmptyDescription>
                   We sent password reset instructions to{' '}
-                  <strong className="text-foreground font-semibold">{email}</strong>. Check your
-                  inbox to continue.
+                  <strong className="text-primary font-semibold">{email}</strong>. Check your inbox
+                  to continue.
                 </EmptyDescription>
               </EmptyHeader>
               <EmptyContent className="flex flex-col gap-3">

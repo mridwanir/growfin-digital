@@ -17,7 +17,6 @@ export default ashtrathLint(
     ignorePatterns: [
       'migrations/**/*',
       'src/db/migrations/**/*',
-      'src/components/ui/**/*.tsx',
       'src/components/demo/**/*',
       'src/lib/site-config.ts',
       'src/lib/themes.ts',

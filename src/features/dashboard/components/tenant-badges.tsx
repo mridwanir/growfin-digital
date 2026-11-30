@@ -1,5 +1,7 @@
 import type { ReactElement } from 'react'
 
+import { Badge } from '@/components/ui/badge'
+
 export interface TenantStatusBadgeProps {
   status: string | null | undefined
 }
@@ -7,23 +9,11 @@ export interface TenantStatusBadgeProps {
 export function TenantStatusBadge({ status }: TenantStatusBadgeProps): ReactElement {
   switch (status) {
     case 'published':
-      return (
-        <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-          Aktif (Live)
-        </span>
-      )
+      return <Badge tone="success">Aktif (Live)</Badge>
     case 'locked':
-      return (
-        <span className="inline-flex items-center rounded-full bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-600 dark:text-rose-400">
-          Terkunci (Expired)
-        </span>
-      )
+      return <Badge tone="danger">Terkunci (Expired)</Badge>
     default:
-      return (
-        <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-          Draft
-        </span>
-      )
+      return <Badge tone="warning">Draft</Badge>
   }
 }
 
@@ -34,22 +24,10 @@ export interface TenantTierBadgeProps {
 export function TenantTierBadge({ tier }: TenantTierBadgeProps): ReactElement {
   switch (tier) {
     case 'pro':
-      return (
-        <span className="inline-flex items-center rounded-md bg-purple-500/10 px-2 py-0.5 text-xs font-medium text-purple-600 dark:text-purple-400">
-          PRO
-        </span>
-      )
+      return <Badge tone="spark">PRO</Badge>
     case 'instant':
-      return (
-        <span className="inline-flex items-center rounded-md bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
-          INSTANT
-        </span>
-      )
+      return <Badge tone="accent">INSTANT</Badge>
     default:
-      return (
-        <span className="bg-muted text-muted-foreground inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium">
-          FREE DEMO
-        </span>
-      )
+      return <Badge tone="neutral">FREE DEMO</Badge>
   }
 }

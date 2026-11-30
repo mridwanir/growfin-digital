@@ -31,51 +31,137 @@
     },
     "subtitle": "Daily performance overview and quick access to manage your storefront."
   },
+  "products": {
+    "pageDescription": "Manage categories, menu items, variant pricing, and inventory for your storefront.",
+    "pageTitle": "Product Catalog: {name}",
+    "quota": {
+      "categoriesBadge": "Categories: {count} / {cap}",
+      "categoryLimitReached": "You have reached your plan category limit.",
+      "productLimitReached": "You have reached your plan product limit.",
+      "productsBadge": "Products: {count} / {cap}",
+      "upgradeLink": "Upgrade plan"
+    }
+  },
   "settings": {
     "contact": {
-      "addressLabel": "Full Address",
+      "addressLabel": "Address",
       "addressPlaceholder": "Jl. Kemang Raya No. 10",
-      "cityLabel": "City / Regency",
+      "cityLabel": "City",
       "cityPlaceholder": "South Jakarta",
-      "description": "Contact details and address displayed in your storefront header, footer, and operating hours.",
-      "phoneLabel": "Phone / WhatsApp Number",
-      "phonePlaceholder": "08123456789",
+      "description": "WhatsApp number for incoming orders and address displayed on your storefront.",
+      "phoneHint": "Enter an Indonesian mobile number without leading 0 or +62 (example: 81234567890).",
+      "phoneInvalid": "Enter a valid Indonesian mobile number (starts with 8, 9–15 digits including 62).",
+      "phoneLabel": "Phone number",
+      "phonePlaceholder": "81234567890",
       "title": "Contact & Business Location"
     },
-    "customDomain": {
-      "description": "Connect your own domain so your storefront is served on your custom brand address.",
-      "label": "Custom Domain",
-      "placeholder": "yourbrand.com",
-      "title": "Custom Domain"
+    "feedback": {
+      "errorTitle": "Error",
+      "successTitle": "Success"
+    },
+    "general": {
+      "businessNameLabel": "Business name",
+      "businessNamePlaceholder": "Example: Acme Coffee Roasters",
+      "businessPresets": {
+        "automotiveEquipmentServices": "Automotive & Equipment Services",
+        "bakeryPastryDessert": "Bakery, Pastry & Dessert",
+        "barLoungeWinery": "Bar, Lounge & Winery",
+        "beautySalonSkincare": "Beauty Salon & Skincare",
+        "boutiqueHotelVilla": "Boutique Hotel & Villa",
+        "cateringMealPrep": "Catering & Meal Prep",
+        "clinicHealthcare": "Clinic & Healthcare",
+        "coffeeShopRoastery": "Coffee Shop & Roastery",
+        "customInteriorRenovation": "Custom Interior & Renovation",
+        "electronicsHomeHobbyRetail": "Electronics, Home & Hobby Retail",
+        "eventWeddingVenue": "Event, Wedding & Entertainment Venue",
+        "fashionBeautyLifestyleRetail": "Fashion, Beauty & Lifestyle Retail",
+        "fastFoodTakeaway": "Fast Food & Takeaway",
+        "fineDiningBuffet": "Fine Dining & Buffet",
+        "fitnessGymYoga": "Fitness, Gym & Yoga Studio",
+        "fullServiceRestaurant": "Full-Service Restaurant",
+        "groceryPharmacyDailyNeeds": "Grocery, Pharmacy & Daily Needs",
+        "hairSalonBarbershop": "Hair Salon & Barbershop",
+        "laundryPetChildcare": "Laundry, Pet & Childcare",
+        "other": "Other",
+        "professionalB2bAgency": "Professional, B2B & Agency",
+        "spaMassageWellness": "Spa, Massage & Wellness",
+        "wholesaleVehiclesBuildingMaterials": "Wholesale, Vehicles & Building Materials"
+      },
+      "businessTypeBadgeLabel": "Business type: {group}",
+      "businessTypeGroups": {
+        "beauty_wellness": "Beauty & Wellness",
+        "fnb": "Food & Beverage",
+        "hospitality": "Hospitality",
+        "other": "Other",
+        "retail": "Retail",
+        "services": "Services"
+      },
+      "businessTypeLabel": "Business Type & Category",
+      "businessTypePlaceholder": "Select a business category",
+      "profileDescription": "Primary identity, business type, and transaction intent for your public storefront.",
+      "profileTitle": "Business Profile",
+      "storefrontUrlHint": "Your default web address cannot be changed after creation.",
+      "storefrontUrlLabel": "Storefront web address",
+      "transactionIntentDescription": "Determines how the primary call to action serves visitors on your storefront.",
+      "transactionIntentLabel": "Transaction Intent",
+      "transactionIntents": {
+        "appointment_booking": {
+          "description": "Bookable treatments, durations, and WhatsApp confirmation",
+          "label": "Appointment & booking"
+        },
+        "direct_order": {
+          "description": "Shopping cart and WhatsApp order summary",
+          "label": "Direct order"
+        },
+        "inquiry_quote": {
+          "description": "Service packages with starting prices and WhatsApp inquiry",
+          "label": "Inquiry & custom quote"
+        },
+        "reservation": {
+          "description": "Room or table reservation options via WhatsApp",
+          "label": "Room or table reservations"
+        }
+      }
     },
     "hours": {
-      "closeTimeLabel": "Closing Time",
-      "description": "Configure the operating hours displayed on your public storefront.",
-      "isOpenLabel": "Currently open to accept orders",
-      "openTimeLabel": "Opening Time",
-      "rawLabel": "Operating Hours Summary",
-      "rawPlaceholder": "Mon–Sun, 08:00 - 21:00 WIB",
-      "title": "Operating Hours"
+      "closeLabel": "Close",
+      "closedDayLabel": "Closed",
+      "description": "Configure Monday–Sunday opening and closing hours displayed on your public storefront.",
+      "openDayLabel": "Open",
+      "openLabel": "Open",
+      "temporarilyClosedHint": "Displays your storefront as temporarily closed without overwriting your weekly schedule.",
+      "temporarilyClosedLabel": "Temporarily closed",
+      "title": "Weekly Operating Hours",
+      "weekdays": {
+        "friday": "Friday",
+        "monday": "Monday",
+        "saturday": "Saturday",
+        "sunday": "Sunday",
+        "thursday": "Thursday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday"
+      }
     },
     "language": {
-      "description": "Choose the language for public storefront chrome, WhatsApp order summaries, and SEO metadata.",
-      "enOption": "English",
-      "idOption": "Bahasa Indonesia",
-      "label": "Storefront Language",
-      "title": "Storefront Language"
+      "description": "Controls public storefront chrome, WhatsApp order summaries, SEO metadata, and invoice emails.",
+      "enOption": "English (en)",
+      "idOption": "Indonesian (id)",
+      "label": "Storefront language",
+      "scopeNote": "This setting never translates existing merchant-authored product, category, or page content.",
+      "title": "Storefront language"
     },
+    "pageDescription": "Manage your business profile, storefront language, operating hours, subscription plan, and custom domain.",
+    "pageTitle": "Store Settings: {name}",
     "saveSuccess": "Business settings saved successfully.",
-    "social": {
-      "description": "Social media and WhatsApp links for storefront contact buttons.",
-      "facebookLabel": "Facebook",
-      "instagramLabel": "Instagram",
-      "tiktokLabel": "TikTok",
-      "title": "Social Media & WhatsApp",
-      "whatsappLabel": "WhatsApp"
+    "tabPlaceholders": {
+      "billingDescription": "Your subscription summary, plan upgrades, and payment history appear here.",
+      "billingTitle": "Plan & Billing",
+      "domainDescription": "Manage your custom domain and DNS guidance here.",
+      "domainTitle": "Custom Domain"
     },
     "tabs": {
-      "billing": "Subscription & Billing",
-      "domains": "Domains",
+      "billing": "Plan & Billing",
+      "domain": "Custom Domain",
       "general": "General",
       "hours": "Operating Hours"
     }

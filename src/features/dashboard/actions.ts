@@ -11,6 +11,7 @@ import type {
   UpdateTenantSettingsInput,
 } from './types'
 import type { OperatingHours } from '@/db/schema/storefront'
+import type { Tenant } from '@/features/auth/server'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -18,10 +19,15 @@ import { cookies } from 'next/headers'
 import { z } from 'zod'
 
 import { db } from '@/db'
+import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
+import { canCreateCategory, canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
+import { normalizeWaNumber } from '@/features/storefront'
+import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 
-import { getProductById, getTenantSettings } from './queries'
+import { INDONESIAN_MOBILE_REGEX } from './constants'
+import { getProductById, getTenantCatalogCounts, getTenantSettings } from './queries'
 
 import 'server-only'
 
@@ -35,6 +41,7 @@ interface AuthenticatedUser {
 }
 
 interface AuthenticatedMerchant {
+  tenant: Tenant
   tenantId: string
   user: AuthenticatedUser
   userId: string
@@ -72,6 +79,7 @@ async function resolveActiveStore(): Promise<
   return {
     success: true,
     data: {
+      tenant: tenantContext.currentTenant,
       tenantId: tenantContext.currentTenant.id,
       user: tenantContext.session.user,
       userId: tenantContext.session.user.id,
@@ -209,19 +217,28 @@ export async function updateTenantSettings(
   const current = await getTenantSettings(tenantId, userId)
   if (!current) return null
 
-  const updatedOperatingHours: OperatingHours = {
-    ...(current.operatingHours || {}),
-    ...(input.operatingHours || {}),
-  }
+  const updatedOperatingHours: OperatingHours = input.operatingHours
+    ? {
+        ...(current.operatingHours || {}),
+        ...input.operatingHours,
+      }
+    : current.operatingHours || {}
 
   const [updated] = await db
     .update(tenants)
     .set({
+      name: input.name !== undefined ? input.name : current.name,
       address: input.address !== undefined ? input.address : current.address,
+      businessType: input.businessType !== undefined ? input.businessType : current.businessType,
+      category: input.category !== undefined ? input.category : current.category,
       city: input.city !== undefined ? input.city : current.city,
       operatingHours: updatedOperatingHours,
       phone: input.phone !== undefined ? input.phone : current.phone,
       updatedAt: new Date(),
+      defaultLocale:
+        input.defaultLocale !== undefined ? input.defaultLocale : current.defaultLocale,
+      transactionIntent:
+        input.transactionIntent !== undefined ? input.transactionIntent : current.transactionIntent,
     })
     .where(eq(tenants.id, tenantId))
     .returning()
@@ -425,36 +442,44 @@ export async function deleteProduct(tenantId: string, userId: string, productId:
   return result.length > 0
 }
 
+const dailyScheduleSchema = z.object({
+  close: z.string(),
+  closed: z.boolean().optional(),
+  day: z.string(),
+  open: z.string(),
+})
+
 const updateSettingsSchema = z.object({
-  address: z.string().nullable().optional(),
-  city: z.string().nullable().optional(),
-  phone: z.string().nullable().optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  address: z.string().trim().nullable().optional(),
+  businessType: z.enum(BUSINESS_TYPES).nullable().optional(),
+  category: z.string().trim().min(1).max(120).nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
+  defaultLocale: z.enum(SUPPORTED_LOCALES).optional(),
+  transactionIntent: z.enum(TRANSACTION_INTENTS).optional(),
   operatingHours: z
     .object({
       closeTime: z.string().optional(),
       isOpen: z.boolean().optional(),
       openTime: z.string().optional(),
       raw: z.string().optional(),
-      schedules: z
-        .array(
-          z.object({
-            close: z.string(),
-            closed: z.boolean().optional(),
-            day: z.string(),
-            open: z.string(),
-          }),
-        )
-        .optional(),
+      schedules: z.array(dailyScheduleSchema).optional(),
     })
     .optional(),
-  socialLinks: z
-    .object({
-      facebook: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
-      instagram: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
-      tiktok: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
-      whatsapp: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
+  phone: z
+    .string()
+    .nullable()
+    .optional()
+    .transform(value => {
+      if (value === undefined) return undefined
+      if (value === null) return null
+      const trimmed = value.trim()
+      if (!trimmed) return null
+      return normalizeWaNumber(trimmed)
     })
-    .optional(),
+    .refine(value => value === undefined || value === null || INDONESIAN_MOBILE_REGEX.test(value), {
+      message: 'Invalid Indonesian mobile number',
+    }),
 })
 
 const createCategorySchema = z.object({
@@ -540,7 +565,11 @@ export async function updateTenantSettingsAction(
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/settings')
-
+    revalidatePath(`/site/${updated.slug}`)
+    revalidatePath(`/preview/${updated.slug}`)
+    if (updated.customDomain) {
+      revalidatePath(`/site/${updated.customDomain}`)
+    }
     return { data: updated, success: true }
   } catch (error) {
     return handleDashboardActionError(
@@ -561,6 +590,14 @@ export async function createProductCategoryAction(input: unknown): Promise<Actio
     const validation = validateInput(createProductCategorySchema, input)
     if (!validation.success) {
       return validation
+    }
+    const entitlements = resolveTenantEntitlements(auth.data.tenant)
+    const { categoryCount } = await getTenantCatalogCounts(auth.data.tenantId)
+    if (!canCreateCategory(entitlements, categoryCount)) {
+      return {
+        error: `Category limit reached (${categoryCount}/${entitlements.capabilities.maxCategories}). Upgrade your plan to add more categories.`,
+        success: false,
+      }
     }
 
     const created = await createCategory(auth.data.tenantId, auth.data.userId, validation.data)
@@ -668,6 +705,14 @@ export async function createProductAction(
     const validation = validateInput(createProductSchema, input)
     if (!validation.success) {
       return validation
+    }
+    const entitlements = resolveTenantEntitlements(auth.data.tenant)
+    const { productCount } = await getTenantCatalogCounts(auth.data.tenantId)
+    if (!canCreateProduct(entitlements, productCount)) {
+      return {
+        error: `Product limit reached (${productCount}/${entitlements.capabilities.maxProducts}). Upgrade your plan to add more products.`,
+        success: false,
+      }
     }
 
     const created = await createProduct(auth.data.tenantId, auth.data.userId, validation.data)

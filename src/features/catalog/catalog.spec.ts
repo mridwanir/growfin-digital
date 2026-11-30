@@ -1,8 +1,18 @@
+import type { SerializedCategory, SerializedProduct } from './types'
+
 import { describe, expect, it } from 'vitest'
 
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
+import {
+  buildCatalogSearchParams,
+  computeCatalogKpis,
+  filterAndSortCatalogProducts,
+  getProductStockState,
+  isProductLowStock,
+  parseCatalogSearchParams,
+} from './kpis'
 import {
   bulkDeleteProductsSchema,
   bulkUpdateProductsSchema,
@@ -292,5 +302,301 @@ describe('category, reorder, bulk, and stock schemas', () => {
     ).toBe(false)
 
     expect(bulkDeleteProductsSchema.safeParse({ productIds: [] }).success).toBe(false)
+  })
+})
+
+function makeTestProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+  return {
+    id: overrides.id ?? SAMPLE_UUID_1,
+    name: overrides.name ?? 'Es Kopi Susu',
+    basePrice: overrides.basePrice ?? 25000,
+    categoryId: overrides.categoryId !== undefined ? overrides.categoryId : SAMPLE_UUID_1,
+    categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
+    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    description: overrides.description ?? null,
+    duration: overrides.duration ?? null,
+    imageGallery: overrides.imageGallery ?? [],
+    imageStorageKey: overrides.imageStorageKey ?? null,
+    imageUrl: overrides.imageUrl ?? null,
+    lowStockThreshold: overrides.lowStockThreshold !== undefined ? overrides.lowStockThreshold : 15,
+    originalPrice: overrides.originalPrice ?? null,
+    sku: overrides.sku !== undefined ? overrides.sku : 'EKS-01',
+    sortOrder: overrides.sortOrder ?? 0,
+    specifications: overrides.specifications ?? [],
+    status: overrides.status ?? 'active',
+    stock: overrides.stock !== undefined ? overrides.stock : 20,
+    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    variants: overrides.variants ?? [],
+  }
+}
+
+function makeTestCategory(overrides: Partial<SerializedCategory> = {}): SerializedCategory {
+  return {
+    id: overrides.id ?? SAMPLE_UUID_1,
+    name: overrides.name ?? 'Kopi',
+    productCount: overrides.productCount ?? 1,
+    slug: overrides.slug ?? 'kopi',
+    sortOrder: overrides.sortOrder ?? 0,
+  }
+}
+
+describe('isProductLowStock, getProductStockState, and computeCatalogKpis', () => {
+  it('classifies stock states and low-stock thresholds accurately', () => {
+    const unlimited = makeTestProduct({ lowStockThreshold: null, stock: null })
+    const outOfStock = makeTestProduct({ lowStockThreshold: 15, stock: 0 })
+    const atDefaultThreshold = makeTestProduct({ lowStockThreshold: null, stock: 15 })
+    const aboveDefaultThreshold = makeTestProduct({ lowStockThreshold: null, stock: 16 })
+    const customLow = makeTestProduct({ lowStockThreshold: 5, stock: 5 })
+    const customInStock = makeTestProduct({ lowStockThreshold: 5, stock: 6 })
+
+    expect(isProductLowStock(unlimited)).toBe(false)
+    expect(getProductStockState(unlimited)).toBe('unlimited')
+
+    expect(isProductLowStock(outOfStock)).toBe(true)
+    expect(getProductStockState(outOfStock)).toBe('out')
+
+    expect(isProductLowStock(atDefaultThreshold)).toBe(true)
+    expect(getProductStockState(atDefaultThreshold)).toBe('low')
+
+    expect(isProductLowStock(aboveDefaultThreshold)).toBe(false)
+    expect(getProductStockState(aboveDefaultThreshold)).toBe('in_stock')
+
+    expect(isProductLowStock(customLow)).toBe(true)
+    expect(getProductStockState(customLow)).toBe('low')
+
+    expect(isProductLowStock(customInStock)).toBe(false)
+    expect(getProductStockState(customInStock)).toBe('in_stock')
+  })
+
+  it('computes unfiltered KPIs across all statuses and handles empty catalogs', () => {
+    expect(computeCatalogKpis([], [])).toEqual({
+      activeCount: 0,
+      activePercentage: 0,
+      archivedCount: 0,
+      categoryCount: 0,
+      draftCount: 0,
+      inventoryValueIdr: 0,
+      lowStockCount: 0,
+      outOfStockCount: 0,
+      totalProducts: 0,
+      trackedProductCount: 0,
+      trackedUnits: 0,
+    })
+
+    const products = [
+      makeTestProduct({
+        id: 'p1',
+        basePrice: 20000,
+        lowStockThreshold: 15,
+        status: 'active',
+        stock: 10,
+      }),
+      makeTestProduct({
+        id: 'p2',
+        basePrice: 30000,
+        lowStockThreshold: 5,
+        status: 'active',
+        stock: 0,
+      }),
+      makeTestProduct({
+        id: 'p3',
+        basePrice: 50000,
+        lowStockThreshold: 2,
+        status: 'draft',
+        stock: 4,
+      }),
+      makeTestProduct({
+        id: 'p4',
+        basePrice: 100000,
+        lowStockThreshold: null,
+        status: 'archived',
+        stock: null,
+      }),
+    ]
+    const categories = [
+      makeTestCategory({ id: SAMPLE_UUID_1 }),
+      makeTestCategory({ id: SAMPLE_UUID_2 }),
+    ]
+
+    const kpis = computeCatalogKpis(products, categories)
+    expect(kpis).toEqual({
+      activeCount: 2,
+      activePercentage: 50,
+      archivedCount: 1,
+      categoryCount: 2,
+      draftCount: 1,
+      inventoryValueIdr: 400000,
+      lowStockCount: 2,
+      outOfStockCount: 1,
+      totalProducts: 4,
+      trackedProductCount: 3,
+      trackedUnits: 14,
+    })
+  })
+})
+
+describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
+  it('parses URLSearchParams and Record searchParams with sanitization and defaults', () => {
+    const fromUrl = parseCatalogSearchParams(
+      new URLSearchParams(
+        `q=  kopi  &status=active,bogus,draft,active&category=${SAMPLE_UUID_1},uncategorized,${SAMPLE_UUID_1}&stock=low,invalid,untracked&sort=price_desc&page=3`,
+      ),
+    )
+    expect(fromUrl).toEqual({
+      category: [SAMPLE_UUID_1, 'uncategorized'],
+      page: 3,
+      q: 'kopi',
+      sort: 'price_desc',
+      status: ['active', 'draft'],
+      stock: ['low', 'untracked'],
+    })
+
+    const fromRecord = parseCatalogSearchParams({
+      page: '-4',
+      q: '   ',
+      sort: 'best_selling',
+      status: ['archived', 'active'],
+    })
+    expect(fromRecord).toEqual({
+      category: [],
+      page: 1,
+      q: '',
+      sort: 'default',
+      status: ['archived', 'active'],
+      stock: [],
+    })
+  })
+
+  it('builds clean URLSearchParams omitting default values', () => {
+    const empty = buildCatalogSearchParams({
+      category: [],
+      page: 1,
+      q: '   ',
+      sort: 'default',
+      status: [],
+      stock: [],
+    })
+    expect(empty.toString()).toBe('')
+
+    const built = buildCatalogSearchParams({
+      category: [SAMPLE_UUID_1, 'uncategorized'],
+      page: 2,
+      q: 'latte',
+      sort: 'name_asc',
+      status: ['active', 'draft'],
+      stock: ['low', 'out'],
+    })
+    expect(built.get('q')).toBe('latte')
+    expect(built.get('status')).toBe('active,draft')
+    expect(built.get('category')).toBe(`${SAMPLE_UUID_1},uncategorized`)
+    expect(built.get('stock')).toBe('low,out')
+    expect(built.get('sort')).toBe('name_asc')
+    expect(built.get('page')).toBe('2')
+  })
+})
+
+describe('filterAndSortCatalogProducts', () => {
+  it('filters across search query (name, sku, categoryName), status, category/uncategorized, and stock', () => {
+    const catalog = [
+      makeTestProduct({
+        id: 'p1',
+        name: 'Kopi Susu',
+        basePrice: 25000,
+        categoryId: SAMPLE_UUID_1,
+        categoryName: 'Minuman',
+        lowStockThreshold: 15,
+        sku: 'SKU-100',
+        status: 'active',
+        stock: 5,
+      }),
+      makeTestProduct({
+        id: 'p2',
+        name: 'Croissant',
+        basePrice: 30000,
+        categoryId: null,
+        categoryName: null,
+        lowStockThreshold: 10,
+        sku: 'BAK-001',
+        status: 'draft',
+        stock: 0,
+      }),
+      makeTestProduct({
+        id: 'p3',
+        name: 'Gift Voucher',
+        basePrice: 100000,
+        categoryId: SAMPLE_UUID_2,
+        categoryName: 'Merchandise',
+        lowStockThreshold: null,
+        sku: 'GFT-99',
+        status: 'archived',
+        stock: null,
+      }),
+    ]
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { q: 'bak-001' }).filteredProducts.map(p => p.id),
+    ).toEqual(['p2'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { q: 'merch' }).filteredProducts.map(p => p.id),
+    ).toEqual(['p3'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { category: ['uncategorized'] }).filteredProducts.map(
+        p => p.id,
+      ),
+    ).toEqual(['p2'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, {
+        status: ['active', 'draft'],
+        stock: ['out'],
+      }).filteredProducts.map(p => p.id),
+    ).toEqual(['p2'])
+
+    expect(
+      filterAndSortCatalogProducts(catalog, { stock: ['untracked'] }).filteredProducts.map(
+        p => p.id,
+      ),
+    ).toEqual(['p3'])
+  })
+
+  it('sorts by default, newest, name_asc, price_asc, price_desc, stock_asc and paginates by 20 items', () => {
+    const many = Array.from({ length: 25 }, (_, idx) =>
+      makeTestProduct({
+        id: `prod-${String(idx + 1).padStart(2, '0')}`,
+        name: `Product ${String(25 - idx).padStart(2, '0')}`,
+        basePrice: (idx + 1) * 1000,
+        createdAt: `2026-10-${String((idx % 28) + 1).padStart(2, '0')}T10:00:00.000Z`,
+        sortOrder: idx,
+        stock: idx === 0 ? null : 25 - idx,
+      }),
+    )
+
+    const page1 = filterAndSortCatalogProducts(many, { page: 1, sort: 'price_asc' })
+    expect(page1.totalFiltered).toBe(25)
+    expect(page1.totalPages).toBe(2)
+    expect(page1.currentPage).toBe(1)
+    expect(page1.pagedProducts).toHaveLength(20)
+    expect(page1.pagedProducts[0]?.basePrice).toBe(1000)
+
+    const page2 = filterAndSortCatalogProducts(many, { page: 2, sort: 'price_asc' })
+    expect(page2.currentPage).toBe(2)
+    expect(page2.pagedProducts).toHaveLength(5)
+    expect(page2.pagedProducts[0]?.basePrice).toBe(21000)
+
+    const clamped = filterAndSortCatalogProducts(many, { page: 99, sort: 'name_asc' })
+    expect(clamped.currentPage).toBe(2)
+    expect(clamped.filteredProducts[0]?.name).toBe('Product 01')
+
+    const stockSorted = filterAndSortCatalogProducts(many, { sort: 'stock_asc' })
+    expect(stockSorted.filteredProducts[0]?.stock).toBe(1)
+    expect(stockSorted.filteredProducts.at(-1)?.stock).toBeNull()
+
+    const priceDesc = filterAndSortCatalogProducts(many, { sort: 'price_desc' })
+    expect(priceDesc.filteredProducts[0]?.basePrice).toBe(25000)
+
+    const newest = filterAndSortCatalogProducts(many, { sort: 'newest' })
+    expect(newest.filteredProducts[0]?.createdAt).toBe('2026-10-25T10:00:00.000Z')
   })
 })

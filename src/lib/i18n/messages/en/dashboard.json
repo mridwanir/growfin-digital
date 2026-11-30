@@ -43,25 +43,6 @@
     },
     "subtitle": "Daily performance overview and quick access to manage your storefront."
   },
-  "products": {
-    "feedback": {
-      "categoryCreated": "Category \"{name}\" created successfully",
-      "categoryDeleted": "Category \"{name}\" deleted successfully",
-      "categoryUpdated": "Category renamed to \"{name}\"",
-      "productCreated": "Product \"{name}\" added successfully",
-      "productDeleted": "Product \"{name}\" deleted successfully",
-      "productUpdated": "Product \"{name}\" updated successfully"
-    },
-    "pageDescription": "Manage categories, menu items, variant pricing, and inventory for your storefront.",
-    "pageTitle": "Product Catalog: {name}",
-    "quota": {
-      "categoriesBadge": "Categories: {count} / {cap}",
-      "categoryLimitReached": "You have reached your plan category limit.",
-      "productLimitReached": "You have reached your plan product limit.",
-      "productsBadge": "Products: {count} / {cap}",
-      "upgradeLink": "Upgrade plan"
-    }
-  },
   "settings": {
     "contact": {
       "addressLabel": "Address",

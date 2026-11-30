@@ -2,7 +2,7 @@
 
 > Status: Accepted specification (Wayfinder ticket #58; companions `ADR-0007`, `ADR-0008`, `ADR-0009`, `ADR-0010`, `ADR-0011`, `docs/specs/design-system-contract.md`, `docs/specs/onboarding-and-ai-seeding.md`, and `docs/specs/storefront-engine-and-editor.md`; folds in `#19` and `#20`)
 
-This specification defines the clean-slate `Subscription Tier` entitlement engine, capability flag matrix, lifetime and optional expiry policy, `subscription_payments` Drizzle schema, server-authoritative Midtrans Snap checkout and webhook verification contract, English `Platform UI` invoice emails, Dashboard `Settings` (`?tab=general|hours|billing|domain`) and `Help & Docs` (`/dashboard/help`) interfaces, and FigCraft pricing/settings reconciliation items.
+This specification defines the clean-slate `Subscription Tier` entitlement engine, capability flag matrix, lifetime and optional expiry policy, `subscription_payments` Drizzle schema, server-authoritative Midtrans Snap checkout and webhook verification contract, English `Platform UI` invoice emails, Dashboard `Settings` (`?tab=general|hours|billing|domain`) and standalone `Help & Docs` (`/help`) interfaces, and FigCraft pricing/settings reconciliation items.
 
 ## Overview and scope
 
@@ -218,7 +218,7 @@ Inside `activateSubscriptionPayment({ paymentId, grossAmount, paymentGatewayRef,
 
 ### Navigation and route boundaries
 
-FigCraft `Platform/DashboardSidebar` keeps `Settings` (`sliders-horizontal` icon -> `/dashboard/settings`) and `Help & Docs` (`book-open` icon -> `/dashboard/help`) in the bottom sidebar group (`#60`). There is no separate `Billing` sidebar link.
+FigCraft `Platform/DashboardSidebar` keeps `Settings` (`sliders-horizontal` icon -> `/dashboard/settings`) and `Help & Docs` (`book-open` icon -> `/help`, opened outside `DashboardShell` per `#60`) in the bottom sidebar group. There is no separate `Billing` sidebar link.
 
 ### `/dashboard/settings` (`src/app/(dashboard)/dashboard/settings/page.tsx` and `src/features/dashboard/components/settings-client.tsx`)
 
@@ -253,13 +253,13 @@ Reconciles post-onboarding `Tenant` attributes from `#56`:
 - **Unconnected `Growth`, `Scale`, or `Enterprise`**: Displays `"Claim your 1-year free .com domain"` (or `.com / .id` on `Scale`) with a desired-domain input and `"Request domain setup via WhatsApp"` button opening a pre-filled WhatsApp message to MeracikWeb support (`+6289630352370`) containing `tenant.slug`, `tenant.id`, and requested domain. `organization.customDomain` remains admin-bound in version 1 to prevent domain squatting.
 - **Connected (`tenant.customDomain` set)**: Displays the read-only connected hostname, DNS CNAME guidance (`cname.meracikweb.id`), `domainActiveUntil` renewal date, and an expired renewal WhatsApp CTA when `entitlements.isDomainExpired` is `true`.
 
-### `/dashboard/help` (`Help & Docs`)
+### Standalone `/help` (`Help & Docs`)
 
-Shared boundary with `#60`:
+Shared boundary with `#60` (detailed in `docs/specs/dashboard-and-analytics.md`):
 
-- Implements `/dashboard/help` inside the standard `Dashboard` shell with MeracikWeb design tokens (`bg-card`, `border-subtle`, `rounded-lg`).
+- Implements `/help` outside `DashboardShell` under `src/app/(marketing)/help/page.tsx` with MeracikWeb design tokens (`bg-card`, `border-subtle`, `rounded-lg`) and public navigation (`Back to Dashboard` when authenticated).
 - Renders five structured quick-start cards: `Google Maps import & business details`, `Products, categories & +Rp variants`, `Storefront Editor & Roast Craft blocks`, `WhatsApp Order Summary checkout`, and `Plans, Midtrans billing & custom domains`.
-- Renders a direct support card with `"Chat on WhatsApp"` (`https://wa.me/6289630352370`) and `"Email support"` (`mailto:support@meracikweb.id`) matching FigCraft `09 · Footer`.
+- Renders an expandable troubleshooting FAQ accordion and a direct support card with `"Chat on WhatsApp"` (`https://wa.me/6289630352370`) and `"Email support"` (`mailto:support@meracikweb.id`) matching FigCraft `09 · Footer`.
 
 ---
 
@@ -280,11 +280,11 @@ Shared boundary with `#60`:
    - `MeracikWeb - Settings · Operating Hours` (`?tab=hours` active).
    - `MeracikWeb - Settings · Plan & Billing` (`?tab=billing` active, 4-tier upgrade cards + `Subscription Payment` history table).
    - `MeracikWeb - Settings · Custom Domain` (`?tab=domain` active, claim + connected states).
-   - `MeracikWeb - Help & Docs` (`/dashboard/help` screen).
+   - `MeracikWeb - Help & Docs` (standalone `/help` screen outside `DashboardShell`).
 
 ### Implementation scope boundaries
 
-- **New modules**: `src/lib/config/support.ts`, `src/features/billing/plans.ts`, `src/features/billing/policy.ts`, `src/features/billing/queries.ts`, `src/features/billing/actions.ts`, `src/db/schema/subscription-payments.ts`, `src/app/(dashboard)/dashboard/help/page.tsx`, `src/features/dashboard/components/settings/` (tabs and billing UI), `src/features/dashboard/components/help-center.tsx`.
+- **New modules**: `src/lib/config/support.ts`, `src/features/billing/plans.ts`, `src/features/billing/policy.ts`, `src/features/billing/queries.ts`, `src/features/billing/actions.ts`, `src/db/schema/subscription-payments.ts`, `src/app/(marketing)/help/page.tsx`, `src/features/dashboard/components/settings/` (tabs and billing UI), `src/features/marketing/components/help-center.tsx`.
 - **Modified modules**: `src/db/schema/auth.ts`, `src/db/schema/relations.ts`, `src/db/schema/index.ts`, `src/lib/env.ts`, `src/features/billing/{activation.ts,checkout.ts,invoice.ts,midtrans-client.ts,types.ts,index.ts,server.ts}`, `src/app/api/checkout/route.ts`, `src/app/api/checkout/verify/route.ts`, `src/app/api/midtrans/notification/route.ts`, `src/features/dashboard/{actions.ts,queries.ts,types.ts}`, `src/features/dashboard/components/{settings-client.tsx,tenant-badges.tsx,dashboard-overview.tsx,sidebar/nav-main.tsx,sidebar/tenant-switcher.tsx}`, `src/features/catalog/{actions.ts,products/,categories/}`, `src/app/(dashboard)/dashboard/{layout.tsx,settings/page.tsx}`, `src/app/(storefront)/site/[slug]/page.tsx`, `src/features/storefront/preview/preview-client.tsx`, `src/features/editor/{actions.ts,components/inspector.tsx}`, `src/features/auth/{actions.ts,server.ts,types.ts}`, `src/proxy.ts`.
 - **Deleted modules**: `src/lib/site-config.ts`, `src/features/billing/tier.ts`, `src/db/schema/orders.ts`.
 - **Tests to update or add**: `src/features/billing/billing.spec.ts` (unit tests for `PLAN_DEFINITIONS`, `resolveTenantEntitlements()`, `calculateCheckoutAmount()`, `sendInvoiceEmail()` `public.user` resolution per `#20`), `src/features/dashboard/components/tenant-badges.spec.tsx`, `src/features/storefront/preview/preview-client.spec.tsx`, `src/features/editor/components/{canvas-toolbar.spec.tsx,editor.spec.tsx,editor-e2e.spec.tsx}`, `src/db/schema/organization.spec.ts`, `tests/integration/billing/midtrans-pipeline.spec.ts` (auth boundaries, server pricing, mismatch rejection per `#19`, difference upgrades, lifetime vs `siteActiveUntil` expiry, `domainActiveUntil` isolation), and `tests/integration/catalog/catalog-actions.spec.ts` (cap enforcement on `createProductAction` and `createProductCategoryAction`).

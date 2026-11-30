@@ -24,15 +24,9 @@ ADR 0006 established path-scoped dashboard routes under `/dashboard/[tenantSlug]
 4. **Multi-`Tenant` schema posture and single-`Tenant` version 1 scope**.
    The Better Auth `organization` and `member` tables stay multi-`Tenant` ready behind the `src/features/auth/server.ts` `Tenant` boundary so merchants can belong to multiple `Tenant` organizations without schema rewrites. In version 1, dashboard operations stay single-`Tenant`. Each merchant account owns and manages one `Tenant` organization and sees a static `Tenant` switcher in the sidebar per issue `#60`. Multi-`Tenant` management and live switching within the dashboard are deferred.
 
-5. **Flat dashboard routing**.
-   Dashboard navigation removes path-scoped `Tenant` slug parameters. We establish four active flat routes:
-
-- `/dashboard` for `Tenant` overview and behavioral analytics
-- `/dashboard/editor` for `Storefront` editor and live draft canvas
-- `/dashboard/products` for catalog and category management
-- `/dashboard/settings` for business profile, operating hours, `Subscription Tier` billing, and custom domain
-- `/dashboard/help` for `Help & Docs` merchant guides and support links
-  The active `Tenant` context resolves from the session record and the `better-auth.active_organization_id` cookie. Server Actions and Server Components read the active `Tenant` context from `requireActiveTenantContext` in `src/features/auth/server.ts`.
+5. **Flat dashboard routing and standalone help**.
+   Dashboard navigation removes path-scoped `Tenant` slug parameters (`docs/specs/dashboard-and-analytics.md`). Active workspace routes inside `DashboardShell` are `/dashboard` (`Tenant` overview and behavioral analytics), `/dashboard/products` (catalog and category management), and `/dashboard/settings` (business profile, operating hours, `Subscription Tier` billing, and custom domain), alongside four `Soon`-badged coming-soon routes (`/dashboard/orders`, `/dashboard/customers`, `/dashboard/campaigns`, and `/dashboard/discounts`). `/dashboard/editor` shares the auth guard while rendering full viewport outside `DashboardShell`, and `Help & Docs` renders as a standalone public route at `/help` outside `DashboardShell`.
+   The active `Tenant` context resolves from the session record and the `better-auth.active_organization_id` cookie. Server Actions and Server Components read the active `Tenant` context from `requireActiveTenantContext` in `src/features/auth/server.ts`.
 
 6. **Two-step registration wizard and onboarding guard**.
    New merchant onboarding uses a two-step wizard:

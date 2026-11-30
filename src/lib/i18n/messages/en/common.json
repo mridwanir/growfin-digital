@@ -1,0 +1,54 @@
+{
+  "actions": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "create": "Create",
+    "delete": "Delete",
+    "edit": "Edit",
+    "loading": "Loading...",
+    "reset": "Reset",
+    "retry": "Retry",
+    "save": "Save",
+    "saving": "Saving..."
+  },
+  "brand": {
+    "name": "MeracikWeb"
+  },
+  "localeSwitcher": {
+    "en": "EN",
+    "id": "ID",
+    "label": "Select language",
+    "switchToEn": "Switch to English",
+    "switchToId": "Switch to Indonesian"
+  },
+  "status": {
+    "active": "Active",
+    "archived": "Archived",
+    "draft": "Draft",
+    "error": "An error occurred",
+    "published": "Published",
+    "success": "Success",
+    "suspended": "Suspended"
+  },
+  "validation": {
+    "exactLength": "Must be exactly {minimum} characters",
+    "fallback": "Invalid input",
+    "invalidEmail": "Invalid email format",
+    "invalidInput": "Invalid input format",
+    "invalidRegex": "Input format does not match the required pattern",
+    "invalidSlug": "Invalid slug format (use lowercase letters, numbers, and hyphens)",
+    "invalidType": "Invalid value type (expected {expected})",
+    "invalidUrl": "Invalid URL format",
+    "invalidUuid": "Invalid UUID format",
+    "invalidValue": "Invalid selection",
+    "maxItems": "Maximum {maximum} items allowed",
+    "maxLength": "Must be at most {maximum} characters",
+    "maxNumber": "Value must be at most {maximum}",
+    "minItems": "At least {minimum} item is required",
+    "minLength": "Must be at least {minimum} characters",
+    "minNumber": "Value must be at least {minimum}",
+    "required": "This field is required"
+  }
+}

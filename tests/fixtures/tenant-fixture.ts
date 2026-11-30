@@ -6,6 +6,7 @@ import type {
   StorefrontTheme,
   ThemeConfig,
 } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { eq } from 'drizzle-orm'
 
@@ -28,6 +29,7 @@ export interface CreateTestTenantOptions {
   category?: string
   city?: string | null
   customDomain?: string | null
+  defaultLocale?: AppLocale
   domainActiveUntil?: Date | null
   fomoExpiresAt?: Date | null
   googleMapsUrl?: string | null
@@ -72,6 +74,7 @@ export async function createTestTenant(
       category: options.category ?? 'Food & Beverage',
       city: options.city ?? null,
       customDomain: options.customDomain ?? null,
+      defaultLocale: options.defaultLocale ?? 'id',
       domainActiveUntil: options.domainActiveUntil ?? null,
       googleMapsUrl: options.googleMapsUrl ?? null,
       operatingHours: options.operatingHours ?? {},

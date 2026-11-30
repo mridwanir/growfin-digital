@@ -3,7 +3,11 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { serializeRecord, StorefrontPreviewClient } from '@/features/storefront'
-import { getStorefrontDraftDataBySlug } from '@/features/storefront/server'
+import {
+  getStorefrontChromeLabels,
+  getStorefrontDraftDataBySlug,
+} from '@/features/storefront/server'
+import { resolveTenantLocale } from '@/lib/i18n/locales'
 // oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
 export const instant = false
 
@@ -37,11 +41,15 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
   }
 
   const { categories, config, products, tenant } = data
+  const tenantLocale = resolveTenantLocale(tenant)
+  const chrome = getStorefrontChromeLabels(tenantLocale)
 
   return (
     <StorefrontPreviewClient
       categories={serializeRecord(categories)}
+      chrome={chrome}
       config={serializeRecord(config)}
+      locale={tenantLocale}
       products={serializeRecord(products)}
       tenant={serializeRecord(tenant)}
     />

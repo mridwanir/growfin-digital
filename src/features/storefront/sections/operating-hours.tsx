@@ -1,31 +1,35 @@
+import type { StorefrontOperatingHoursLabels } from '../i18n'
 import type { DailySchedule, OperatingHours as OperatingHoursType, Tenant } from '@/db/schema/auth'
 import type { OperatingHoursSectionContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { Calendar, Clock, MapPin, Phone } from 'lucide-react'
 
+import { DEFAULT_OPERATING_HOURS_LABELS } from '../i18n'
+
 export interface OperatingHoursSectionProps {
   tenant: Tenant
   content?: OperatingHoursSectionContent
   title?: string
   description?: string
+  labels?: Partial<StorefrontOperatingHoursLabels>
   className?: string
 }
-
-const DEFAULT_DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 
 export function OperatingHours({
   tenant,
   content,
-  title = 'Jam Operasional & Lokasi',
-  description = 'Kunjungi kami langsung atau hubungi kami pada jam operasional di bawah ini.',
+  title,
+  description,
+  labels,
   className,
 }: OperatingHoursSectionProps) {
+  const resolvedLabels = { ...DEFAULT_OPERATING_HOURS_LABELS, ...labels }
   const operatingHours = (tenant.operatingHours as OperatingHoursType) || {}
 
-  const sectionTitle = content?.title || title
-  const sectionDescription = content?.description || description
-
+  const sectionTitle = content?.title || title || resolvedLabels.defaultTitle
+  const sectionDescription =
+    content?.description || description || resolvedLabels.defaultDescription
   const isOpen = content?.isOpen ?? operatingHours.isOpen !== false
   const openTime = content?.openTime || operatingHours.openTime || '08:00'
   const closeTime = content?.closeTime || operatingHours.closeTime || '21:00'
@@ -38,7 +42,7 @@ export function OperatingHours({
   } else if (Array.isArray(operatingHours.schedules) && operatingHours.schedules.length > 0) {
     schedules = operatingHours.schedules
   } else {
-    schedules = DEFAULT_DAYS.map(day => ({
+    schedules = resolvedLabels.weekdays.map(day => ({
       close: closeTime,
       closed: false,
       day,
@@ -61,7 +65,7 @@ export function OperatingHours({
         <div className="mb-10 text-center">
           <div className="text-accent-text inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
             <Clock className="size-3.5" />
-            <span>Waktu Operasional</span>
+            <span>{resolvedLabels.badge}</span>
           </div>
           <h2 className="text-primary mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {sectionTitle}
@@ -80,8 +84,10 @@ export function OperatingHours({
                   <Calendar className="size-5" />
                 </div>
                 <div>
-                  <h3 className="text-primary text-lg font-bold">Jadwal Mingguan</h3>
-                  <p className="text-secondary text-xs">Waktu Indonesia Barat (WIB)</p>
+                  <h3 className="text-primary text-lg font-bold">
+                    {resolvedLabels.weeklyScheduleTitle}
+                  </h3>
+                  <p className="text-secondary text-xs">{resolvedLabels.timezoneLabel}</p>
                 </div>
               </div>
 
@@ -102,7 +108,7 @@ export function OperatingHours({
                   />
                 </span>
                 <span className={isOpen ? 'text-success-text' : 'text-danger-text'}>
-                  {isOpen ? 'Buka Sekarang' : 'Sedang Tutup'}
+                  {isOpen ? resolvedLabels.openNow : resolvedLabels.closed}
                 </span>
               </div>
             </div>
@@ -116,7 +122,7 @@ export function OperatingHours({
                   <span className="text-primary font-semibold">{schedule.day}</span>
                   {schedule.closed ? (
                     <span className="text-secondary bg-sunken rounded-md px-2 py-0.5 text-xs font-medium">
-                      Tutup
+                      {resolvedLabels.closedDay}
                     </span>
                   ) : (
                     <span className="text-primary font-mono text-xs font-medium sm:text-sm">
@@ -138,7 +144,9 @@ export function OperatingHours({
                   <MapPin className="size-5" />
                 </div>
                 <div>
-                  <h3 className="text-primary text-lg font-bold">Lokasi & Kontak</h3>
+                  <h3 className="text-primary text-lg font-bold">
+                    {resolvedLabels.locationContactTitle}
+                  </h3>
                   <p className="text-secondary text-xs">{tenant.name}</p>
                 </div>
               </div>
@@ -146,7 +154,7 @@ export function OperatingHours({
               {address && (
                 <div className="flex flex-col gap-1">
                   <span className="text-secondary text-xs font-semibold tracking-wider uppercase">
-                    Alamat Lengkap
+                    {resolvedLabels.fullAddressLabel}
                   </span>
                   <p className="text-primary text-sm leading-relaxed font-medium">
                     {address}
@@ -158,7 +166,7 @@ export function OperatingHours({
               {phone && (
                 <div className="flex flex-col gap-1">
                   <span className="text-secondary text-xs font-semibold tracking-wider uppercase">
-                    Nomor Telepon
+                    {resolvedLabels.phoneLabel}
                   </span>
                   <p className="text-primary flex items-center gap-2 text-sm font-semibold">
                     <Phone className="text-secondary size-4" />
@@ -177,7 +185,7 @@ export function OperatingHours({
                   target="_blank"
                 >
                   <MapPin className="size-4" />
-                  <span>Buka di Google Maps</span>
+                  <span>{resolvedLabels.openInGoogleMaps}</span>
                 </a>
               </div>
             )}

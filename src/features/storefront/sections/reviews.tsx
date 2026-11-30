@@ -1,8 +1,11 @@
+import type { StorefrontReviewsLabels } from '../i18n'
 import type { Tenant } from '@/db/schema/auth'
 import type { BrandingContent, ReviewsSectionContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { ExternalLink, Heart, Star } from 'lucide-react'
+
+import { DEFAULT_REVIEWS_LABELS } from '../i18n'
 
 interface ReviewItemData {
   authorName?: string
@@ -19,29 +22,9 @@ export interface ReviewsSectionProps {
   description?: string
   reviews?: ReviewItemData[]
   variant?: 'grid' | 'cards' | 'scroll'
+  labels?: Partial<StorefrontReviewsLabels>
   className?: string
 }
-
-const DEFAULT_REVIEWS: ReviewItemData[] = [
-  {
-    authorName: 'Budi Santoso',
-    rating: 5,
-    text: 'Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan. Sangat direkomendasikan untuk siapa pun yang mencari kualitas terbaik!',
-    time: '1 minggu lalu',
-  },
-  {
-    authorName: 'Siti Rahmawati',
-    rating: 5,
-    text: 'Tempatnya nyaman, suasananya asik, dan pesanan saya disiapkan dengan sangat cepat dan rapi. Pasti akan order lagi di sini.',
-    time: '2 minggu lalu',
-  },
-  {
-    authorName: 'Dimas Wicaksono',
-    rating: 5,
-    text: 'Pengalaman belanja yang praktis langsung lewat WhatsApp. Barangnya sesuai ekspektasi dan respon dari admin sangat cepat.',
-    time: '1 bulan lalu',
-  },
-]
 
 export function Reviews({
   tenant,
@@ -49,20 +32,22 @@ export function Reviews({
   title,
   description,
   reviews: explicitReviews,
+  labels,
   variant = 'grid',
   className,
 }: ReviewsSectionProps) {
+  const resolvedLabels = { ...DEFAULT_REVIEWS_LABELS, ...labels }
   const branding =
     'brandingContent' in tenant ? (tenant.brandingContent as BrandingContent) || {} : {}
 
-  const sectionTitle = title || content?.title || branding.reviewsTitle || 'Ulasan Pelanggan'
+  const sectionTitle =
+    title || content?.title || branding.reviewsTitle || resolvedLabels.defaultTitle
   const sectionDescription =
     description ||
     content?.description ||
     branding.reviewsDescription ||
-    'Lihat kepuasan dan testimoni nyata dari para pelanggan setia kami.'
+    resolvedLabels.defaultDescription
   const effectiveVariant = content?.variant || variant
-  // Extract reviews
   let displayReviews: ReviewItemData[] = []
   if (explicitReviews && explicitReviews.length > 0) {
     displayReviews = explicitReviews
@@ -87,11 +72,11 @@ export function Reviews({
               ? item.authorName
               : typeof item.name === 'string'
                 ? item.name
-                : 'Pelanggan',
+                : resolvedLabels.defaultCustomerName,
         }
       })
     } else {
-      displayReviews = DEFAULT_REVIEWS
+      displayReviews = [...resolvedLabels.defaultReviews]
     }
   }
 
@@ -108,7 +93,7 @@ export function Reviews({
           <div>
             <div className="text-accent-text inline-flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase">
               <Heart className="fill-danger-solid text-danger-solid size-3.5" />
-              <span>Testimoni & Pengalaman</span>
+              <span>{resolvedLabels.badge}</span>
             </div>
             <h2 className="text-primary mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
               {sectionTitle}
@@ -125,7 +110,7 @@ export function Reviews({
               rel="noopener noreferrer"
               target="_blank"
             >
-              <span>Ulasan Google Maps</span>
+              <span>{resolvedLabels.googleMapsLink}</span>
               <ExternalLink className="size-4" />
             </a>
           )}
@@ -139,7 +124,7 @@ export function Reviews({
           )}
         >
           {displayReviews.map(review => {
-            const author = review.authorName || review.name || 'Pelanggan'
+            const author = review.authorName || review.name || resolvedLabels.defaultCustomerName
             const initial = author.charAt(0).toUpperCase()
             const ratingScore = Math.min(5, Math.max(1, Math.round(review.rating || 5)))
 

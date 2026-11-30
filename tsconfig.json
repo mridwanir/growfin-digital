@@ -12,6 +12,8 @@
     },
 
     "noEmit": true,
+    "allowArbitraryExtensions": true,
+    "resolveJsonModule": true,
     "allowJs": true,
     "isolatedModules": true,
     "esModuleInterop": true,

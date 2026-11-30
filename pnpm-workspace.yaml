@@ -17,6 +17,8 @@ skills:
 # catalogs:
 
 allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
   esbuild: true
   simple-git-hooks: true
   sharp: false

@@ -1,0 +1,54 @@
+{
+  "actions": {
+    "addCategory": "Tambah Kategori",
+    "addProduct": "Tambah Produk",
+    "archive": "Arsipkan",
+    "bulkActions": "Aksi Massal",
+    "duplicate": "Duplikat",
+    "exportCsv": "Ekspor CSV",
+    "publish": "Aktifkan"
+  },
+  "category": {
+    "empty": "Belum ada kategori produk.",
+    "nameLabel": "Nama Kategori",
+    "namePlaceholder": "Contoh: Minuman Dingin",
+    "title": "Kategori Produk"
+  },
+  "product": {
+    "basePriceLabel": "Harga Dasar (IDR)",
+    "categoryLabel": "Kategori Produk",
+    "descriptionLabel": "Deskripsi Produk",
+    "imageLabel": "Gambar Produk",
+    "nameLabel": "Nama Produk",
+    "originalPriceLabel": "Harga Coret (Opsional)",
+    "statusLabel": "Status",
+    "stockAlertLow": "Stok menipis ({stock} tersisa)",
+    "stockLabel": "Stok",
+    "stockUnlimited": "Stok tidak terbatas",
+    "uncategorized": "Tanpa Kategori"
+  },
+  "table": {
+    "emptyDescription": "Tambahkan produk pertama Anda agar pelanggan dapat memesan melalui etalase.",
+    "emptyTitle": "Belum ada produk",
+    "searchPlaceholder": "Cari nama produk..."
+  },
+  "validation": {
+    "basePriceNonNegative": "Harga dasar harus berupa bilangan bulat non-negatif",
+    "categoryNameRequired": "Nama kategori wajib diisi",
+    "invalidCategoryId": "ID kategori tidak valid",
+    "invalidProductId": "ID produk tidak valid",
+    "optionLabelRequired": "Label opsi varian wajib diisi",
+    "productNameRequired": "Nama produk wajib diisi",
+    "variantNameRequired": "Nama varian wajib diisi",
+    "variantOptionsMin": "Varian harus memiliki minimal satu opsi"
+  },
+  "variant": {
+    "addOption": "Tambah Opsi",
+    "addVariant": "Tambah Varian",
+    "nameLabel": "Nama Varian",
+    "namePlaceholder": "Contoh: Ukuran, Tingkat Es",
+    "optionLabel": "Label Opsi",
+    "priceModifierLabel": "Selisih Harga (IDR)",
+    "requiredLabel": "Wajib dipilih pelanggan"
+  }
+}

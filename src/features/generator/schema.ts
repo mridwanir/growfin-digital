@@ -3,6 +3,8 @@ import type { BrandingContent, ThemeConfig } from '@/db/schema/storefront'
 
 import { z } from 'zod'
 
+import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+
 export const generateInputSchema = z.object({
   name: z.string().trim().min(1, { message: 'Business name is required' }),
   googleMapsUrl: z.url().optional(),
@@ -68,6 +70,7 @@ const generatedBusinessMetadataSchema = z.object({
   brandingContent: z.custom<BrandingContent>().optional().default({}),
   category: z.string().trim().default('Retail'),
   city: z.string().trim().optional().default(''),
+  defaultLocale: z.enum(SUPPORTED_LOCALES).optional(),
   googleMapsUrl: z.string().trim().optional(),
   operatingHours: z.custom<OperatingHours>().optional().default({}),
   phone: z.string().trim().optional().default(''),

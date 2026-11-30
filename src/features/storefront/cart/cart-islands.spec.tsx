@@ -731,4 +731,171 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
       expect(button?.className).not.toContain('bg-primary')
     })
   })
+
+  describe('english Storefront Chrome props', () => {
+    const enCustomizationLabels = {
+      addonsOptional: 'Add-ons (Optional)',
+      addToCart: 'Add to Cart',
+      closeButtonLabel: 'Close customization dialog',
+      decreaseQuantityLabel: 'Decrease quantity',
+      galleryAlt: '{productName} gallery',
+      increaseQuantityLabel: 'Increase quantity',
+      notesOptional: 'Special Notes (Optional)',
+      notesPlaceholder: 'Example: Less sugar, light ice...',
+      subtotal: 'Subtotal',
+    }
+
+    const enCartLabels = {
+      checkoutButton: 'Order via WhatsApp',
+      closeButtonLabel: 'Close shopping cart',
+      customerNameLabel: 'Customer Name',
+      customerNamePlaceholder: 'Your name',
+      decreaseQuantityLabel: 'Decrease quantity',
+      deliveryAddressLabel: 'Delivery Address',
+      deliveryAddressPlaceholder: 'Complete delivery address',
+      emptyCta: 'Start Shopping',
+      emptyDescription: 'Your cart is empty. Browse our catalog and add your favorite items!',
+      emptyTitle: 'Your Cart is Empty',
+      fulfillmentModeLabel: 'Fulfillment Mode',
+      increaseQuantityLabel: 'Increase quantity',
+      optionalBadge: '(optional)',
+      orderTotalLabel: 'Order Total',
+      pickupPreferencesLabel: 'Pickup Preferences',
+      pickupPreferencesPlaceholder: 'Example: Pick up at 2:00 PM, no straw',
+      removeItemLabel: 'Remove item',
+      tableNumberLabel: 'Table Number',
+      tableNumberPlaceholder: 'Example: Table 12',
+      title: 'Shopping Cart',
+      modes: {
+        DELIVERY: 'Delivery',
+        DINE_IN: 'Dine In',
+        PICKUP: 'Pickup',
+        TAKEAWAY: 'Takeaway',
+      },
+    }
+
+    const enMobileCartBarLabels = {
+      ariaLabel: 'Open shopping cart, {count} items, total {total}',
+      itemCount: '{count} items',
+      viewCart: 'View Cart',
+    }
+
+    const enValidationLabels = {
+      addressMinLength: 'Complete delivery address is required',
+      customerNameRequired: 'Customer name is required',
+      tableNumberRequired: 'Table number is required',
+    }
+
+    const enWhatsappLabels = {
+      addonsLabel: 'Add-ons: {addons}',
+      addressLabel: '- Address: {address}',
+      customerHeading: '*Customer Details:*',
+      customerNameLabel: '- Name: {customerName}',
+      greeting: 'Hello {tenantName}, I would like to order:',
+      modeLabel: '- Fulfillment: {mode}',
+      notesLabel: 'Notes: {notes}',
+      preferencesLabel: '- Preferences: {preferences}',
+      subtotalLabel: 'Subtotal: {subtotal}',
+      tableNumberLabel: '- Table No.: {tableNumber}',
+      totalLabel: '*Total: {total}*',
+      variantsLabel: 'Options: {variants}',
+      modes: {
+        DELIVERY: 'Delivery',
+        DINE_IN: 'Dine In',
+        PICKUP: 'Pickup',
+        TAKEAWAY: 'Takeaway',
+      },
+    }
+
+    it('renders English labels in ProductCustomizationDialog', async () => {
+      render(
+        <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test-en">
+          <ProductCustomizationDialog
+            labels={enCustomizationLabels}
+            open={true}
+            product={mockFnbProduct}
+            onOpenChange={vi.fn()}
+          />
+        </StorefrontCartProvider>,
+      )
+
+      await expect.element(page.getByText('Add-ons (Optional)')).toBeVisible()
+      await expect.element(page.getByText('Special Notes (Optional)')).toBeVisible()
+      await expect.element(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
+      await expect
+        .element(page.getByRole('button', { name: 'Close customization dialog' }))
+        .toBeVisible()
+    })
+
+    it('renders English labels, validation errors, and WhatsApp order summary in StorefrontCartDrawer', async () => {
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+
+      cartStore.getState().addItem({
+        name: 'Kopi Susu Gula Aren',
+        basePrice: 20000,
+        productId: 'prod-coffee-1',
+        quantity: 1,
+        subtotal: 20000,
+        unitPrice: 20000,
+      })
+
+      render(
+        <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test-en">
+          <StorefrontCartDrawer
+            labels={enCartLabels}
+            locale="en"
+            open={true}
+            tenant={mockStorefrontTenant}
+            validationLabels={enValidationLabels}
+            whatsappLabels={enWhatsappLabels}
+            onOpenChange={vi.fn()}
+          />
+        </StorefrontCartProvider>,
+      )
+
+      await expect.element(page.getByText('Shopping Cart')).toBeVisible()
+      await expect.element(page.getByText('Fulfillment Mode')).toBeVisible()
+      await expect.element(page.getByText('Order Total')).toBeVisible()
+
+      await page.getByRole('button', { name: 'Order via WhatsApp' }).click()
+      await expect.element(page.getByText('Customer name is required')).toBeVisible()
+      await expect.element(page.getByText('Table number is required')).toBeVisible()
+
+      await page.getByLabelText(/Customer Name/i).fill('John Doe')
+      await page.getByLabelText(/Table Number/i).fill('Table 7')
+      await page.getByRole('button', { name: 'Order via WhatsApp' }).click()
+
+      expect(windowOpenSpy).toHaveBeenCalledTimes(1)
+      const calledUrl = windowOpenSpy.mock.calls[0][0] as string
+      const decodedText = decodeURIComponent(calledUrl.split('?text=')[1])
+      expect(decodedText).toContain('Hello Kopi Artisan Senopati, I would like to order:')
+      expect(decodedText).toContain('*Customer Details:*')
+      expect(decodedText).toContain('- Name: John Doe')
+      expect(decodedText).toContain('- Table No.: Table 7')
+    })
+
+    it('renders English labels in MobileCartBar', async () => {
+      cartStore.getState().addItem({
+        name: 'Donat Cokelat',
+        basePrice: 15000,
+        productId: 'prod-1',
+        quantity: 2,
+        subtotal: 30000,
+      })
+
+      render(
+        <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test-en">
+          <MobileCartBar labels={enMobileCartBarLabels} onOpenCart={vi.fn()} />
+        </StorefrontCartProvider>,
+      )
+
+      await expect.element(page.getByText('2 items')).toBeVisible()
+      await expect.element(page.getByText('View Cart')).toBeVisible()
+      await expect
+        .element(
+          page.getByRole('button', { name: /Open shopping cart, 2 items, total Rp 30\.000/i }),
+        )
+        .toBeVisible()
+    })
+  })
 })

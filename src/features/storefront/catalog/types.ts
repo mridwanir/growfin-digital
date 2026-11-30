@@ -100,6 +100,7 @@ export interface ProductCatalogSearchInputProps extends Omit<
   onChange?: (value: string) => void
   showIcon?: boolean
   clearable?: boolean
+  clearSearchLabel?: string
 }
 
 export interface ProductCatalogGridProps extends Omit<ComponentProps<'div'>, 'children'> {
@@ -108,6 +109,8 @@ export interface ProductCatalogGridProps extends Omit<ComponentProps<'div'>, 'ch
   cardRadius?: 'none' | 'sm' | 'default' | 'lg' | 'full'
   cardDensity?: 'compact' | 'default' | 'spacious'
   cardVariant?: 'outline' | 'elevated' | 'ghost' | 'horizontal'
+  addLabel?: string
+  customizeLabel?: string
   children?: ReactNode | ((product: ProductWithVariants) => ReactNode)
 }
 

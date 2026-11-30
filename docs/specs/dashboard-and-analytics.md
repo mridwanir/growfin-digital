@@ -84,7 +84,7 @@ Each page displays:
 
 ### Routing and `src/proxy.ts` requirement
 
-Because `src/proxy.ts` rewrites any root-domain path outside `RESERVED_PATHS` to `/site/<path>`, `/help` MUST be added to both `publicRoutes` and `RESERVED_PATHS` in `src/proxy.ts` so requests to `https://meracikweb.id/help` serve the help page rather than resolving `'help'` as a tenant slug.
+Because `src/proxy.ts` treats root-domain paths outside `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` in `src/lib/config/routing.ts` as single-segment tenant slugs, `'/help'` MUST appear in both `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` per `docs/specs/proxy-and-auth-boundary.md`, ticket `#63`, and `ADR-0013` so requests to `https://meracikweb.id/help` serve the help page rather than resolving `'help'` as a tenant slug.
 
 ### Layout, auth-aware header, and content
 
@@ -240,7 +240,7 @@ Implemented in `src/app/(dashboard)/(workspace)/dashboard/page.tsx` and `src/fea
   - `src/features/dashboard/components/overview/{kpi-cards.tsx,activity-chart.tsx,category-interest-card.tsx,traffic-sources-card.tsx,checkout-funnel-card.tsx,storefront-profile-card.tsx,popular-products-card.tsx,overview-csv.ts}`
   - `src/lib/i18n/messages/en/dashboard.ts`
 - **Modified modules**:
-  - `src/proxy.ts` (add `'/help'` to `publicRoutes` and `RESERVED_PATHS`)
+  - `src/lib/config/routing.ts` and `src/proxy.ts`, including `'/help'` in `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` per `docs/specs/proxy-and-auth-boundary.md` and `ADR-0013`
   - `src/db/schema/analytics.ts` (remove `tenantId` monkey patch `#21`, add typed `acquisition` and `eventData` JSONB)
   - `src/features/analytics/{types.ts,client.ts,page-view-tracker.tsx,track.ts,acquisition.ts,queries.ts}` (5 events, Zod validation `#23`, `tenantSlug` propagation, `Asia/Jakarta` bucketing, `Direct & Bookmarks`, category & product queries)
   - `src/features/storefront/intent/{root.tsx,action-trigger.tsx,customization-modal.tsx,sheet.tsx}` (wire `product_click`, `cart_add`, `checkout_start`, `checkout_complete` with `tenant.slug` and zero monetary `total`)

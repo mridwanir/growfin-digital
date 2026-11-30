@@ -229,6 +229,8 @@ function translateRootKey(
       return t('catalog.validation.variantNameRequired')
     case 'catalog.validation.variantOptionsMin':
       return t('catalog.validation.variantOptionsMin')
+    case 'dashboard.errors.invalidPhone':
+      return t('dashboard.errors.invalidPhone')
     case 'storefront.validation.addressMinLength':
       return t('storefront.validation.addressMinLength')
     case 'storefront.validation.customerNameRequired':

@@ -3,6 +3,8 @@
 
 declare const messages: {
   inspector: {
+    customCtaLabelPrefix: 'Label tombol CTA kustom:'
+    customCtaUpgradeHint: 'Tersedia di paket Growth ke atas'
     descriptionLabel: 'Deskripsi'
     empty: 'Pilih blok di sebelah kiri untuk mengubah konten dan tampilannya.'
     primaryButtonLabel: 'Teks Tombol Utama'

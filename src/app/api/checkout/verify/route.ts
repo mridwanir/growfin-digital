@@ -4,10 +4,10 @@ import { NextResponse } from 'next/server'
 
 import { requireActiveTenantApiContext } from '@/features/auth/server'
 import {
-  getCheckoutOrderStatus,
+  getCheckoutPaymentStatus,
   verifyCheckoutBodySchema,
-  verifyCheckoutOrder,
-  verifyOrderIdSchema,
+  verifyCheckoutPayment,
+  verifyPaymentIdSchema,
 } from '@/features/billing/server'
 import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
 
@@ -20,30 +20,30 @@ export async function GET(request: NextRequest) {
 
     const searchParams = request.nextUrl.searchParams
     const rawQuery: Record<string, string> = {}
+    const paymentIdParam = searchParams.get('payment_id')
     const orderIdParam = searchParams.get('order_id')
-    const orderIdCamelParam = searchParams.get('orderId')
+    if (paymentIdParam !== null) {
+      rawQuery.payment_id = paymentIdParam
+    }
     if (orderIdParam !== null) {
       rawQuery.order_id = orderIdParam
     }
-    if (orderIdCamelParam !== null) {
-      rawQuery.orderId = orderIdCamelParam
-    }
 
-    const parsedQuery = verifyOrderIdSchema.safeParse(rawQuery)
+    const parsedQuery = verifyPaymentIdSchema.safeParse(rawQuery)
     if (!parsedQuery.success) {
       return zodValidationErrorResponse(parsedQuery.error, 'Invalid verification query parameters')
     }
 
-    const orderId = parsedQuery.data.order_id ?? parsedQuery.data.orderId ?? ''
+    const paymentId = parsedQuery.data.payment_id ?? parsedQuery.data.order_id ?? ''
 
-    const result = await getCheckoutOrderStatus(orderId, authResult.tenantContext)
+    const result = await getCheckoutPaymentStatus(paymentId, authResult.tenantContext)
     if ('error' in result && typeof result.status === 'number') {
       return NextResponse.json({ error: result.error }, { status: result.status })
     }
 
     return NextResponse.json(result)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to verify checkout order'
+    const message = error instanceof Error ? error.message : 'Failed to verify checkout payment'
     console.error('[Checkout Verify GET Error]:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }
@@ -66,10 +66,8 @@ export async function POST(request: NextRequest) {
       return zodValidationErrorResponse(parsed.error, 'Invalid verification request payload')
     }
 
-    const orderId = parsed.data.order_id ?? parsed.data.orderId ?? ''
-
-    const result = await verifyCheckoutOrder({
-      orderId,
+    const result = await verifyCheckoutPayment({
+      paymentId: parsed.data.paymentId,
       tenantContext: authResult.tenantContext,
     })
     if (!result.success) {
@@ -81,7 +79,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to verify checkout order'
+    const message = error instanceof Error ? error.message : 'Failed to verify checkout payment'
     console.error('[Checkout Verify POST Error]:', error)
     return NextResponse.json({ error: message }, { status: 500 })
   }

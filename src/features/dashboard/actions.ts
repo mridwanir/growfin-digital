@@ -11,6 +11,9 @@ import type {
   UpdateTenantSettingsInput,
 } from './types'
 import type { OperatingHours } from '@/db/schema/storefront'
+import type { Tenant } from '@/features/auth/server'
+import type { AppLocale } from '@/lib/i18n/locales'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -18,10 +21,22 @@ import { cookies } from 'next/headers'
 import { z } from 'zod'
 
 import { db } from '@/db'
+import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
+import { canCreateCategory, canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
+import { normalizeWaNumber } from '@/features/storefront'
+import {
+  DEFAULT_LOCALE,
+  NEXT_LOCALE_COOKIE,
+  resolveSupportedLocale,
+  SUPPORTED_LOCALES,
+} from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
-import { getProductById, getTenantSettings } from './queries'
+import { INDONESIAN_MOBILE_REGEX } from './constants'
+import { getProductById, getTenantCatalogCounts, getTenantSettings } from './queries'
 
 import 'server-only'
 
@@ -35,20 +50,30 @@ interface AuthenticatedUser {
 }
 
 interface AuthenticatedMerchant {
+  tenant: Tenant
   tenantId: string
   user: AuthenticatedUser
   userId: string
 }
 
-async function resolveActiveStore(): Promise<
-  { data: AuthenticatedMerchant; success: true } | { error: string; success: false }
-> {
+async function resolveActionLocale(): Promise<AppLocale> {
+  try {
+    const cookieStore = await cookies()
+    return resolveSupportedLocale(cookieStore.get(NEXT_LOCALE_COOKIE)?.value)
+  } catch {
+    return DEFAULT_LOCALE
+  }
+}
+
+async function resolveActiveStore(
+  t: LocaleTranslator<'dashboard'>,
+): Promise<{ data: AuthenticatedMerchant; success: true } | { error: string; success: false }> {
   const tenantContext = await resolveActiveTenantContext()
   if (tenantContext.status === 'unauthenticated') {
-    return { error: 'Unauthorized', success: false }
+    return { error: t('errors.unauthorized'), success: false }
   }
   if (tenantContext.status === 'no_tenant') {
-    return { error: 'Tenant not found or forbidden', success: false }
+    return { error: t('errors.tenantNotFound'), success: false }
   }
 
   let requestedOrgId: string | null = tenantContext.session.session?.activeOrganizationId ?? null
@@ -66,12 +91,13 @@ async function resolveActiveStore(): Promise<
   }
 
   if (requestedOrgId && tenantContext.currentTenant.id !== requestedOrgId) {
-    return { error: 'Tenant not found or forbidden', success: false }
+    return { error: t('errors.tenantNotFound'), success: false }
   }
 
   return {
     success: true,
     data: {
+      tenant: tenantContext.currentTenant,
       tenantId: tenantContext.currentTenant.id,
       user: tenantContext.session.user,
       userId: tenantContext.session.user.id,
@@ -82,13 +108,17 @@ async function resolveActiveStore(): Promise<
 function validateInput<T>(
   schema: z.ZodType<T>,
   input: unknown,
+  rootT: LocaleTranslator,
+  fieldMessages?: Record<string, string>,
 ):
   | { data: T; success: true }
   | { error: string; fieldErrors: Record<string, string[]>; success: false } {
-  const parsed = schema.safeParse(input)
+  const parsed = schema.safeParse(input, {
+    error: createZodErrorMap(rootT, fieldMessages ? { fieldMessages } : undefined),
+  })
   if (!parsed.success) {
     return {
-      error: parsed.error.issues[0]?.message ?? 'Validation failed',
+      error: parsed.error.issues[0]?.message ?? rootT('dashboard.errors.invalidInput'),
       fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
       success: false,
     }
@@ -96,21 +126,26 @@ function validateInput<T>(
   return { data: parsed.data, success: true }
 }
 
-const uuidSchema = z.string().uuid('Invalid UUID')
+const uuidSchema = z.string().uuid()
 
 function validateEntityId(
   id: unknown,
   field: 'categoryId' | 'productId',
   errorMessage: string,
+  rootT: LocaleTranslator,
 ):
   | { data: string; success: true }
   | { error: string; fieldErrors: Record<string, string[]>; success: false } {
-  const parsed = uuidSchema.safeParse(id)
+  const parsed = uuidSchema.safeParse(id, {
+    error: createZodErrorMap(rootT),
+  })
   if (!parsed.success) {
     return {
       error: errorMessage,
-      fieldErrors: { [field]: ['Invalid UUID'] },
       success: false,
+      fieldErrors: {
+        [field]: [parsed.error.issues[0]?.message ?? rootT('common.validation.invalidUuid')],
+      },
     }
   }
   return { data: parsed.data, success: true }
@@ -147,6 +182,7 @@ function handleDashboardActionError<T>(
   actionName: string,
   error: unknown,
   fallbackMessage: string,
+  t: LocaleTranslator<'dashboard'>,
 ): ActionResult<T> {
   console.error(`[DashboardAction:${actionName}]`, error)
 
@@ -157,13 +193,14 @@ function handleDashboardActionError<T>(
       pgError.constraint === 'categories_organization_id_slug_idx' ||
       pgError.detail?.includes('slug')
     ) {
+      const message = t('errors.categorySlugExists')
       return {
-        error: 'Category slug already exists',
-        fieldErrors: { slug: ['Category slug already exists'] },
+        error: message,
+        fieldErrors: { slug: [message] },
         success: false,
       }
     }
-    return { error: 'Duplicate record already exists', success: false }
+    return { error: t('errors.duplicateRecord'), success: false }
   }
 
   if (pgError.code === '23503') {
@@ -173,16 +210,16 @@ function handleDashboardActionError<T>(
       pgError.detail?.includes('category_id')
     ) {
       return {
-        error: 'Referenced category not found',
-        fieldErrors: { categoryId: ['Category does not exist'] },
+        error: t('errors.referencedCategoryNotFound'),
+        fieldErrors: { categoryId: [t('errors.categoryDoesNotExist')] },
         success: false,
       }
     }
-    return { error: 'Referenced record not found', success: false }
+    return { error: t('errors.referencedRecordNotFound'), success: false }
   }
 
   if (pgError.code === '22P02') {
-    return { error: 'Invalid identifier format', success: false }
+    return { error: t('errors.invalidIdentifier'), success: false }
   }
 
   return { error: fallbackMessage, success: false }
@@ -209,19 +246,28 @@ export async function updateTenantSettings(
   const current = await getTenantSettings(tenantId, userId)
   if (!current) return null
 
-  const updatedOperatingHours: OperatingHours = {
-    ...(current.operatingHours || {}),
-    ...(input.operatingHours || {}),
-  }
+  const updatedOperatingHours: OperatingHours = input.operatingHours
+    ? {
+        ...(current.operatingHours || {}),
+        ...input.operatingHours,
+      }
+    : current.operatingHours || {}
 
   const [updated] = await db
     .update(tenants)
     .set({
+      name: input.name !== undefined ? input.name : current.name,
       address: input.address !== undefined ? input.address : current.address,
+      businessType: input.businessType !== undefined ? input.businessType : current.businessType,
+      category: input.category !== undefined ? input.category : current.category,
       city: input.city !== undefined ? input.city : current.city,
       operatingHours: updatedOperatingHours,
       phone: input.phone !== undefined ? input.phone : current.phone,
       updatedAt: new Date(),
+      defaultLocale:
+        input.defaultLocale !== undefined ? input.defaultLocale : current.defaultLocale,
+      transactionIntent:
+        input.transactionIntent !== undefined ? input.transactionIntent : current.transactionIntent,
     })
     .where(eq(tenants.id, tenantId))
     .returning()
@@ -425,40 +471,60 @@ export async function deleteProduct(tenantId: string, userId: string, productId:
   return result.length > 0
 }
 
+const dailyScheduleSchema = z.object({
+  close: z.string(),
+  closed: z.boolean().optional(),
+  day: z.string(),
+  open: z.string(),
+})
+
 const updateSettingsSchema = z.object({
-  address: z.string().nullable().optional(),
-  city: z.string().nullable().optional(),
-  phone: z.string().nullable().optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  address: z.string().trim().nullable().optional(),
+  businessType: z.enum(BUSINESS_TYPES).nullable().optional(),
+  category: z.string().trim().min(1).max(120).nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
+  defaultLocale: z.enum(SUPPORTED_LOCALES).optional(),
+  transactionIntent: z.enum(TRANSACTION_INTENTS).optional(),
   operatingHours: z
     .object({
       closeTime: z.string().optional(),
       isOpen: z.boolean().optional(),
       openTime: z.string().optional(),
       raw: z.string().optional(),
-      schedules: z
-        .array(
-          z.object({
-            close: z.string(),
-            closed: z.boolean().optional(),
-            day: z.string(),
-            open: z.string(),
-          }),
-        )
-        .optional(),
+      schedules: z.array(dailyScheduleSchema).optional(),
     })
     .optional(),
-  socialLinks: z
-    .object({
-      facebook: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
-      instagram: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
-      tiktok: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
-      whatsapp: z.object({ active: z.boolean().optional(), url: z.string() }).optional(),
+  phone: z
+    .string()
+    .nullable()
+    .optional()
+    .transform(value => {
+      if (value === undefined) return undefined
+      if (value === null) return null
+      const trimmed = value.trim()
+      if (!trimmed) return null
+      return normalizeWaNumber(trimmed)
     })
-    .optional(),
+    .refine(value => value === undefined || value === null || INDONESIAN_MOBILE_REGEX.test(value), {
+      params: { i18nKey: 'dashboard.errors.invalidPhone' },
+    }),
 })
 
+const CATEGORY_FIELD_MESSAGES: Record<string, string> = {
+  name: 'catalog.validation.categoryNameRequired',
+  'name.too_small': 'catalog.validation.categoryNameRequired',
+}
+
+const PRODUCT_FIELD_MESSAGES: Record<string, string> = {
+  name: 'catalog.validation.productNameRequired',
+  basePrice: 'catalog.validation.basePriceNonNegative',
+  'basePrice.too_small': 'catalog.validation.basePriceNonNegative',
+  'name.too_small': 'catalog.validation.productNameRequired',
+}
+
 const createCategorySchema = z.object({
-  name: z.string().min(1, 'Category name is required'),
+  name: z.string().min(1),
   slug: z.string().optional(),
   sortOrder: z.number().int().optional(),
 })
@@ -472,20 +538,20 @@ const updateCategorySchema = z.object({
 const updateProductCategorySchema = updateCategorySchema
 
 const variantOptionSchema = z.object({
-  label: z.string().min(1, 'Option label is required'),
+  label: z.string().min(1),
   priceModifier: z.number().int().default(0),
   sortOrder: z.number().int().optional(),
 })
 
 const variantSchema = z.object({
-  name: z.string().min(1, 'Variant name is required'),
-  options: z.array(variantOptionSchema).min(1, 'Variant must have at least one option'),
+  name: z.string().min(1),
+  options: z.array(variantOptionSchema).min(1),
   required: z.boolean().default(false),
 })
 
 const createProductSchema = z.object({
-  name: z.string().min(1, 'Product name is required'),
-  basePrice: z.number().int().min(0, 'Base price must be a non-negative integer'),
+  name: z.string().min(1),
+  basePrice: z.number().int().min(0),
   categoryId: z.string().uuid().nullable().optional(),
   description: z.string().nullable().optional(),
   duration: z.number().int().nullable().optional(),
@@ -500,8 +566,8 @@ const createProductSchema = z.object({
 })
 
 const updateProductSchema = z.object({
-  name: z.string().min(1, 'Product name is required').optional(),
-  basePrice: z.number().int().min(0, 'Base price must be a non-negative integer').optional(),
+  name: z.string().min(1).optional(),
+  basePrice: z.number().int().min(0).optional(),
   categoryId: z.string().uuid().nullable().optional(),
   description: z.string().nullable().optional(),
   duration: z.number().int().nullable().optional(),
@@ -518,13 +584,17 @@ const updateProductSchema = z.object({
 export async function updateTenantSettingsAction(
   input: unknown,
 ): Promise<ActionResult<TenantSettings>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const validation = validateInput(updateSettingsSchema, input)
+    const validation = validateInput(updateSettingsSchema, input, rootT)
     if (!validation.success) {
       return validation
     }
@@ -535,37 +605,62 @@ export async function updateTenantSettingsAction(
       validation.data,
     )
     if (!updated) {
-      return { error: 'Tenant not found or forbidden', success: false }
+      return { error: t('errors.tenantNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/settings')
-
+    revalidatePath(`/site/${updated.slug}`)
+    revalidatePath(`/preview/${updated.slug}`)
+    if (updated.customDomain) {
+      revalidatePath(`/site/${updated.customDomain}`)
+    }
     return { data: updated, success: true }
   } catch (error) {
     return handleDashboardActionError(
       'updateTenantSettingsAction',
       error,
-      'Failed to update tenant settings',
+      t('errors.updateSettingsFailed'),
+      t,
     )
   }
 }
 
 export async function createProductCategoryAction(input: unknown): Promise<ActionResult<Category>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const validation = validateInput(createProductCategorySchema, input)
+    const validation = validateInput(
+      createProductCategorySchema,
+      input,
+      rootT,
+      CATEGORY_FIELD_MESSAGES,
+    )
     if (!validation.success) {
       return validation
+    }
+    const entitlements = resolveTenantEntitlements(auth.data.tenant)
+    const { categoryCount } = await getTenantCatalogCounts(auth.data.tenantId)
+    if (!canCreateCategory(entitlements, categoryCount)) {
+      return {
+        success: false,
+        error: t('errors.categoryLimitReached', {
+          count: String(categoryCount),
+          max: String(entitlements.capabilities.maxCategories),
+        }),
+      }
     }
 
     const created = await createCategory(auth.data.tenantId, auth.data.userId, validation.data)
     if (!created) {
-      return { error: 'Tenant not found or forbidden', success: false }
+      return { error: t('errors.tenantNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
@@ -576,7 +671,8 @@ export async function createProductCategoryAction(input: unknown): Promise<Actio
     return handleDashboardActionError(
       'createProductCategoryAction',
       error,
-      'Failed to create category',
+      t('errors.createCategoryFailed'),
+      t,
     )
   }
 }
@@ -585,18 +681,32 @@ export async function updateProductCategoryAction(
   categoryId: string,
   input: unknown,
 ): Promise<ActionResult<Category>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const idValidation = validateEntityId(categoryId, 'categoryId', 'Invalid category ID')
+    const idValidation = validateEntityId(
+      categoryId,
+      'categoryId',
+      rootT('catalog.validation.invalidCategoryId'),
+      rootT,
+    )
     if (!idValidation.success) {
       return idValidation
     }
 
-    const validation = validateInput(updateProductCategorySchema, input)
+    const validation = validateInput(
+      updateProductCategorySchema,
+      input,
+      rootT,
+      CATEGORY_FIELD_MESSAGES,
+    )
     if (!validation.success) {
       return validation
     }
@@ -608,7 +718,7 @@ export async function updateProductCategoryAction(
       validation.data,
     )
     if (!updated) {
-      return { error: 'Category or tenant not found', success: false }
+      return { error: t('errors.categoryNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
@@ -619,7 +729,8 @@ export async function updateProductCategoryAction(
     return handleDashboardActionError(
       'updateProductCategoryAction',
       error,
-      'Failed to update category',
+      t('errors.updateCategoryFailed'),
+      t,
     )
   }
 }
@@ -627,20 +738,29 @@ export async function updateProductCategoryAction(
 export async function deleteProductCategoryAction(
   categoryId: string,
 ): Promise<ActionResult<{ success: true }>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const idValidation = validateEntityId(categoryId, 'categoryId', 'Invalid category ID')
+    const idValidation = validateEntityId(
+      categoryId,
+      'categoryId',
+      rootT('catalog.validation.invalidCategoryId'),
+      rootT,
+    )
     if (!idValidation.success) {
       return idValidation
     }
 
     const deleted = await deleteCategory(auth.data.tenantId, auth.data.userId, idValidation.data)
     if (!deleted) {
-      return { error: 'Category or tenant not found', success: false }
+      return { error: t('errors.categoryNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
@@ -651,7 +771,8 @@ export async function deleteProductCategoryAction(
     return handleDashboardActionError(
       'deleteProductCategoryAction',
       error,
-      'Failed to delete category',
+      t('errors.deleteCategoryFailed'),
+      t,
     )
   }
 }
@@ -659,20 +780,35 @@ export async function deleteProductCategoryAction(
 export async function createProductAction(
   input: unknown,
 ): Promise<ActionResult<ProductWithVariants>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const validation = validateInput(createProductSchema, input)
+    const validation = validateInput(createProductSchema, input, rootT, PRODUCT_FIELD_MESSAGES)
     if (!validation.success) {
       return validation
+    }
+    const entitlements = resolveTenantEntitlements(auth.data.tenant)
+    const { productCount } = await getTenantCatalogCounts(auth.data.tenantId)
+    if (!canCreateProduct(entitlements, productCount)) {
+      return {
+        success: false,
+        error: t('errors.productLimitReached', {
+          count: String(productCount),
+          max: String(entitlements.capabilities.maxProducts),
+        }),
+      }
     }
 
     const created = await createProduct(auth.data.tenantId, auth.data.userId, validation.data)
     if (!created) {
-      return { error: 'Tenant not found or forbidden', success: false }
+      return { error: t('errors.tenantNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
@@ -680,27 +816,41 @@ export async function createProductAction(
 
     return { data: created, success: true }
   } catch (error) {
-    return handleDashboardActionError('createProductAction', error, 'Failed to create product')
+    return handleDashboardActionError(
+      'createProductAction',
+      error,
+      t('errors.createProductFailed'),
+      t,
+    )
   }
 }
 
 export async function deleteProductAction(
   productId: string,
 ): Promise<ActionResult<{ success: true }>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const idValidation = validateEntityId(productId, 'productId', 'Invalid product ID')
+    const idValidation = validateEntityId(
+      productId,
+      'productId',
+      rootT('catalog.validation.invalidProductId'),
+      rootT,
+    )
     if (!idValidation.success) {
       return idValidation
     }
 
     const deleted = await deleteProduct(auth.data.tenantId, auth.data.userId, idValidation.data)
     if (!deleted) {
-      return { error: 'Product or tenant not found', success: false }
+      return { error: t('errors.productNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
@@ -708,7 +858,12 @@ export async function deleteProductAction(
 
     return { data: { success: true }, success: true }
   } catch (error) {
-    return handleDashboardActionError('deleteProductAction', error, 'Failed to delete product')
+    return handleDashboardActionError(
+      'deleteProductAction',
+      error,
+      t('errors.deleteProductFailed'),
+      t,
+    )
   }
 }
 
@@ -716,18 +871,27 @@ export async function updateProductAction(
   productId: string,
   input: unknown,
 ): Promise<ActionResult<ProductWithVariants>> {
+  const locale = await resolveActionLocale()
+  const rootT = createLocaleTranslator(locale)
+  const t = createLocaleTranslator(locale, 'dashboard')
+
   try {
-    const auth = await resolveActiveStore()
+    const auth = await resolveActiveStore(t)
     if (!auth.success) {
       return auth
     }
 
-    const idValidation = validateEntityId(productId, 'productId', 'Invalid product ID')
+    const idValidation = validateEntityId(
+      productId,
+      'productId',
+      rootT('catalog.validation.invalidProductId'),
+      rootT,
+    )
     if (!idValidation.success) {
       return idValidation
     }
 
-    const validation = validateInput(updateProductSchema, input)
+    const validation = validateInput(updateProductSchema, input, rootT, PRODUCT_FIELD_MESSAGES)
     if (!validation.success) {
       return validation
     }
@@ -739,7 +903,7 @@ export async function updateProductAction(
       validation.data,
     )
     if (!updated) {
-      return { error: 'Product or tenant not found', success: false }
+      return { error: t('errors.productNotFound'), success: false }
     }
 
     revalidatePath('/dashboard')
@@ -747,6 +911,11 @@ export async function updateProductAction(
 
     return { data: updated, success: true }
   } catch (error) {
-    return handleDashboardActionError('updateProductAction', error, 'Failed to update product')
+    return handleDashboardActionError(
+      'updateProductAction',
+      error,
+      t('errors.updateProductFailed'),
+      t,
+    )
   }
 }

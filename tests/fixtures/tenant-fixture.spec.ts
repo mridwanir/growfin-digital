@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
+import { subscriptionPayments } from '@/db/schema/subscription-payments'
 
 import { createTestTenant, DEFAULT_TEST_SECTIONS, DEFAULT_TEST_THEME } from './tenant-fixture'
 
@@ -24,6 +25,8 @@ describe('createTestTenant fixture', () => {
 
     expect(fixture.tenant).toBeDefined()
     expect(fixture.tenantId).toBe(fixture.tenant.id)
+    expect(fixture.tenant.packageTier).toBeNull()
+    expect(fixture.tenant.defaultLocale).toBe('id')
     expect(fixture.publishedConfig).toBeDefined()
     expect(fixture.publishedConfig.status).toBe('published')
     expect(fixture.publishedConfig.organizationId).toBe(fixture.tenantId)
@@ -92,20 +95,34 @@ describe('createTestTenant fixture', () => {
     expect(fixture.draftConfig.sections).toEqual(customDraftSections)
   })
 
-  it('cleanup removes storefront configs and tenant', async () => {
+  it('cleanup removes subscription_payments, storefront configs, and tenant in FK order', async () => {
     fixture = await createTestTenant()
     const tenantId = fixture.tenantId
+
+    await db.insert(subscriptionPayments).values({
+      amount: 299000,
+      organizationId: tenantId,
+      paymentKind: 'tier_activation',
+      snapshotTier: 'starter',
+      status: 'pending',
+    })
 
     await fixture.cleanup()
     fixture = null
 
-    const tenantRows = await db.select().from(tenants).where(eq(tenants.id, tenantId))
-    expect(tenantRows).toHaveLength(0)
+    const remainingPayments = await db
+      .select()
+      .from(subscriptionPayments)
+      .where(eq(subscriptionPayments.organizationId, tenantId))
+    expect(remainingPayments).toHaveLength(0)
 
-    const configRows = await db
+    const remainingConfigs = await db
       .select()
       .from(storefrontConfigs)
       .where(eq(storefrontConfigs.organizationId, tenantId))
-    expect(configRows).toHaveLength(0)
+    expect(remainingConfigs).toHaveLength(0)
+
+    const remainingTenants = await db.select().from(tenants).where(eq(tenants.id, tenantId))
+    expect(remainingTenants).toHaveLength(0)
   })
 })

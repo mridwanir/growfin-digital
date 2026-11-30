@@ -163,7 +163,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       .values({
         name: 'Bare Store Without Config',
         category: 'Food & Beverage',
-        packageTier: 'free',
+        packageTier: null,
         slug: bareSlug,
         status: 'published',
       })
@@ -295,7 +295,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
         .values({
           name: 'Bare Store Without Any Config',
           category: 'Retail & Fashion',
-          packageTier: 'free',
+          packageTier: null,
           slug: bareSlug,
           status: 'draft',
         })

@@ -1,8 +1,11 @@
+import type { AppLocale } from '@/lib/i18n/locales'
+
 import { ExternalLink, Package, Palette, Settings } from 'lucide-react'
 import Link from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { env } from '@/lib/env'
 
 import { TenantStatusBadge, TenantTierBadge } from './tenant-badges'
@@ -25,21 +28,26 @@ export interface DashboardOverviewTenant {
   name: string
   packageTier?: string | null
   phone?: string | null
+  siteActiveUntil?: Date | string | null
   slug: string
   status?: string | null
 }
 
 export interface DashboardOverviewProps {
   baseDomain?: string
+  locale?: AppLocale
   metrics?: DashboardOverviewMetrics | null
   tenant: DashboardOverviewTenant
 }
 
 export function DashboardOverview({
   baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN,
+  locale,
   metrics,
   tenant,
 }: DashboardOverviewProps) {
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+
   const analytics: DashboardOverviewMetrics = metrics ?? {
     checkoutCompletes: 0,
     checkoutStarts: 0,
@@ -62,8 +70,12 @@ export function DashboardOverview({
             <h1 className="font-heading text-primary text-2xl font-bold tracking-tight">
               {tenant.name}
             </h1>
-            <TenantStatusBadge status={tenant.status} />
-            <TenantTierBadge tier={tenant.packageTier} />
+            <TenantStatusBadge
+              isPlanExpired={entitlements.isPlanExpired}
+              locale={locale}
+              status={tenant.status}
+            />
+            <TenantTierBadge locale={locale} tier={tenant.packageTier} />
           </div>
           <p className="text-secondary mt-1 text-sm">
             Ringkasan performa harian dan akses cepat pengelolaan toko.

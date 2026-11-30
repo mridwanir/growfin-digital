@@ -21,6 +21,7 @@ const mockTenant: Tenant = {
   id: 'tenant-test-123',
   name: 'Kopi Artisan Senopati',
   address: 'Jl. Senopati No. 12',
+  businessType: null,
   category: 'Cafe & Coffee Shop',
   city: 'Jakarta Selatan',
   createdAt: new Date(),
@@ -31,11 +32,12 @@ const mockTenant: Tenant = {
   logo: null,
   metadata: null,
   operatingHours: {},
-  packageTier: 'free',
+  packageTier: null,
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'draft',
+  transactionIntent: 'direct_order',
   updatedAt: new Date(),
 }
 
@@ -448,5 +450,60 @@ describe('StorefrontEditor compound components and context', () => {
     const alert = page.getByRole('alert')
     await expect.element(alert).toBeInTheDocument()
     await expect.element(alert).toHaveTextContent('Network connection lost during publish')
+  })
+
+  it('disables custom CTA label inputs with billing upgrade link on draft and Starter, and enables them on Growth', async () => {
+    const { rerender } = await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+    const upgradeLink = page.getByRole('link', { name: 'Available on Growth & above' })
+    await expect.element(upgradeLink).toBeVisible()
+    expect(upgradeLink.element().getAttribute('href')).toBe('/dashboard/settings?tab=billing')
+
+    const starterTenant: Tenant = {
+      ...mockTenant,
+      packageTier: 'starter',
+      status: 'published',
+    }
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={starterTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+
+    const growthTenant: Tenant = {
+      ...mockTenant,
+      packageTier: 'growth',
+      status: 'published',
+    }
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={growthTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
+    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeEnabled()
+    await expect
+      .element(page.getByRole('link', { name: 'Available on Growth & above' }))
+      .not.toBeInTheDocument()
+
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={starterTenant}>
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect
+      .element(page.getByRole('link', { name: 'Tersedia di paket Growth ke atas' }))
+      .toBeVisible()
   })
 })

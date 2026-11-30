@@ -1,5 +1,7 @@
 {
   "inspector": {
+    "customCtaLabelPrefix": "Custom CTA labels:",
+    "customCtaUpgradeHint": "Available on Growth & above",
     "descriptionLabel": "Description",
     "empty": "Select a block on the left to edit its content and layout.",
     "primaryButtonLabel": "Primary Button Label",

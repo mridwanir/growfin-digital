@@ -132,7 +132,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       category: 'Food & Beverage',
       city: 'Bandung',
       customDomain: 'kopitokodjawa.com',
-      packageTier: 'pro',
+      packageTier: 'growth',
       phone: '081234567890',
       slug: `kopi-toko-djawa-${seed}`,
       status: 'published',
@@ -181,7 +181,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       category: 'Retail & Fashion',
       city: 'Surakarta',
       customDomain: 'batiksemar.id',
-      packageTier: 'instant',
+      packageTier: 'starter',
       phone: '082198765432',
       slug: `batik-semar-solo-${seed}`,
       status: 'published',
@@ -205,7 +205,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       address: 'Jl. Manyar Kertoarjo No. 20',
       category: 'Food & Beverage',
       city: 'Surabaya',
-      packageTier: 'free',
+      packageTier: null,
       phone: '081345678901',
       slug: `warung-bu-kris-${seed}`,
       status: 'draft',
@@ -217,7 +217,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       address: 'Jl. Thamrin No. 1',
       category: 'Services',
       city: 'Jakarta',
-      packageTier: 'free',
+      packageTier: null,
       phone: '081987654321',
       slug: `toko-lain-${seed}`,
       status: 'published',
@@ -370,8 +370,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('Bandung')
       expect(html).toContain('081234567890')
       expect(html).toContain('kopitokodjawa.com')
-      expect(html).toContain('Aktif (Live)')
-      expect(html).toContain('PRO')
+      expect(html).toContain('Aktif')
+      expect(html).toContain('Growth')
       expect(html).toContain('100%')
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -420,10 +420,11 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
-      expect(html).toContain(`Pengaturan Toko: ${singleTenantFixture.tenant.name}`)
+      expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
       expect(html).toContain('Jl. Riau No. 45')
       expect(html).toContain('Bandung')
-      expect(html).toContain('081234567890')
+      expect(html).toContain('+62')
+      expect(html).toContain('81234567890')
       expect(html).not.toContain('?tenant=')
     })
   })
@@ -580,7 +581,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       )
 
       expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain('INSTANT')
+      expect(html).toContain('Paket Starter')
       expect(html).not.toContain('Buat Toko Baru')
       expect(html).not.toContain('data-[state=open]')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)

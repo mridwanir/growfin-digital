@@ -99,6 +99,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       name: 'Editor Integration Store',
       draftSections: baselineSections,
       draftTheme: baselineTheme,
+      packageTier: 'growth',
       sections: baselineSections,
       theme: baselineTheme,
       userId: merchantUserId,
@@ -452,6 +453,68 @@ describe('Storefront Editor draft save and transactional publish integration sui
       })
     } finally {
       consoleErrorSpy.mockRestore()
+    }
+  })
+
+  it('strips unauthorized custom CTA overrides on draft and Starter tenants in saveStorefrontDraftAction', async () => {
+    const starterOwnerId = crypto.randomUUID()
+    await db.insert(userInNeonAuth).values({
+      id: starterOwnerId,
+      name: 'Starter Owner',
+      email: `starter-${Date.now()}@growfin.test`,
+      emailVerified: true,
+    })
+
+    const starterFixture = await createTestTenant({
+      name: 'Starter Store',
+      packageTier: 'starter',
+      status: 'published',
+      userId: starterOwnerId,
+    })
+
+    try {
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: starterFixture.tenantId,
+          userId: starterOwnerId,
+        }),
+      )
+
+      const saveResult = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'sec-hero',
+            type: 'hero',
+            isVisible: true,
+            sortOrder: 1,
+            content: {
+              primaryButtonText: 'Tampered Primary CTA',
+              secondaryButtonText: 'Tampered Secondary CTA',
+              subtitle: 'Allowed Subtitle',
+              title: 'Allowed Title',
+              whatsappButtonText: 'Tampered WhatsApp CTA',
+            },
+          },
+        ],
+      })
+
+      expect(saveResult).toMatchObject({
+        success: true,
+        data: {
+          sections: [
+            {
+              id: 'sec-hero',
+              content: {
+                subtitle: 'Allowed Subtitle',
+                title: 'Allowed Title',
+              },
+            },
+          ],
+        },
+      })
+    } finally {
+      await starterFixture.cleanup()
+      await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, starterOwnerId))
     }
   })
 })

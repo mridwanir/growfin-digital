@@ -1,0 +1,426 @@
+import type { TenantSettingsData } from '../settings-client'
+import type { SerializedSubscriptionPayment } from './plan-billing-tab'
+
+import { NextIntlClientProvider } from 'next-intl'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page } from 'vitest/browser'
+
+import { getMessagesForLocale } from '@/lib/i18n/messages'
+
+import { PlanBillingTab } from './plan-billing-tab'
+
+import '@/styles/globals.css'
+
+const mockRouterRefresh = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard/settings',
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: mockRouterRefresh,
+    replace: vi.fn(),
+  }),
+}))
+
+function createMockTenant(overrides: Partial<TenantSettingsData> = {}): TenantSettingsData {
+  return {
+    id: 'tenant-1',
+    name: 'Kopi Senopati',
+    address: 'Jl. Senopati No. 42',
+    businessType: 'fnb',
+    category: 'Coffee Shop & Roastery',
+    city: 'Jakarta Selatan',
+    customDomain: null,
+    defaultLocale: 'id',
+    domainActiveUntil: null,
+    operatingHours: null,
+    packageTier: null,
+    phone: '6281234567890',
+    siteActiveUntil: null,
+    slug: 'kopi-senopati',
+    status: 'draft',
+    transactionIntent: 'direct_order',
+    ...overrides,
+  }
+}
+
+function renderPlanBilling(
+  props: {
+    categoryCount?: number
+    locale?: 'id' | 'en'
+    midtransIsProduction?: boolean
+    payments?: SerializedSubscriptionPayment[]
+    productCount?: number
+    tenant?: TenantSettingsData
+  } = {},
+) {
+  const locale = props.locale ?? 'en'
+  const messages = getMessagesForLocale(locale)
+
+  return render(
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Asia/Jakarta"
+      messages={{
+        billing: messages.billing,
+        common: messages.common,
+        dashboard: messages.dashboard,
+      }}
+    >
+      <div className="bg-page p-6">
+        <PlanBillingTab
+          baseDomain="meracikweb.id"
+          categoryCount={props.categoryCount ?? 0}
+          midtransClientKey="SB-Mid-client-test-key"
+          midtransIsProduction={props.midtransIsProduction ?? false}
+          payments={props.payments ?? []}
+          productCount={props.productCount ?? 0}
+          tenant={props.tenant ?? createMockTenant()}
+        />
+      </div>
+    </NextIntlClientProvider>,
+  )
+}
+
+describe('PlanBillingTab component', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    delete window.snap
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    delete window.snap
+    document.querySelectorAll('script[data-midtrans-snap]').forEach(el => el.remove())
+  })
+
+  it('renders unpaid draft banner, catalog quota bars, 4-tier cards, and Enterprise WhatsApp CTA', async () => {
+    renderPlanBilling({
+      categoryCount: 2,
+      locale: 'en',
+      payments: [],
+      productCount: 3,
+      tenant: createMockTenant({ packageTier: null, status: 'draft' }),
+    })
+
+    await expect
+      .element(page.getByText(/Choose a plan to publish kopi-senopati\.meracikweb\.id live\./i))
+      .toBeVisible()
+    await expect.element(page.getByText('Draft Preview').first()).toBeVisible()
+    await expect.element(page.getByText('Draft', { exact: true }).first()).toBeVisible()
+
+    // Live quota bars
+    await expect.element(page.getByText('3 / 7')).toBeVisible()
+    await expect.element(page.getByText('2 / 5')).toBeVisible()
+    const progressBars = page.getByRole('progressbar')
+    expect(progressBars.elements()).toHaveLength(2)
+    expect(progressBars.nth(0).element().getAttribute('aria-valuenow')).toBe('3')
+    expect(progressBars.nth(0).element().getAttribute('aria-valuemax')).toBe('7')
+    expect(progressBars.nth(1).element().getAttribute('aria-valuenow')).toBe('2')
+    expect(progressBars.nth(1).element().getAttribute('aria-valuemax')).toBe('5')
+
+    // 4-tier grid pricing and featured Scale badge
+    await expect.element(page.getByText('Rp 299.000')).toBeVisible()
+    await expect.element(page.getByText('Rp 999.000')).toBeVisible()
+    await expect.element(page.getByText('Rp 2.460.000')).toBeVisible()
+    await expect.element(page.getByText('Most Popular')).toBeVisible()
+    await expect.element(page.getByText("Let's Talk")).toBeVisible()
+
+    await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Growth' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Scale' })).toBeVisible()
+
+    const contactSalesLink = page.getByRole('link', { name: 'Contact sales' })
+    await expect.element(contactSalesLink).toBeVisible()
+    const href = contactSalesLink.element().getAttribute('href') ?? ''
+    expect(href).toContain('https://wa.me/6289630352370')
+    expect(decodeURIComponent(href)).toContain('kopi-senopati')
+
+    await expect.element(page.getByText('No subscription payments yet.')).toBeVisible()
+  })
+
+  it('displays exact delta upgrade pricing for active Starter and Growth lifetime tenants', async () => {
+    const starterRender = await renderPlanBilling({
+      categoryCount: 4,
+      locale: 'en',
+      productCount: 12,
+      tenant: createMockTenant({
+        packageTier: 'starter',
+        siteActiveUntil: null,
+        status: 'published',
+      }),
+    })
+
+    await expect.element(page.getByText('Live', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Lifetime').first()).toBeVisible()
+    await expect.element(page.getByText('12 / 20')).toBeVisible()
+    await expect.element(page.getByText('4 / 5')).toBeVisible()
+
+    const currentStarterBtn = page.getByRole('button', { name: 'Current plan' })
+    await expect.element(currentStarterBtn).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: 'Upgrade for Rp 700.000' })).toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.161.000' }))
+      .toBeVisible()
+
+    await starterRender.unmount()
+
+    await renderPlanBilling({
+      categoryCount: 10,
+      locale: 'en',
+      productCount: 40,
+      tenant: createMockTenant({
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        status: 'published',
+      }),
+    })
+
+    await expect.element(page.getByRole('button', { name: 'Included in your plan' })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: 'Current plan' })).toBeDisabled()
+    await expect
+      .element(page.getByRole('button', { name: 'Upgrade for Rp 1.461.000' }))
+      .toBeVisible()
+  })
+
+  it('shows Expired status and renewal alert when siteActiveUntil is in the past', async () => {
+    renderPlanBilling({
+      locale: 'en',
+      tenant: createMockTenant({
+        packageTier: 'starter',
+        siteActiveUntil: '2025-01-15T10:00:00.000Z',
+        status: 'published',
+      }),
+    })
+
+    await expect.element(page.getByText('Expired', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Subscription plan expired')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeVisible()
+  })
+
+  it('runs POST /api/checkout -> window.snap.pay -> POST /api/checkout/verify -> router.refresh on settlement', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/checkout') {
+        return new Response(
+          JSON.stringify({
+            amount: 700000,
+            paymentId: 'pay-uuid-123',
+            redirectUrl: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-1',
+            token: 'snap-token-xyz',
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      if (url === '/api/checkout/verify') {
+        return new Response(
+          JSON.stringify({
+            alreadyPaid: false,
+            paymentId: 'pay-uuid-123',
+            status: 'paid',
+            success: true,
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response('{}', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const payMock = vi.fn((_token: string, callbacks?: { onSuccess?: () => void }) => {
+      callbacks?.onSuccess?.()
+    })
+    window.snap = { pay: payMock }
+
+    renderPlanBilling({
+      locale: 'en',
+      tenant: createMockTenant({
+        packageTier: 'starter',
+        siteActiveUntil: null,
+        status: 'published',
+      }),
+    })
+
+    await page.getByRole('button', { name: 'Upgrade for Rp 700.000' }).click()
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/checkout',
+        expect.objectContaining({
+          body: JSON.stringify({ packageTier: 'growth' }),
+          method: 'POST',
+        }),
+      )
+      expect(payMock).toHaveBeenCalledWith('snap-token-xyz', expect.any(Object))
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/checkout/verify',
+        expect.objectContaining({
+          body: JSON.stringify({ paymentId: 'pay-uuid-123' }),
+          method: 'POST',
+        }),
+      )
+      expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
+    })
+
+    await expect
+      .element(page.getByText('Payment succeeded and your subscription is now active.'))
+      .toBeVisible()
+  })
+
+  it('calls /api/checkout/verify on onPending and shows failure feedback on onError', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === '/api/checkout') {
+        return new Response(
+          JSON.stringify({
+            amount: 299000,
+            paymentId: 'pay-uuid-pending',
+            redirectUrl: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-2',
+            token: 'snap-token-pending',
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          error: 'Payment status not accepted: pending',
+          paymentId: 'pay-uuid-pending',
+          status: 'pending',
+          success: false,
+        }),
+        { headers: { 'Content-Type': 'application/json' }, status: 400 },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    let triggerError: (() => void) | undefined
+    window.snap = {
+      pay: vi.fn((_token: string, callbacks?: { onError?: () => void; onPending?: () => void }) => {
+        triggerError = () => callbacks?.onError?.()
+        callbacks?.onPending?.()
+      }),
+    }
+
+    renderPlanBilling({
+      locale: 'en',
+      tenant: createMockTenant({ packageTier: null, status: 'draft' }),
+    })
+
+    await page.getByRole('button', { name: 'Choose Starter' }).click()
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/checkout/verify',
+        expect.objectContaining({
+          body: JSON.stringify({ paymentId: 'pay-uuid-pending' }),
+          method: 'POST',
+        }),
+      )
+      expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
+    })
+
+    await expect.element(page.getByText('Waiting for your payment to be completed.')).toBeVisible()
+
+    triggerError?.()
+    await expect
+      .element(page.getByText('Failed to process payment. Please try again.'))
+      .toBeVisible()
+  })
+
+  it('renders Subscription Payment history rows with WIB timestamp, IDR amounts, status badges, and gateway ref', async () => {
+    renderPlanBilling({
+      locale: 'en',
+      payments: [
+        {
+          id: 'pay-2',
+          amount: 700000,
+          createdAt: '2026-11-15T07:30:00.000Z',
+          fromTier: 'starter',
+          organizationId: 'tenant-1',
+          paidAt: '2026-11-15T07:35:00.000Z',
+          paymentGatewayRef: 'midtrans-tx-200',
+          paymentKind: 'tier_upgrade',
+          paymentMethod: 'bank_transfer',
+          snapshotTier: 'growth',
+          status: 'paid',
+          updatedAt: '2026-11-15T07:35:00.000Z',
+          userId: 'user-1',
+        },
+        {
+          id: 'pay-1',
+          amount: 299000,
+          createdAt: '2026-11-01T03:00:00.000Z',
+          fromTier: null,
+          organizationId: 'tenant-1',
+          paidAt: null,
+          paymentGatewayRef: 'midtrans-tx-100',
+          paymentKind: 'tier_activation',
+          paymentMethod: 'gopay',
+          snapshotTier: 'starter',
+          status: 'pending',
+          updatedAt: '2026-11-01T03:00:00.000Z',
+          userId: 'user-1',
+        },
+      ],
+      tenant: createMockTenant({
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        status: 'published',
+      }),
+    })
+
+    await expect.element(page.getByText('Subscription Payment')).toBeVisible()
+    await expect.element(page.getByRole('cell', { name: 'Rp 700.000' })).toBeVisible()
+    await expect.element(page.getByRole('cell', { name: 'Rp 299.000' })).toBeVisible()
+    await expect.element(page.getByText('midtrans-tx-200')).toBeVisible()
+    await expect.element(page.getByText('midtrans-tx-100')).toBeVisible()
+    await expect.element(page.getByText('Plan Upgrade')).toBeVisible()
+    await expect.element(page.getByText('Plan Activation')).toBeVisible()
+    await expect.element(page.getByText('Paid', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Pending', { exact: true })).toBeVisible()
+    await expect.element(page.getByText(/14[:.]35 WIB/)).toBeVisible()
+  })
+
+  it('dynamically injects production or sandbox Midtrans Snap script with client key when window.snap is absent', async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          amount: 299000,
+          paymentId: 'pay-uuid-script',
+          redirectUrl: 'https://app.midtrans.com/snap/v2/vtweb/tok-prod',
+          token: 'snap-token-prod',
+        }),
+        { headers: { 'Content-Type': 'application/json' }, status: 200 },
+      )
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderPlanBilling({
+      locale: 'en',
+      midtransIsProduction: true,
+      tenant: createMockTenant({ packageTier: null, status: 'draft' }),
+    })
+
+    await page.getByRole('button', { name: 'Choose Starter' }).click()
+
+    await vi.waitFor(() => {
+      const scriptEl = document.querySelector<HTMLScriptElement>(
+        'script[data-midtrans-snap="true"]',
+      )
+      expect(scriptEl).not.toBeNull()
+      expect(scriptEl?.getAttribute('src')).toBe('https://app.midtrans.com/snap/snap.js')
+      expect(scriptEl?.getAttribute('data-client-key')).toBe('SB-Mid-client-test-key')
+    })
+
+    const payMock = vi.fn()
+    window.snap = { pay: payMock }
+    const injected = document.querySelector<HTMLScriptElement>('script[data-midtrans-snap="true"]')
+    injected?.dispatchEvent(new Event('load'))
+
+    await vi.waitFor(() => {
+      expect(payMock).toHaveBeenCalledWith('snap-token-prod', expect.any(Object))
+    })
+  })
+})

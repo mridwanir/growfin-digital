@@ -5,8 +5,9 @@ import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
-import { resolveSettingsTab, SettingsClient } from '@/features/dashboard'
-import { getTenantSettings } from '@/features/dashboard/server'
+import { getTenantSubscriptionPayments } from '@/features/billing/server'
+import { PlanBillingTab, resolveSettingsTab, SettingsClient } from '@/features/dashboard'
+import { getTenantCatalogCounts, getTenantSettings } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
@@ -23,7 +24,11 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
     props?.searchParams,
   ])
 
-  const fullSettings = await getTenantSettings(tenant.id, session.user.id)
+  const [fullSettings, catalogCounts, payments] = await Promise.all([
+    getTenantSettings(tenant.id, session.user.id),
+    getTenantCatalogCounts(tenant.id),
+    getTenantSubscriptionPayments(tenant.id),
+  ])
 
   if (!fullSettings) {
     redirect('/dashboard')
@@ -54,6 +59,13 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
     transactionIntent: fullSettings.transactionIntent,
   }
 
+  const serializedPayments = payments.map(payment => ({
+    ...payment,
+    createdAt: payment.createdAt.toISOString(),
+    paidAt: payment.paidAt?.toISOString() ?? null,
+    updatedAt: payment.updatedAt.toISOString(),
+  }))
+
   return (
     <NextIntlClientProvider
       locale={platformLocale}
@@ -78,6 +90,17 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
           initialTenant={initialTenant}
           tenantId={tenant.id}
           tenantSlug={tenant.slug}
+          billingContent={
+            <PlanBillingTab
+              baseDomain={baseDomain}
+              categoryCount={catalogCounts.categoryCount}
+              midtransClientKey={env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
+              midtransIsProduction={env.MIDTRANS_IS_PRODUCTION}
+              payments={serializedPayments}
+              productCount={catalogCounts.productCount}
+              tenant={initialTenant}
+            />
+          }
         />
       </div>
     </NextIntlClientProvider>

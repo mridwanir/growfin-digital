@@ -122,7 +122,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     const urlInput = page.getByLabelText('Storefront web address')
     await expect.element(urlInput).toHaveValue('https://kopi-senopati.meracikweb.id')
     await expect.element(urlInput).toHaveAttribute('readonly', '')
-    await expect.element(page.getByText('Aktif (Live)')).toBeVisible()
+    await expect.element(page.getByText('Live', { exact: true })).toBeVisible()
 
     // +62 prefix strips leading 62 for display, and auto-strips pasted +62 / 0
     const phoneInput = page.getByLabelText('Phone number')
@@ -274,5 +274,41 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     await generalTab.click()
     await userEvent.keyboard('{ArrowRight}')
     await expect.element(page.getByRole('tab', { name: 'Operating Hours' })).toHaveFocus()
+  })
+
+  it('re-syncs activeTab when initialTab prop updates from URL navigation', async () => {
+    const tenant = createMockTenant()
+    const messages = getMessagesForLocale('en')
+    const buildTree = (tab: 'general' | 'hours' | 'billing' | 'domain') => (
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Jakarta"
+        messages={{
+          billing: messages.billing,
+          common: messages.common,
+          dashboard: messages.dashboard,
+        }}
+      >
+        <div className="bg-page p-6">
+          <SettingsClient
+            baseDomain="meracikweb.id"
+            initialTab={tab}
+            initialTenant={tenant}
+            tenantId={tenant.id}
+            tenantSlug={tenant.slug}
+          />
+        </div>
+      </NextIntlClientProvider>
+    )
+
+    const result = await render(buildTree('general'))
+    await expect
+      .element(page.getByRole('tab', { name: 'General' }))
+      .toHaveAttribute('aria-selected', 'true')
+
+    await result.rerender(buildTree('billing'))
+    await expect
+      .element(page.getByRole('tab', { name: 'Plan & Billing' }))
+      .toHaveAttribute('aria-selected', 'true')
   })
 })

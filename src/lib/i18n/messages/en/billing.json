@@ -20,8 +20,109 @@
     "tierLabel": "Subscription Tier:",
     "totalLabel": "Total Paid:"
   },
+  "planBilling": {
+    "categoriesQuotaLabel": "Categories",
+    "checkoutError": "Failed to start checkout transaction. Please try again.",
+    "choosePlan": "Choose {tier}",
+    "contactSales": "Contact sales",
+    "currentPlan": "Current plan",
+    "currentPlanDescription": "Overview of your active subscription tier, validity, and catalog usage.",
+    "currentPlanTitle": "Current Plan",
+    "draftBannerDescription": "Your storefront is in Draft Preview. Choose a plan to publish {domain} live.",
+    "draftBannerTitle": "Storefront in Draft Preview",
+    "draftValidity": "Preview only — choose a plan to publish",
+    "enterpriseWhatsAppMessage": "Hello MeracikWeb, I would like to discuss the Enterprise plan for {name} ({slug}).",
+    "expiredBannerDescription": "Your subscription expired on {date}. Choose a plan below to reactivate your public storefront.",
+    "expiredBannerTitle": "Subscription plan expired",
+    "expiresOn": "Active until {date}",
+    "features": {
+      "enterprise": {
+        "f1": "Up to 1,000 products and 100 categories",
+        "f2": "Multi-branch onboarding and tailored workflows",
+        "f3": "Custom software and API integrations",
+        "f4": "Dedicated technical support",
+        "f5": "No MeracikWeb watermark"
+      },
+      "growth": {
+        "f1": "Free .com domain for 1 year",
+        "f2": "Up to 100 products and 20 categories",
+        "f3": "Custom CTA button labels",
+        "f4": "No MeracikWeb watermark",
+        "f5": "All Starter features included"
+      },
+      "scale": {
+        "f1": "Free .com or .id domain for 1 year",
+        "f2": "Up to 300 products and 50 categories",
+        "f3": "Custom CTA button labels",
+        "f4": "No MeracikWeb watermark",
+        "f5": "Priority onboarding and setup"
+      },
+      "starter": {
+        "f1": "1 storefront on .meracikweb.id",
+        "f2": "Up to 20 products and 5 categories",
+        "f3": "Live storefront editor and curated themes",
+        "f4": "WhatsApp order summary checkout",
+        "f5": "Zero transaction commission"
+      }
+    },
+    "historyDescription": "History of tier activations, upgrades, and domain renewals for this tenant.",
+    "historyEmpty": "No subscription payments yet.",
+    "historyHeaders": {
+      "amount": "Amount",
+      "date": "Date",
+      "method": "Method",
+      "planType": "Plan & Type",
+      "reference": "Reference",
+      "status": "Status"
+    },
+    "historyTitle": "Subscription Payment",
+    "includedInPlan": "Included in your plan",
+    "letsTalk": "Let's Talk",
+    "lifetime": "Lifetime",
+    "mostPopular": "Most Popular",
+    "paidAtValue": "{dateTime} WIB",
+    "paymentKinds": {
+      "domain_renewal": "Domain Renewal",
+      "tier_activation": "Plan Activation",
+      "tier_upgrade": "Plan Upgrade"
+    },
+    "paymentStatuses": {
+      "expired": "Expired",
+      "failed": "Failed",
+      "paid": "Paid",
+      "pending": "Pending"
+    },
+    "planDescriptions": {
+      "enterprise": "Tailored architecture and integrations for multi-branch stores with complex workflows.",
+      "growth": "Stand out with your own .com domain, larger catalog, and custom branding.",
+      "scale": "Scale high-volume catalogs with a .com or .id domain and priority setup.",
+      "starter": "Launch a live catalog and take WhatsApp orders on a .meracikweb.id link."
+    },
+    "plansSectionDescription": "One-time payment for lifetime storefront access. Upgrades only pay the price difference.",
+    "plansSectionTitle": "Choose or Upgrade Plan",
+    "productsQuotaLabel": "Products",
+    "quotaUsage": "{count} / {cap}",
+    "snapLoadError": "Failed to load Midtrans Snap payment script. Please check your connection and try again.",
+    "upgradeFor": "Upgrade for {amount}",
+    "validityLabel": "Plan validity",
+    "verifyError": "Payment recorded, but status verification failed. Refresh the page to check your status."
+  },
+  "statuses": {
+    "draft": "Draft",
+    "expired": "Expired",
+    "live": "Live",
+    "locked": "Locked"
+  },
+  "tierBadges": {
+    "draft": "Draft",
+    "enterprise": "Enterprise",
+    "growth": "Growth",
+    "scale": "Scale",
+    "starter": "Starter"
+  },
   "tiers": {
     "defaultTitle": "MeracikWeb Subscription",
+    "draft": "Draft Preview",
     "enterprise": "Enterprise Tier",
     "growth": "Growth Tier",
     "scale": "Scale Tier",

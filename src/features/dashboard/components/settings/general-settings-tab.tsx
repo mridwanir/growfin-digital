@@ -6,7 +6,7 @@ import type { ActionResult, TenantSettings } from '@/features/dashboard/types'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Globe, Loader2, MapPin, Save, Store } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -58,6 +58,7 @@ export function GeneralSettingsTab({
   onSaveSuccess,
   tenant,
 }: GeneralSettingsTabProps) {
+  const locale = useLocale() as AppLocale
   const t = useTranslations('dashboard')
   const tCommon = useTranslations('common')
 
@@ -193,7 +194,7 @@ export function GeneralSettingsTab({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="storefrontUrl">{t('settings.general.storefrontUrlLabel')}</Label>
-                <TenantStatusBadge status={tenant.status} />
+                <TenantStatusBadge locale={locale} status={tenant.status} />
               </div>
               <Input
                 readOnly

@@ -149,4 +149,9 @@ export interface MidtransNotificationResult {
   status: number
 }
 
+export type {
+  PaymentKind,
+  SubscriptionPayment,
+  SubscriptionPaymentStatus,
+} from '@/db/schema/subscription-payments'
 export type { SubscriptionTier }

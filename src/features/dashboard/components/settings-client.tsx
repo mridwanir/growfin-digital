@@ -67,6 +67,16 @@ export function SettingsClient({
   const [errorMessage, setErrorMessage] = useState('')
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- sync URL-driven initialTab prop
+    setActiveTab(initialTab)
+  }, [initialTab])
+
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- sync refreshed server tenant snapshot
+    setTenant(initialTenant)
+  }, [initialTenant])
+
+  useEffect(() => {
     const handlePopState = () => {
       const searchTab = new URLSearchParams(window.location.search).get('tab')
       setActiveTab(resolveSettingsTab(searchTab))

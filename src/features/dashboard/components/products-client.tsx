@@ -42,9 +42,6 @@ import { FieldError } from '@/components/ui/field'
 import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
-
 import {
   createProductAction,
   createProductCategoryAction,
@@ -52,7 +49,10 @@ import {
   deleteProductCategoryAction,
   updateProductAction,
   updateProductCategoryAction,
-} from '../actions'
+} from '@/features/catalog/actions'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
+
 import { MediaUploader } from './media-uploader'
 
 interface CategoryItem {

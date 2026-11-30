@@ -6,13 +6,14 @@ import { redirect } from 'next/navigation'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { getTenantSubscriptionPayments } from '@/features/billing/server'
+import { getTenantCatalogCounts } from '@/features/catalog/server'
 import {
   CustomDomainTab,
   PlanBillingTab,
   resolveSettingsTab,
   SettingsClient,
 } from '@/features/dashboard'
-import { getTenantCatalogCounts, getTenantSettings } from '@/features/dashboard/server'
+import { getTenantSettings } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'

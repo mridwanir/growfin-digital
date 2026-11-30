@@ -6,7 +6,7 @@ import { ProductsClient } from './products-client'
 
 import '@/styles/globals.css'
 
-vi.mock('../actions', () => ({
+vi.mock('@/features/catalog/actions', () => ({
   createProductAction: vi.fn(),
   createProductCategoryAction: vi.fn(),
   deleteProductAction: vi.fn(),

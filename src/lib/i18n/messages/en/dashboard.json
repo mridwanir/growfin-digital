@@ -5,10 +5,6 @@
     "title": "{feature} is coming soon"
   },
   "errors": {
-    "categoryDoesNotExist": "Category does not exist",
-    "categoryLimitReached": "Category limit reached ({count}/{max}). Upgrade your plan to add more categories.",
-    "categoryNotFound": "Category or tenant not found",
-    "categorySlugExists": "Category slug already exists",
     "createCategoryFailed": "Failed to create category",
     "createProductFailed": "Failed to create product",
     "deleteCategoryFailed": "Failed to delete category",
@@ -17,9 +13,6 @@
     "invalidIdentifier": "Invalid identifier format",
     "invalidInput": "Invalid settings data",
     "invalidPhone": "Invalid Indonesian mobile number",
-    "productLimitReached": "Product limit reached ({count}/{max}). Upgrade your plan to add more products.",
-    "productNotFound": "Product or tenant not found",
-    "referencedCategoryNotFound": "Referenced category not found",
     "referencedRecordNotFound": "Referenced record not found",
     "saveFailed": "Failed to save settings",
     "tenantNotFound": "Tenant not found or forbidden",

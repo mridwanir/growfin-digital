@@ -8,10 +8,6 @@ declare const messages: {
     title: '{feature} akan segera hadir'
   }
   errors: {
-    categoryDoesNotExist: 'Kategori tidak ditemukan'
-    categoryLimitReached: 'Batas kategori tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah kategori.'
-    categoryNotFound: 'Kategori atau bisnis tidak ditemukan'
-    categorySlugExists: 'Slug kategori sudah digunakan'
     createCategoryFailed: 'Gagal membuat kategori'
     createProductFailed: 'Gagal membuat produk'
     deleteCategoryFailed: 'Gagal menghapus kategori'
@@ -20,9 +16,6 @@ declare const messages: {
     invalidIdentifier: 'Format ID tidak valid'
     invalidInput: 'Data pengaturan tidak valid'
     invalidPhone: 'Nomor HP Indonesia tidak valid'
-    productLimitReached: 'Batas produk tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah produk.'
-    productNotFound: 'Produk atau bisnis tidak ditemukan'
-    referencedCategoryNotFound: 'Kategori referensi tidak ditemukan'
     referencedRecordNotFound: 'Data referensi tidak ditemukan'
     saveFailed: 'Gagal menyimpan pengaturan'
     tenantNotFound: 'Bisnis tidak ditemukan atau akses ditolak'

@@ -24,11 +24,10 @@ import {
   createProductCategoryAction,
   deleteProductAction,
   deleteProductCategoryAction,
-  getTenantBySlug,
   updateProductAction,
   updateProductCategoryAction,
-  updateTenantSettingsAction,
-} from '@/features/dashboard/server'
+} from '@/features/catalog/server'
+import { getTenantBySlug, updateTenantSettingsAction } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 
 import {

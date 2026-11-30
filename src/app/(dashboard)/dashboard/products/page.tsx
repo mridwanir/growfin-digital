@@ -2,8 +2,8 @@ import { getLocale } from 'next-intl/server'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
+import { getTenantCategories, getTenantProducts } from '@/features/catalog/server'
 import { ProductsClient } from '@/features/dashboard'
-import { getTenantCategories, getTenantProducts } from '@/features/dashboard/server'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 

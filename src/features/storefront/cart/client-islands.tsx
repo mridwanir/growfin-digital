@@ -9,7 +9,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { useEffect, useState } from 'react'
 
 import { resolveFulfillmentModes } from '../utils/fulfillment'
-import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
+import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 import {
   MobileCartBar,
   ProductCustomizationDialog,
@@ -30,7 +30,8 @@ export interface StorefrontClientIslandsProps {
         phone?: string | null
         themeConfig?: ThemeConfig | Record<string, unknown> | null
       }
-  chrome?: Pick<StorefrontChromeLabels, 'cart' | 'customization' | 'mobileCartBar'>
+  chrome?: Pick<StorefrontChromeLabels, 'cart' | 'customization' | 'mobileCartBar'> &
+    Partial<Pick<StorefrontChromeLabels, 'validation' | 'whatsapp'>>
   locale?: AppLocale
 }
 
@@ -94,6 +95,8 @@ function StorefrontClientIslandsContent({ chrome, locale, tenant }: StorefrontCl
         labels={chrome?.cart}
         locale={locale}
         open={isCartOpen}
+        validationLabels={chrome?.validation}
+        whatsappLabels={chrome?.whatsapp}
         onOpenChange={setIsCartOpen}
         tenant={{
           name: tenant.name,

@@ -62,6 +62,11 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
 
+vi.mock('next-intl/server', () => ({
+  getLocale: vi.fn(async () => 'id'),
+  setRequestLocale: vi.fn(),
+}))
+
 vi.mock('@/components/ui/dropdown-menu', async importOriginal => {
   const actual = await importOriginal<typeof DropdownMenuModule>()
   return {

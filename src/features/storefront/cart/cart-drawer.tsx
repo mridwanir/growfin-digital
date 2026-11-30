@@ -1,6 +1,7 @@
 'use client'
 
-import type { StorefrontCartLabels } from '../i18n'
+import type { StorefrontCartLabels, StorefrontValidationLabels } from '../i18n'
+import type { WhatsAppOrderMessages } from '../utils/whatsapp-client'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
@@ -24,7 +25,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
 
 import { DEFAULT_CART_LABELS } from '../i18n'
-import { buildOrderSummary, parseFulfillment } from '../utils/whatsapp'
+import { buildOrderSummaryWithLabels, parseFulfillmentWithLabels } from '../utils/whatsapp-client'
 import {
   formatCurrency,
   useCartActions,
@@ -44,6 +45,8 @@ export interface StorefrontCartDrawerProps {
   labels?: Partial<StorefrontCartLabels>
   locale?: AppLocale
   open: boolean
+  validationLabels?: Partial<StorefrontValidationLabels>
+  whatsappLabels?: Partial<WhatsAppOrderMessages>
   tenant: {
     name: string
     fulfillmentModes?: ReadonlyArray<'DELIVERY' | 'DINE_IN' | 'PICKUP' | 'TAKEAWAY'>
@@ -61,10 +64,11 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
     initialPickupPreferences,
     initialTableNumber,
     labels,
-    locale,
     onOpenChange,
     open,
     tenant,
+    validationLabels,
+    whatsappLabels,
   } = props
   const resolvedLabels: StorefrontCartLabels = {
     ...DEFAULT_CART_LABELS,
@@ -145,7 +149,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
         fulfillmentPayload = { customerName, mode: fulfillmentMode }
     }
 
-    const parseResult = parseFulfillment(fulfillmentPayload, locale)
+    const parseResult = parseFulfillmentWithLabels(fulfillmentPayload, validationLabels)
     if (!parseResult.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parseResult.error.issues) {
@@ -159,10 +163,10 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
     }
 
     setErrors({})
-    const { waUrl } = buildOrderSummary({
+    const { waUrl } = buildOrderSummaryWithLabels({
       cartItems: items,
       fulfillment: parseResult.data,
-      locale,
+      messages: whatsappLabels,
       tenant,
     })
     trackEvent('checkout_complete', {

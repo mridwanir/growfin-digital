@@ -8,6 +8,7 @@ import {
   isSupportedLocale,
   NEXT_LOCALE_COOKIE,
   resolveSupportedLocale,
+  resolveTenantLocale,
   SUPPORTED_LOCALES,
   toIntlLocale,
   toOpenGraphLocale,
@@ -34,7 +35,20 @@ function collectLeafEntries(
     const path = prefix ? `${prefix}.${key}` : key
     if (typeof value === 'string') {
       entries.push([path, value])
-    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+    } else if (typeof value === 'number') {
+      entries.push([path, String(value)])
+    } else if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        const itemPath = `${path}[${index}]`
+        if (typeof item === 'string' || typeof item === 'number') {
+          entries.push([itemPath, String(item)])
+        } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+          entries.push(...collectLeafEntries(item as Record<string, unknown>, itemPath))
+        } else {
+          throw new Error(`Unexpected array element at ${itemPath}: ${typeof item}`)
+        }
+      })
+    } else if (value && typeof value === 'object') {
       entries.push(...collectLeafEntries(value as Record<string, unknown>, path))
     } else {
       throw new Error(`Unexpected non-string/non-object value at ${path}: ${typeof value}`)
@@ -93,6 +107,14 @@ describe('i18n locale configuration', () => {
     expect(toOpenGraphLocale('en')).toBe('en_US')
     expect(toIntlLocale('id')).toBe('id-ID')
     expect(toIntlLocale('en')).toBe('en-US')
+  })
+
+  it('resolves tenant locale from defaultLocale with optional explicit override', () => {
+    expect(resolveTenantLocale(null)).toBe('id')
+    expect(resolveTenantLocale(undefined)).toBe('id')
+    expect(resolveTenantLocale({ defaultLocale: 'en' })).toBe('en')
+    expect(resolveTenantLocale({ defaultLocale: 'fr' })).toBe('id')
+    expect(resolveTenantLocale({ defaultLocale: 'en' }, 'id')).toBe('id')
   })
 })
 

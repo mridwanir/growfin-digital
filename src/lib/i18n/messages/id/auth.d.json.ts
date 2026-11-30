@@ -64,8 +64,10 @@ declare const messages: {
       googleFailed: 'Gagal mendaftar dengan Google.'
       reservedSlug: 'Alamat link ini tidak dapat digunakan karena dipesan sistem.'
       slugTaken: 'Alamat link tersebut sudah digunakan. Pilih nama lain.'
+      unauthorized: 'Akses ditolak. Silakan masuk terlebih dahulu.'
       unexpectedStep1: 'Terjadi kendala saat mendaftarkan akun. Silakan coba lagi.'
       unexpectedStep2: 'Terjadi kendala saat menyimpan informasi bisnis. Silakan coba lagi.'
+      validationFailed: 'Validasi input toko gagal'
     }
     step1: {
       emailLabel: 'Alamat Email'

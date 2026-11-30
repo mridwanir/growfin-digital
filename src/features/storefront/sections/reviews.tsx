@@ -26,27 +26,6 @@ export interface ReviewsSectionProps {
   className?: string
 }
 
-const DEFAULT_REVIEWS: ReviewItemData[] = [
-  {
-    authorName: 'Budi Santoso',
-    rating: 5,
-    text: 'Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan. Sangat direkomendasikan untuk siapa pun yang mencari kualitas terbaik!',
-    time: '1 minggu lalu',
-  },
-  {
-    authorName: 'Siti Rahmawati',
-    rating: 5,
-    text: 'Tempatnya nyaman, suasananya asik, dan pesanan saya disiapkan dengan sangat cepat dan rapi. Pasti akan order lagi di sini.',
-    time: '2 minggu lalu',
-  },
-  {
-    authorName: 'Dimas Wicaksono',
-    rating: 5,
-    text: 'Pengalaman belanja yang praktis langsung lewat WhatsApp. Barangnya sesuai ekspektasi dan respon dari admin sangat cepat.',
-    time: '1 bulan lalu',
-  },
-]
-
 export function Reviews({
   tenant,
   content,
@@ -97,7 +76,7 @@ export function Reviews({
         }
       })
     } else {
-      displayReviews = DEFAULT_REVIEWS
+      displayReviews = [...resolvedLabels.defaultReviews]
     }
   }
 

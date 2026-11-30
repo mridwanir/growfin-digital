@@ -109,7 +109,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: 'toko-kopi-kenangan',
       })
 
-      expect(result).toEqual({ error: 'Unauthorized', success: false })
+      expect(result).toEqual({
+        error: 'Akses ditolak. Silakan masuk terlebih dahulu.',
+        success: false,
+      })
     })
 
     it('validates required store inputs and returns fieldErrors', async () => {
@@ -263,7 +266,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(result).toEqual({
-        error: 'Gagal membuat toko. Silakan coba beberapa saat lagi.',
+        error: 'Gagal membuat etalase. Silakan coba lagi.',
         success: false,
       })
       expect(consoleErrorSpy).toHaveBeenCalledWith(

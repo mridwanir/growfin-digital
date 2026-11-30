@@ -6,6 +6,7 @@ export type {
   StorefrontCatalogLabels,
   StorefrontChromeLabels,
   StorefrontCustomizationLabels,
+  StorefrontDefaultReview,
   StorefrontExpiredLabels,
   StorefrontFooterLabels,
   StorefrontGalleryLabels,
@@ -13,7 +14,9 @@ export type {
   StorefrontMobileCartBarLabels,
   StorefrontOperatingHoursLabels,
   StorefrontReviewsLabels,
+  StorefrontValidationLabels,
   StorefrontWatermarkLabels,
+  StorefrontWhatsAppLabels,
 } from './i18n'
 export { formatChromeTemplate } from './i18n'
 export * from './layouts'

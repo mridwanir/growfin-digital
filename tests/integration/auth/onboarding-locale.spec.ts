@@ -10,7 +10,7 @@ import { persistGeneratedWebsite } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
-import { createMerchantSession } from '../../fixtures/session-fixture'
+import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 
 const mockCookieGet = vi.fn<(name: string) => { name: string; value: string } | undefined>()
 const mockCookieStore = {
@@ -240,5 +240,105 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       expect(gallerySection?.content).not.toHaveProperty('title')
       expect(hoursSection?.content).toEqual({})
     }
+  })
+
+  it('returns localized validation, unauthorized, and slug-taken errors in "id" and "en"', async () => {
+    // Unauthorized in English via NEXT_LOCALE cookie
+    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    mockCookieGet.mockImplementation(name =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+    const enUnauth = await createStoreOnboardingAction({
+      name: 'Unauth Shop',
+      category: 'Retail',
+      phone: '081234567890',
+      slug: 'unauth-shop',
+    })
+    expect(enUnauth).toEqual({
+      error: 'Unauthorized. Please sign in first.',
+      success: false,
+    })
+
+    await createAuthenticatedUserSession()
+
+    // Validation errors in Indonesian
+    mockCookieGet.mockReturnValue(undefined)
+    const idValidation = await createStoreOnboardingAction({
+      name: '',
+      category: '',
+      locale: 'id',
+      phone: '',
+      slug: 'BAD SLUG!',
+    })
+    expect(idValidation).toMatchObject({
+      success: false,
+      fieldErrors: {
+        name: ['Nama usaha wajib diisi'],
+        category: ['Tipe usaha wajib dipilih'],
+        phone: ['Nomor WhatsApp wajib diisi'],
+        slug: ['Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)'],
+      },
+    })
+
+    // Validation errors in English
+    const enValidation = await createStoreOnboardingAction({
+      name: '',
+      category: '',
+      locale: 'en',
+      phone: '',
+      slug: 'BAD SLUG!',
+    })
+    expect(enValidation).toMatchObject({
+      success: false,
+      fieldErrors: {
+        name: ['Business name is required'],
+        category: ['Business type is required'],
+        phone: ['WhatsApp number is required'],
+        slug: ['Invalid slug format (use lowercase letters, numbers, and hyphens)'],
+      },
+    })
+
+    // Create a store first, then assert localized slugTaken error in id and en
+    const takenSlug = `locale-taken-${Date.now()}`
+    const created = await createStoreOnboardingAction({
+      name: 'Existing Locale Shop',
+      category: 'Retail',
+      locale: 'id',
+      phone: '081234567894',
+      slug: takenSlug,
+    })
+    expect(created.success).toBe(true)
+    if (!created.success) return
+    createdOrgIds.push(created.data.organizationId)
+
+    const idSlugTaken = await createStoreOnboardingAction({
+      name: 'Duplicate Shop',
+      category: 'Retail',
+      locale: 'id',
+      phone: '081234567895',
+      slug: takenSlug,
+    })
+    expect(idSlugTaken).toEqual({
+      error: 'Alamat link tersebut sudah digunakan. Pilih nama lain.',
+      success: false,
+      fieldErrors: {
+        slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+      },
+    })
+
+    const enSlugTaken = await createStoreOnboardingAction({
+      name: 'Duplicate Shop',
+      category: 'Retail',
+      locale: 'en',
+      phone: '081234567895',
+      slug: takenSlug,
+    })
+    expect(enSlugTaken).toEqual({
+      error: 'That link slug is already in use. Please choose another.',
+      success: false,
+      fieldErrors: {
+        slug: ['That link slug is already in use. Please choose another.'],
+      },
+    })
   })
 })

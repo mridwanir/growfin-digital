@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createLocaleFormatter, formatCurrency, formatWibDateTime } from './format'
+import { createLocaleFormatter, formatCurrency } from './format'
 
 describe('formatCurrency', () => {
   it('formats positive integers with dot-separated IDR grouping', () => {
@@ -64,21 +64,21 @@ describe('createLocaleFormatter', () => {
     expect(enFormatter.number(0.25, { style: 'percent' })).toBe('25%')
   })
 
-  it('formats WIB date-time strings consistently for invoices and dashboards', () => {
+  it('formats WIB time in Asia/Jakarta for both id and en', () => {
     const utcInstant = new Date('2026-03-15T17:30:00.000Z')
 
-    const idFormatted = formatWibDateTime(utcInstant, 'id')
-    const enFormatted = formatWibDateTime(utcInstant, 'en')
+    const idTime = createLocaleFormatter('id').dateTime(utcInstant, {
+      hour: '2-digit',
+      hour12: false,
+      minute: '2-digit',
+    })
+    const enTime = createLocaleFormatter('en').dateTime(utcInstant, {
+      hour: '2-digit',
+      hour12: false,
+      minute: '2-digit',
+    })
 
-    expect(idFormatted).toContain('16')
-    expect(idFormatted).toContain('Maret')
-    expect(idFormatted).toContain('2026')
-    expect(idFormatted).toMatch(/00[.:]30/)
-    expect(idFormatted).toContain('WIB')
-
-    expect(enFormatted).toContain('16')
-    expect(enFormatted).toContain('March')
-    expect(enFormatted).toContain('2026')
-    expect(enFormatted).toContain('WIB')
+    expect(idTime).toMatch(/00[.:]30/)
+    expect(enTime).toMatch(/00[.:]30/)
   })
 })

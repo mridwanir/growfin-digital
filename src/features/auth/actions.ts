@@ -13,7 +13,15 @@ import { member, organization, session as sessionTable } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 import { auth, getSessionCookieDomain } from '@/lib/auth/server'
-import { NEXT_LOCALE_COOKIE, resolveSupportedLocale, SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import {
+  DEFAULT_LOCALE,
+  isSupportedLocale,
+  NEXT_LOCALE_COOKIE,
+  resolveSupportedLocale,
+  SUPPORTED_LOCALES,
+} from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
 import 'server-only'
 
@@ -39,45 +47,65 @@ export interface CreateStoreOnboardingData {
 }
 
 const createStoreOnboardingSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Nama toko wajib diisi')
-    .max(100, 'Nama toko maksimal 100 karakter'),
-  category: z.string().trim().min(1, 'Kategori usaha wajib diisi'),
+  name: z.string().trim().min(1).max(100),
+  category: z.string().trim().min(1),
   locale: z.enum(SUPPORTED_LOCALES).optional(),
-  phone: z
-    .string()
-    .trim()
-    .min(1, 'Nomor telepon wajib diisi')
-    .max(32, 'Nomor telepon maksimal 32 karakter'),
+  phone: z.string().trim().min(1).max(32),
   slug: z
     .string()
     .trim()
-    .min(1, 'Slug toko wajib diisi')
-    .max(50, 'Slug toko maksimal 50 karakter')
-    .regex(
-      /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
-      'Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)',
-    ),
+    .min(1)
+    .max(50)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 })
+
+const ONBOARDING_FIELD_MESSAGES: Record<string, string> = {
+  name: 'onboarding.validation.nameRequired',
+  category: 'onboarding.validation.categoryRequired',
+  'name.too_big': 'onboarding.validation.nameMax',
+  'name.too_small': 'onboarding.validation.nameRequired',
+  phone: 'onboarding.validation.phoneRequired',
+  'phone.too_big': 'onboarding.validation.phoneMax',
+  'phone.too_small': 'onboarding.validation.phoneRequired',
+  slug: 'onboarding.validation.slugRequired',
+  'slug.invalid_format': 'onboarding.validation.slugInvalid',
+  'slug.too_big': 'onboarding.validation.slugMax',
+  'slug.too_small': 'onboarding.validation.slugRequired',
+}
+
+async function resolveOnboardingActionLocale(input: unknown): Promise<AppLocale> {
+  if (input && typeof input === 'object' && 'locale' in input && isSupportedLocale(input.locale)) {
+    return input.locale
+  }
+  try {
+    const cookieStore = await cookies()
+    return resolveSupportedLocale(cookieStore.get(NEXT_LOCALE_COOKIE)?.value)
+  } catch {
+    return DEFAULT_LOCALE
+  }
+}
 
 export async function createStoreOnboardingAction(
   input: unknown,
   customHeaders?: Headers,
 ): Promise<ActionResult<CreateStoreOnboardingData>> {
+  const activeLocale = await resolveOnboardingActionLocale(input)
+  const t = createLocaleTranslator(activeLocale, 'auth')
+
   // 1. Verify merchant authentication
   const { data: session } = await auth.getSession(customHeaders)
   if (!session?.user?.id) {
-    return { error: 'Unauthorized', success: false }
+    return { error: t('onboarding.errors.unauthorized'), success: false }
   }
 
   // 2. Validate input fields with Zod
-  const parsed = createStoreOnboardingSchema.safeParse(input)
+  const parsed = createStoreOnboardingSchema.safeParse(input, {
+    error: createZodErrorMap(t, { fieldMessages: ONBOARDING_FIELD_MESSAGES }),
+  })
   if (!parsed.success) {
     const fieldErrors = parsed.error.flatten().fieldErrors as Record<string, string[]>
     return {
-      error: parsed.error.issues[0]?.message ?? 'Validasi input toko gagal',
+      error: parsed.error.issues[0]?.message ?? t('onboarding.errors.validationFailed'),
       fieldErrors,
       success: false,
     }
@@ -85,18 +113,7 @@ export async function createStoreOnboardingAction(
 
   const { category, locale, name, phone, slug } = parsed.data
   const normalizedSlug = slug.toLowerCase()
-
-  let activeLocale: AppLocale
-  if (locale) {
-    activeLocale = locale
-  } else {
-    try {
-      const cookieStore = await cookies()
-      activeLocale = resolveSupportedLocale(cookieStore.get(NEXT_LOCALE_COOKIE)?.value)
-    } catch {
-      activeLocale = resolveSupportedLocale(undefined)
-    }
-  }
+  const resolvedLocale = locale ?? activeLocale
 
   // 3. Validate slug uniqueness
   const [existingOrg] = await db
@@ -106,11 +123,12 @@ export async function createStoreOnboardingAction(
     .limit(1)
 
   if (existingOrg) {
+    const slugTakenError = t('onboarding.errors.slugTaken')
     return {
-      error: 'Slug toko sudah digunakan. Silakan pilih slug lain.',
+      error: slugTakenError,
       success: false,
       fieldErrors: {
-        slug: ['Slug toko sudah digunakan. Silakan pilih slug lain.'],
+        slug: [slugTakenError],
       },
     }
   }
@@ -123,7 +141,7 @@ export async function createStoreOnboardingAction(
         .values({
           name,
           category,
-          defaultLocale: activeLocale,
+          defaultLocale: resolvedLocale,
           packageTier: 'free',
           phone,
           slug: normalizedSlug,
@@ -213,7 +231,7 @@ export async function createStoreOnboardingAction(
   } catch (err) {
     console.error('Failed to create store onboarding:', err)
     return {
-      error: 'Gagal membuat toko. Silakan coba beberapa saat lagi.',
+      error: t('onboarding.errors.createFailed'),
       success: false,
     }
   }

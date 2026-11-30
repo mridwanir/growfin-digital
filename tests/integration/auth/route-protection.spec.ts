@@ -42,6 +42,11 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
 
+vi.mock('next-intl/server', () => ({
+  getLocale: vi.fn(async () => 'id'),
+  setRequestLocale: vi.fn(),
+}))
+
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => ''),
   permanentRedirect: vi.fn((url: string) => {

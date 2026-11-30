@@ -7,7 +7,7 @@ import { locale as getRootLocale } from 'next/root-params'
 import { MeracikWordmark } from '@/components/brand'
 import { Button } from '@/components/ui/button'
 import { LocaleSwitcher } from '@/components/ui/locale-switcher'
-import { buildMarketingMetadata } from '@/features/storefront/utils/seo'
+import { buildMarketingMetadata } from '@/features/marketing'
 import { isSupportedLocale, resolveSupportedLocale } from '@/lib/i18n/locales'
 
 interface MarketingHomePageProps {

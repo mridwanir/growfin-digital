@@ -780,6 +780,33 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
       viewCart: 'View Cart',
     }
 
+    const enValidationLabels = {
+      addressMinLength: 'Complete delivery address is required',
+      customerNameRequired: 'Customer name is required',
+      tableNumberRequired: 'Table number is required',
+    }
+
+    const enWhatsappLabels = {
+      addonsLabel: 'Add-ons: {addons}',
+      addressLabel: '- Address: {address}',
+      customerHeading: '*Customer Details:*',
+      customerNameLabel: '- Name: {customerName}',
+      greeting: 'Hello {tenantName}, I would like to order:',
+      modeLabel: '- Fulfillment: {mode}',
+      notesLabel: 'Notes: {notes}',
+      preferencesLabel: '- Preferences: {preferences}',
+      subtotalLabel: 'Subtotal: {subtotal}',
+      tableNumberLabel: '- Table No.: {tableNumber}',
+      totalLabel: '*Total: {total}*',
+      variantsLabel: 'Options: {variants}',
+      modes: {
+        DELIVERY: 'Delivery',
+        DINE_IN: 'Dine In',
+        PICKUP: 'Pickup',
+        TAKEAWAY: 'Takeaway',
+      },
+    }
+
     it('renders English labels in ProductCustomizationDialog', async () => {
       render(
         <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test-en">
@@ -819,6 +846,8 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
             locale="en"
             open={true}
             tenant={mockStorefrontTenant}
+            validationLabels={enValidationLabels}
+            whatsappLabels={enWhatsappLabels}
             onOpenChange={vi.fn()}
           />
         </StorefrontCartProvider>,

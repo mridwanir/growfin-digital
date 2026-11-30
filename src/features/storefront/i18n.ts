@@ -1,3 +1,5 @@
+import idStorefront from '@/lib/i18n/messages/id/storefront.json'
+
 export interface StorefrontHeroLabels {
   closed: string
   defaultTitle: string
@@ -27,11 +29,19 @@ export interface StorefrontGalleryLabels {
   photoAlt: string
 }
 
+export interface StorefrontDefaultReview {
+  readonly authorName: string
+  readonly rating: number
+  readonly text: string
+  readonly time: string
+}
+
 export interface StorefrontReviewsLabels {
   badge: string
   defaultCustomerName: string
   defaultDescription: string
   defaultTitle: string
+  defaultReviews: readonly StorefrontDefaultReview[]
   googleMapsLink: string
 }
 
@@ -131,6 +141,33 @@ export interface StorefrontMobileCartBarLabels {
   viewCart: string
 }
 
+export interface StorefrontValidationLabels {
+  addressMinLength: string
+  customerNameRequired: string
+  tableNumberRequired: string
+}
+
+export interface StorefrontWhatsAppLabels {
+  addonsLabel: string
+  addressLabel: string
+  customerHeading: string
+  customerNameLabel: string
+  greeting: string
+  modeLabel: string
+  modes: {
+    DELIVERY: string
+    DINE_IN: string
+    PICKUP: string
+    TAKEAWAY: string
+  }
+  notesLabel: string
+  preferencesLabel: string
+  subtotalLabel: string
+  tableNumberLabel: string
+  totalLabel: string
+  variantsLabel: string
+}
+
 export interface StorefrontChromeLabels {
   cart: StorefrontCartLabels
   catalog: StorefrontCatalogLabels
@@ -142,7 +179,9 @@ export interface StorefrontChromeLabels {
   mobileCartBar: StorefrontMobileCartBarLabels
   operatingHours: StorefrontOperatingHoursLabels
   reviews: StorefrontReviewsLabels
+  validation: StorefrontValidationLabels
   watermark: StorefrontWatermarkLabels
+  whatsapp: StorefrontWhatsAppLabels
 }
 
 export function formatChromeTemplate(
@@ -154,138 +193,91 @@ export function formatChromeTemplate(
   )
 }
 
-export const DEFAULT_HERO_LABELS: StorefrontHeroLabels = {
-  closed: 'Sedang Tutup',
-  defaultTitle: 'Storefront',
-  defaultWhatsAppGreeting: 'Halo {name}, saya tertarik dengan produk Anda.',
-  openNow: 'Buka Sekarang',
-  primaryButtonText: 'Lihat Produk & Menu',
-  whatsappButtonText: 'WhatsApp',
+export interface StorefrontCatalogMessages {
+  readonly cart: StorefrontCartLabels
+  readonly catalog: StorefrontCatalogLabels
+  readonly customization: StorefrontCustomizationLabels
+  readonly expired: StorefrontExpiredLabels
+  readonly footer: StorefrontFooterLabels
+  readonly gallery: StorefrontGalleryLabels
+  readonly hero: StorefrontHeroLabels
+  readonly mobileCartBar: StorefrontMobileCartBarLabels
+  readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'weekdays'> & {
+    readonly weekdays: {
+      readonly friday: string
+      readonly monday: string
+      readonly saturday: string
+      readonly sunday: string
+      readonly thursday: string
+      readonly tuesday: string
+      readonly wednesday: string
+    }
+  }
+  readonly reviews: StorefrontReviewsLabels
+  readonly validation: StorefrontValidationLabels
+  readonly watermark: StorefrontWatermarkLabels
+  readonly whatsapp: StorefrontWhatsAppLabels
 }
 
-export const DEFAULT_CATALOG_LABELS: StorefrontCatalogLabels = {
-  add: 'Tambah',
-  allCategory: 'Semua',
-  chooseOptions: 'Pilih Opsi',
-  clearSearch: 'Hapus pencarian',
-  defaultTitle: 'Katalog Produk',
-  emptyAction: 'Reset Filter',
-  emptyDescription: 'Tidak ada produk yang sesuai dengan filter atau kata kunci pencarian Anda.',
-  emptyTitle: 'Produk Tidak Ditemukan',
-  searchPlaceholder: 'Cari produk...',
+export function mapStorefrontMessagesToChromeLabels(
+  storefront: StorefrontCatalogMessages,
+): StorefrontChromeLabels {
+  return {
+    catalog: { ...storefront.catalog },
+    customization: { ...storefront.customization },
+    expired: { ...storefront.expired },
+    gallery: { ...storefront.gallery },
+    hero: { ...storefront.hero },
+    mobileCartBar: { ...storefront.mobileCartBar },
+    validation: { ...storefront.validation },
+    watermark: { ...storefront.watermark },
+    cart: {
+      ...storefront.cart,
+      modes: { ...storefront.cart.modes },
+    },
+    footer: {
+      ...storefront.footer,
+      navigation: { ...storefront.footer.navigation },
+    },
+    operatingHours: {
+      ...storefront.operatingHours,
+      weekdays: [
+        storefront.operatingHours.weekdays.monday,
+        storefront.operatingHours.weekdays.tuesday,
+        storefront.operatingHours.weekdays.wednesday,
+        storefront.operatingHours.weekdays.thursday,
+        storefront.operatingHours.weekdays.friday,
+        storefront.operatingHours.weekdays.saturday,
+        storefront.operatingHours.weekdays.sunday,
+      ],
+    },
+    reviews: {
+      ...storefront.reviews,
+      defaultReviews: storefront.reviews.defaultReviews.map(review => ({ ...review })),
+    },
+    whatsapp: {
+      ...storefront.whatsapp,
+      modes: { ...storefront.whatsapp.modes },
+    },
+  }
 }
 
-export const DEFAULT_GALLERY_LABELS: StorefrontGalleryLabels = {
-  badge: 'Dokumentasi & Suasana',
-  defaultCaption: 'Dokumentasi suasana {index}',
-  defaultDescription: 'Suasana dan dokumentasi terbaik dari tempat kami.',
-  defaultTitle: 'Galeri Foto',
-  photoAlt: 'Foto galeri {index}',
-}
-
-export const DEFAULT_REVIEWS_LABELS: StorefrontReviewsLabels = {
-  badge: 'Testimoni & Pengalaman',
-  defaultCustomerName: 'Pelanggan',
-  defaultDescription: 'Lihat kepuasan dan testimoni nyata dari para pelanggan setia kami.',
-  defaultTitle: 'Ulasan Pelanggan',
-  googleMapsLink: 'Ulasan Google Maps',
-}
-
-export const DEFAULT_OPERATING_HOURS_LABELS: StorefrontOperatingHoursLabels = {
-  badge: 'Waktu Operasional',
-  closed: 'Sedang Tutup',
-  closedDay: 'Tutup',
-  defaultDescription: 'Kunjungi kami langsung atau hubungi kami pada jam operasional di bawah ini.',
-  defaultTitle: 'Jam Operasional & Lokasi',
-  fullAddressLabel: 'Alamat Lengkap',
-  locationContactTitle: 'Lokasi & Kontak',
-  openInGoogleMaps: 'Buka di Google Maps',
-  openNow: 'Buka Sekarang',
-  phoneLabel: 'Nomor Telepon',
-  timezoneLabel: 'Waktu Indonesia Barat (WIB)',
-  weekdays: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'],
-  weeklyScheduleTitle: 'Jadwal Mingguan',
-}
-
-export const DEFAULT_FOOTER_LABELS: StorefrontFooterLabels = {
-  contactTitle: 'Alamat & Kontak',
-  copyright: '© {year} {name}. All rights reserved.',
-  defaultTitle: 'Storefront',
-  directionsLink: 'Petunjuk Arah Google Maps',
-  navigationTitle: 'Navigasi Halaman',
-  poweredBy: 'Powered by MeracikWeb',
-  navigation: {
-    catalog: 'Katalog & Menu',
-    gallery: 'Galeri Foto',
-    home: 'Beranda',
-    operatingHours: 'Jam Operasional',
-    reviews: 'Ulasan Pelanggan',
-  },
-}
-
-export const DEFAULT_WATERMARK_LABELS: StorefrontWatermarkLabels = {
-  asideLabel: 'Watermark MeracikWeb',
-  createFreeCta: 'Buat Web Gratis',
-  linkLabel: 'Website UMKM oleh MeracikWeb — Buat Web Gratis',
-  madeWith: 'Website UMKM oleh',
-}
-
-export const DEFAULT_EXPIRED_LABELS: StorefrontExpiredLabels = {
-  dashboardCta: 'Masuk ke Dashboard MeracikWeb',
-  fallbackBusinessName: 'Bisnis Ini',
-  footerBrand: 'MeracikWeb Platform UMKM',
-  heading: 'Masa Pembaruan Layanan',
-  supportCta: 'Bantuan Layanan (WhatsApp)',
-  description:
-    'Website {businessName} sedang dalam masa pembaruan layanan. Jika Anda adalah pemilik bisnis ini, silakan masuk ke Dashboard MeracikWeb untuk memperpanjang masa aktif.',
-  supportWhatsAppGreeting:
-    'Halo MeracikWeb, saya ingin bertanya tentang perpanjangan website {businessName}',
-}
-
-export const DEFAULT_CART_LABELS: StorefrontCartLabels = {
-  checkoutButton: 'Pesan via WhatsApp',
-  closeButtonLabel: 'Tutup keranjang belanja',
-  customerNameLabel: 'Nama Pemesan',
-  customerNamePlaceholder: 'Nama Anda',
-  decreaseQuantityLabel: 'Kurangi kuantitas',
-  deliveryAddressLabel: 'Alamat Pengiriman',
-  deliveryAddressPlaceholder: 'Alamat pengiriman lengkap',
-  emptyCta: 'Mulai Belanja',
-  emptyTitle: 'Keranjang Belanja Kosong',
-  fulfillmentModeLabel: 'Metode Pemesanan',
-  increaseQuantityLabel: 'Tambah kuantitas',
-  optionalBadge: '(opsional)',
-  orderTotalLabel: 'Total Pesanan',
-  pickupPreferencesLabel: 'Preferensi Pengambilan',
-  pickupPreferencesPlaceholder: 'Contoh: Diambil jam 14.00, tanpa sedotan',
-  removeItemLabel: 'Hapus item',
-  tableNumberLabel: 'Nomor Meja',
-  tableNumberPlaceholder: 'Contoh: Meja 12',
-  title: 'Keranjang Belanja',
-  emptyDescription:
-    'Belum ada produk di keranjang Anda. Jelajahi menu dan tambahkan item favorit Anda!',
-  modes: {
-    DELIVERY: 'Delivery',
-    DINE_IN: 'Dine In',
-    PICKUP: 'Pickup',
-    TAKEAWAY: 'Takeaway',
-  },
-}
-
-export const DEFAULT_CUSTOMIZATION_LABELS: StorefrontCustomizationLabels = {
-  addonsOptional: 'Tambahan (Opsional)',
-  addToCart: 'Tambahkan ke Keranjang',
-  closeButtonLabel: 'Tutup dialog kustomisasi',
-  decreaseQuantityLabel: 'Kurangi jumlah',
-  galleryAlt: '{productName} gallery',
-  increaseQuantityLabel: 'Tambah jumlah',
-  notesOptional: 'Catatan Khusus (Opsional)',
-  notesPlaceholder: 'Contoh: Kurangi gula, sedikit es batu...',
-  subtotal: 'Subtotal',
-}
-
-export const DEFAULT_MOBILE_CART_BAR_LABELS: StorefrontMobileCartBarLabels = {
-  ariaLabel: 'Buka keranjang belanja, {count} produk, total {total}',
-  itemCount: '{count} produk',
-  viewCart: 'Lihat Keranjang',
-}
+export const DEFAULT_CHROME_LABELS: StorefrontChromeLabels =
+  mapStorefrontMessagesToChromeLabels(idStorefront)
+export const DEFAULT_HERO_LABELS: StorefrontHeroLabels = DEFAULT_CHROME_LABELS.hero
+export const DEFAULT_CATALOG_LABELS: StorefrontCatalogLabels = DEFAULT_CHROME_LABELS.catalog
+export const DEFAULT_GALLERY_LABELS: StorefrontGalleryLabels = DEFAULT_CHROME_LABELS.gallery
+export const DEFAULT_REVIEWS_LABELS: StorefrontReviewsLabels = DEFAULT_CHROME_LABELS.reviews
+export const DEFAULT_OPERATING_HOURS_LABELS: StorefrontOperatingHoursLabels =
+  DEFAULT_CHROME_LABELS.operatingHours
+export const DEFAULT_FOOTER_LABELS: StorefrontFooterLabels = DEFAULT_CHROME_LABELS.footer
+export const DEFAULT_WATERMARK_LABELS: StorefrontWatermarkLabels = DEFAULT_CHROME_LABELS.watermark
+export const DEFAULT_EXPIRED_LABELS: StorefrontExpiredLabels = DEFAULT_CHROME_LABELS.expired
+export const DEFAULT_CART_LABELS: StorefrontCartLabels = DEFAULT_CHROME_LABELS.cart
+export const DEFAULT_CUSTOMIZATION_LABELS: StorefrontCustomizationLabels =
+  DEFAULT_CHROME_LABELS.customization
+export const DEFAULT_MOBILE_CART_BAR_LABELS: StorefrontMobileCartBarLabels =
+  DEFAULT_CHROME_LABELS.mobileCartBar
+export const DEFAULT_VALIDATION_LABELS: StorefrontValidationLabels =
+  DEFAULT_CHROME_LABELS.validation
+export const DEFAULT_WHATSAPP_LABELS: StorefrontWhatsAppLabels = DEFAULT_CHROME_LABELS.whatsapp

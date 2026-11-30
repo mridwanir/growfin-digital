@@ -57,7 +57,7 @@ describe('BaseStorefrontLayout footer visibility', () => {
 
     await render(<BaseStorefrontLayout config={config} tenant={mockTenant} />)
 
-    await expect.element(page.getByText('Powered by Growfin Digital')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Didukung oleh MeracikWeb')).not.toBeInTheDocument()
   })
 
   it('renders footer when footer section is present with isVisible === true', async () => {
@@ -87,7 +87,7 @@ describe('BaseStorefrontLayout footer visibility', () => {
 
     await render(<BaseStorefrontLayout config={config} tenant={mockTenant} />)
 
-    await expect.element(page.getByText('Powered by MeracikWeb')).toBeVisible()
+    await expect.element(page.getByText('Didukung oleh MeracikWeb')).toBeVisible()
     await expect.element(page.getByText('Custom Footer Tagline')).toBeVisible()
   })
 
@@ -111,7 +111,7 @@ describe('BaseStorefrontLayout footer visibility', () => {
 
     await render(<BaseStorefrontLayout config={config} tenant={mockTenant} />)
 
-    await expect.element(page.getByText('Powered by MeracikWeb')).toBeVisible()
+    await expect.element(page.getByText('Didukung oleh MeracikWeb')).toBeVisible()
   })
 
   it('does not render fallback footer when footer is in hiddenSections', async () => {
@@ -134,6 +134,51 @@ describe('BaseStorefrontLayout footer visibility', () => {
 
     await render(<BaseStorefrontLayout config={config} tenant={mockTenant} />)
 
-    await expect.element(page.getByText('Powered by Growfin Digital')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Didukung oleh MeracikWeb')).not.toBeInTheDocument()
+  })
+
+  it('renders English footer when English chrome labels are passed', async () => {
+    const config: StorefrontConfig = {
+      id: 'cfg-5',
+      organizationId: mockTenant.id,
+      status: 'published',
+      theme: { layoutId: 'modern', themeColor: '#000000' },
+      updatedAt: new Date(),
+      sections: [
+        {
+          id: 'sec-hero',
+          type: 'hero',
+          content: { title: 'Welcome Hero' },
+          isVisible: true,
+          sortOrder: 1,
+        },
+      ],
+    }
+
+    await render(
+      <BaseStorefrontLayout
+        config={config}
+        tenant={{ ...mockTenant, defaultLocale: 'en' }}
+        chrome={{
+          footer: {
+            contactTitle: 'Address & Contact',
+            copyright: '© {year} {name}. All rights reserved.',
+            defaultTitle: 'Storefront',
+            directionsLink: 'Get Directions on Google Maps',
+            navigationTitle: 'Page Navigation',
+            poweredBy: 'Powered by MeracikWeb',
+            navigation: {
+              catalog: 'Catalog & Menu',
+              gallery: 'Photo Gallery',
+              home: 'Home',
+              operatingHours: 'Operating Hours',
+              reviews: 'Customer Reviews',
+            },
+          },
+        }}
+      />,
+    )
+
+    await expect.element(page.getByText('Powered by MeracikWeb')).toBeVisible()
   })
 })

@@ -7,7 +7,7 @@ import {
   getStorefrontChromeLabels,
   getStorefrontDraftDataBySlug,
 } from '@/features/storefront/server'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { resolveTenantLocale } from '@/lib/i18n/locales'
 // oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
 export const instant = false
 
@@ -41,9 +41,7 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
   }
 
   const { categories, config, products, tenant } = data
-  const tenantLocale = resolveSupportedLocale(
-    'defaultLocale' in tenant ? tenant.defaultLocale : undefined,
-  )
+  const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale)
 
   return (

@@ -122,6 +122,26 @@ declare const messages: {
   reviews: {
     badge: 'Testimoni & Pengalaman'
     defaultCustomerName: 'Pelanggan'
+    defaultReviews: [
+      {
+        authorName: 'Budi Santoso'
+        rating: 5
+        text: 'Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan. Sangat direkomendasikan untuk siapa pun yang mencari kualitas terbaik!'
+        time: '1 minggu lalu'
+      },
+      {
+        authorName: 'Siti Rahmawati'
+        rating: 5
+        text: 'Tempatnya nyaman, suasananya asik, dan pesanan saya disiapkan dengan sangat cepat dan rapi. Pasti akan order lagi di sini.'
+        time: '2 minggu lalu'
+      },
+      {
+        authorName: 'Dimas Wicaksono'
+        rating: 5
+        text: 'Pengalaman belanja yang praktis langsung lewat WhatsApp. Barangnya sesuai ekspektasi dan respon dari admin sangat cepat.'
+        time: '1 bulan lalu'
+      },
+    ]
     defaultDescription: 'Lihat kepuasan dan testimoni nyata dari para pelanggan setia kami.'
     defaultTitle: 'Ulasan Pelanggan'
     googleMapsLink: 'Ulasan Google Maps'

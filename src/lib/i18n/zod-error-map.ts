@@ -3,38 +3,268 @@ import type { z } from 'zod'
 import type { LocaleTranslator } from './messages'
 
 export type ZodErrorTranslator =
-  | LocaleTranslator<'common'>
   | LocaleTranslator
-  | ((key: string, values?: Record<string, number | string>) => string)
+  | LocaleTranslator<'auth'>
+  | LocaleTranslator<'billing'>
+  | LocaleTranslator<'catalog'>
+  | LocaleTranslator<'common'>
+  | LocaleTranslator<'storefront'>
+  | ((key: string, values?: Record<string, number | string>) => string | undefined)
 export interface CreateZodErrorMapOptions {
   fieldMessages?: Record<string, string>
 }
 
-interface DynamicTranslator {
-  (key: string, values?: Record<string, number | string>): string
-  has?: (key: string) => boolean
-}
-
-function resolveKey(
-  translator: DynamicTranslator,
+function translateCommonKey(
+  t: LocaleTranslator<'common'>,
   key: string,
   values?: Record<string, number | string>,
 ): string | undefined {
-  if (typeof translator.has === 'function') {
-    if (translator.has(key)) {
-      return translator(key, values)
-    }
-    if (key.startsWith('common.')) {
-      const stripped = key.slice('common.'.length)
-      if (translator.has(stripped)) {
-        return translator(stripped, values)
-      }
-    }
-    return undefined
+  const normalized = key.startsWith('common.') ? key.slice('common.'.length) : key
+  switch (normalized) {
+    case 'validation.exactLength':
+      return t('validation.exactLength', { minimum: String(values?.minimum ?? 0) })
+    case 'validation.fallback':
+      return t('validation.fallback')
+    case 'validation.invalidEmail':
+      return t('validation.invalidEmail')
+    case 'validation.invalidInput':
+      return t('validation.invalidInput')
+    case 'validation.invalidRegex':
+      return t('validation.invalidRegex')
+    case 'validation.invalidSlug':
+      return t('validation.invalidSlug')
+    case 'validation.invalidType':
+      return t('validation.invalidType', { expected: String(values?.expected ?? '') })
+    case 'validation.invalidUrl':
+      return t('validation.invalidUrl')
+    case 'validation.invalidUuid':
+      return t('validation.invalidUuid')
+    case 'validation.invalidValue':
+      return t('validation.invalidValue')
+    case 'validation.maxItems':
+      return t('validation.maxItems', { maximum: String(values?.maximum ?? 0) })
+    case 'validation.maxLength':
+      return t('validation.maxLength', { maximum: String(values?.maximum ?? 0) })
+    case 'validation.maxNumber':
+      return t('validation.maxNumber', { maximum: String(values?.maximum ?? 0) })
+    case 'validation.minItems':
+      return t('validation.minItems', { minimum: String(values?.minimum ?? 0) })
+    case 'validation.minLength':
+      return t('validation.minLength', { minimum: String(values?.minimum ?? 0) })
+    case 'validation.minNumber':
+      return t('validation.minNumber', { minimum: String(values?.minimum ?? 0) })
+    case 'validation.required':
+      return t('validation.required')
+    default:
+      return undefined
   }
-  return translator(key, values)
 }
 
+function translateAuthKey(t: LocaleTranslator<'auth'>, key: string): string | undefined {
+  const normalized = key.startsWith('auth.') ? key.slice('auth.'.length) : key
+  switch (normalized) {
+    case 'onboarding.validation.categoryRequired':
+      return t('onboarding.validation.categoryRequired')
+    case 'onboarding.validation.emailInvalid':
+      return t('onboarding.validation.emailInvalid')
+    case 'onboarding.validation.nameMax':
+      return t('onboarding.validation.nameMax')
+    case 'onboarding.validation.nameRequired':
+      return t('onboarding.validation.nameRequired')
+    case 'onboarding.validation.passwordMin':
+      return t('onboarding.validation.passwordMin')
+    case 'onboarding.validation.phoneMax':
+      return t('onboarding.validation.phoneMax')
+    case 'onboarding.validation.phoneRequired':
+      return t('onboarding.validation.phoneRequired')
+    case 'onboarding.validation.slugInvalid':
+      return t('onboarding.validation.slugInvalid')
+    case 'onboarding.validation.slugMax':
+      return t('onboarding.validation.slugMax')
+    case 'onboarding.validation.slugRequired':
+      return t('onboarding.validation.slugRequired')
+    case 'onboarding.validation.userNameRequired':
+      return t('onboarding.validation.userNameRequired')
+    default:
+      return undefined
+  }
+}
+
+function translateBillingKey(t: LocaleTranslator<'billing'>, key: string): string | undefined {
+  const normalized = key.startsWith('billing.') ? key.slice('billing.'.length) : key
+  switch (normalized) {
+    case 'validation.invalidOrderId':
+      return t('validation.invalidOrderId')
+    case 'validation.orderIdRequired':
+      return t('validation.orderIdRequired')
+    case 'validation.packageTierRequired':
+      return t('validation.packageTierRequired')
+    default:
+      return undefined
+  }
+}
+
+function translateCatalogKey(t: LocaleTranslator<'catalog'>, key: string): string | undefined {
+  const normalized = key.startsWith('catalog.') ? key.slice('catalog.'.length) : key
+  switch (normalized) {
+    case 'validation.basePriceNonNegative':
+      return t('validation.basePriceNonNegative')
+    case 'validation.categoryNameRequired':
+      return t('validation.categoryNameRequired')
+    case 'validation.invalidCategoryId':
+      return t('validation.invalidCategoryId')
+    case 'validation.invalidProductId':
+      return t('validation.invalidProductId')
+    case 'validation.optionLabelRequired':
+      return t('validation.optionLabelRequired')
+    case 'validation.productNameRequired':
+      return t('validation.productNameRequired')
+    case 'validation.variantNameRequired':
+      return t('validation.variantNameRequired')
+    case 'validation.variantOptionsMin':
+      return t('validation.variantOptionsMin')
+    default:
+      return undefined
+  }
+}
+
+function translateStorefrontKey(
+  t: LocaleTranslator<'storefront'>,
+  key: string,
+): string | undefined {
+  const normalized = key.startsWith('storefront.') ? key.slice('storefront.'.length) : key
+  switch (normalized) {
+    case 'validation.addressMinLength':
+      return t('validation.addressMinLength')
+    case 'validation.customerNameRequired':
+      return t('validation.customerNameRequired')
+    case 'validation.tableNumberRequired':
+      return t('validation.tableNumberRequired')
+    default:
+      return undefined
+  }
+}
+
+function translateRootKey(
+  t: LocaleTranslator,
+  key: string,
+  values?: Record<string, number | string>,
+): string | undefined {
+  switch (key) {
+    case 'common.validation.exactLength':
+      return t('common.validation.exactLength', { minimum: String(values?.minimum ?? 0) })
+    case 'common.validation.fallback':
+      return t('common.validation.fallback')
+    case 'common.validation.invalidEmail':
+      return t('common.validation.invalidEmail')
+    case 'common.validation.invalidInput':
+      return t('common.validation.invalidInput')
+    case 'common.validation.invalidRegex':
+      return t('common.validation.invalidRegex')
+    case 'common.validation.invalidSlug':
+      return t('common.validation.invalidSlug')
+    case 'common.validation.invalidType':
+      return t('common.validation.invalidType', { expected: String(values?.expected ?? '') })
+    case 'common.validation.invalidUrl':
+      return t('common.validation.invalidUrl')
+    case 'common.validation.invalidUuid':
+      return t('common.validation.invalidUuid')
+    case 'common.validation.invalidValue':
+      return t('common.validation.invalidValue')
+    case 'common.validation.maxItems':
+      return t('common.validation.maxItems', { maximum: String(values?.maximum ?? 0) })
+    case 'common.validation.maxLength':
+      return t('common.validation.maxLength', { maximum: String(values?.maximum ?? 0) })
+    case 'common.validation.maxNumber':
+      return t('common.validation.maxNumber', { maximum: String(values?.maximum ?? 0) })
+    case 'common.validation.minItems':
+      return t('common.validation.minItems', { minimum: String(values?.minimum ?? 0) })
+    case 'common.validation.minLength':
+      return t('common.validation.minLength', { minimum: String(values?.minimum ?? 0) })
+    case 'common.validation.minNumber':
+      return t('common.validation.minNumber', { minimum: String(values?.minimum ?? 0) })
+    case 'common.validation.required':
+      return t('common.validation.required')
+    case 'auth.onboarding.validation.categoryRequired':
+      return t('auth.onboarding.validation.categoryRequired')
+    case 'auth.onboarding.validation.emailInvalid':
+      return t('auth.onboarding.validation.emailInvalid')
+    case 'auth.onboarding.validation.nameMax':
+      return t('auth.onboarding.validation.nameMax')
+    case 'auth.onboarding.validation.nameRequired':
+      return t('auth.onboarding.validation.nameRequired')
+    case 'auth.onboarding.validation.passwordMin':
+      return t('auth.onboarding.validation.passwordMin')
+    case 'auth.onboarding.validation.phoneMax':
+      return t('auth.onboarding.validation.phoneMax')
+    case 'auth.onboarding.validation.phoneRequired':
+      return t('auth.onboarding.validation.phoneRequired')
+    case 'auth.onboarding.validation.slugInvalid':
+      return t('auth.onboarding.validation.slugInvalid')
+    case 'auth.onboarding.validation.slugMax':
+      return t('auth.onboarding.validation.slugMax')
+    case 'auth.onboarding.validation.slugRequired':
+      return t('auth.onboarding.validation.slugRequired')
+    case 'auth.onboarding.validation.userNameRequired':
+      return t('auth.onboarding.validation.userNameRequired')
+    case 'billing.validation.invalidOrderId':
+      return t('billing.validation.invalidOrderId')
+    case 'billing.validation.orderIdRequired':
+      return t('billing.validation.orderIdRequired')
+    case 'billing.validation.packageTierRequired':
+      return t('billing.validation.packageTierRequired')
+    case 'catalog.validation.basePriceNonNegative':
+      return t('catalog.validation.basePriceNonNegative')
+    case 'catalog.validation.categoryNameRequired':
+      return t('catalog.validation.categoryNameRequired')
+    case 'catalog.validation.invalidCategoryId':
+      return t('catalog.validation.invalidCategoryId')
+    case 'catalog.validation.invalidProductId':
+      return t('catalog.validation.invalidProductId')
+    case 'catalog.validation.optionLabelRequired':
+      return t('catalog.validation.optionLabelRequired')
+    case 'catalog.validation.productNameRequired':
+      return t('catalog.validation.productNameRequired')
+    case 'catalog.validation.variantNameRequired':
+      return t('catalog.validation.variantNameRequired')
+    case 'catalog.validation.variantOptionsMin':
+      return t('catalog.validation.variantOptionsMin')
+    case 'storefront.validation.addressMinLength':
+      return t('storefront.validation.addressMinLength')
+    case 'storefront.validation.customerNameRequired':
+      return t('storefront.validation.customerNameRequired')
+    case 'storefront.validation.tableNumberRequired':
+      return t('storefront.validation.tableNumberRequired')
+    default:
+      return undefined
+  }
+}
+
+function resolveKey(
+  translator: ZodErrorTranslator,
+  key: string,
+  values?: Record<string, number | string>,
+): string | undefined {
+  if (!('has' in translator)) {
+    return translator(key, values)
+  }
+  switch (translator.__namespace) {
+    case 'common':
+      return translateCommonKey(translator, key, values)
+    case 'auth':
+      return translateAuthKey(translator, key)
+    case 'billing':
+      return translateBillingKey(translator, key)
+    case 'catalog':
+      return translateCatalogKey(translator, key)
+    case 'storefront':
+      return translateStorefrontKey(translator, key)
+    case 'root':
+      return translateRootKey(translator, key, values)
+    default:
+      return undefined
+  }
+}
 function resolveTooSmall(issue: Extract<z.core.$ZodRawIssue, { code: 'too_small' }>): {
   key: string
   values?: Record<string, number | string>
@@ -159,12 +389,9 @@ export function createZodErrorMap(
   t: ZodErrorTranslator,
   options?: CreateZodErrorMapOptions,
 ): z.core.$ZodErrorMap {
-  const translator = t as unknown as DynamicTranslator
-
   return (issue: z.core.$ZodRawIssue) => {
     const { key, values } = resolveIssueSpec(issue, options?.fieldMessages)
-    const message =
-      resolveKey(translator, key, values) ?? resolveKey(translator, 'common.validation.fallback')
+    const message = resolveKey(t, key, values) ?? resolveKey(t, 'common.validation.fallback')
     return message ? { message } : undefined
   }
 }

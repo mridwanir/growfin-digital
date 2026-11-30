@@ -9,8 +9,6 @@ import {
   useRouter as useMarketingRouter,
 } from '@/i18n/navigation'
 import { NEXT_LOCALE_COOKIE, SUPPORTED_LOCALES } from '@/lib/i18n/locales'
-import enCommon from '@/lib/i18n/messages/en/common.json'
-import idCommon from '@/lib/i18n/messages/id/common.json'
 import { cn } from '@/lib/utils'
 
 export type LocaleSwitcherMode = 'marketing' | 'platform'
@@ -22,8 +20,20 @@ export interface LocaleSwitcherProps {
 }
 
 const LOCALE_SWITCHER_LABELS = {
-  id: idCommon.localeSwitcher,
-  en: enCommon.localeSwitcher,
+  id: {
+    id: 'ID',
+    en: 'EN',
+    label: 'Pilih bahasa',
+    switchToEn: 'Ganti ke English',
+    switchToId: 'Ganti ke Bahasa Indonesia',
+  },
+  en: {
+    id: 'ID',
+    en: 'EN',
+    label: 'Select language',
+    switchToEn: 'Switch to English',
+    switchToId: 'Switch to Indonesian',
+  },
 } as const
 
 function persistLocaleCookie(nextLocale: AppLocale) {

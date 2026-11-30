@@ -17,7 +17,7 @@ import {
   StorefrontClientIslands,
 } from '@/features/storefront'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { resolveTenantLocale } from '@/lib/i18n/locales'
 import { PACKAGE_LIMITS } from '@/lib/site-config'
 // oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
 export const instant = false
@@ -37,9 +37,7 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
   }
 
   const { config, tenant } = data
-  const tenantLocale = resolveSupportedLocale(
-    'defaultLocale' in tenant ? tenant.defaultLocale : undefined,
-  )
+  const tenantLocale = resolveTenantLocale(tenant)
   const now = new Date()
   const isLockedOrExpired =
     tenant.status === 'locked' ||
@@ -70,9 +68,7 @@ export default async function SitePage({ params }: SitePageProps) {
   }
 
   const { categories, config, products, tenant } = data
-  const tenantLocale = resolveSupportedLocale(
-    'defaultLocale' in tenant ? tenant.defaultLocale : undefined,
-  )
+  const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale)
   const now = new Date()
   const isLocked = tenant.status === 'locked'

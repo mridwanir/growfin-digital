@@ -22,6 +22,7 @@ const mockCookies = vi.fn(async () => ({
 }))
 const mockHeaders = vi.fn(async () => new Headers())
 const mockSetRequestLocale = vi.fn()
+let currentRequestLocale = 'id'
 
 vi.mock('next/root-params', () => ({
   locale: () => mockRootLocale(),
@@ -55,15 +56,26 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
+vi.mock('next/cache', () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}))
+
 vi.mock('next-intl/server', async () => {
   const { createLocaleTranslator } = await import('@/lib/i18n/messages')
   return {
+    getLocale: vi.fn(async () => currentRequestLocale),
     getTranslations: vi.fn(
       async ({ locale, namespace }: { locale: 'id' | 'en'; namespace?: string }) =>
         createLocaleTranslator(locale, namespace as never),
     ),
     getRequestConfig: (fn: unknown) => fn,
-    setRequestLocale: (locale: string) => mockSetRequestLocale(locale),
+    setRequestLocale: (locale: string) => {
+      currentRequestLocale = locale
+      mockSetRequestLocale(locale)
+    },
   }
 })
 
@@ -73,6 +85,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockRootLocale.mockResolvedValue('id')
+    currentRequestLocale = 'id'
     mockCookieGet.mockReturnValue(undefined)
   })
 
@@ -367,6 +380,15 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       )
       expect(subdomainResponse.headers.get('x-middleware-rewrite')).toContain('/site/kopisenja')
       expect(subdomainResponse.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
+    })
+
+    it('does not invoke handleMarketingI18n on /en/dashboard', async () => {
+      const { default: proxy } = await import('@/proxy')
+
+      const enDashboardResponse = await proxy(new NextRequest('http://localhost:3000/en/dashboard'))
+      expect(enDashboardResponse.headers.get('location')).toContain('/login')
+      expect(enDashboardResponse.headers.get('x-middleware-rewrite')).toBeNull()
+      expect(enDashboardResponse.headers.get('x-middleware-request-x-next-intl-locale')).toBeNull()
     })
   })
 })

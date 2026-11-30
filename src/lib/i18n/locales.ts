@@ -14,6 +14,16 @@ export function resolveSupportedLocale(value: unknown): AppLocale {
   return isSupportedLocale(value) ? value : DEFAULT_LOCALE
 }
 
+export function resolveTenantLocale(
+  tenant?: { defaultLocale?: unknown } | null,
+  explicitLocale?: AppLocale,
+): AppLocale {
+  if (explicitLocale) {
+    return resolveSupportedLocale(explicitLocale)
+  }
+  return resolveSupportedLocale(tenant?.defaultLocale)
+}
+
 export function toOpenGraphLocale(locale: AppLocale): 'id_ID' | 'en_US' {
   return locale === 'en' ? 'en_US' : 'id_ID'
 }

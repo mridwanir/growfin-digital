@@ -1,8 +1,8 @@
-import type { _Translator } from 'next-intl'
+import type { _Translator } from 'use-intl/core'
 
 import type { AppLocale } from './locales'
 
-import { createTranslator } from 'next-intl'
+import { createTranslator } from 'use-intl/core'
 
 import enAuth from './messages/en/auth.json'
 import enBilling from './messages/en/billing.json'
@@ -44,38 +44,60 @@ export const enMessages = {
   marketing: enMarketing,
   storefront: enStorefront,
 } as const
-export type AppMessages = typeof idMessages
-export type AppNamespace = keyof AppMessages
+export type StrictAppMessages = typeof idMessages
+export type AppNamespace = keyof StrictAppMessages
 
 type DeepStringMessages<T> = {
-  readonly [K in keyof T]: T[K] extends string ? string : DeepStringMessages<T[K]>
+  readonly [K in keyof T]: T[K] extends string
+    ? string
+    : T[K] extends number
+      ? number
+      : T[K] extends readonly (infer Item)[]
+        ? readonly DeepStringMessages<Item>[]
+        : DeepStringMessages<T[K]>
 }
 
-const validatedEnMessages: DeepStringMessages<AppMessages> = enMessages
+export type AppMessages = StrictAppMessages
+
+const validatedEnMessages: DeepStringMessages<StrictAppMessages> = enMessages
+const enMessagesAsStrict: StrictAppMessages = validatedEnMessages as StrictAppMessages
+
+type TranslatorNamespaceTag<Namespace extends AppNamespace> = [Namespace] extends [never]
+  ? 'root'
+  : Namespace
 
 export type LocaleTranslator<Namespace extends AppNamespace = never> = _Translator<
-  AppMessages,
+  StrictAppMessages,
   Namespace
->
-
-export function getMessagesForLocale(locale: AppLocale): AppMessages {
-  return locale === 'en' ? (validatedEnMessages as AppMessages) : idMessages
+> & {
+  readonly __namespace?: TranslatorNamespaceTag<Namespace>
 }
 
+export function getMessagesForLocale(locale: AppLocale): StrictAppMessages {
+  return locale === 'en' ? enMessagesAsStrict : idMessages
+}
+
+export function createLocaleTranslator(locale: AppLocale): LocaleTranslator
+export function createLocaleTranslator<const Namespace extends AppNamespace>(
+  locale: AppLocale,
+  namespace: Namespace,
+): LocaleTranslator<Namespace>
 export function createLocaleTranslator<const Namespace extends AppNamespace = never>(
   locale: AppLocale,
   namespace?: Namespace,
 ) {
-  return createTranslator<AppMessages, Namespace>({
+  const translator = createTranslator({
     locale,
     messages: getMessagesForLocale(locale),
     namespace,
   })
+  const tag = (namespace ?? 'root') as TranslatorNamespaceTag<Namespace>
+  return Object.assign(translator, { __namespace: tag })
 }
 
-declare module 'next-intl' {
+declare module 'use-intl' {
   interface AppConfig {
     Locale: AppLocale
-    Messages: AppMessages
+    Messages: StrictAppMessages
   }
 }

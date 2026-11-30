@@ -119,6 +119,26 @@
   "reviews": {
     "badge": "Testimonials & Stories",
     "defaultCustomerName": "Customer",
+    "defaultReviews": [
+      {
+        "authorName": "Budi Santoso",
+        "rating": 5,
+        "text": "Friendly service and outstanding product quality. Highly recommended for anyone looking for the best quality!",
+        "time": "1 week ago"
+      },
+      {
+        "authorName": "Siti Rahmawati",
+        "rating": 5,
+        "text": "Comfortable place, great atmosphere, and my order was prepared quickly and neatly. Definitely ordering here again.",
+        "time": "2 weeks ago"
+      },
+      {
+        "authorName": "Dimas Wicaksono",
+        "rating": 5,
+        "text": "Easy ordering experience directly via WhatsApp. The items matched expectations and the admin responded very quickly.",
+        "time": "1 month ago"
+      }
+    ],
     "defaultDescription": "Read real feedback and stories from our customers.",
     "defaultTitle": "Customer Reviews",
     "googleMapsLink": "Google Maps Reviews"

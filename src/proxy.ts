@@ -39,17 +39,19 @@ const RESERVED_PATHS = [
   '/preview',
 ]
 
+const MARKETING_EXACT_PATHS: Record<string, true> = {
+  '/': true,
+  '/en': true,
+  '/en/help': true,
+  '/en/privacy': true,
+  '/en/terms': true,
+  '/help': true,
+  '/privacy': true,
+  '/terms': true,
+}
+
 function isMarketingPathname(pathname: string): boolean {
-  return (
-    pathname === '/' ||
-    pathname === '/help' ||
-    pathname === '/terms' ||
-    pathname === '/privacy' ||
-    pathname === '/id' ||
-    pathname.startsWith('/id/') ||
-    pathname === '/en' ||
-    pathname.startsWith('/en/')
-  )
+  return pathname in MARKETING_EXACT_PATHS || pathname === '/id' || pathname.startsWith('/id/')
 }
 export default async function proxy(request: NextRequest) {
   const url = request.nextUrl

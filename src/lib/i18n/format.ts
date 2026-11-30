@@ -1,6 +1,6 @@
 import type { AppLocale } from './locales'
 
-import { createFormatter } from 'next-intl'
+import { createFormatter } from 'use-intl/core'
 
 const JAKARTA_TIME_ZONE = 'Asia/Jakarta' as const
 
@@ -26,20 +26,4 @@ export function createLocaleFormatter(locale: AppLocale) {
     locale,
     timeZone: JAKARTA_TIME_ZONE,
   })
-}
-
-export function formatWibDateTime(dateValue: Date | string | number, locale: AppLocale): string {
-  const date =
-    typeof dateValue === 'string' || typeof dateValue === 'number' ? new Date(dateValue) : dateValue
-  const formatter = createLocaleFormatter(locale)
-  const datePart = formatter.dateTime(date, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-  const timePart = formatter.dateTime(date, {
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-  return `${datePart}, ${timePart} WIB`
 }

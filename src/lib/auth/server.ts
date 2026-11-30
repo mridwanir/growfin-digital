@@ -1,12 +1,8 @@
-import type { NextRequest } from 'next/server'
-
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { getSessionCookie } from 'better-auth/cookies'
 import { organization } from 'better-auth/plugins'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { NextResponse } from 'next/server'
 import { cache } from 'react'
 
 import { db } from '@/db'
@@ -189,40 +185,10 @@ export interface BetterAuthServer {
   handler: typeof baseAuth.handler
   options: typeof baseAuth.options
   getSession: (customHeaders?: Headers) => Promise<SessionResult>
-  middleware: (options?: {
-    loginUrl?: string
-    publicRoutes?: string[]
-  }) => (request: NextRequest) => Promise<NextResponse>
 }
 
 export const auth: BetterAuthServer = Object.assign(baseAuth, {
   getSession: getSessionFromHeaders,
-  middleware: ({
-    loginUrl = '/login',
-    publicRoutes = [],
-  }: {
-    loginUrl?: string
-    publicRoutes?: string[]
-  } = {}) => {
-    return async (request: NextRequest) => {
-      const { pathname } = request.nextUrl
-      const isPublic =
-        publicRoutes.some(route => pathname === route || pathname.startsWith(`${route}/`)) ||
-        pathname.startsWith('/api/auth')
-
-      if (isPublic) {
-        return NextResponse.next()
-      }
-
-      const sessionCookie = getSessionCookie(request)
-      if (!sessionCookie) {
-        const url = new URL(loginUrl, request.url)
-        return NextResponse.redirect(url)
-      }
-
-      return NextResponse.next()
-    }
-  },
 })
 
 /**

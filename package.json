@@ -82,8 +82,7 @@
     "vitest-browser-react": "^2.3.0"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpx nano-staged",
-    "pre-push": "pnpm run ci"
+    "pre-commit": "pnpm i --frozen-lockfile --ignore-scripts --offline && pnpx nano-staged"
   },
   "nano-staged": {
     "*.{js,ts,tsx,json,css,md,yaml}": [

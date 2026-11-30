@@ -33,6 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FieldError } from '@/components/ui/field'
 import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -92,6 +93,14 @@ export interface ProductsClientProps {
   initialProducts: ProductItem[]
   tenantId: string
   tenantSlug?: string
+}
+
+function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
+  const hasError = Boolean(errors?.length)
+  return {
+    'aria-describedby': hasError ? errorId : undefined,
+    'aria-invalid': hasError,
+  }
 }
 
 export function ProductsClient({
@@ -560,6 +569,7 @@ export function ProductsClient({
               placeholder="Nama Kategori Baru..."
               value={newCategoryName}
               onChange={e => setNewCategoryName(e.target.value)}
+              {...getFieldErrorProps(categoryFieldErrors.name, 'new-category-name-error')}
             />
             <Button disabled={isCategoryPending || !newCategoryName.trim()} type="submit">
               {isCategoryPending && !activeCategoryId ? (
@@ -570,9 +580,9 @@ export function ProductsClient({
               Tambah Kategori
             </Button>
           </form>
-          {categoryFieldErrors.name && (
-            <p className="text-danger-text text-xs">{categoryFieldErrors.name.join(', ')}</p>
-          )}
+          <FieldError id="new-category-name-error">
+            {categoryFieldErrors.name?.join(', ')}
+          </FieldError>
 
           <div className="flex flex-wrap gap-2 pt-2">
             {categories.length === 0 ? (
@@ -864,20 +874,20 @@ export function ProductsClient({
                   placeholder="Misal: Kemeja Linen Casual / Kopi Susu Aren"
                   value={name}
                   onChange={e => setName(e.target.value)}
+                  {...getFieldErrorProps(productFieldErrors.name, 'prodName-error')}
                 />
-                {productFieldErrors.name && (
-                  <p className="text-danger-text text-xs">{productFieldErrors.name.join(', ')}</p>
-                )}
+                <FieldError id="prodName-error">{productFieldErrors.name?.join(', ')}</FieldError>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="prodCategory">Kategori</Label>
                   <select
-                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus aria-invalid:border-danger-solid h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                     id="prodCategory"
                     value={categoryId}
                     onChange={e => setCategoryId(e.target.value)}
+                    {...getFieldErrorProps(productFieldErrors.categoryId, 'prodCategory-error')}
                   >
                     <option value="">-- Pilih Kategori --</option>
                     {categories.map(c => (
@@ -886,11 +896,9 @@ export function ProductsClient({
                       </option>
                     ))}
                   </select>
-                  {productFieldErrors.categoryId && (
-                    <p className="text-danger-text text-xs">
-                      {productFieldErrors.categoryId.join(', ')}
-                    </p>
-                  )}
+                  <FieldError id="prodCategory-error">
+                    {productFieldErrors.categoryId?.join(', ')}
+                  </FieldError>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -902,49 +910,55 @@ export function ProductsClient({
                     type="number"
                     value={stock}
                     onChange={e => setStock(e.target.value)}
+                    {...getFieldErrorProps(productFieldErrors.stock, 'prodStock-error')}
                   />
-                  {productFieldErrors.stock && (
-                    <p className="text-danger-text text-xs">
-                      {productFieldErrors.stock.join(', ')}
-                    </p>
-                  )}
+                  <FieldError id="prodStock-error">
+                    {productFieldErrors.stock?.join(', ')}
+                  </FieldError>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="basePrice">Harga Dasar (IDR) *</Label>
-                  <Input
-                    required
-                    id="basePrice"
-                    min="0"
-                    placeholder="Contoh: 75000"
-                    type="number"
-                    value={basePrice}
-                    onChange={e => setBasePrice(e.target.value)}
-                  />
-                  {productFieldErrors.basePrice && (
-                    <p className="text-danger-text text-xs">
-                      {productFieldErrors.basePrice.join(', ')}
-                    </p>
-                  )}
+                  <InputGroup>
+                    <InputPrefix>Rp</InputPrefix>
+                    <Input
+                      required
+                      id="basePrice"
+                      min="0"
+                      placeholder="Contoh: 75000"
+                      type="number"
+                      value={basePrice}
+                      onChange={e => setBasePrice(e.target.value)}
+                      {...getFieldErrorProps(productFieldErrors.basePrice, 'basePrice-error')}
+                    />
+                  </InputGroup>
+                  <FieldError id="basePrice-error">
+                    {productFieldErrors.basePrice?.join(', ')}
+                  </FieldError>
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="originalPrice">Harga Coret / Asli (IDR)</Label>
-                  <Input
-                    id="originalPrice"
-                    min="0"
-                    placeholder="Contoh: 95000"
-                    type="number"
-                    value={originalPrice}
-                    onChange={e => setOriginalPrice(e.target.value)}
-                  />
-                  {productFieldErrors.originalPrice && (
-                    <p className="text-danger-text text-xs">
-                      {productFieldErrors.originalPrice.join(', ')}
-                    </p>
-                  )}
+                  <InputGroup>
+                    <InputPrefix>Rp</InputPrefix>
+                    <Input
+                      id="originalPrice"
+                      min="0"
+                      placeholder="Contoh: 95000"
+                      type="number"
+                      value={originalPrice}
+                      onChange={e => setOriginalPrice(e.target.value)}
+                      {...getFieldErrorProps(
+                        productFieldErrors.originalPrice,
+                        'originalPrice-error',
+                      )}
+                    />
+                  </InputGroup>
+                  <FieldError id="originalPrice-error">
+                    {productFieldErrors.originalPrice?.join(', ')}
+                  </FieldError>
                 </div>
               </div>
 
@@ -956,12 +970,11 @@ export function ProductsClient({
                   rows={3}
                   value={description}
                   onChange={e => setDescription(e.target.value)}
+                  {...getFieldErrorProps(productFieldErrors.description, 'prodDesc-error')}
                 />
-                {productFieldErrors.description && (
-                  <p className="text-danger-text text-xs">
-                    {productFieldErrors.description.join(', ')}
-                  </p>
-                )}
+                <FieldError id="prodDesc-error">
+                  {productFieldErrors.description?.join(', ')}
+                </FieldError>
               </div>
 
               <div className="flex items-center gap-2">

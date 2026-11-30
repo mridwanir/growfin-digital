@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
+import { getContrastRatio } from '../../../tests/fixtures/contrast'
 import { Field, FieldDescription, FieldError, FieldLabel } from './field'
 import { Input, InputGroup, InputPrefix } from './input'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from './input-otp'
@@ -9,41 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from './textarea'
 
 import '@/styles/globals.css'
-
-function getRenderedRgb(color: string, background?: string): [number, number, number] {
-  const canvas = document.createElement('canvas')
-  canvas.width = 1
-  canvas.height = 1
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) {
-    throw new Error('Canvas 2D context unavailable')
-  }
-
-  if (background) {
-    ctx.fillStyle = background
-    ctx.fillRect(0, 0, 1, 1)
-  }
-
-  ctx.fillStyle = color
-  ctx.fillRect(0, 0, 1, 1)
-
-  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data
-  return [r, g, b]
-}
-
-function getRelativeLuminance(rgb: [number, number, number]): number {
-  const [r, g, b] = rgb.map(channel => {
-    const s = channel / 255
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-  })
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-function getContrastRatio(foreground: string, background: string): number {
-  const l1 = getRelativeLuminance(getRenderedRgb(foreground, background))
-  const l2 = getRelativeLuminance(getRenderedRgb(background))
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
-}
 
 describe('Input, InputGroup, InputPrefix, Textarea, Select, Field, and InputOTP', () => {
   it('renders Input at 44px height with 16px body text on mobile and desktop and >= 3.0:1 border contrast', async () => {

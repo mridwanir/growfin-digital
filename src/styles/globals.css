@@ -101,12 +101,6 @@
   --info-900: oklch(0.304 0.049 214.5);
   --info-950: oklch(0.229 0.037 216.2);
 
-  /* Storefront runtime accent defaults (overridden by DynamicThemeProvider) */
-  --storefront-accent: var(--azure-600);
-  --storefront-accent-hover: var(--azure-700);
-  --storefront-accent-subtle: var(--azure-50);
-  --storefront-accent-dark: var(--azure-800);
-
   /* Responsive layout tokens */
   --page-margin: 1rem;
   --grid-gutter: 1rem;

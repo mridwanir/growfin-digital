@@ -9,7 +9,7 @@ import { GoogleIcon } from '@/components/brand'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { authClient } from '@/lib/auth/client'
@@ -75,6 +75,14 @@ function WizardHeader({ step }: { step: 1 | 2 }) {
       </CardDescription>
     </CardHeader>
   )
+}
+
+function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
+  const hasError = Boolean(errors?.length)
+  return {
+    'aria-describedby': hasError ? errorId : undefined,
+    'aria-invalid': hasError,
+  }
 }
 
 export function OnboardingWizard({
@@ -226,10 +234,9 @@ export function OnboardingWizard({
                     placeholder="Contoh: Budi Santoso"
                     value={name}
                     onChange={e => setName(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.name, 'name-error')}
                   />
-                  {fieldErrors.name && (
-                    <p className="text-danger-text text-xs">{fieldErrors.name.join(', ')}</p>
-                  )}
+                  <FieldError id="name-error">{fieldErrors.name?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.email ? true : undefined}>
@@ -244,10 +251,9 @@ export function OnboardingWizard({
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.email, 'email-error')}
                   />
-                  {fieldErrors.email && (
-                    <p className="text-danger-text text-xs">{fieldErrors.email.join(', ')}</p>
-                  )}
+                  <FieldError id="email-error">{fieldErrors.email?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.password ? true : undefined}>
@@ -262,11 +268,10 @@ export function OnboardingWizard({
                     type="password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.password, 'password-error')}
                   />
                   <FieldDescription>Gunakan kombinasi huruf, angka, dan simbol.</FieldDescription>
-                  {fieldErrors.password && (
-                    <p className="text-danger-text text-xs">{fieldErrors.password.join(', ')}</p>
-                  )}
+                  <FieldError id="password-error">{fieldErrors.password?.join(', ')}</FieldError>
                 </Field>
               </FieldGroup>
 
@@ -331,10 +336,9 @@ export function OnboardingWizard({
                     placeholder="Contoh: Kopi Kenangan Mantap"
                     value={storeName}
                     onChange={handleStoreNameChange}
+                    {...getFieldErrorProps(fieldErrors.name, 'store-name-error')}
                   />
-                  {fieldErrors.name && (
-                    <p className="text-danger-text text-xs">{fieldErrors.name.join(', ')}</p>
-                  )}
+                  <FieldError id="store-name-error">{fieldErrors.name?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.slug ? true : undefined}>
@@ -350,6 +354,7 @@ export function OnboardingWizard({
                       placeholder="kopi-kenangan-mantap"
                       value={slug}
                       onChange={handleSlugChange}
+                      {...getFieldErrorProps(fieldErrors.slug, 'store-slug-error')}
                     />
                   </div>
                   <FieldDescription>
@@ -358,20 +363,19 @@ export function OnboardingWizard({
                       {slug ? `${slug}.growfin.my.id` : 'namatoko.growfin.my.id'}
                     </span>
                   </FieldDescription>
-                  {fieldErrors.slug && (
-                    <p className="text-danger-text text-xs">{fieldErrors.slug.join(', ')}</p>
-                  )}
+                  <FieldError id="store-slug-error">{fieldErrors.slug?.join(', ')}</FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.category ? true : undefined}>
                   <FieldLabel htmlFor="store-category">Kategori Usaha</FieldLabel>
                   <select
-                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus disabled:bg-sunken flex h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus aria-invalid:border-danger-solid disabled:bg-sunken flex h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
                     disabled={loading}
                     id="store-category"
                     name="category"
                     value={category}
                     onChange={e => setCategory(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.category, 'store-category-error')}
                   >
                     {STORE_CATEGORIES.map(cat => (
                       <option key={cat} value={cat}>
@@ -382,9 +386,9 @@ export function OnboardingWizard({
                   <FieldDescription>
                     Pilih kategori yang paling sesuai untuk menyesuaikan tampilan katalog dan order.
                   </FieldDescription>
-                  {fieldErrors.category && (
-                    <p className="text-danger-text text-xs">{fieldErrors.category.join(', ')}</p>
-                  )}
+                  <FieldError id="store-category-error">
+                    {fieldErrors.category?.join(', ')}
+                  </FieldError>
                 </Field>
 
                 <Field data-invalid={fieldErrors.phone ? true : undefined}>
@@ -399,14 +403,13 @@ export function OnboardingWizard({
                     type="tel"
                     value={phone}
                     onChange={e => setPhone(e.target.value)}
+                    {...getFieldErrorProps(fieldErrors.phone, 'store-phone-error')}
                   />
                   <FieldDescription>
                     Nomor WhatsApp aktif untuk menerima notifikasi dan pesanan langsung dari
                     pelanggan.
                   </FieldDescription>
-                  {fieldErrors.phone && (
-                    <p className="text-danger-text text-xs">{fieldErrors.phone.join(', ')}</p>
-                  )}
+                  <FieldError id="store-phone-error">{fieldErrors.phone?.join(', ')}</FieldError>
                 </Field>
               </FieldGroup>
 

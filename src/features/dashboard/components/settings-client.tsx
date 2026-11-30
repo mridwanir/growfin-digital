@@ -15,6 +15,7 @@ import { useState, useTransition } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -145,40 +146,40 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
             <div className="flex flex-col gap-2">
               <Label htmlFor="phone">Nomor Telepon / WhatsApp</Label>
               <Input
+                aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.phone)}
                 id="phone"
                 placeholder="08123456789"
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
               />
-              {fieldErrors.phone && (
-                <p className="text-danger-text text-xs">{fieldErrors.phone.join(', ')}</p>
-              )}
+              <FieldError id="phone-error">{fieldErrors.phone?.join(', ')}</FieldError>
             </div>
 
             <div className="flex flex-col gap-2">
               <Label htmlFor="city">Kota / Kabupaten</Label>
               <Input
+                aria-describedby={fieldErrors.city ? 'city-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.city)}
                 id="city"
                 placeholder="Jakarta Selatan"
                 value={city}
                 onChange={e => setCity(e.target.value)}
               />
-              {fieldErrors.city && (
-                <p className="text-danger-text text-xs">{fieldErrors.city.join(', ')}</p>
-              )}
+              <FieldError id="city-error">{fieldErrors.city?.join(', ')}</FieldError>
             </div>
 
             <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="address">Alamat Lengkap</Label>
               <Input
+                aria-describedby={fieldErrors.address ? 'address-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.address)}
                 id="address"
                 placeholder="Jl. Senopati No. 42, Kebayoran Baru"
                 value={address}
                 onChange={e => setAddress(e.target.value)}
               />
-              {fieldErrors.address && (
-                <p className="text-danger-text text-xs">{fieldErrors.address.join(', ')}</p>
-              )}
+              <FieldError id="address-error">{fieldErrors.address?.join(', ')}</FieldError>
             </div>
           </CardContent>
         </Card>

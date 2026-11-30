@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
+import { Textarea } from '@/components/ui/textarea'
 
 import { getDiscountPercentage } from '../utils/currency'
 import { calculateItemSubtotal, formatCurrency, useCartActions } from './index'
@@ -275,8 +276,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
               >
                 Catatan Khusus (Opsional)
               </label>
-              <textarea
-                className="border-control bg-card text-primary placeholder:text-secondary hover:border-control-hover focus-visible:outline-focus w-full rounded-md border p-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+              <Textarea
                 id="customization-notes-input"
                 placeholder="Contoh: Kurangi gula, sedikit es batu..."
                 rows={2}

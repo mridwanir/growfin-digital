@@ -626,6 +626,26 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
       await expect.element(drawer).not.toBeInTheDocument()
       await expect.element(trigger).toHaveFocus()
     })
+    it('renders CartDrawer with max-w-md (448px) overriding SheetContent default sm:max-w-sm (384px)', async () => {
+      await page.viewport(1024, 768)
+      try {
+        render(
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <StorefrontCartDrawer
+              open={true}
+              tenant={mockStorefrontTenant}
+              onOpenChange={vi.fn()}
+            />
+          </StorefrontCartProvider>,
+        )
+
+        const drawer = page.getByRole('dialog')
+        await expect.element(drawer).toBeVisible()
+        expect(window.getComputedStyle(drawer.element()).maxWidth).toBe('448px')
+      } finally {
+        await page.viewport(414, 896)
+      }
+    })
   })
 
   // =========================================================================

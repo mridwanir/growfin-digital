@@ -5,7 +5,9 @@ import { MinusIcon, PlusIcon, ShoppingBagIcon, Trash2Icon, XIcon } from 'lucide-
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
+import { Input } from '@/components/ui/input'
 import {
   Sheet,
   SheetBody,
@@ -15,6 +17,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
 
 import { buildOrderSummary, FulfillmentSchema } from '../utils/whatsapp'
@@ -342,7 +345,9 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                   >
                     Nama Pemesan <span className="text-danger-text">*</span>
                   </label>
-                  <input
+                  <Input
+                    aria-describedby={errors.customerName ? 'cart-customer-name-error' : undefined}
+                    aria-invalid={Boolean(errors.customerName)}
                     id="cart-customer-name"
                     placeholder="Nama Anda"
                     type="text"
@@ -357,16 +362,8 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                         })
                       }
                     }}
-                    className={cn(
-                      'bg-card text-primary placeholder:text-secondary focus-visible:outline-focus w-full rounded-md border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-                      errors.customerName
-                        ? 'border-danger-solid'
-                        : 'border-control hover:border-control-hover',
-                    )}
                   />
-                  {errors.customerName && (
-                    <p className="text-danger-text text-xs">{errors.customerName}</p>
-                  )}
+                  <FieldError id="cart-customer-name-error">{errors.customerName}</FieldError>
                 </div>
 
                 {/* Table number for DINE_IN */}
@@ -378,7 +375,9 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                     >
                       Nomor Meja <span className="text-danger-text">*</span>
                     </label>
-                    <input
+                    <Input
+                      aria-describedby={errors.tableNumber ? 'cart-table-number-error' : undefined}
+                      aria-invalid={Boolean(errors.tableNumber)}
                       id="cart-table-number"
                       placeholder="Contoh: Meja 12"
                       type="text"
@@ -393,16 +392,8 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                           })
                         }
                       }}
-                      className={cn(
-                        'bg-card text-primary placeholder:text-secondary focus-visible:outline-focus w-full rounded-md border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-                        errors.tableNumber
-                          ? 'border-danger-solid'
-                          : 'border-control hover:border-control-hover',
-                      )}
                     />
-                    {errors.tableNumber && (
-                      <p className="text-danger-text text-xs">{errors.tableNumber}</p>
-                    )}
+                    <FieldError id="cart-table-number-error">{errors.tableNumber}</FieldError>
                   </div>
                 )}
 
@@ -416,8 +407,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                       Preferensi Pengambilan{' '}
                       <span className="text-secondary font-normal">(opsional)</span>
                     </label>
-                    <input
-                      className="border-control bg-card text-primary placeholder:text-secondary hover:border-control-hover focus-visible:outline-focus w-full rounded-md border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    <Input
                       id="cart-pickup-preferences"
                       placeholder="Contoh: Diambil jam 14.00, tanpa sedotan"
                       type="text"
@@ -436,7 +426,9 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                     >
                       Alamat Pengiriman <span className="text-danger-text">*</span>
                     </label>
-                    <textarea
+                    <Textarea
+                      aria-describedby={errors.address ? 'cart-delivery-address-error' : undefined}
+                      aria-invalid={Boolean(errors.address)}
                       id="cart-delivery-address"
                       placeholder="Alamat pengiriman lengkap"
                       rows={2}
@@ -451,14 +443,8 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                           })
                         }
                       }}
-                      className={cn(
-                        'bg-card text-primary placeholder:text-secondary focus-visible:outline-focus w-full rounded-md border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-                        errors.address
-                          ? 'border-danger-solid'
-                          : 'border-control hover:border-control-hover',
-                      )}
                     />
-                    {errors.address && <p className="text-danger-text text-xs">{errors.address}</p>}
+                    <FieldError id="cart-delivery-address-error">{errors.address}</FieldError>
                   </div>
                 )}
               </div>

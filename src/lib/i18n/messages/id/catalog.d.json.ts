@@ -2,6 +2,7 @@
 // See: https://next-intl.dev/docs/workflows/typescript#messages-arguments
 
 declare const messages: {
+  breadcrumbLabel: 'Navigasi jalur'
   actions: {
     addCategory: 'Tambah Kategori'
     addProduct: 'Tambah produk'
@@ -38,10 +39,10 @@ declare const messages: {
     breadcrumbProducts: 'Produk'
     clearSearch: 'Hapus filter'
     columns: {
-      actions: 'AKSI'
-      category: 'KATEGORI'
-      order: 'URUTAN'
-      products: 'PRODUK'
+      actions: 'Aksi'
+      category: 'Kategori'
+      order: 'Urutan'
+      products: 'Produk'
     }
     deleteLabel: 'Hapus {name}'
     dragHandleLabel: 'Ubah urutan {name}'

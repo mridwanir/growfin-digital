@@ -187,7 +187,11 @@ export function MediaGalleryField({
 
   const altPrefix = productName?.trim() || tCatalog('mediaGallery.photoAltFallback')
   const serverFieldError = fieldErrors?.imageUrl?.[0] ?? fieldErrors?.imageGallery?.[0]
-
+  const clientErrorId = `${fileInputId}-client-error`
+  const describedByIds =
+    [errorMessage ? clientErrorId : null, serverFieldError ? 'product-media-error' : null]
+      .filter(Boolean)
+      .join(' ') || undefined
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,6 +250,7 @@ export function MediaGalleryField({
             ref={fileInputRef}
             multiple
             accept="image/png,image/jpeg,image/webp"
+            aria-describedby={describedByIds}
             className="sr-only"
             disabled={isUploaderDisabled}
             id={fileInputId}
@@ -259,6 +264,7 @@ export function MediaGalleryField({
           />
 
           <Button
+            aria-describedby={describedByIds}
             disabled={isUploaderDisabled}
             size="sm"
             type="button"
@@ -272,14 +278,13 @@ export function MediaGalleryField({
       </div>
 
       {errorMessage && (
-        <Alert variant="destructive">
+        <Alert id={clientErrorId} variant="destructive">
           <AlertCircle className="size-4" />
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       )}
 
-      {serverFieldError && <FieldError>{serverFieldError}</FieldError>}
-
+      {serverFieldError && <FieldError id="product-media-error">{serverFieldError}</FieldError>}
       {photos.length > 0 && (
         <ul
           aria-label={tCatalog('mediaGallery.gridAriaLabel')}

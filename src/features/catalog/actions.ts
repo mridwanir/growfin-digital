@@ -3,8 +3,6 @@
 import type {
   ActionResult,
   BulkUpdateProductsInput,
-  CreateCategoryInput,
-  CreateProductInput,
   ProductVariantInput,
   SerializedCategory,
   SerializedProduct,
@@ -21,9 +19,8 @@ import { cookies } from 'next/headers'
 import { z } from 'zod'
 
 import { db } from '@/db'
-import { member } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
-import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
+import { resolveActiveTenantContext } from '@/features/auth/server'
 import { canCreateCategory, canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
 import { DEFAULT_LOCALE, NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
@@ -303,96 +300,6 @@ async function verifyCategoryBelongsToTenant(
     .where(and(eq(categories.id, categoryId), eq(categories.organizationId, tenantId)))
     .limit(1)
   return Boolean(cat)
-}
-
-async function verifyMembership(tenantId: string, userId: string): Promise<boolean> {
-  if (!tenantId || !userId) {
-    return false
-  }
-  const [row] = await db
-    .select({ id: tenants.id })
-    .from(tenants)
-    .innerJoin(member, eq(member.organizationId, tenants.id))
-    .where(and(eq(tenants.id, tenantId), eq(member.userId, userId)))
-    .limit(1)
-  return Boolean(row)
-}
-
-/**
- * Helper for creating a category for a verified tenant member (e.g., seeding).
- */
-export async function createCategory(
-  tenantId: string,
-  userId: string,
-  input: CreateCategoryInput,
-): Promise<SerializedCategory | null> {
-  if (!(await verifyMembership(tenantId, userId))) {
-    return null
-  }
-
-  const finalSlug = input.slug?.trim()
-    ? slugifyCategoryName(input.slug)
-    : slugifyCategoryName(input.name)
-
-  const [created] = await db
-    .insert(categories)
-    .values({
-      name: input.name.trim(),
-      organizationId: tenantId,
-      slug: finalSlug || 'category',
-      sortOrder: input.sortOrder ?? 0,
-    })
-    .returning()
-
-  return serializeCategory(created, 0)
-}
-
-/**
- * Helper for creating a product with variants for a verified tenant member (e.g., seeding).
- */
-export async function createProduct(
-  tenantId: string,
-  userId: string,
-  input: CreateProductInput,
-): Promise<SerializedProduct | null> {
-  if (!(await verifyMembership(tenantId, userId))) {
-    return null
-  }
-
-  const normalizedStock = input.stock === undefined ? null : input.stock
-  const normalizedThreshold = normalizedStock === null ? null : (input.lowStockThreshold ?? null)
-
-  const createdProductId = await db.transaction(async tx => {
-    const [createdProduct] = await tx
-      .insert(products)
-      .values({
-        name: input.name.trim(),
-        basePrice: input.basePrice,
-        categoryId: input.categoryId ?? null,
-        description: input.description ?? null,
-        duration: input.duration ?? null,
-        imageGallery: input.imageGallery ?? [],
-        imageStorageKey: input.imageStorageKey ?? null,
-        imageUrl: input.imageUrl ?? null,
-        lowStockThreshold: normalizedThreshold,
-        organizationId: tenantId,
-        originalPrice: input.originalPrice ?? null,
-        sku: input.sku?.trim() || null,
-        sortOrder: input.sortOrder ?? 0,
-        specifications: input.specifications ?? [],
-        status: input.status ?? 'active',
-        stock: normalizedStock,
-      })
-      .returning({ id: products.id })
-
-    if (input.variants && input.variants.length > 0) {
-      await insertVariants(tx, createdProduct.id, input.variants)
-    }
-
-    return createdProduct.id
-  })
-
-  return getProductById(tenantId, userId, createdProductId)
 }
 
 function assignProductScalarFields(

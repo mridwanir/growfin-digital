@@ -8,12 +8,10 @@ import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 import { sanitizeCsvCell, serializeProductsToCsv } from './csv'
 import {
   buildCatalogSearchParams,
-  computeCatalogKpis,
   filterAndSortCatalogProducts,
-  getProductStockState,
-  isProductLowStock,
   parseCatalogSearchParams,
-} from './kpis'
+} from './filters'
+import { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 import {
   bulkDeleteProductsSchema,
   bulkUpdateProductsSchema,

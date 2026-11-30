@@ -287,4 +287,28 @@ describe('MediaGalleryField', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+
+  it('connects server FieldError #product-media-error and client Alert via aria-describedby', async () => {
+    await renderGallery({
+      fieldErrors: {
+        imageUrl: ['Invalid image URL'],
+      },
+    })
+
+    const input = page.getByLabelText('Upload product photos')
+    const triggerButton = page.getByRole('button', { name: 'Choose photos' })
+
+    await expect.element(input).toHaveAttribute('aria-describedby', 'product-media-error')
+    await expect.element(triggerButton).toHaveAttribute('aria-describedby', 'product-media-error')
+    expect(document.getElementById('product-media-error')?.textContent).toBe('Invalid image URL')
+
+    await userEvent.upload(input, makeImageFile('bad.gif', 'image/gif'))
+    const alert = page.getByRole('alert').filter({ hasText: 'Use PNG, JPG, or WebP images only.' })
+    await expect.element(alert).toBeVisible()
+    const alertId = (await alert.element()).id
+    expect(alertId.length > 0).toBe(true)
+    await expect
+      .element(triggerButton)
+      .toHaveAttribute('aria-describedby', `${alertId} product-media-error`)
+  })
 })

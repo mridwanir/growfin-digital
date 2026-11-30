@@ -12,18 +12,12 @@ export type {
 } from './csv'
 export {
   buildCatalogSearchParams,
-  computeCatalogKpis,
   filterAndSortCatalogProducts,
-  getProductStockState,
-  isProductLowStock,
   parseCatalogSearchParams,
-} from './kpis'
-export type {
-  CatalogKpis,
-  FilteredCatalogResult,
-  NormalizedCatalogFilterState,
-  ProductStockState,
-} from './kpis'
+} from './filters'
+export type { FilteredCatalogResult, NormalizedCatalogFilterState } from './filters'
+export { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
+export type { CatalogKpis, ProductStockState } from './kpis'
 export { BulkActionsBar, type BulkActionsBarProps } from './products/bulk-actions-bar'
 export {
   DeleteProductsDialog,
@@ -37,12 +31,10 @@ export {
 export { KpiSummaryRow, type KpiSummaryRowProps } from './products/kpi-summary-row'
 export { MediaGalleryField, type MediaGalleryFieldProps } from './products/media-gallery-field'
 export {
-  ProductForm,
-  type ProductFormProps,
-  type ProductMediaFieldRenderProps,
-  type ProductMediaState,
-  type ProductVariantsFieldRenderProps,
-} from './products/product-form'
+  ProductCapacityGate,
+  type ProductCapacityGateProps,
+} from './products/product-capacity-gate'
+export { ProductForm, type ProductFormProps, type ProductMediaState } from './products/product-form'
 export { ProductsTable, type ProductsTableProps } from './products/products-table'
 export { ProductsWorkspace, type ProductsWorkspaceProps } from './products/products-workspace'
 export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-filters'

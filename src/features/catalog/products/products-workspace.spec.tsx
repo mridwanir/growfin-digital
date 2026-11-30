@@ -236,11 +236,13 @@ describe('ProductsWorkspace', () => {
 
     // Open Filters popover, select Draft + Uncategorized + Out of stock, apply (resets page=1)
     await page.getByRole('button', { name: /Filters/ }).click()
+    await expect.element(page.getByRole('checkbox', { name: 'Low stock' })).toBeVisible()
+    await expect.element(page.getByRole('checkbox', { name: 'Out of stock' })).toBeVisible()
+    await expect.element(page.getByRole('checkbox', { name: 'Untracked' })).not.toBeInTheDocument()
     await page.getByRole('checkbox', { name: /Draft/ }).click()
     await page.getByRole('checkbox', { name: 'Uncategorized' }).click()
     await page.getByRole('checkbox', { name: 'Out of stock' }).click()
     await page.getByRole('button', { name: 'Apply filters' }).click()
-
     await expect.element(page.getByRole('button', { name: 'Filters (3)' })).toBeVisible()
     await expect.element(page.getByText('Status: Draft')).toBeVisible()
     await expect.element(page.getByText('Category: Uncategorized')).toBeVisible()
@@ -288,8 +290,6 @@ describe('ProductsWorkspace', () => {
   })
 
   it('navigates on row click, isolates checkbox selection, and exposes accessible row Actions menu', async () => {
-    const onUpdateStockClick = vi.fn()
-    const onDeleteProductsClick = vi.fn()
     const product = createProduct({
       id: 'prod-123',
       name: 'Kopi Aren',
@@ -300,8 +300,6 @@ describe('ProductsWorkspace', () => {
     await renderWorkspace({
       initialProducts: [product],
       maxProducts: 20,
-      onDeleteProductsClick,
-      onUpdateStockClick,
     })
 
     // Row checkbox does not trigger row navigation
@@ -317,15 +315,35 @@ describe('ProductsWorkspace', () => {
       .element(page.getByRole('menuitem', { name: 'Edit' }))
       .toHaveAttribute('href', '/dashboard/products/prod-123/edit')
     await page.getByRole('menuitem', { name: 'Update stock' }).click()
-    expect(onUpdateStockClick).toHaveBeenCalledWith([product])
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
 
     await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    expect(onDeleteProductsClick).toHaveBeenCalledWith([product])
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByText('Delete "Kopi Aren"?')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
 
     // Clicking non-interactive cell navigates to edit
     await page.getByText('8 in stock').click()
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products/prod-123/edit')
+  })
+
+  it('preserves untracked stock URL filter chip even though popover omits Untracked checkbox', async () => {
+    await renderWorkspace({
+      initialSearchParams: { stock: 'untracked' },
+      maxProducts: 20,
+      initialProducts: [
+        createProduct({ id: 'p-1', name: 'Untracked Item', stock: null }),
+        createProduct({ id: 'p-2', name: 'Tracked Item', stock: 10 }),
+      ],
+    })
+
+    await expect.element(page.getByText('Stock: Untracked')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Untracked Item' })).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Tracked Item' })).not.toBeInTheDocument()
   })
 
   it('opens BulkActionsBar, UpdateStockDialog, and ExportCatalogDialog from workspace triggers', async () => {

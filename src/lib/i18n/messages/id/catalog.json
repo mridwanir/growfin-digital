@@ -1,4 +1,5 @@
 {
+  "breadcrumbLabel": "Navigasi jalur",
   "actions": {
     "addCategory": "Tambah Kategori",
     "addProduct": "Tambah produk",
@@ -35,10 +36,10 @@
     "breadcrumbProducts": "Produk",
     "clearSearch": "Hapus filter",
     "columns": {
-      "actions": "AKSI",
-      "category": "KATEGORI",
-      "order": "URUTAN",
-      "products": "PRODUK"
+      "actions": "Aksi",
+      "category": "Kategori",
+      "order": "Urutan",
+      "products": "Produk"
     },
     "deleteLabel": "Hapus {name}",
     "dragHandleLabel": "Ubah urutan {name}",

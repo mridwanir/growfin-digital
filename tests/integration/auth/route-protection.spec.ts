@@ -17,9 +17,8 @@ import { POST as storageUploadRoute } from '@/app/api/storage/upload/route'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { user } from '@/db/schema/auth'
+import { categories, products } from '@/db/schema/catalog'
 import {
-  createCategory,
-  createProduct,
   createProductAction,
   createProductCategoryAction,
   deleteProductAction,
@@ -654,17 +653,21 @@ describe('Route Protection & Authorization Seam', () => {
         },
       ])
 
-      const cat = await createCategory(singleTenantFixture.tenantId, singleUserId, {
-        name: 'Kopi Susu Spesial',
-      })
-      if (cat) {
-        await createProduct(singleTenantFixture.tenantId, singleUserId, {
-          name: 'Kopi Susu Gula Aren Enak',
-          basePrice: 22000,
-          categoryId: cat.id,
-          sortOrder: 0,
+      const [cat] = await db
+        .insert(categories)
+        .values({
+          name: 'Kopi Susu Spesial',
+          organizationId: singleTenantFixture.tenantId,
+          slug: 'kopi-susu-spesial',
         })
-      }
+        .returning()
+      await db.insert(products).values({
+        name: 'Kopi Susu Gula Aren Enak',
+        basePrice: 22000,
+        categoryId: cat.id,
+        organizationId: singleTenantFixture.tenantId,
+        sortOrder: 0,
+      })
     })
 
     afterAll(async () => {

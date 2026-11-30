@@ -3,8 +3,6 @@ import 'server-only'
 export {
   bulkDeleteProductsAction,
   bulkUpdateProductsAction,
-  createCategory,
-  createProduct,
   createProductAction,
   createProductCategoryAction,
   deleteProductAction,

@@ -105,12 +105,8 @@ async function renderForm(
         <ProductForm
           categories={props.categories ?? mockCategories}
           initialProduct={props.initialProduct}
-          mediaSlot={props.mediaSlot}
           mode={props.mode ?? 'create'}
-          renderMediaField={props.renderMediaField}
-          renderVariantsField={props.renderVariantsField}
           tenantTransactionIntent={props.tenantTransactionIntent ?? 'direct_order'}
-          variantsSlot={props.variantsSlot}
         />
       </div>
     </NextIntlClientProvider>,
@@ -209,9 +205,10 @@ describe('ProductForm', () => {
       .toBeVisible()
   })
 
-  it('renders live compare-at discount % off badge when compare-at price exceeds base price', async () => {
+  it('renders live compare-at discount % off badge and validates zero/non-integer compare-at price', async () => {
     await renderForm({ mode: 'create' })
 
+    await page.getByLabelText(/Product name/i).fill('Kopi Susu')
     await page.getByLabelText(/Base price/i).fill('86000')
     await page.getByLabelText(/Compare-at price/i).fill('100000')
 
@@ -219,6 +216,15 @@ describe('ProductForm', () => {
 
     await page.getByLabelText(/Compare-at price/i).fill('80000')
     await expect.element(page.getByText('14% off')).not.toBeInTheDocument()
+
+    await page.getByLabelText(/Compare-at price/i).fill('0')
+    await page.getByRole('button', { name: 'Publish product' }).click()
+    await expect
+      .element(page.getByText('Compare-at price must be greater than base price').first())
+      .toBeVisible()
+    await expect
+      .element(page.getByText('Base price must be a positive whole number'))
+      .not.toBeInTheDocument()
   })
 
   it('pairs stock and lowStockThreshold=15 on Track inventory switch toggle and clears both to null when disabled', async () => {
@@ -295,6 +301,24 @@ describe('ProductForm', () => {
         specifications: [{ label: 'Origin', value: 'Gayo Aceh' }],
       }),
     )
+  })
+
+  it('connects specification inputs to #product-specifications-error via aria-describedby on error', async () => {
+    await renderForm({ mode: 'create' })
+
+    await page.getByLabelText(/Product name/i).fill('Single Origin Beans')
+    await page.getByLabelText(/Base price/i).fill('120000')
+    await page.getByRole('button', { name: 'Add specification' }).click()
+    await page.getByLabelText('Label').nth(0).fill('Origin')
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    await expect
+      .element(page.getByLabelText('Label').nth(0))
+      .toHaveAttribute('aria-describedby', 'product-specifications-error')
+    await expect
+      .element(page.getByLabelText('Value').nth(0))
+      .toHaveAttribute('aria-describedby', 'product-specifications-error')
+    expect(document.getElementById('product-specifications-error')).not.toBeNull()
   })
 
   it('navigates immediately on clean Discard and prompts confirmation dialog when dirty', async () => {
@@ -376,60 +400,28 @@ describe('ProductForm', () => {
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('supports renderMediaField and renderVariantsField extensibility seams and category selection', async () => {
+  it('submits selected category alongside integrated media and variants', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
       success: true,
     })
 
-    await renderForm({
-      mode: 'create',
-      renderMediaField: ({ onChange }) => (
-        <button
-          type="button"
-          onClick={() =>
-            onChange({
-              imageGallery: ['https://example.com/extra.jpg'],
-              imageStorageKey: 'uploads/t1/products/custom.jpg',
-              imageUrl: 'https://example.com/custom.jpg',
-            })
-          }
-        >
-          Attach custom photo
-        </button>
-      ),
-      renderVariantsField: ({ onChange }) => (
-        <button
-          type="button"
-          onClick={() =>
-            onChange([
-              {
-                name: 'Temperature',
-                options: [{ label: 'Iced', priceModifier: 2000, sortOrder: 0 }],
-                required: true,
-              },
-            ])
-          }
-        >
-          Attach custom variant
-        </button>
-      ),
-    })
+    await renderForm({ mode: 'create' })
 
     await page.getByLabelText(/Product name/i).fill('Matcha Latte')
     await page.getByLabelText(/Base price/i).fill('32000')
     await page.getByRole('combobox', { name: /Category/i }).click()
     await page.getByRole('option', { name: 'Pastries' }).click()
-    await page.getByRole('button', { name: 'Attach custom photo' }).click()
-    await page.getByRole('button', { name: 'Attach custom variant' }).click()
+    await page.getByRole('button', { name: 'Add variant' }).click()
+    await page.getByLabelText('Variant name').fill('Temperature')
+    await page.getByRole('switch', { name: 'Required' }).click()
+    await page.getByLabelText('Option').nth(0).fill('Iced')
+    await page.getByLabelText('Price modifier').nth(0).fill('2000')
     await page.getByRole('button', { name: 'Publish product' }).click()
 
     expect(createProductAction).toHaveBeenCalledWith(
       expect.objectContaining({
         categoryId: '22222222-2222-4222-8222-222222222222',
-        imageGallery: ['https://example.com/extra.jpg'],
-        imageStorageKey: 'uploads/t1/products/custom.jpg',
-        imageUrl: 'https://example.com/custom.jpg',
         variants: [
           {
             name: 'Temperature',

@@ -383,7 +383,7 @@ describe('ExportCatalogDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('disables Low stock only option when no products have low stock', async () => {
+  it('hides Low stock only option when no products have low stock', async () => {
     renderWithIntl(
       <ExportCatalogDialog
         open
@@ -393,8 +393,8 @@ describe('ExportCatalogDialog', () => {
       />,
     )
 
-    const lowStockRadio = page.getByRole('radio', { name: /Low stock only \(0\)/ })
-    await expect.element(lowStockRadio).toBeDisabled()
+    await expect.element(page.getByText(/Low stock only/)).not.toBeInTheDocument()
+    await expect.element(page.getByRole('radio', { name: /All 1 products/ })).toBeChecked()
 
     // Keyboard tab can still move cleanly without getting stuck
     await userEvent.tab()

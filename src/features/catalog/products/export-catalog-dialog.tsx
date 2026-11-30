@@ -122,7 +122,6 @@ function ExportCatalogDialogBody({
 
   const scopeOptions: ReadonlyArray<{
     description: string
-    disabled?: boolean
     title: string
     value: ExportCatalogScope
   }> = [
@@ -131,14 +130,17 @@ function ExportCatalogDialogBody({
       title: t('exportDialog.scopeAllTitle', { count: formatter.number(products.length) }),
       value: 'all',
     },
-    {
-      description: t('exportDialog.scopeLowStockDescription'),
-      disabled: lowStockProducts.length === 0,
-      value: 'low_stock',
-      title: t('exportDialog.scopeLowStockTitle', {
-        count: formatter.number(lowStockProducts.length),
-      }),
-    },
+    ...(lowStockProducts.length > 0
+      ? [
+          {
+            description: t('exportDialog.scopeLowStockDescription'),
+            value: 'low_stock' as const,
+            title: t('exportDialog.scopeLowStockTitle', {
+              count: formatter.number(lowStockProducts.length),
+            }),
+          },
+        ]
+      : []),
     {
       description: t('exportDialog.scopeFilteredDescription'),
       value: 'filtered',
@@ -194,7 +196,6 @@ function ExportCatalogDialogBody({
                     aria-labelledby={titleId}
                     checked={checked}
                     className="sr-only"
-                    disabled={option.disabled}
                     name="export-catalog-scope"
                     type="radio"
                     value={option.value}

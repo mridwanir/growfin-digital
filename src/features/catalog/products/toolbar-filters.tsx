@@ -1,6 +1,6 @@
 'use client'
 
-import type { NormalizedCatalogFilterState } from '../kpis'
+import type { NormalizedCatalogFilterState } from '../filters'
 import type {
   CatalogFilterState,
   CatalogProductSort,
@@ -28,8 +28,9 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 
-import { CATALOG_SORT_OPTIONS, CATALOG_STOCK_FILTERS } from '../schemas'
+import { CATALOG_SORT_OPTIONS } from '../schemas'
 
+const POPOVER_STOCK_FILTERS: readonly CatalogStockFilter[] = ['low', 'out']
 export interface ToolbarFiltersProps {
   categories: SerializedCategory[]
   filterState: NormalizedCatalogFilterState
@@ -272,7 +273,7 @@ export function ToolbarFilters({
                     {t('filters.stockLabel')}
                   </span>
                   <div className="flex flex-col gap-2">
-                    {CATALOG_STOCK_FILTERS.map(stockOption => {
+                    {POPOVER_STOCK_FILTERS.map(stockOption => {
                       const checked = draftStock.includes(stockOption)
                       return (
                         <label

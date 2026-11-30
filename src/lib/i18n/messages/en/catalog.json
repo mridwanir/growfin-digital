@@ -1,4 +1,5 @@
 {
+  "breadcrumbLabel": "Breadcrumb",
   "actions": {
     "addCategory": "Add Category",
     "addProduct": "Add product",
@@ -35,10 +36,10 @@
     "breadcrumbProducts": "Products",
     "clearSearch": "Clear filter",
     "columns": {
-      "actions": "ACTIONS",
-      "category": "CATEGORY",
-      "order": "ORDER",
-      "products": "PRODUCTS"
+      "actions": "Actions",
+      "category": "Category",
+      "order": "Order",
+      "products": "Products"
     },
     "deleteLabel": "Delete {name}",
     "dragHandleLabel": "Reorder {name}",

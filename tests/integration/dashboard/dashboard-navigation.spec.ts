@@ -17,7 +17,7 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { userInNeonAuth } from '@/db/schema/auth'
-import { createCategory, createProduct } from '@/features/catalog/server'
+import { categories, products } from '@/db/schema/catalog'
 import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
@@ -163,17 +163,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       },
     ])
 
-    const singleCategory = await createCategory(singleTenantFixture.tenantId, singleUserId, {
-      name: 'Minuman Kopi',
-    })
-    if (singleCategory) {
-      await createProduct(singleTenantFixture.tenantId, singleUserId, {
-        name: 'Es Kopi Awan',
-        basePrice: 25000,
-        categoryId: singleCategory.id,
-        sortOrder: 0,
+    const [singleCategory] = await db
+      .insert(categories)
+      .values({
+        name: 'Minuman Kopi',
+        organizationId: singleTenantFixture.tenantId,
+        slug: 'minuman-kopi',
       })
-    }
+      .returning()
+    await db.insert(products).values({
+      name: 'Es Kopi Awan',
+      basePrice: 25000,
+      categoryId: singleCategory.id,
+      organizationId: singleTenantFixture.tenantId,
+      sortOrder: 0,
+    })
 
     multiTenantFixture1 = await createTestTenant({
       name: 'Batik Semar Solo',
@@ -188,17 +192,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       userId: multiUserId,
     })
 
-    const multiCategory = await createCategory(multiTenantFixture1.tenantId, multiUserId, {
-      name: 'Batik Pria',
-    })
-    if (multiCategory) {
-      await createProduct(multiTenantFixture1.tenantId, multiUserId, {
-        name: 'Kemeja Batik Tulis',
-        basePrice: 350000,
-        categoryId: multiCategory.id,
-        sortOrder: 0,
+    const [multiCategory] = await db
+      .insert(categories)
+      .values({
+        name: 'Batik Pria',
+        organizationId: multiTenantFixture1.tenantId,
+        slug: 'batik-pria',
       })
-    }
+      .returning()
+    await db.insert(products).values({
+      name: 'Kemeja Batik Tulis',
+      basePrice: 350000,
+      categoryId: multiCategory.id,
+      organizationId: multiTenantFixture1.tenantId,
+      sortOrder: 0,
+    })
 
     multiTenantFixture2 = await createTestTenant({
       name: 'Warung Bu Kris',

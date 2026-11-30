@@ -1,12 +1,11 @@
 import type { CatalogCounts, SerializedCategory, SerializedProduct } from './types'
-import type { ProductVariant, VariantOption } from '@/db/schema/catalog'
 
-import { and, count, desc, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, count, eq, isNotNull } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
-import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
+import { categories, products } from '@/db/schema/catalog'
 import { tenants } from '@/features/auth/server'
 
 import { serializeCategory, serializeProduct } from './serializers'
@@ -15,7 +14,7 @@ import 'server-only'
 
 const uuidSchema = z.string().uuid()
 
-async function isTenantMember(tenantId: string, userId: string): Promise<boolean> {
+export async function isTenantMember(tenantId: string, userId: string): Promise<boolean> {
   if (!tenantId || !userId) {
     return false
   }
@@ -97,73 +96,22 @@ export async function getTenantProducts(
     return null
   }
 
-  const productRows = await db
-    .select()
-    .from(products)
-    .where(eq(products.organizationId, tenantId))
-    .orderBy(products.sortOrder, desc(products.createdAt))
+  const productRows = await db.query.products.findMany({
+    where: { organizationId: tenantId },
+    with: {
+      category: true,
+      variants: {
+        with: {
+          options: {
+            orderBy: { sortOrder: 'asc' },
+          },
+        },
+      },
+    },
+    orderBy: (table, { asc, desc }) => [asc(table.sortOrder), desc(table.createdAt)],
+  })
 
-  if (productRows.length === 0) {
-    return []
-  }
-
-  const productIds = productRows.map(p => p.id)
-  const categoryIds = Array.from(
-    new Set(productRows.map(p => p.categoryId).filter((id): id is string => id !== null)),
-  )
-
-  const [categoryRows, variantRows] = await Promise.all([
-    categoryIds.length > 0
-      ? db
-          .select({ id: categories.id, name: categories.name })
-          .from(categories)
-          .where(and(eq(categories.organizationId, tenantId), inArray(categories.id, categoryIds)))
-      : Promise.resolve([]),
-    db.select().from(productVariants).where(inArray(productVariants.productId, productIds)),
-  ])
-
-  let optionRows: VariantOption[] = []
-  if (variantRows.length > 0) {
-    const variantIds = variantRows.map(v => v.id)
-    optionRows = await db
-      .select()
-      .from(variantOptions)
-      .where(inArray(variantOptions.variantId, variantIds))
-      .orderBy(variantOptions.sortOrder)
-  }
-
-  const categoryNameById = new Map<string, string>()
-  for (const cat of categoryRows) {
-    categoryNameById.set(cat.id, cat.name)
-  }
-
-  const optionsByVariantId = new Map<string, VariantOption[]>()
-  for (const opt of optionRows) {
-    const list = optionsByVariantId.get(opt.variantId) ?? []
-    list.push(opt)
-    optionsByVariantId.set(opt.variantId, list)
-  }
-
-  const variantsByProductId = new Map<
-    string,
-    Array<ProductVariant & { options: VariantOption[] }>
-  >()
-  for (const variant of variantRows) {
-    const list = variantsByProductId.get(variant.productId) ?? []
-    list.push({
-      ...variant,
-      options: optionsByVariantId.get(variant.id) ?? [],
-    })
-    variantsByProductId.set(variant.productId, list)
-  }
-
-  return productRows.map(product =>
-    serializeProduct({
-      ...product,
-      categoryName: product.categoryId ? (categoryNameById.get(product.categoryId) ?? null) : null,
-      variants: variantsByProductId.get(product.id) ?? [],
-    }),
-  )
+  return productRows.map(product => serializeProduct(product))
 }
 
 /**
@@ -183,53 +131,23 @@ export async function getProductById(
     return null
   }
 
-  const [product] = await db
-    .select()
-    .from(products)
-    .where(and(eq(products.id, productId), eq(products.organizationId, tenantId)))
-    .limit(1)
+  const product = await db.query.products.findFirst({
+    where: { id: productId, organizationId: tenantId },
+    with: {
+      category: true,
+      variants: {
+        with: {
+          options: {
+            orderBy: { sortOrder: 'asc' },
+          },
+        },
+      },
+    },
+  })
 
   if (!product) {
     return null
   }
 
-  const [categoryRow, variantRows] = await Promise.all([
-    product.categoryId
-      ? db
-          .select({ name: categories.name })
-          .from(categories)
-          .where(
-            and(eq(categories.id, product.categoryId), eq(categories.organizationId, tenantId)),
-          )
-          .limit(1)
-          .then(rows => rows[0] ?? null)
-      : Promise.resolve(null),
-    db.select().from(productVariants).where(eq(productVariants.productId, productId)),
-  ])
-
-  let optionRows: VariantOption[] = []
-  if (variantRows.length > 0) {
-    const variantIds = variantRows.map(v => v.id)
-    optionRows = await db
-      .select()
-      .from(variantOptions)
-      .where(inArray(variantOptions.variantId, variantIds))
-      .orderBy(variantOptions.sortOrder)
-  }
-
-  const optionsByVariantId = new Map<string, VariantOption[]>()
-  for (const opt of optionRows) {
-    const list = optionsByVariantId.get(opt.variantId) ?? []
-    list.push(opt)
-    optionsByVariantId.set(opt.variantId, list)
-  }
-
-  return serializeProduct({
-    ...product,
-    categoryName: categoryRow?.name ?? null,
-    variants: variantRows.map(variant => ({
-      ...variant,
-      options: optionsByVariantId.get(variant.id) ?? [],
-    })),
-  })
+  return serializeProduct(product)
 }

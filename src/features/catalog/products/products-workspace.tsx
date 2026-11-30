@@ -1,8 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
-
-import type { CatalogKpis, NormalizedCatalogFilterState } from '../kpis'
+import type { NormalizedCatalogFilterState } from '../filters'
 import type { CatalogFilterState, SerializedCategory, SerializedProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
@@ -26,10 +24,10 @@ import {
 
 import {
   buildCatalogSearchParams,
-  computeCatalogKpis,
   filterAndSortCatalogProducts,
   parseCatalogSearchParams,
-} from '../kpis'
+} from '../filters'
+import { computeCatalogKpis } from '../kpis'
 import { BulkActionsBar } from './bulk-actions-bar'
 import { DeleteProductsDialog } from './delete-products-dialog'
 import { ExportCatalogDialog } from './export-catalog-dialog'
@@ -43,17 +41,6 @@ export interface ProductsWorkspaceProps {
   initialProducts: SerializedProduct[]
   initialSearchParams?: Record<string, string | string[] | undefined>
   maxProducts: number
-  onDeleteProductsClick?: (products: SerializedProduct[]) => void
-  onExportClick?: (context: {
-    filteredProducts: SerializedProduct[]
-    kpis: CatalogKpis
-    products: SerializedProduct[]
-  }) => void
-  onUpdateStockClick?: (products: SerializedProduct[]) => void
-  renderBulkActionsBar?: (context: {
-    selectedProducts: SerializedProduct[]
-    clearSelection: () => void
-  }) => ReactNode
 }
 
 export function ProductsWorkspace({
@@ -61,10 +48,6 @@ export function ProductsWorkspace({
   initialProducts,
   initialSearchParams,
   maxProducts,
-  onDeleteProductsClick,
-  onExportClick,
-  onUpdateStockClick,
-  renderBulkActionsBar,
 }: ProductsWorkspaceProps) {
   const t = useTranslations('catalog')
   const formatter = useFormatter()
@@ -183,26 +166,14 @@ export function ProductsWorkspace({
   const clearSelection = () => setSelectedIds(new Set())
 
   const handleOpenExport = () => {
-    if (onExportClick) {
-      onExportClick({ filteredProducts, kpis, products })
-      return
-    }
     setIsExportDialogOpen(true)
   }
 
   const handleOpenUpdateStock = (targetProducts: SerializedProduct[]) => {
-    if (onUpdateStockClick) {
-      onUpdateStockClick(targetProducts)
-      return
-    }
     setStockDialogProducts(targetProducts)
   }
 
   const handleOpenDelete = (targetProducts: SerializedProduct[]) => {
-    if (onDeleteProductsClick) {
-      onDeleteProductsClick(targetProducts)
-      return
-    }
     setDeleteDialogProducts(targetProducts)
   }
 
@@ -211,7 +182,7 @@ export function ProductsWorkspace({
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex flex-col gap-1.5">
           <nav
-            aria-label="Breadcrumb"
+            aria-label={t('breadcrumbLabel')}
             className="text-secondary flex items-center gap-1.5 text-xs font-medium"
           >
             <Link
@@ -292,18 +263,15 @@ export function ProductsWorkspace({
         onFilterChange={handleFilterChange}
       />
 
-      {selectedProducts.length > 0 &&
-        (renderBulkActionsBar ? (
-          renderBulkActionsBar({ clearSelection, selectedProducts })
-        ) : (
-          <BulkActionsBar
-            categories={initialCategories}
-            selectedProducts={selectedProducts}
-            onClearSelection={clearSelection}
-            onOpenDelete={handleOpenDelete}
-            onOpenUpdateStock={handleOpenUpdateStock}
-          />
-        ))}
+      {selectedProducts.length > 0 && (
+        <BulkActionsBar
+          categories={initialCategories}
+          selectedProducts={selectedProducts}
+          onClearSelection={clearSelection}
+          onOpenDelete={handleOpenDelete}
+          onOpenUpdateStock={handleOpenUpdateStock}
+        />
+      )}
 
       {products.length === 0 ? (
         <Card>

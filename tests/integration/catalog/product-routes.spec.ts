@@ -10,8 +10,7 @@ import EditProductPage from '@/app/(dashboard)/dashboard/products/[id]/edit/page
 import NewProductPage from '@/app/(dashboard)/dashboard/products/new/page'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
-import { products } from '@/db/schema/catalog'
-import { createCategory, createProduct } from '@/features/catalog/server'
+import { categories, products } from '@/db/schema/catalog'
 import { auth } from '@/lib/auth/server'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
@@ -90,17 +89,26 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
       userId: merchantUserId,
     })
 
-    const category = await createCategory(belowCapTenant.tenantId, merchantUserId, {
-      name: 'Manual Brew',
-    })
-    const createdBelowCap = await createProduct(belowCapTenant.tenantId, merchantUserId, {
-      name: 'V60 Ethiopia',
-      basePrice: 32000,
-      categoryId: category?.id ?? null,
-      sku: 'V60-ETH',
-      status: 'active',
-    })
-    belowCapProductId = createdBelowCap!.id
+    const [category] = await db
+      .insert(categories)
+      .values({
+        name: 'Manual Brew',
+        organizationId: belowCapTenant.tenantId,
+        slug: 'manual-brew',
+      })
+      .returning()
+    const [createdBelowCap] = await db
+      .insert(products)
+      .values({
+        name: 'V60 Ethiopia',
+        basePrice: 32000,
+        categoryId: category.id,
+        organizationId: belowCapTenant.tenantId,
+        sku: 'V60-ETH',
+        status: 'active',
+      })
+      .returning({ id: products.id })
+    belowCapProductId = createdBelowCap.id
 
     // 2. Draft preview tenant OVER cap (cap = 7, has 8 grandfathered products)
     atCapTenant = await createTestTenant({
@@ -133,12 +141,16 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
       status: 'published',
       userId: otherUserId,
     })
-    const otherProd = await createProduct(otherTenant.tenantId, otherUserId, {
-      name: 'Teh Tarik',
-      basePrice: 15000,
-      status: 'active',
-    })
-    otherTenantProductId = otherProd!.id
+    const [otherProd] = await db
+      .insert(products)
+      .values({
+        name: 'Teh Tarik',
+        basePrice: 15000,
+        organizationId: otherTenant.tenantId,
+        status: 'active',
+      })
+      .returning({ id: products.id })
+    otherTenantProductId = otherProd.id
   })
 
   beforeEach(() => {

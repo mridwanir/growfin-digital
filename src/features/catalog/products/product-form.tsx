@@ -1,7 +1,5 @@
 'use client'
 
-import type { ReactNode } from 'react'
-
 import type {
   CreateProductInput,
   ProductVariantInput,
@@ -60,7 +58,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
-import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront/utils/currency'
+import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
 import { createProductAction, updateProductAction } from '../actions'
@@ -94,30 +92,11 @@ export interface ProductMediaState {
   imageUrl: string | null
 }
 
-export interface ProductMediaFieldRenderProps {
-  disabled: boolean
-  fieldErrors: Record<string, string[] | undefined>
-  onChange: (next: ProductMediaState) => void
-  productName?: string
-  value: ProductMediaState
-}
-
-export interface ProductVariantsFieldRenderProps {
-  disabled: boolean
-  fieldErrors: Record<string, string[] | undefined>
-  onChange: (next: ProductVariantInput[]) => void
-  value: ProductVariantInput[]
-}
-
 export interface ProductFormProps {
   categories: SerializedCategory[]
   initialProduct?: SerializedProduct
-  mediaSlot?: ReactNode
   mode: 'create' | 'edit'
-  renderMediaField?: (props: ProductMediaFieldRenderProps) => ReactNode
-  renderVariantsField?: (props: ProductVariantsFieldRenderProps) => ReactNode
   tenantTransactionIntent: TransactionIntent
-  variantsSlot?: ReactNode
 }
 
 interface SpecificationDraftRow {
@@ -336,17 +315,16 @@ function validatePricingFields(
   }
 
   const originalCheck = parseIntegerInput(originalPriceInput)
-  if (!originalCheck.empty) {
-    if (!originalCheck.integer || (originalCheck.value ?? 0) < 1) {
-      errors.originalPrice = [tCatalog('validation.basePricePositive')]
-    } else if (
-      baseCheck.integer &&
-      baseCheck.value != null &&
-      originalCheck.value != null &&
-      originalCheck.value <= baseCheck.value
-    ) {
-      errors.originalPrice = [tCatalog('validation.originalPriceMustExceedBase')]
-    }
+  if (
+    !originalCheck.empty &&
+    (!originalCheck.integer ||
+      (originalCheck.value ?? 0) < 1 ||
+      (baseCheck.integer &&
+        baseCheck.value != null &&
+        originalCheck.value != null &&
+        originalCheck.value <= baseCheck.value))
+  ) {
+    errors.originalPrice = [tCatalog('validation.originalPriceMustExceedBase')]
   }
 
   return {
@@ -587,7 +565,10 @@ function ProductFormHeader({
   return (
     <div className="border-separator flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex flex-col gap-1.5">
-        <nav aria-label="Breadcrumb" className="text-secondary flex items-center gap-1.5 text-sm">
+        <nav
+          aria-label={tCatalog('breadcrumbLabel')}
+          className="text-secondary flex items-center gap-1.5 text-sm"
+        >
           <Link
             className="hover:text-primary focus-visible:outline-focus rounded-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             href="/dashboard"
@@ -794,18 +775,14 @@ function ProductMediaCard({
   fieldErrors,
   isPending,
   media,
-  mediaSlot,
   name,
   onMediaChange,
-  renderMediaField,
   tCatalog,
 }: {
   name: string
   fieldErrors: FieldErrorRecord
   isPending: boolean
   media: ProductMediaState
-  mediaSlot?: ReactNode
-  renderMediaField?: ProductFormProps['renderMediaField']
   tCatalog: CatalogTranslator
   onMediaChange: (next: ProductMediaState) => void
 }) {
@@ -816,23 +793,13 @@ function ProductMediaCard({
         <CardDescription>{tCatalog('form.mediaDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
-        {renderMediaField
-          ? renderMediaField({
-              disabled: isPending,
-              fieldErrors,
-              productName: name,
-              value: media,
-              onChange: onMediaChange,
-            })
-          : (mediaSlot ?? (
-              <MediaGalleryField
-                disabled={isPending}
-                fieldErrors={fieldErrors}
-                productName={name}
-                value={media}
-                onChange={onMediaChange}
-              />
-            ))}
+        <MediaGalleryField
+          disabled={isPending}
+          fieldErrors={fieldErrors}
+          productName={name}
+          value={media}
+          onChange={onMediaChange}
+        />
       </CardContent>
     </Card>
   )
@@ -842,17 +809,13 @@ function ProductVariantsCard({
   fieldErrors,
   isPending,
   onVariantsChange,
-  renderVariantsField,
   tCatalog,
   variants,
-  variantsSlot,
 }: {
   fieldErrors: FieldErrorRecord
   isPending: boolean
-  renderVariantsField?: ProductFormProps['renderVariantsField']
   tCatalog: CatalogTranslator
   variants: ProductVariantInput[]
-  variantsSlot?: ReactNode
   onVariantsChange: (next: ProductVariantInput[]) => void
 }) {
   return (
@@ -862,21 +825,12 @@ function ProductVariantsCard({
         <CardDescription>{tCatalog('form.variantsDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
-        {renderVariantsField
-          ? renderVariantsField({
-              disabled: isPending,
-              fieldErrors,
-              value: variants,
-              onChange: onVariantsChange,
-            })
-          : (variantsSlot ?? (
-              <VariantsBuilder
-                disabled={isPending}
-                fieldErrors={fieldErrors}
-                value={variants}
-                onChange={onVariantsChange}
-              />
-            ))}
+        <VariantsBuilder
+          disabled={isPending}
+          fieldErrors={fieldErrors}
+          value={variants}
+          onChange={onVariantsChange}
+        />
       </CardContent>
     </Card>
   )
@@ -1291,46 +1245,53 @@ function AdditionalDetailsCard({
 
           {specRows.length > 0 && (
             <div className="flex flex-col gap-2.5">
-              {specRows.map((row, index) => (
-                <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-                  <Field>
-                    <FieldLabel htmlFor={`spec-label-${row.key}`}>
-                      {tCatalog('form.specificationLabelField')}
-                    </FieldLabel>
-                    <Input
+              {specRows.map((row, index) => {
+                const specsDescribedBy = fieldErrors.specifications?.length
+                  ? 'product-specifications-error'
+                  : undefined
+                return (
+                  <div key={row.key} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                    <Field>
+                      <FieldLabel htmlFor={`spec-label-${row.key}`}>
+                        {tCatalog('form.specificationLabelField')}
+                      </FieldLabel>
+                      <Input
+                        aria-describedby={specsDescribedBy}
+                        disabled={isPending}
+                        id={`spec-label-${row.key}`}
+                        placeholder={tCatalog('form.specificationLabelPlaceholder')}
+                        value={row.label}
+                        onChange={e => onUpdateSpecification(row.key, 'label', e.target.value)}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor={`spec-value-${row.key}`}>
+                        {tCatalog('form.specificationValueField')}
+                      </FieldLabel>
+                      <Input
+                        aria-describedby={specsDescribedBy}
+                        disabled={isPending}
+                        id={`spec-value-${row.key}`}
+                        placeholder={tCatalog('form.specificationValuePlaceholder')}
+                        value={row.value}
+                        onChange={e => onUpdateSpecification(row.key, 'value', e.target.value)}
+                      />
+                    </Field>
+                    <IconButton
                       disabled={isPending}
-                      id={`spec-label-${row.key}`}
-                      placeholder={tCatalog('form.specificationLabelPlaceholder')}
-                      value={row.label}
-                      onChange={e => onUpdateSpecification(row.key, 'label', e.target.value)}
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor={`spec-value-${row.key}`}>
-                      {tCatalog('form.specificationValueField')}
-                    </FieldLabel>
-                    <Input
-                      disabled={isPending}
-                      id={`spec-value-${row.key}`}
-                      placeholder={tCatalog('form.specificationValuePlaceholder')}
-                      value={row.value}
-                      onChange={e => onUpdateSpecification(row.key, 'value', e.target.value)}
-                    />
-                  </Field>
-                  <IconButton
-                    disabled={isPending}
-                    size="md"
-                    tone="subtle"
-                    type="button"
-                    onClick={() => onRemoveSpecification(row.key)}
-                    aria-label={tCatalog('form.removeSpecification', {
-                      index: String(index + 1),
-                    })}
-                  >
-                    <Trash2 className="size-4" />
-                  </IconButton>
-                </div>
-              ))}
+                      size="md"
+                      tone="subtle"
+                      type="button"
+                      onClick={() => onRemoveSpecification(row.key)}
+                      aria-label={tCatalog('form.removeSpecification', {
+                        index: String(index + 1),
+                      })}
+                    >
+                      <Trash2 className="size-4" />
+                    </IconButton>
+                  </div>
+                )
+              })}
             </div>
           )}
 
@@ -1346,12 +1307,8 @@ function AdditionalDetailsCard({
 export function ProductForm({
   categories,
   initialProduct,
-  mediaSlot,
   mode,
-  renderMediaField,
-  renderVariantsField,
   tenantTransactionIntent,
-  variantsSlot,
 }: ProductFormProps) {
   const tCatalog = useTranslations('catalog')
   const tCommon = useTranslations('common')
@@ -1539,7 +1496,7 @@ export function ProductForm({
         categoryId,
         description,
         durationInput,
-        includeVariantsOnEdit: !variantsSlot || variantsDirty,
+        includeVariantsOnEdit: variantsDirty,
         lowStockThresholdInput,
         media,
         mode,
@@ -1690,9 +1647,7 @@ export function ProductForm({
               fieldErrors={fieldErrors}
               isPending={isPending}
               media={media}
-              mediaSlot={mediaSlot}
               name={name}
-              renderMediaField={renderMediaField}
               tCatalog={tCatalog}
               onMediaChange={nextMedia => {
                 setMedia(nextMedia)
@@ -1704,10 +1659,8 @@ export function ProductForm({
             <ProductVariantsCard
               fieldErrors={fieldErrors}
               isPending={isPending}
-              renderVariantsField={renderVariantsField}
               tCatalog={tCatalog}
               variants={variants}
-              variantsSlot={variantsSlot}
               onVariantsChange={nextVariants => {
                 setVariants(nextVariants)
                 setVariantsDirty(true)

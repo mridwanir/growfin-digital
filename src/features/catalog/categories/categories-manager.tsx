@@ -15,7 +15,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useMemo, useOptimistic, useState, useTransition } from 'react'
 
@@ -69,7 +69,8 @@ function reorderListByIndices(
 
 export function CategoriesManager({ initialCategories, maxCategories }: CategoriesManagerProps) {
   const t = useTranslations('catalog.categoriesManager')
-
+  const tCatalog = useTranslations('catalog')
+  const formatter = useFormatter()
   const [categories, setCategories] = useState<SerializedCategory[]>(() =>
     sortCategoriesByOrder(initialCategories),
   )
@@ -204,7 +205,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
       </div>
 
       <header className="flex flex-col gap-4">
-        <nav aria-label="Breadcrumb">
+        <nav aria-label={tCatalog('breadcrumbLabel')}>
           <ol className="text-secondary flex flex-wrap items-center gap-1.5 text-sm">
             <li>
               <Link
@@ -241,7 +242,10 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                 {t('title')}
               </h1>
               <Badge className="tabular-nums" tone={isAtCap ? 'warning' : 'neutral'}>
-                {t('quotaBadge', { cap: String(maxCategories), count: String(categoryCount) })}
+                {t('quotaBadge', {
+                  cap: formatter.number(maxCategories),
+                  count: formatter.number(categoryCount),
+                })}
               </Badge>
             </div>
             <p className="text-secondary text-sm text-pretty">{t('subtitle')}</p>
@@ -392,7 +396,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                           .join(' ')}
                       >
                         <td className="py-3 pr-4 whitespace-nowrap">
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-3">
                             <span
                               aria-hidden="true"
                               className={
@@ -438,11 +442,11 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                         </td>
 
                         <td className="text-primary py-3 pr-4 text-right text-sm font-medium whitespace-nowrap tabular-nums">
-                          {category.productCount}
+                          {formatter.number(category.productCount)}
                         </td>
 
                         <td className="py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-1">
+                          <div className="inline-flex items-center justify-end gap-3">
                             <IconButton
                               aria-label={t('editLabel', { name: category.name })}
                               size="sm"

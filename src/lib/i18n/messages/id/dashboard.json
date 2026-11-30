@@ -43,25 +43,6 @@
     },
     "subtitle": "Ringkasan performa harian dan akses cepat pengelolaan etalase."
   },
-  "products": {
-    "feedback": {
-      "categoryCreated": "Kategori \"{name}\" berhasil dibuat",
-      "categoryDeleted": "Kategori \"{name}\" berhasil dihapus",
-      "categoryUpdated": "Kategori berhasil diubah menjadi \"{name}\"",
-      "productCreated": "Produk \"{name}\" berhasil ditambahkan",
-      "productDeleted": "Produk \"{name}\" berhasil dihapus",
-      "productUpdated": "Produk \"{name}\" berhasil diperbarui"
-    },
-    "pageDescription": "Kelola kategori, daftar menu, variasi harga, dan stok barang untuk etalase Anda.",
-    "pageTitle": "Katalog Produk: {name}",
-    "quota": {
-      "categoriesBadge": "Kategori: {count} / {cap}",
-      "categoryLimitReached": "Batas kategori paket Anda telah tercapai.",
-      "productLimitReached": "Batas produk paket Anda telah tercapai.",
-      "productsBadge": "Produk: {count} / {cap}",
-      "upgradeLink": "Tingkatkan paket"
-    }
-  },
   "settings": {
     "contact": {
       "addressLabel": "Alamat Lengkap",

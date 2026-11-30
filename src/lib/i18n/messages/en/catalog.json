@@ -1,12 +1,56 @@
 {
   "actions": {
     "addCategory": "Add Category",
-    "addProduct": "Add Product",
+    "addProduct": "Add product",
     "archive": "Archive",
     "bulkActions": "Bulk Actions",
+    "clearSearchAndFilters": "Clear search & filters",
+    "delete": "Delete",
     "duplicate": "Duplicate",
+    "edit": "Edit",
+    "exportCatalog": "Export catalog",
     "exportCsv": "Export CSV",
-    "publish": "Activate"
+    "manageCategories": "Manage categories",
+    "publish": "Activate",
+    "rowMenuLabel": "Actions for {name}",
+    "selectAll": "Select all products on page",
+    "selectProduct": "Select {name}",
+    "updateStock": "Update stock",
+    "upgradePlan": "Upgrade plan"
+  },
+  "categoriesManager": {
+    "backToProducts": "Back to products",
+    "breadcrumbCategories": "Categories",
+    "breadcrumbHome": "Home",
+    "breadcrumbProducts": "Products",
+    "clearSearch": "Clear filter",
+    "columns": {
+      "actions": "ACTIONS",
+      "category": "CATEGORY",
+      "order": "ORDER",
+      "products": "PRODUCTS"
+    },
+    "deleteLabel": "Delete {name}",
+    "dragHandleLabel": "Reorder {name}",
+    "emptyDescription": "Create categories to group products and set storefront display order.",
+    "emptyTitle": "No categories yet",
+    "filteredEmptyTitle": "No categories match \"{query}\"",
+    "limitReached": "Category limit reached.",
+    "moveDownLabel": "Move {name} down",
+    "moveUpLabel": "Move {name} up",
+    "newCategory": "New category",
+    "quotaBadge": "Categories: {count} / {cap}",
+    "reorderErrorFallback": "Unable to save category order. Try again.",
+    "reorderSaved": "Category order updated",
+    "reorderSaving": "Saving category order...",
+    "searchLabel": "Filter categories",
+    "searchPlaceholder": "Filter categories...",
+    "searchReorderHint": "Clear search filter to reorder categories.",
+    "subtitle": "Organize catalog groups and storefront display order.",
+    "tableAriaLabel": "Product categories",
+    "title": "Categories",
+    "editLabel": "Edit {name}",
+    "upgradePlan": "Upgrade plan"
   },
   "capacityGate": {
     "backCta": "Back to products",
@@ -35,6 +79,34 @@
     "discardChanges": "Discard changes",
     "keepEditing": "Keep editing",
     "title": "Discard unsaved changes?"
+  },
+  "categoryFormDialog": {
+    "cancel": "Cancel",
+    "createDescription": "Add a category to group products on your catalog and storefront.",
+    "createTitle": "New category",
+    "editDescription": "Update the category name and plain slug identifier.",
+    "editTitle": "Edit category",
+    "nameLabel": "Category name",
+    "namePlaceholder": "Example: Whole Bean Coffee",
+    "nameRequiredError": "Category name is required",
+    "saveFailedFallback": "Unable to save category. Try again.",
+    "slugHint": "Lowercase letters, numbers, and hyphens only.",
+    "slugInvalidError": "Slug may only contain lowercase letters, numbers, and hyphens",
+    "slugLabel": "Slug",
+    "slugPlaceholder": "whole-bean-coffee",
+    "submitCreate": "Create category",
+    "submitEdit": "Save changes",
+    "submitting": "Saving..."
+  },
+  "deleteCategoryDialog": {
+    "cancel": "Cancel",
+    "confirmDelete": "Delete category",
+    "consequence": "Products remain in your catalog and can be reassigned anytime.",
+    "deleteFailedFallback": "Unable to delete category. Try again.",
+    "deleting": "Deleting...",
+    "title": "Delete category",
+    "warningNoProducts": "Delete ''{name}''? No products are assigned to this category.",
+    "warningWithProducts": "Delete ''{name}''? {count, plural, one {# product} other {# products}} will become Uncategorized."
   },
   "errors": {
     "bulkDeleteProductsFailed": "Failed to delete selected products",
@@ -154,6 +226,43 @@
     "variantsPlaceholder": "Variant and option builder connects here.",
     "variantsTitle": "Variants & options"
   },
+  "filters": {
+    "apply": "Apply filters",
+    "button": "Filters",
+    "buttonWithCount": "Filters ({count})",
+    "categoryLabel": "Category",
+    "chipCategory": "Category: {label}",
+    "chipSearch": "Search: {query}",
+    "chipStatus": "Status: {label}",
+    "chipStock": "Stock: {label}",
+    "clearAll": "Clear all",
+    "removeFilter": "Remove filter {label}",
+    "reset": "Reset",
+    "statusLabel": "Status",
+    "stockLabel": "Stock level",
+    "stockLow": "Low stock",
+    "stockOut": "Out of stock",
+    "stockUntracked": "Untracked",
+    "uncategorized": "Uncategorized"
+  },
+  "kpis": {
+    "activeProductsBreakdown": "{drafts} drafts · {archived} archived",
+    "activeProductsPercent": "{percent} of catalog",
+    "activeProductsTitle": "Active Products",
+    "inventoryValueNotTracked": "Not tracked",
+    "inventoryValueTitle": "Inventory Value",
+    "inventoryValueUnits": "{units} tracked units across {products} products",
+    "lowStockSubtitle": "{count} out of stock",
+    "lowStockTitle": "Low Stock",
+    "totalProductsSubtitle": "across {count} categories",
+    "totalProductsTitle": "Total Products"
+  },
+  "pagination": {
+    "next": "Next",
+    "pageOf": "Page {page} of {totalPages}",
+    "previous": "Previous",
+    "summary": "Showing {start}-{end} of {total}"
+  },
   "product": {
     "basePriceLabel": "Base Price (IDR)",
     "categoryLabel": "Product Category",
@@ -167,10 +276,38 @@
     "stockUnlimited": "Unlimited stock",
     "uncategorized": "Uncategorized"
   },
+  "sort": {
+    "default": "Default order",
+    "label": "Sort",
+    "name_asc": "Name (A-Z)",
+    "newest": "Newest",
+    "price_asc": "Price: Low to high",
+    "price_desc": "Price: High to low",
+    "stock_asc": "Stock: Low to high"
+  },
+  "statusBadges": {
+    "active": "Active",
+    "archived": "Archived",
+    "draft": "Draft"
+  },
   "table": {
+    "columnActions": "Actions",
+    "columnCategory": "Category",
+    "columnInventory": "Inventory",
+    "columnPrice": "Price",
+    "columnProduct": "Product",
+    "columnStatus": "Status",
+    "discountBadge": "-{percent}%",
     "emptyDescription": "Add your first product so visitors can browse and order from your storefront.",
     "emptyTitle": "No products yet",
-    "searchPlaceholder": "Search products..."
+    "inStock": "{count} in stock",
+    "noMatchDescription": "Try adjusting your search query or clearing active filters.",
+    "noMatchFilteredTitle": "No products match the selected filters",
+    "noMatchTitle": "No products match \"{query}\"",
+    "outOfStock": "Out of stock",
+    "searchPlaceholder": "Search products...",
+    "uncategorized": "Uncategorized",
+    "unlimitedStock": "Unlimited"
   },
   "validation": {
     "basePriceNonNegative": "Base price must be a non-negative integer",
@@ -201,5 +338,15 @@
     "optionLabel": "Option Label",
     "priceModifierLabel": "Price Modifier (IDR)",
     "requiredLabel": "Required selection"
+  },
+  "workspace": {
+    "breadcrumbHome": "Home",
+    "breadcrumbProducts": "Products",
+    "clearSelection": "Clear",
+    "productLimitReached": "Product limit reached.",
+    "quotaBadge": "Products: {count} / {cap}",
+    "selectedCount": "{count} selected",
+    "subtitle": "Manage product pricing, inventory, categories, and catalog status.",
+    "title": "Products"
   }
 }

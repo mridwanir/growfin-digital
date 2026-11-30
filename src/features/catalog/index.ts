@@ -1,8 +1,29 @@
+export { CategoriesManager, type CategoriesManagerProps } from './categories/categories-manager'
+export { CategoryFormDialog, type CategoryFormDialogProps } from './categories/category-form-dialog'
+export {
+  DeleteCategoryDialog,
+  type DeleteCategoryDialogProps,
+} from './categories/delete-category-dialog'
+export {
+  buildCatalogSearchParams,
+  computeCatalogKpis,
+  filterAndSortCatalogProducts,
+  getProductStockState,
+  isProductLowStock,
+  parseCatalogSearchParams,
+} from './kpis'
+export type {
+  CatalogKpis,
+  FilteredCatalogResult,
+  NormalizedCatalogFilterState,
+  ProductStockState,
+} from './kpis'
 export {
   DeleteProductsDialog,
   type DeleteProductsDialogProps,
   type DeleteProductTarget,
 } from './products/delete-products-dialog'
+export { KpiSummaryRow, type KpiSummaryRowProps } from './products/kpi-summary-row'
 export {
   ProductForm,
   type ProductFormProps,
@@ -10,6 +31,9 @@ export {
   type ProductMediaState,
   type ProductVariantsFieldRenderProps,
 } from './products/product-form'
+export { ProductsTable, type ProductsTableProps } from './products/products-table'
+export { ProductsWorkspace, type ProductsWorkspaceProps } from './products/products-workspace'
+export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-filters'
 export {
   bulkDeleteProductsSchema,
   bulkUpdateOperationSchema,

@@ -1,0 +1,321 @@
+import type { SerializedCategory, SerializedProduct } from '../types'
+
+import { NextIntlClientProvider } from 'next-intl'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render } from 'vitest-browser-react'
+import { page } from 'vitest/browser'
+
+import { getMessagesForLocale } from '@/lib/i18n/messages'
+
+import { ProductsWorkspace } from './products-workspace'
+
+import '@/styles/globals.css'
+
+const mockRouterPush = vi.fn()
+const mockRouterReplace = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/dashboard/products',
+  useRouter: () => ({
+    push: mockRouterPush,
+    refresh: vi.fn(),
+    replace: mockRouterReplace,
+  }),
+}))
+
+function createProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+  return {
+    id: overrides.id ?? '11111111-1111-4111-8111-111111111111',
+    name: overrides.name ?? 'Es Kopi Susu',
+    basePrice: overrides.basePrice ?? 25000,
+    categoryId: overrides.categoryId !== undefined ? overrides.categoryId : 'cat-1',
+    categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
+    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    description: overrides.description ?? null,
+    duration: overrides.duration ?? null,
+    imageGallery: overrides.imageGallery ?? [],
+    imageStorageKey: overrides.imageStorageKey ?? null,
+    imageUrl: overrides.imageUrl ?? null,
+    lowStockThreshold: overrides.lowStockThreshold !== undefined ? overrides.lowStockThreshold : 15,
+    originalPrice: overrides.originalPrice ?? null,
+    sku: overrides.sku !== undefined ? overrides.sku : 'EKS-001',
+    sortOrder: overrides.sortOrder ?? 0,
+    specifications: overrides.specifications ?? [],
+    status: overrides.status ?? 'active',
+    stock: overrides.stock !== undefined ? overrides.stock : 20,
+    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    variants: overrides.variants ?? [],
+  }
+}
+
+const SAMPLE_CATEGORIES: SerializedCategory[] = [
+  {
+    id: 'cat-1',
+    name: 'Kopi',
+    productCount: 2,
+    slug: 'kopi',
+    sortOrder: 0,
+  },
+  {
+    id: 'cat-2',
+    name: 'Pastry',
+    productCount: 1,
+    slug: 'pastry',
+    sortOrder: 1,
+  },
+]
+
+function renderWorkspace(
+  props: Partial<React.ComponentProps<typeof ProductsWorkspace>> = {},
+  locale: 'en' | 'id' = 'en',
+) {
+  const messages = getMessagesForLocale(locale)
+  return render(
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="Asia/Jakarta"
+      messages={{
+        catalog: messages.catalog,
+        common: messages.common,
+      }}
+    >
+      <div className="bg-page p-6">
+        <ProductsWorkspace
+          initialCategories={SAMPLE_CATEGORIES}
+          initialProducts={[]}
+          maxProducts={20}
+          {...props}
+        />
+      </div>
+    </NextIntlClientProvider>,
+  )
+}
+
+describe('ProductsWorkspace', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+  afterEach(async () => {
+    await cleanup()
+  })
+
+  it('renders unfiltered KPI cards with locale-aware percentage formatting in id and en', async () => {
+    // 29 active out of 36 total = 80.555...% -> 80,6% (id) vs 80.6% (en)
+    const products: SerializedProduct[] = Array.from({ length: 36 }, (_, idx) =>
+      createProduct({
+        id: `prod-${idx + 1}`,
+        name: `Product ${idx + 1}`,
+        basePrice: 10000,
+        lowStockThreshold: 15,
+        sku: `SKU-${idx + 1}`,
+        status: idx < 29 ? 'active' : idx < 34 ? 'draft' : 'archived',
+        stock: idx === 0 ? 0 : idx === 1 ? 5 : 20,
+      }),
+    )
+
+    const idRender = await renderWorkspace(
+      {
+        initialProducts: products,
+        initialSearchParams: { q: 'Product 1' },
+        maxProducts: 100,
+      },
+      'id',
+    )
+
+    // KPIs remain unfiltered despite ?q=Product 1
+    await expect.element(page.getByText('36', { exact: true }).first()).toBeVisible()
+    await expect.element(page.getByText('80,6% dari katalog')).toBeVisible()
+    await expect.element(page.getByText('5 draf · 2 diarsipkan')).toBeVisible()
+    await expect.element(page.getByText('1 stok habis')).toBeVisible()
+    await expect.element(page.getByText('Rp 6.850.000')).toBeVisible()
+
+    await idRender.unmount()
+    // English formatting
+    await renderWorkspace(
+      {
+        initialProducts: products,
+        initialSearchParams: { q: 'Product 1' },
+        maxProducts: 100,
+      },
+      'en',
+    )
+
+    await expect.element(page.getByText('80.6% of catalog')).toBeVisible()
+    await expect.element(page.getByText('5 drafts · 2 archived')).toBeVisible()
+    await expect.element(page.getByText('1 out of stock')).toBeVisible()
+  })
+
+  it('renders quota badge, enables Add product below cap, and disables with Upgrade plan link at cap', async () => {
+    const oneProduct = [createProduct({ id: 'p-1', name: 'Kopi Tubruk', stock: null })]
+
+    const belowCapRender = await renderWorkspace({
+      initialProducts: oneProduct,
+      maxProducts: 7,
+    })
+
+    await expect.element(page.getByText('Products: 1 / 7')).toBeVisible()
+    await expect.element(page.getByText('Not tracked')).toBeVisible()
+    const addLink = page.getByRole('link', { name: 'Add product' })
+    await expect.element(addLink).toHaveAttribute('href', '/dashboard/products/new')
+
+    await belowCapRender.unmount()
+    await renderWorkspace({
+      maxProducts: 2,
+      initialProducts: [
+        createProduct({ id: 'p-1', name: 'Kopi 1' }),
+        createProduct({ id: 'p-2', name: 'Kopi 2' }),
+      ],
+    })
+
+    await expect.element(page.getByText('Products: 2 / 2')).toBeVisible()
+    const disabledAddButton = page.getByRole('button', { name: 'Add product' })
+    await expect.element(disabledAddButton).toBeDisabled()
+    const upgradeLink = page.getByRole('link', { name: 'Upgrade plan' })
+    await expect.element(upgradeLink).toHaveAttribute('href', '/dashboard/settings?tab=billing')
+  })
+
+  it('supports URL search, Popover multi-facet filters with chips, Sort select, and 20-item pagination', async () => {
+    const products: SerializedProduct[] = [
+      ...Array.from({ length: 22 }, (_, idx) =>
+        createProduct({
+          id: `coffee-${idx + 1}`,
+          name: `Coffee ${String(idx + 1).padStart(2, '0')}`,
+          basePrice: (idx + 1) * 10000,
+          categoryId: 'cat-1',
+          categoryName: 'Kopi',
+          sku: `COF-${idx + 1}`,
+          sortOrder: idx,
+          status: 'active',
+          stock: 30,
+        }),
+      ),
+      createProduct({
+        id: 'pastry-1',
+        name: 'Butter Croissant',
+        basePrice: 35000,
+        categoryId: null,
+        categoryName: null,
+        lowStockThreshold: 10,
+        originalPrice: 50000,
+        sku: 'PAS-001',
+        sortOrder: 25,
+        status: 'draft',
+        stock: 0,
+      }),
+    ]
+
+    await renderWorkspace({
+      initialProducts: products,
+      maxProducts: 50,
+    })
+
+    // Page 1 shows 20 rows out of 23
+    await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Coffee 01' })).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Butter Croissant' }))
+      .not.toBeInTheDocument()
+
+    // Pagination Next -> Page 2
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect.element(page.getByText('Showing 21-23 of 23')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
+    await expect.element(page.getByText('-30%')).toBeVisible()
+    expect(mockRouterReplace).toHaveBeenLastCalledWith('/dashboard/products?page=2', {
+      scroll: false,
+    })
+
+    // Open Filters popover, select Draft + Uncategorized + Out of stock, apply (resets page=1)
+    await page.getByRole('button', { name: /Filters/ }).click()
+    await page.getByRole('checkbox', { name: /Draft/ }).click()
+    await page.getByRole('checkbox', { name: 'Uncategorized' }).click()
+    await page.getByRole('checkbox', { name: 'Out of stock' }).click()
+    await page.getByRole('button', { name: 'Apply filters' }).click()
+
+    await expect.element(page.getByRole('button', { name: 'Filters (3)' })).toBeVisible()
+    await expect.element(page.getByText('Status: Draft')).toBeVisible()
+    await expect.element(page.getByText('Category: Uncategorized')).toBeVisible()
+    await expect.element(page.getByText('Stock: Out of stock')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
+    await expect.element(page.getByText('Showing 1-1 of 1')).toBeVisible()
+
+    // Clear all filters
+    await page.getByRole('button', { name: 'Clear all' }).click()
+    await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
+
+    // Search resets to page 1 and shows removable chip
+    const searchInput = page.getByRole('searchbox')
+    await searchInput.fill('PAS-001')
+    await expect.element(page.getByText('Search: PAS-001')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
+
+    // Removing search chip restores list
+    await page.getByRole('button', { name: 'Remove filter Search: PAS-001' }).click()
+    await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
+
+    // Sort Select
+    await page.getByRole('combobox', { name: 'Sort' }).click()
+    await page.getByRole('option', { name: 'Price: High to low' }).click()
+    expect(mockRouterReplace).toHaveBeenLastCalledWith('/dashboard/products?sort=price_desc', {
+      scroll: false,
+    })
+  })
+
+  it('distinguishes zero-product onboarding empty state from filtered no-match empty state', async () => {
+    const emptyRender = await renderWorkspace({ initialProducts: [], maxProducts: 20 })
+    await expect.element(page.getByText('No products yet')).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Add product' }).nth(1)).toBeVisible()
+    await emptyRender.unmount()
+
+    await renderWorkspace({
+      initialProducts: [createProduct({ id: 'p-1', name: 'Matcha Latte' })],
+      initialSearchParams: { q: 'NonExistent' },
+      maxProducts: 20,
+    })
+
+    await expect.element(page.getByText('No products match "NonExistent"')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear search & filters' }).click()
+    await expect.element(page.getByRole('link', { name: 'Matcha Latte' })).toBeVisible()
+  })
+
+  it('navigates on row click, isolates checkbox selection, and exposes accessible row Actions menu', async () => {
+    const onUpdateStockClick = vi.fn()
+    const onDeleteProductsClick = vi.fn()
+    const product = createProduct({
+      id: 'prod-123',
+      name: 'Kopi Aren',
+      lowStockThreshold: 15,
+      stock: 8,
+    })
+
+    await renderWorkspace({
+      initialProducts: [product],
+      maxProducts: 20,
+      onDeleteProductsClick,
+      onUpdateStockClick,
+    })
+
+    // Row checkbox does not trigger row navigation
+    await page.getByRole('checkbox', { name: 'Select Kopi Aren' }).click()
+    expect(mockRouterPush).not.toHaveBeenCalled()
+    await expect.element(page.getByText('1 selected')).toBeVisible()
+
+    // Actions menu button has accessible label and does not trigger row navigation
+    await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
+    expect(mockRouterPush).not.toHaveBeenCalled()
+
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Edit' }))
+      .toHaveAttribute('href', '/dashboard/products/prod-123/edit')
+    await page.getByRole('menuitem', { name: 'Update stock' }).click()
+    expect(onUpdateStockClick).toHaveBeenCalledWith([product])
+
+    await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    expect(onDeleteProductsClick).toHaveBeenCalledWith([product])
+
+    // Clicking non-interactive cell navigates to edit
+    await page.getByText('8 in stock').click()
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products/prod-123/edit')
+  })
+})

@@ -4,12 +4,56 @@
 declare const messages: {
   actions: {
     addCategory: 'Tambah Kategori'
-    addProduct: 'Tambah Produk'
+    addProduct: 'Tambah produk'
     archive: 'Arsipkan'
     bulkActions: 'Aksi Massal'
+    clearSearchAndFilters: 'Hapus pencarian & filter'
+    delete: 'Hapus'
     duplicate: 'Duplikat'
+    edit: 'Edit'
+    exportCatalog: 'Ekspor katalog'
     exportCsv: 'Ekspor CSV'
+    manageCategories: 'Kelola kategori'
     publish: 'Aktifkan'
+    rowMenuLabel: 'Aksi untuk {name}'
+    selectAll: 'Pilih semua produk di halaman ini'
+    selectProduct: 'Pilih {name}'
+    updateStock: 'Perbarui stok'
+    upgradePlan: 'Tingkatkan paket'
+  }
+  categoriesManager: {
+    backToProducts: 'Kembali ke produk'
+    breadcrumbCategories: 'Kategori'
+    breadcrumbHome: 'Beranda'
+    breadcrumbProducts: 'Produk'
+    clearSearch: 'Hapus filter'
+    columns: {
+      actions: 'AKSI'
+      category: 'KATEGORI'
+      order: 'URUTAN'
+      products: 'PRODUK'
+    }
+    deleteLabel: 'Hapus {name}'
+    dragHandleLabel: 'Ubah urutan {name}'
+    editLabel: 'Ubah {name}'
+    emptyDescription: 'Buat kategori untuk mengelompokkan produk dan mengatur urutan tampil di etalase.'
+    emptyTitle: 'Belum ada kategori'
+    filteredEmptyTitle: 'Tidak ada kategori yang cocok dengan "{query}"'
+    limitReached: 'Batas kategori paket tercapai.'
+    moveDownLabel: 'Turunkan {name}'
+    moveUpLabel: 'Naikkan {name}'
+    newCategory: 'Kategori baru'
+    quotaBadge: 'Kategori: {count} / {cap}'
+    reorderErrorFallback: 'Gagal menyimpan urutan kategori. Silakan coba lagi.'
+    reorderSaved: 'Urutan kategori diperbarui'
+    reorderSaving: 'Menyimpan urutan kategori...'
+    searchLabel: 'Cari kategori'
+    searchPlaceholder: 'Cari kategori...'
+    searchReorderHint: 'Hapus filter pencarian untuk mengubah urutan kategori.'
+    subtitle: 'Atur kelompok katalog dan urutan tampil di etalase.'
+    tableAriaLabel: 'Daftar kategori produk'
+    title: 'Kategori'
+    upgradePlan: 'Tingkatkan paket'
   }
   capacityGate: {
     backCta: 'Kembali ke produk'
@@ -38,6 +82,34 @@ declare const messages: {
     discardChanges: 'Buang perubahan'
     keepEditing: 'Lanjutkan edit'
     title: 'Buang perubahan yang belum disimpan?'
+  }
+  categoryFormDialog: {
+    cancel: 'Batal'
+    createDescription: 'Tambahkan kategori untuk mengelompokkan produk di katalog dan etalase.'
+    createTitle: 'Kategori baru'
+    editDescription: 'Perbarui nama kategori dan slug pengenal.'
+    editTitle: 'Ubah kategori'
+    nameLabel: 'Nama kategori'
+    namePlaceholder: 'Contoh: Biji Kopi Pilihan'
+    nameRequiredError: 'Nama kategori wajib diisi'
+    saveFailedFallback: 'Gagal menyimpan kategori. Silakan coba lagi.'
+    slugHint: 'Gunakan huruf kecil, angka, dan tanda hubung saja.'
+    slugInvalidError: 'Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung'
+    slugLabel: 'Slug'
+    slugPlaceholder: 'biji-kopi-pilihan'
+    submitCreate: 'Buat kategori'
+    submitEdit: 'Simpan perubahan'
+    submitting: 'Menyimpan...'
+  }
+  deleteCategoryDialog: {
+    cancel: 'Batal'
+    confirmDelete: 'Hapus kategori'
+    consequence: 'Produk tetap ada di katalog dan dapat dipindahkan ke kategori lain kapan saja.'
+    deleteFailedFallback: 'Gagal menghapus kategori. Silakan coba lagi.'
+    deleting: 'Menghapus...'
+    title: 'Hapus kategori'
+    warningNoProducts: "Hapus ''{name}''? Tidak ada produk yang terhubung dengan kategori ini."
+    warningWithProducts: "Hapus ''{name}''? {count, plural, other {# produk}} akan menjadi Tanpa Kategori."
   }
   errors: {
     bulkDeleteProductsFailed: 'Gagal menghapus produk terpilih'
@@ -157,6 +229,43 @@ declare const messages: {
     variantsPlaceholder: 'Penyusun varian dan opsi terhubung di sini.'
     variantsTitle: 'Varian & opsi'
   }
+  filters: {
+    apply: 'Terapkan filter'
+    button: 'Filter'
+    buttonWithCount: 'Filter ({count})'
+    categoryLabel: 'Kategori'
+    chipCategory: 'Kategori: {label}'
+    chipSearch: 'Pencarian: {query}'
+    chipStatus: 'Status: {label}'
+    chipStock: 'Stok: {label}'
+    clearAll: 'Hapus semua'
+    removeFilter: 'Hapus filter {label}'
+    reset: 'Reset'
+    statusLabel: 'Status'
+    stockLabel: 'Level stok'
+    stockLow: 'Stok menipis'
+    stockOut: 'Stok habis'
+    stockUntracked: 'Tidak dilacak'
+    uncategorized: 'Tanpa Kategori'
+  }
+  kpis: {
+    activeProductsBreakdown: '{drafts} draf · {archived} diarsipkan'
+    activeProductsPercent: '{percent} dari katalog'
+    activeProductsTitle: 'Produk Aktif'
+    inventoryValueNotTracked: 'Tidak dilacak'
+    inventoryValueTitle: 'Nilai Inventaris'
+    inventoryValueUnits: '{units} unit terlacak di {products} produk'
+    lowStockSubtitle: '{count} stok habis'
+    lowStockTitle: 'Stok Menipis'
+    totalProductsSubtitle: 'di {count} kategori'
+    totalProductsTitle: 'Total Produk'
+  }
+  pagination: {
+    next: 'Berikutnya'
+    pageOf: 'Halaman {page} dari {totalPages}'
+    previous: 'Sebelumnya'
+    summary: 'Menampilkan {start}-{end} dari {total}'
+  }
   product: {
     basePriceLabel: 'Harga Dasar (IDR)'
     categoryLabel: 'Kategori Produk'
@@ -170,10 +279,38 @@ declare const messages: {
     stockUnlimited: 'Stok tidak terbatas'
     uncategorized: 'Tanpa Kategori'
   }
+  sort: {
+    default: 'Urutan default'
+    label: 'Urutkan'
+    name_asc: 'Nama (A-Z)'
+    newest: 'Terbaru'
+    price_asc: 'Harga: Terendah'
+    price_desc: 'Harga: Tertinggi'
+    stock_asc: 'Stok: Terendah'
+  }
+  statusBadges: {
+    active: 'Aktif'
+    archived: 'Diarsipkan'
+    draft: 'Draf'
+  }
   table: {
+    columnActions: 'Aksi'
+    columnCategory: 'Kategori'
+    columnInventory: 'Inventaris'
+    columnPrice: 'Harga'
+    columnProduct: 'Produk'
+    columnStatus: 'Status'
+    discountBadge: '-{percent}%'
     emptyDescription: 'Tambahkan produk pertama Anda agar pelanggan dapat memesan melalui etalase.'
     emptyTitle: 'Belum ada produk'
-    searchPlaceholder: 'Cari nama produk...'
+    inStock: '{count} tersedia'
+    noMatchDescription: 'Coba ubah kata kunci pencarian atau hapus filter aktif.'
+    noMatchFilteredTitle: 'Tidak ada produk yang sesuai filter'
+    noMatchTitle: 'Tidak ada produk yang cocok dengan "{query}"'
+    outOfStock: 'Stok habis'
+    searchPlaceholder: 'Cari produk, SKU, atau kategori...'
+    uncategorized: 'Tanpa Kategori'
+    unlimitedStock: 'Tidak terbatas'
   }
   validation: {
     basePriceNonNegative: 'Harga dasar harus berupa bilangan bulat non-negatif'
@@ -204,6 +341,16 @@ declare const messages: {
     optionLabel: 'Label Opsi'
     priceModifierLabel: 'Selisih Harga (IDR)'
     requiredLabel: 'Wajib dipilih pelanggan'
+  }
+  workspace: {
+    breadcrumbHome: 'Beranda'
+    breadcrumbProducts: 'Produk'
+    clearSelection: 'Bersihkan'
+    productLimitReached: 'Batas produk tercapai.'
+    quotaBadge: 'Produk: {count} / {cap}'
+    selectedCount: '{count} dipilih'
+    subtitle: 'Kelola harga produk, stok, kategori, dan status katalog.'
+    title: 'Produk'
   }
 }
 export default messages

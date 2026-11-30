@@ -160,9 +160,9 @@ All sections share the design-system breakpoints and container widths from `docs
 
 `src/features/marketing/components/help-center.tsx` (`#60`) MUST place deterministic `id="editor"` and `id="google-maps"` attributes on its `Storefront Editor & Roast Craft blocks` and `Google Maps import & business details` quick-start cards so Footer links `/help#editor` and `/help#google-maps` scroll directly to the matching guides.
 
-### Proxy routing requirements (deferred to dedicated proxy ticket)
+### Proxy routing requirements
 
-Implementation of `/terms`, `/privacy`, `/help`, and `public/images/marketing/` depends on adding `'/help'`, `'/terms'`, and `'/privacy'` to root-domain public route exemptions and excluding `public/images/` plus static file extensions in `src/proxy.ts` `config.matcher`. The full clean-slate `src/proxy.ts` redesign and `auth.middleware()` cleanup are tracked in [Clean-slate src/proxy.ts architecture, host routing, and auth boundary specification](https://github.com/mridwanir/growfin-digital/issues/63).
+Serving `/terms`, `/privacy`, `/help`, and `public/images/marketing/` depends on listing `'/help'`, `'/terms'`, and `'/privacy'` in `ROOT_PLATFORM_PREFIXES` and `RESERVED_SLUGS` inside `src/lib/config/routing.ts`, alongside excluding `images/` and static file extensions in `src/proxy.ts` `config.matcher` and its internal static-file guard. The full clean-slate `src/proxy.ts` architecture and `auth.middleware()` retirement are specified in `docs/specs/proxy-and-auth-boundary.md`, `ADR-0013`, and [Clean-slate src/proxy.ts architecture, host routing, and auth boundary specification](https://github.com/mridwanir/growfin-digital/issues/63).
 
 ---
 

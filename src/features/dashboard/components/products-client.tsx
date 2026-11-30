@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useState, useTransition } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -88,9 +89,20 @@ interface ProductItem {
   variants: ProductVariantItem[]
 }
 
+export interface ProductsQuotaLabels {
+  categoriesBadge: string
+  categoryLimitReached: string
+  productLimitReached: string
+  productsBadge: string
+  upgradeLink: string
+}
+
 export interface ProductsClientProps {
   initialCategories: CategoryItem[]
   initialProducts: ProductItem[]
+  maxCategories?: number
+  maxProducts?: number
+  quotaLabels?: ProductsQuotaLabels
   tenantId: string
   tenantSlug?: string
 }
@@ -103,14 +115,126 @@ function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
   }
 }
 
+function resolveQuotaBadge(
+  count: number,
+  cap: number | undefined,
+  template: string | undefined,
+  fallbackPrefix: string,
+): string | null {
+  if (cap === undefined) return null
+  const raw = template ?? `${fallbackPrefix}: ${count} / ${cap}`
+  return raw.replace('{count}', String(count)).replace('{cap}', String(cap))
+}
+
+function resolveCatalogQuota(
+  categoryCount: number,
+  productCount: number,
+  maxCategories: number | undefined,
+  maxProducts: number | undefined,
+  quotaLabels: ProductsQuotaLabels | undefined,
+) {
+  return {
+    isAtCategoryCap: maxCategories !== undefined && categoryCount >= maxCategories,
+    isAtProductCap: maxProducts !== undefined && productCount >= maxProducts,
+    upgradeLinkText: quotaLabels?.upgradeLink ?? 'Tingkatkan paket',
+    categoriesBadgeText: resolveQuotaBadge(
+      categoryCount,
+      maxCategories,
+      quotaLabels?.categoriesBadge,
+      'Kategori',
+    ),
+    categoryLimitReachedText:
+      quotaLabels?.categoryLimitReached ?? 'Batas kategori paket Anda telah tercapai.',
+    productLimitReachedText:
+      quotaLabels?.productLimitReached ?? 'Batas produk paket Anda telah tercapai.',
+    productsBadgeText: resolveQuotaBadge(
+      productCount,
+      maxProducts,
+      quotaLabels?.productsBadge,
+      'Produk',
+    ),
+  }
+}
+
+function QuotaBadge({ atCap, text }: { atCap: boolean; text: string | null }) {
+  if (!text) return null
+  return (
+    <Badge className="tabular-nums" tone={atCap ? 'warning' : 'neutral'}>
+      {text}
+    </Badge>
+  )
+}
+
+function QuotaLimitNotice({
+  atCap,
+  message,
+  upgradeLabel,
+}: {
+  atCap: boolean
+  message: string
+  upgradeLabel: string
+}) {
+  if (!atCap) return null
+  return (
+    <p className="text-warning-text flex flex-wrap items-center gap-1.5 text-xs font-medium">
+      <span>{message}</span>
+      <Link
+        className="text-accent-text hover:text-accent-text-active underline"
+        href="/dashboard/settings?tab=billing"
+      >
+        {upgradeLabel}
+      </Link>
+    </p>
+  )
+}
+
+function FeedbackAlert({
+  feedback,
+}: {
+  feedback: { type: 'error' | 'success'; message: string } | null
+}) {
+  if (!feedback) return null
+  const isSuccess = feedback.type === 'success'
+  return (
+    <Alert
+      variant={isSuccess ? 'default' : 'destructive'}
+      className={
+        isSuccess ? 'border-success-border bg-success-subtle text-success-text' : undefined
+      }
+    >
+      {isSuccess ? <CheckCircle2 className="size-4" /> : <AlertCircle className="size-4" />}
+      <AlertTitle className="font-semibold">{isSuccess ? 'Sukses' : 'Gagal'}</AlertTitle>
+      <AlertDescription>{feedback.message}</AlertDescription>
+    </Alert>
+  )
+}
+
 export function ProductsClient({
   initialCategories,
   initialProducts,
+  maxCategories,
+  maxProducts,
+  quotaLabels,
   tenantId: _tenantId,
   tenantSlug: _tenantSlug,
 }: ProductsClientProps) {
   const [categories, setCategories] = useState<CategoryItem[]>(initialCategories)
   const [products, setProducts] = useState<ProductItem[]>(initialProducts)
+  const {
+    categoriesBadgeText,
+    categoryLimitReachedText,
+    isAtCategoryCap,
+    isAtProductCap,
+    productLimitReachedText,
+    productsBadgeText,
+    upgradeLinkText,
+  } = resolveCatalogQuota(
+    categories.length,
+    products.length,
+    maxCategories,
+    maxProducts,
+    quotaLabels,
+  )
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   )
@@ -528,33 +652,17 @@ export function ProductsClient({
   return (
     <div className="flex flex-col gap-8">
       {/* Global Feedback Alert */}
-      {feedback && (
-        <Alert
-          variant={feedback.type === 'error' ? 'destructive' : 'default'}
-          className={
-            feedback.type === 'success'
-              ? 'border-success-border bg-success-subtle text-success-text'
-              : undefined
-          }
-        >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="size-4" />
-          ) : (
-            <AlertCircle className="size-4" />
-          )}
-          <AlertTitle className="font-semibold">
-            {feedback.type === 'success' ? 'Sukses' : 'Gagal'}
-          </AlertTitle>
-          <AlertDescription>{feedback.message}</AlertDescription>
-        </Alert>
-      )}
+      <FeedbackAlert feedback={feedback} />
 
       {/* Section 1: Categories Management */}
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-2">
-            <Tag className="text-accent-text size-5" />
-            <CardTitle>Kategori Produk</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Tag className="text-accent-text size-5" />
+              <CardTitle>Kategori Produk</CardTitle>
+            </div>
+            <QuotaBadge atCap={isAtCategoryCap} text={categoriesBadgeText} />
           </div>
           <CardDescription>
             Kelompokkan menu atau produk toko Anda ke dalam kategori (misal: Makanan, Minuman,
@@ -562,16 +670,19 @@ export function ProductsClient({
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <form className="flex gap-2" onSubmit={handleAddCategory}>
+          <form className="flex flex-wrap gap-2" onSubmit={handleAddCategory}>
             <Input
               className="max-w-md"
-              disabled={isCategoryPending && !activeCategoryId}
+              disabled={isAtCategoryCap || (isCategoryPending && !activeCategoryId)}
               placeholder="Nama Kategori Baru..."
               value={newCategoryName}
               onChange={e => setNewCategoryName(e.target.value)}
               {...getFieldErrorProps(categoryFieldErrors.name, 'new-category-name-error')}
             />
-            <Button disabled={isCategoryPending || !newCategoryName.trim()} type="submit">
+            <Button
+              disabled={isAtCategoryCap || isCategoryPending || !newCategoryName.trim()}
+              type="submit"
+            >
               {isCategoryPending && !activeCategoryId ? (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               ) : (
@@ -580,6 +691,11 @@ export function ProductsClient({
               Tambah Kategori
             </Button>
           </form>
+          <QuotaLimitNotice
+            atCap={isAtCategoryCap}
+            message={categoryLimitReachedText}
+            upgradeLabel={upgradeLinkText}
+          />
           <FieldError id="new-category-name-error">
             {categoryFieldErrors.name?.join(', ')}
           </FieldError>
@@ -672,16 +788,24 @@ export function ProductsClient({
       {/* Section 2: Products Catalog List */}
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-heading text-primary text-xl font-bold tracking-tight">
-              Katalog Produk
-            </h2>
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-heading text-primary text-xl font-bold tracking-tight">
+                Katalog Produk
+              </h2>
+              <QuotaBadge atCap={isAtProductCap} text={productsBadgeText} />
+            </div>
             <p className="text-secondary text-sm">
               Kelola daftar produk, stok, harga, dan variasi pilihan untuk pembeli.
             </p>
+            <QuotaLimitNotice
+              atCap={isAtProductCap}
+              message={productLimitReachedText}
+              upgradeLabel={upgradeLinkText}
+            />
           </div>
 
-          <Button onClick={openNewProductForm}>
+          <Button disabled={isAtProductCap} onClick={openNewProductForm}>
             <PlusCircle className="mr-2 size-4" />
             Tambah Produk Baru
           </Button>
@@ -732,7 +856,7 @@ export function ProductsClient({
                 : 'Belum ada produk yang ditambahkan ke toko ini.'}
             </p>
             {!searchQuery && selectedCategoryFilter === 'all' && (
-              <Button className="mt-6" onClick={openNewProductForm}>
+              <Button className="mt-6" disabled={isAtProductCap} onClick={openNewProductForm}>
                 <PlusCircle className="mr-2 size-4" />
                 Tambah Produk Pertama
               </Button>

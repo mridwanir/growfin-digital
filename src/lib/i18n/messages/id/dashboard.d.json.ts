@@ -34,51 +34,137 @@ declare const messages: {
     }
     subtitle: 'Ringkasan performa harian dan akses cepat pengelolaan etalase.'
   }
+  products: {
+    pageDescription: 'Kelola kategori, daftar menu, variasi harga, dan stok barang untuk etalase Anda.'
+    pageTitle: 'Katalog Produk: {name}'
+    quota: {
+      categoriesBadge: 'Kategori: {count} / {cap}'
+      categoryLimitReached: 'Batas kategori paket Anda telah tercapai.'
+      productLimitReached: 'Batas produk paket Anda telah tercapai.'
+      productsBadge: 'Produk: {count} / {cap}'
+      upgradeLink: 'Tingkatkan paket'
+    }
+  }
   settings: {
     contact: {
       addressLabel: 'Alamat Lengkap'
       addressPlaceholder: 'Jl. Kemang Raya No. 10'
       cityLabel: 'Kota / Kabupaten'
       cityPlaceholder: 'Jakarta Selatan'
-      description: 'Detail kontak dan alamat yang ditampilkan di bagian atas, kaki halaman, dan etalase Anda.'
-      phoneLabel: 'Nomor Telepon / WhatsApp'
-      phonePlaceholder: '08123456789'
+      description: 'Nomor WhatsApp untuk menerima pesanan dan alamat usaha yang tampil di etalase.'
+      phoneHint: 'Masukkan nomor ponsel Indonesia tanpa awalan 0 atau +62 (contoh: 81234567890).'
+      phoneInvalid: 'Masukkan nomor ponsel Indonesia yang valid (dimulai dengan 8, 9–15 digit setelah 62).'
+      phoneLabel: 'Nomor Telepon'
+      phonePlaceholder: '81234567890'
       title: 'Kontak & Lokasi Usaha'
     }
-    customDomain: {
-      description: 'Hubungkan domain pribadi Anda agar etalase tampil di alamat merek sendiri.'
-      label: 'Domain Kustom'
-      placeholder: 'tokoanda.com'
-      title: 'Domain Kustom'
+    feedback: {
+      errorTitle: 'Gagal'
+      successTitle: 'Sukses'
+    }
+    general: {
+      businessNameLabel: 'Nama Bisnis'
+      businessNamePlaceholder: 'Contoh: Kopi Toko Djawa'
+      businessPresets: {
+        automotiveEquipmentServices: 'Bengkel Otomotif & Peralatan'
+        bakeryPastryDessert: 'Toko Roti, Kue & Dessert'
+        barLoungeWinery: 'Bar, Lounge & Minuman'
+        beautySalonSkincare: 'Salon Kecantikan & Skincare'
+        boutiqueHotelVilla: 'Hotel Butik & Vila'
+        cateringMealPrep: 'Katering & Meal Prep'
+        clinicHealthcare: 'Klinik & Kesehatan'
+        coffeeShopRoastery: 'Kedai Kopi & Roastery'
+        customInteriorRenovation: 'Interior Kustom & Renovasi'
+        electronicsHomeHobbyRetail: 'Ritel Elektronik, Rumah & Hobi'
+        eventWeddingVenue: 'Gedung Acara, Pernikahan & Hiburan'
+        fashionBeautyLifestyleRetail: 'Ritel Fesyen, Kecantikan & Gaya Hidup'
+        fastFoodTakeaway: 'Makanan Cepat Saji & Takeaway'
+        fineDiningBuffet: 'Fine Dining & Prasmanan'
+        fitnessGymYoga: 'Gym, Fitness & Studio Yoga'
+        fullServiceRestaurant: 'Restoran Lengkap'
+        groceryPharmacyDailyNeeds: 'Toko Kelontong, Apotek & Kebutuhan Harian'
+        hairSalonBarbershop: 'Salon Rambut & Barbershop'
+        laundryPetChildcare: 'Laundry, Hewan & Penitipan Anak'
+        other: 'Lainnya'
+        professionalB2bAgency: 'Jasa Profesional, B2B & Agensi'
+        spaMassageWellness: 'Spa, Pijat & Kebugaran'
+        wholesaleVehiclesBuildingMaterials: 'Grosir, Kendaraan & Bahan Bangunan'
+      }
+      businessTypeBadgeLabel: 'Tipe usaha: {group}'
+      businessTypeGroups: {
+        beauty_wellness: 'Kecantikan & Kebugaran'
+        fnb: 'Makanan & Minuman'
+        hospitality: 'Perhotelan & Venue'
+        other: 'Lainnya'
+        retail: 'Ritel & Toko'
+        services: 'Jasa & Layanan'
+      }
+      businessTypeLabel: 'Jenis & Kategori Usaha'
+      businessTypePlaceholder: 'Pilih kategori usaha'
+      profileDescription: 'Identitas utama, jenis usaha, dan alur transaksi untuk etalase publik Anda.'
+      profileTitle: 'Profil Bisnis'
+      storefrontUrlHint: 'Alamat web bawaan bersifat tetap setelah toko dibuat.'
+      storefrontUrlLabel: 'Alamat Web Etalase'
+      transactionIntentDescription: 'Menentukan cara tombol aksi utama melayani pelanggan di etalase Anda.'
+      transactionIntentLabel: 'Tujuan Transaksi'
+      transactionIntents: {
+        appointment_booking: {
+          description: 'Layanan terjadwal, durasi, dan konfirmasi WhatsApp'
+          label: 'Janji Temu & Booking'
+        }
+        direct_order: {
+          description: 'Keranjang belanja & ringkasan pesanan WhatsApp'
+          label: 'Pesan Langsung'
+        }
+        inquiry_quote: {
+          description: 'Paket layanan dengan harga mulai & konsultasi WhatsApp'
+          label: 'Permintaan Penawaran'
+        }
+        reservation: {
+          description: 'Pilihan reservasi kamar atau meja via WhatsApp'
+          label: 'Reservasi Kamar / Meja'
+        }
+      }
     }
     hours: {
-      closeTimeLabel: 'Jam Tutup'
-      description: 'Atur jadwal operasional yang tampil di halaman etalase publik.'
-      isOpenLabel: 'Sedang buka untuk menerima pesanan'
-      openTimeLabel: 'Jam Buka'
-      rawLabel: 'Ringkasan Jam Operasional'
-      rawPlaceholder: 'Senin–Minggu, 08:00 - 21:00 WIB'
-      title: 'Jam Operasional'
+      closeLabel: 'Jam Tutup'
+      closedDayLabel: 'Tutup'
+      description: 'Atur jadwal operasional Senin–Minggu yang tampil di halaman etalase publik.'
+      openDayLabel: 'Buka'
+      openLabel: 'Jam Buka'
+      temporarilyClosedHint: 'Menampilkan status tutup sementara di etalase tanpa menghapus jadwal mingguan Anda.'
+      temporarilyClosedLabel: 'Tutup sementara'
+      title: 'Jam Operasional Mingguan'
+      weekdays: {
+        friday: 'Jumat'
+        monday: 'Senin'
+        saturday: 'Sabtu'
+        sunday: 'Minggu'
+        thursday: 'Kamis'
+        tuesday: 'Selasa'
+        wednesday: 'Rabu'
+      }
     }
     language: {
-      description: 'Pilih bahasa untuk antarmuka bawaan etalase publik, pesan ringkasan WhatsApp, dan metadata SEO.'
-      enOption: 'English'
-      idOption: 'Bahasa Indonesia'
+      description: 'Mengubah bahasa antarmuka etalase publik, ringkasan pesanan WhatsApp, metadata SEO, dan email faktur.'
+      enOption: 'English (en)'
+      idOption: 'Bahasa Indonesia (id)'
       label: 'Bahasa Etalase'
+      scopeNote: 'Pengaturan ini tidak menerjemahkan teks konten produk, kategori, atau etalase yang Anda tulis sendiri.'
       title: 'Bahasa Etalase'
     }
+    pageDescription: 'Perbarui profil usaha, bahasa etalase, jam operasional, paket langganan, dan domain kustom Anda.'
+    pageTitle: 'Pengaturan Toko: {name}'
     saveSuccess: 'Pengaturan bisnis berhasil disimpan.'
-    social: {
-      description: 'Tautan media sosial dan WhatsApp untuk tombol kontak di etalase.'
-      facebookLabel: 'Facebook'
-      instagramLabel: 'Instagram'
-      tiktokLabel: 'TikTok'
-      title: 'Media Sosial & WhatsApp'
-      whatsappLabel: 'WhatsApp'
+    tabPlaceholders: {
+      billingDescription: 'Ringkasan paket langganan, peningkatan paket, dan riwayat pembayaran tersedia di tab ini.'
+      billingTitle: 'Paket & Tagihan'
+      domainDescription: 'Kelola domain kustom dan panduan DNS etalase Anda di tab ini.'
+      domainTitle: 'Domain Kustom'
     }
     tabs: {
-      billing: 'Langganan & Tagihan'
-      domains: 'Domain'
+      billing: 'Paket & Tagihan'
+      domain: 'Domain Kustom'
       general: 'Umum'
       hours: 'Jam Operasional'
     }

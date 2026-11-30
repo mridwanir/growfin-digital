@@ -5,10 +5,6 @@
     "title": "{feature} akan segera hadir"
   },
   "errors": {
-    "categoryDoesNotExist": "Kategori tidak ditemukan",
-    "categoryLimitReached": "Batas kategori tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah kategori.",
-    "categoryNotFound": "Kategori atau bisnis tidak ditemukan",
-    "categorySlugExists": "Slug kategori sudah digunakan",
     "createCategoryFailed": "Gagal membuat kategori",
     "createProductFailed": "Gagal membuat produk",
     "deleteCategoryFailed": "Gagal menghapus kategori",
@@ -17,9 +13,6 @@
     "invalidIdentifier": "Format ID tidak valid",
     "invalidInput": "Data pengaturan tidak valid",
     "invalidPhone": "Nomor HP Indonesia tidak valid",
-    "productLimitReached": "Batas produk tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah produk.",
-    "productNotFound": "Produk atau bisnis tidak ditemukan",
-    "referencedCategoryNotFound": "Kategori referensi tidak ditemukan",
     "referencedRecordNotFound": "Data referensi tidak ditemukan",
     "saveFailed": "Gagal menyimpan pengaturan",
     "tenantNotFound": "Bisnis tidak ditemukan atau akses ditolak",
@@ -49,25 +42,6 @@
       "uniqueVisitorsHint": "Jumlah pengunjung unik harian"
     },
     "subtitle": "Ringkasan performa harian dan akses cepat pengelolaan etalase."
-  },
-  "products": {
-    "feedback": {
-      "categoryCreated": "Kategori \"{name}\" berhasil dibuat",
-      "categoryDeleted": "Kategori \"{name}\" berhasil dihapus",
-      "categoryUpdated": "Kategori berhasil diubah menjadi \"{name}\"",
-      "productCreated": "Produk \"{name}\" berhasil ditambahkan",
-      "productDeleted": "Produk \"{name}\" berhasil dihapus",
-      "productUpdated": "Produk \"{name}\" berhasil diperbarui"
-    },
-    "pageDescription": "Kelola kategori, daftar menu, variasi harga, dan stok barang untuk etalase Anda.",
-    "pageTitle": "Katalog Produk: {name}",
-    "quota": {
-      "categoriesBadge": "Kategori: {count} / {cap}",
-      "categoryLimitReached": "Batas kategori paket Anda telah tercapai.",
-      "productLimitReached": "Batas produk paket Anda telah tercapai.",
-      "productsBadge": "Produk: {count} / {cap}",
-      "upgradeLink": "Tingkatkan paket"
-    }
   },
   "settings": {
     "contact": {

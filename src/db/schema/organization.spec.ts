@@ -5,7 +5,17 @@ import type {
   NewAnalyticsEvent,
 } from './analytics'
 import type { BusinessType, SubscriptionTier, Tenant, TransactionIntent } from './auth'
-import type { Category, NewCategory, NewProduct, Product } from './catalog'
+import type {
+  Category,
+  NewCategory,
+  NewProduct,
+  Product,
+  ProductStatus,
+  ProductVariant,
+  productVariants,
+  VariantOption,
+  variantOptions,
+} from './catalog'
 import type { NewStorefrontConfig, StorefrontConfig } from './storefront'
 import type { NewSubscriptionPayment, SubscriptionPayment } from './subscription-payments'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -16,7 +26,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 
 import { analyticsEvents } from './analytics'
 import { account, invitation, member, organization, session } from './auth'
-import { categories, products } from './catalog'
+import { categories, PRODUCT_STATUSES, products } from './catalog'
 import * as schemaIndex from './index'
 import { relations } from './relations'
 import { storefrontConfigs } from './storefront'
@@ -407,6 +417,9 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
     expectTypeOf<NewCategory>().toEqualTypeOf<typeof categories.$inferInsert>()
     expectTypeOf<Product>().toEqualTypeOf<typeof products.$inferSelect>()
     expectTypeOf<NewProduct>().toEqualTypeOf<typeof products.$inferInsert>()
+    expectTypeOf<ProductVariant>().toEqualTypeOf<typeof productVariants.$inferSelect>()
+    expectTypeOf<VariantOption>().toEqualTypeOf<typeof variantOptions.$inferSelect>()
+    expectTypeOf<ProductStatus>().toEqualTypeOf<'active' | 'draft' | 'archived'>()
     expectTypeOf<StorefrontConfig>().toEqualTypeOf<typeof storefrontConfigs.$inferSelect>()
     expectTypeOf<NewStorefrontConfig>().toEqualTypeOf<typeof storefrontConfigs.$inferInsert>()
     expectTypeOf<SubscriptionPayment>().toEqualTypeOf<typeof subscriptionPayments.$inferSelect>()
@@ -438,5 +451,43 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
 
     const orgRelations = getRelationKeys('organization')
     expect(orgRelations).toContain('sessions')
+  })
+})
+
+describe('Catalog schema lifecycle, SKU, and lowStockThreshold (Ticket 108)', () => {
+  it('replaces products.isActive with three-state status, nullable sku, and lowStockThreshold', () => {
+    expect(PRODUCT_STATUSES).toEqual(['active', 'draft', 'archived'])
+
+    const columns = getTableColumns(products)
+    expect(columns).not.toHaveProperty('isActive')
+
+    expect(columns).toHaveProperty('status')
+    expect(columns.status.dataType).toBe('string')
+    expect(columns.status.notNull).toBe(true)
+    expect(columns.status.default).toBe('active')
+    expectTypeOf<Product['status']>().toEqualTypeOf<ProductStatus>()
+
+    expect(columns).toHaveProperty('sku')
+    expect(columns.sku.dataType).toBe('string')
+    expect(columns.sku.notNull).toBe(false)
+    expectTypeOf<Product['sku']>().toEqualTypeOf<string | null>()
+
+    expect(columns).toHaveProperty('lowStockThreshold')
+    expect(columns.lowStockThreshold.dataType).toBe('number int32')
+    expect(columns.lowStockThreshold.notNull).toBe(false)
+    expectTypeOf<Product['lowStockThreshold']>().toEqualTypeOf<number | null>()
+
+    expect('tenantId' in products).toBe(false)
+    expect('tenantId' in categories).toBe(false)
+  })
+
+  it('defines partial unique index products_org_lower_sku_uidx on (organization_id, lower(sku))', () => {
+    const productsConfig = getTableConfig(products)
+    const skuUniqueIdx = productsConfig.indexes.find(
+      idx => idx.config.name === 'products_org_lower_sku_uidx',
+    )
+    expect(skuUniqueIdx).toBeDefined()
+    expect(skuUniqueIdx?.config.unique).toBe(true)
+    expect(skuUniqueIdx?.config.where).toBeDefined()
   })
 })

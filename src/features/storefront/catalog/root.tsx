@@ -5,12 +5,46 @@ import type {
   ProductCatalogRootProps,
   ProductWithVariants,
 } from './types'
+import type { Category } from '@/db/schema/catalog'
 
 import { useCallback, useMemo, useState } from 'react'
 
 import { useOptionalCartActions } from '../cart'
 import { ProductCatalogContext } from './context'
 
+function matchesCategoryFilter(
+  product: ProductWithVariants,
+  activeCategory: string,
+  categories: Category[],
+  allCategoryLabel: string,
+): boolean {
+  const isAllCategory =
+    !activeCategory ||
+    activeCategory === 'all' ||
+    activeCategory.toLowerCase() === allCategoryLabel.toLowerCase()
+
+  if (isAllCategory) return true
+
+  if (product.categoryId === activeCategory) return true
+
+  const normalizedActive = activeCategory.toLowerCase()
+  const matchedCategory = categories.find(
+    c =>
+      c.id === activeCategory ||
+      c.slug === activeCategory ||
+      c.name.toLowerCase() === normalizedActive,
+  )
+  if (matchedCategory && product.categoryId === matchedCategory.id) return true
+
+  const nested = product.category
+  if (!nested) return false
+
+  return (
+    nested.id === activeCategory ||
+    nested.slug === activeCategory ||
+    nested.name.toLowerCase() === normalizedActive
+  )
+}
 export function ProductCatalogRoot({
   products,
   categories = [],
@@ -85,39 +119,14 @@ export function ProductCatalogRoot({
 
   const filteredProducts = useMemo<ProductWithVariants[]>(() => {
     return products.filter(product => {
-      // 1. Inactive product exclusion
-      if (product.isActive === false) {
+      // 1. Non-active product exclusion
+      if (product.status !== undefined && product.status !== 'active') {
         return false
       }
 
       // 2. Category filtering
-      const isAllCategory =
-        !activeCategory ||
-        activeCategory === 'all' ||
-        activeCategory.toLowerCase() === allCategoryLabel.toLowerCase()
-
-      if (!isAllCategory) {
-        const matchesDirectCategoryId = product.categoryId === activeCategory
-        const matchedCategory = categories.find(
-          c =>
-            c.id === activeCategory ||
-            c.slug === activeCategory ||
-            c.name.toLowerCase() === activeCategory.toLowerCase(),
-        )
-
-        const matchesFoundCategory = matchedCategory
-          ? product.categoryId === matchedCategory.id
-          : false
-
-        const matchesNestedCategory = product.category
-          ? product.category.id === activeCategory ||
-            product.category.slug === activeCategory ||
-            product.category.name.toLowerCase() === activeCategory.toLowerCase()
-          : false
-
-        if (!matchesDirectCategoryId && !matchesFoundCategory && !matchesNestedCategory) {
-          return false
-        }
+      if (!matchesCategoryFilter(product, activeCategory, categories, allCategoryLabel)) {
+        return false
       }
 
       // 3. Search query filtering

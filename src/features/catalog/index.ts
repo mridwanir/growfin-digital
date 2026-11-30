@@ -26,10 +26,22 @@ export type {
 } from './kpis'
 export { BulkActionsBar, type BulkActionsBarProps } from './products/bulk-actions-bar'
 export {
+  DeleteProductsDialog,
+  type DeleteProductsDialogProps,
+  type DeleteProductTarget,
+} from './products/delete-products-dialog'
+export {
   ExportCatalogDialog,
   type ExportCatalogDialogProps,
 } from './products/export-catalog-dialog'
 export { KpiSummaryRow, type KpiSummaryRowProps } from './products/kpi-summary-row'
+export {
+  ProductForm,
+  type ProductFormProps,
+  type ProductMediaFieldRenderProps,
+  type ProductMediaState,
+  type ProductVariantsFieldRenderProps,
+} from './products/product-form'
 export { ProductsTable, type ProductsTableProps } from './products/products-table'
 export { ProductsWorkspace, type ProductsWorkspaceProps } from './products/products-workspace'
 export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-filters'

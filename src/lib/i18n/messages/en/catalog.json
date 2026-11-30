@@ -62,6 +62,12 @@
     "editLabel": "Edit {name}",
     "upgradePlan": "Upgrade plan"
   },
+  "capacityGate": {
+    "backCta": "Back to products",
+    "description": "Your {tier} plan supports up to {cap} products.",
+    "title": "Product limit reached",
+    "upgradeCta": "Upgrade plan"
+  },
   "category": {
     "empty": "No product categories yet.",
     "nameLabel": "Category Name",
@@ -71,6 +77,22 @@
   "csv": {
     "filenamePrefix": "meracikweb-catalog",
     "uncategorized": "Uncategorized"
+  },
+  "deleteDialog": {
+    "affectedLabel": "Affected products",
+    "bulkTitle": "{count, plural, one {Delete # product?} other {Delete # products?}}",
+    "bulkWarning": "This permanently removes {count} selected products and their variant options from your catalog and storefront.",
+    "confirmBulk": "Delete {count} products",
+    "confirmSingle": "Delete product",
+    "deleting": "Deleting...",
+    "singleTitle": "Delete \"{name}\"?",
+    "singleWarning": "This permanently removes this product and its variant options from your catalog and storefront."
+  },
+  "discardDialog": {
+    "description": "Your edits to this product have not been saved. Leaving now discards them.",
+    "discardChanges": "Discard changes",
+    "keepEditing": "Keep editing",
+    "title": "Discard unsaved changes?"
   },
   "categoryFormDialog": {
     "cancel": "Cancel",
@@ -149,6 +171,96 @@
     "scopeLowStockDescription": "Products at or below their low-stock alert threshold.",
     "scopeLowStockTitle": "Low stock only ({count})",
     "title": "Export catalog"
+  },
+  "form": {
+    "addSpecification": "Add specification",
+    "additionalDetailsDescription": "Optional service timing and structured product attributes.",
+    "additionalDetailsTitle": "Additional details",
+    "additionalDetailsTrigger": "Service duration",
+    "basePriceLabel": "Base price",
+    "basePricePlaceholder": "25000",
+    "basicInfoDescription": "Core details displayed on your catalog and storefront.",
+    "basicInfoTitle": "Basic information",
+    "breadcrumbAdd": "Add product",
+    "breadcrumbEdit": "Edit product",
+    "breadcrumbHome": "Home",
+    "breadcrumbProducts": "Products",
+    "categoryLabel": "Category",
+    "categoryPlaceholder": "Select category",
+    "createSubtitle": "Add product details, pricing, and inventory for your storefront.",
+    "createTitle": "Add product",
+    "currencyPrefix": "Rp",
+    "dangerZoneDescription": "Permanently remove this product and its variant options from your catalog.",
+    "dangerZoneTitle": "Danger zone",
+    "deleteProductButton": "Delete product",
+    "descriptionLabel": "Description",
+    "descriptionPlaceholder": "Describe ingredients, sizing, or key details for buyers.",
+    "discard": "Discard",
+    "discountBadge": "{percent}% off",
+    "durationHint": "Optional session or preparation time in minutes.",
+    "durationLabel": "Service duration (minutes)",
+    "durationPlaceholder": "45",
+    "editSubtitle": "Update product details, pricing, and availability.",
+    "editTitle": "Edit product",
+    "inventoryDescription": "Track remaining units and low-stock alerts.",
+    "inventoryTitle": "Inventory",
+    "lowStockThresholdHint": "Alerts when stock falls to or below this number.",
+    "lowStockThresholdLabel": "Low-stock alert threshold",
+    "lowStockThresholdPlaceholder": "15",
+    "mediaDescription": "Photos shown on your storefront product card and gallery.",
+    "mediaExistingCount": "{count, plural, one {# saved photo linked} other {# saved photos linked}}",
+    "mediaPlaceholder": "Product photo uploader connects here.",
+    "mediaTitle": "Product media",
+    "nameLabel": "Product name",
+    "namePlaceholder": "Example: Signature Iced Latte",
+    "originalPriceHint": "Must be higher than base price to display a discount badge.",
+    "originalPriceLabel": "Compare-at price",
+    "originalPricePlaceholder": "32000",
+    "pricingDescription": "Set the selling price in Indonesian Rupiah.",
+    "pricingTitle": "Pricing",
+    "publishProduct": "Publish product",
+    "removeSpecification": "Remove specification {index}",
+    "saveChanges": "Save changes",
+    "saveDraft": "Save draft",
+    "saveSuccess": "Product changes saved.",
+    "saving": "Saving...",
+    "skuHint": "Up to 64 characters. Must be unique across your catalog.",
+    "skuLabel": "SKU",
+    "skuOptional": "Optional",
+    "skuPlaceholder": "Example: KOPI-LATTE-01",
+    "specificationLabelField": "Label",
+    "specificationLabelPlaceholder": "Example: Weight",
+    "specificationRowIncomplete": "Enter both a label and a value for each specification row.",
+    "specificationValueField": "Value",
+    "specificationValuePlaceholder": "Example: 250g",
+    "specificationsHint": "Add key-value details such as weight, material, or origin.",
+    "specificationsLabel": "Specifications",
+    "statusDescription": "Control whether shoppers can view this product on your storefront.",
+    "statusGroupLabel": "Product status",
+    "statusTitle": "Status & visibility",
+    "statuses": {
+      "active": {
+        "description": "Visible on your storefront and ready to order.",
+        "label": "Active"
+      },
+      "archived": {
+        "description": "Hidden from your storefront and active catalog views.",
+        "label": "Archived"
+      },
+      "draft": {
+        "description": "Hidden from your storefront while you finish editing.",
+        "label": "Draft"
+      }
+    },
+    "stockLabel": "Available stock",
+    "stockPlaceholder": "0",
+    "trackInventoryDescription": "Monitor available stock count for this product.",
+    "trackInventoryLabel": "Track inventory",
+    "validationSummaryTitle": "{count, plural, one {Fix # field before saving} other {Fix # fields before saving}}",
+    "variantsDescription": "Optional choices such as size, flavor, or add-ons.",
+    "variantsExistingCount": "{count, plural, one {# variant group configured} other {# variant groups configured}}",
+    "variantsPlaceholder": "Variant and option builder connects here.",
+    "variantsTitle": "Variants & options"
   },
   "filters": {
     "apply": "Apply filters",

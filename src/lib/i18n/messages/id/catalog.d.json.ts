@@ -65,6 +65,12 @@ declare const messages: {
     title: 'Kategori'
     upgradePlan: 'Tingkatkan paket'
   }
+  capacityGate: {
+    backCta: 'Kembali ke produk'
+    description: 'Paket {tier} Anda mendukung hingga {cap} produk.'
+    title: 'Batas produk tercapai'
+    upgradeCta: 'Tingkatkan paket'
+  }
   category: {
     empty: 'Belum ada kategori produk.'
     nameLabel: 'Nama Kategori'
@@ -74,6 +80,22 @@ declare const messages: {
   csv: {
     filenamePrefix: 'meracikweb-catalog'
     uncategorized: 'Tanpa Kategori'
+  }
+  deleteDialog: {
+    affectedLabel: 'Produk yang terdampak'
+    bulkTitle: 'Hapus {count} produk?'
+    bulkWarning: 'Tindakan ini menghapus {count} produk terpilih beserta opsi variannya secara permanen dari katalog dan etalase Anda.'
+    confirmBulk: 'Hapus {count} produk'
+    confirmSingle: 'Hapus produk'
+    deleting: 'Menghapus...'
+    singleTitle: 'Hapus "{name}"?'
+    singleWarning: 'Tindakan ini menghapus produk beserta opsi variannya secara permanen dari katalog dan etalase Anda.'
+  }
+  discardDialog: {
+    description: 'Perubahan pada produk ini belum disimpan. Keluar sekarang akan membuang perubahan tersebut.'
+    discardChanges: 'Buang perubahan'
+    keepEditing: 'Lanjutkan edit'
+    title: 'Buang perubahan yang belum disimpan?'
   }
   categoryFormDialog: {
     cancel: 'Batal'
@@ -152,6 +174,96 @@ declare const messages: {
     scopeLowStockDescription: 'Produk pada atau di bawah batas peringatan stok menipis.'
     scopeLowStockTitle: 'Hanya stok menipis ({count})'
     title: 'Ekspor katalog'
+  }
+  form: {
+    addSpecification: 'Tambah spesifikasi'
+    additionalDetailsDescription: 'Durasi layanan opsional dan atribut spesifikasi terstruktur.'
+    additionalDetailsTitle: 'Detail tambahan'
+    additionalDetailsTrigger: 'Durasi layanan'
+    basePriceLabel: 'Harga dasar'
+    basePricePlaceholder: '25000'
+    basicInfoDescription: 'Detail utama yang tampil di katalog dan etalase Anda.'
+    basicInfoTitle: 'Informasi dasar'
+    breadcrumbAdd: 'Tambah produk'
+    breadcrumbEdit: 'Edit produk'
+    breadcrumbHome: 'Beranda'
+    breadcrumbProducts: 'Produk'
+    categoryLabel: 'Kategori'
+    categoryPlaceholder: 'Pilih kategori'
+    createSubtitle: 'Lengkapi detail produk, harga, dan stok untuk etalase Anda.'
+    createTitle: 'Tambah produk'
+    currencyPrefix: 'Rp'
+    dangerZoneDescription: 'Hapus produk ini beserta opsi variannya secara permanen dari katalog Anda.'
+    dangerZoneTitle: 'Zona berbahaya'
+    deleteProductButton: 'Hapus produk'
+    descriptionLabel: 'Deskripsi'
+    descriptionPlaceholder: 'Jelaskan bahan, ukuran, atau detail penting bagi pembeli.'
+    discard: 'Buang'
+    discountBadge: 'Diskon {percent}%'
+    durationHint: 'Estimasi waktu layanan atau penyiapan dalam menit.'
+    durationLabel: 'Durasi layanan (menit)'
+    durationPlaceholder: '45'
+    editSubtitle: 'Perbarui detail produk, harga, dan ketersediaan.'
+    editTitle: 'Edit produk'
+    inventoryDescription: 'Pantau jumlah unit tersedia dan peringatan stok menipis.'
+    inventoryTitle: 'Inventaris'
+    lowStockThresholdHint: 'Memberi peringatan saat stok mencapai atau di bawah angka ini.'
+    lowStockThresholdLabel: 'Batas peringatan stok menipis'
+    lowStockThresholdPlaceholder: '15'
+    mediaDescription: 'Foto yang ditampilkan pada kartu dan galeri produk di etalase.'
+    mediaExistingCount: '{count} foto tersimpan terhubung'
+    mediaPlaceholder: 'Pengunggah foto produk terhubung di sini.'
+    mediaTitle: 'Media produk'
+    nameLabel: 'Nama produk'
+    namePlaceholder: 'Contoh: Kopi Susu Gula Aren'
+    originalPriceHint: 'Harus lebih besar dari harga dasar untuk menampilkan lencana diskon.'
+    originalPriceLabel: 'Harga coret'
+    originalPricePlaceholder: '32000'
+    pricingDescription: 'Tetapkan harga jual dalam Rupiah Indonesia.'
+    pricingTitle: 'Harga'
+    publishProduct: 'Publikasikan produk'
+    removeSpecification: 'Hapus spesifikasi {index}'
+    saveChanges: 'Simpan perubahan'
+    saveDraft: 'Simpan draf'
+    saveSuccess: 'Perubahan produk disimpan.'
+    saving: 'Menyimpan...'
+    skuHint: 'Maksimal 64 karakter. Harus unik di katalog Anda.'
+    skuLabel: 'SKU'
+    skuOptional: 'Opsional'
+    skuPlaceholder: 'Contoh: KOPI-AREN-01'
+    specificationLabelField: 'Label'
+    specificationLabelPlaceholder: 'Contoh: Berat'
+    specificationRowIncomplete: 'Isi label dan nilai pada setiap baris spesifikasi.'
+    specificationValueField: 'Nilai'
+    specificationValuePlaceholder: 'Contoh: 250g'
+    specificationsHint: 'Tambahkan pasangan label dan nilai seperti berat, bahan, atau asal.'
+    specificationsLabel: 'Spesifikasi'
+    statusDescription: 'Atur apakah pengunjung dapat melihat produk ini di etalase.'
+    statusGroupLabel: 'Status produk'
+    statusTitle: 'Status & visibilitas'
+    statuses: {
+      active: {
+        description: 'Tampil di etalase dan siap dipesan.'
+        label: 'Aktif'
+      }
+      archived: {
+        description: 'Disembunyikan dari etalase dan filter katalog aktif.'
+        label: 'Diarsipkan'
+      }
+      draft: {
+        description: 'Disembunyikan dari etalase selama Anda menyelesaikan pengeditan.'
+        label: 'Draf'
+      }
+    }
+    stockLabel: 'Stok tersedia'
+    stockPlaceholder: '0'
+    trackInventoryDescription: 'Pantau jumlah stok tersedia untuk produk ini.'
+    trackInventoryLabel: 'Lacak inventaris'
+    validationSummaryTitle: 'Perbaiki {count} kolom sebelum menyimpan'
+    variantsDescription: 'Pilihan tambahan seperti ukuran, rasa, atau pelengkap.'
+    variantsExistingCount: '{count} grup varian terkonfigurasi'
+    variantsPlaceholder: 'Penyusun varian dan opsi terhubung di sini.'
+    variantsTitle: 'Varian & opsi'
   }
   filters: {
     apply: 'Terapkan filter'

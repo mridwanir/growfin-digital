@@ -5,7 +5,7 @@ import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
-import { resolveSettingsTab, SettingsClient } from '@/features/dashboard'
+import { CustomDomainTab, resolveSettingsTab, SettingsClient } from '@/features/dashboard'
 import { getTenantSettings } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
@@ -78,6 +78,13 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
           initialTenant={initialTenant}
           tenantId={tenant.id}
           tenantSlug={tenant.slug}
+          domainContent={
+            <CustomDomainTab
+              baseDomain={baseDomain}
+              locale={platformLocale}
+              tenant={initialTenant}
+            />
+          }
         />
       </div>
     </NextIntlClientProvider>

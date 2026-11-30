@@ -1,15 +1,34 @@
 import type { NextRequest } from 'next/server'
 
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
+import { resolveActiveTenantContext } from '@/features/auth/server'
 import { getCheckoutOrderStatus, verifyCheckoutOrder } from '@/features/billing/server'
+
+const verifyPostBodySchema = z.object({
+  order_id: z.string().optional(),
+  orderId: z.string().optional(),
+  payment_gateway_ref: z.string().optional(),
+  payment_method: z.string().optional(),
+  paymentGatewayRef: z.string().optional(),
+  paymentMethod: z.string().optional(),
+})
 
 export async function GET(request: NextRequest) {
   try {
+    const tenantContext = await resolveActiveTenantContext()
+    if (tenantContext.status === 'unauthenticated') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (tenantContext.status === 'no_tenant') {
+      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
+    }
+
     const searchParams = request.nextUrl.searchParams
     const orderId = searchParams.get('order_id') || searchParams.get('orderId')
 
-    const result = await getCheckoutOrderStatus(orderId ?? '')
+    const result = await getCheckoutOrderStatus(orderId ?? '', tenantContext)
 
     if ('error' in result && typeof result.status === 'number') {
       return NextResponse.json({ error: result.error }, { status: result.status })
@@ -25,17 +44,35 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const orderId = (body.order_id || body.orderId) as string | undefined
-    const paymentMethod = (body.payment_method || body.paymentMethod) as string | undefined
-    const paymentGatewayRef = (body.payment_gateway_ref || body.paymentGatewayRef) as
-      | string
-      | undefined
+    const tenantContext = await resolveActiveTenantContext()
+    if (tenantContext.status === 'unauthenticated') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (tenantContext.status === 'no_tenant') {
+      return NextResponse.json({ error: 'Tenant not found or forbidden' }, { status: 403 })
+    }
+
+    let rawBody: unknown
+    try {
+      rawBody = await request.json()
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+    }
+
+    const parsed = verifyPostBodySchema.safeParse(rawBody)
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid verification request payload' }, { status: 400 })
+    }
+
+    const orderId = parsed.data.order_id || parsed.data.orderId
+    const paymentMethod = parsed.data.payment_method || parsed.data.paymentMethod
+    const paymentGatewayRef = parsed.data.payment_gateway_ref || parsed.data.paymentGatewayRef
 
     const result = await verifyCheckoutOrder({
       orderId: orderId ?? '',
       paymentGatewayRef,
       paymentMethod,
+      tenantContext,
     })
 
     if (!result.success) {

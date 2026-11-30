@@ -1,7 +1,13 @@
 import crypto from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
-import { isSettlementOrAccept, normalizePackageTier, verifyMidtransSignature } from './server'
+import {
+  isSettlementOrAccept,
+  normalizePackageTier,
+  PaymentAmountMismatchError,
+  resolveServerCheckoutPricing,
+  verifyMidtransSignature,
+} from './server'
 
 vi.mock('server-only', () => ({}))
 
@@ -138,6 +144,72 @@ describe('Billing feature slice - domain unit logic', () => {
           transaction_status: 'expire',
         }),
       ).toBe(false)
+    })
+  })
+
+  describe('resolveServerCheckoutPricing', () => {
+    it('resolves self-serve pricing from server siteConfig for instant and pro tiers', () => {
+      expect(resolveServerCheckoutPricing('instan')).toEqual({
+        amount: 299000,
+        pricingId: 'instan',
+        success: true,
+        targetTier: 'instant',
+      })
+      expect(resolveServerCheckoutPricing('instant')).toEqual({
+        amount: 299000,
+        pricingId: 'instan',
+        success: true,
+        targetTier: 'instant',
+      })
+      expect(resolveServerCheckoutPricing('pro-basic')).toEqual({
+        amount: 999000,
+        pricingId: 'pro-basic',
+        success: true,
+        targetTier: 'pro',
+      })
+      expect(resolveServerCheckoutPricing('pro')).toEqual({
+        amount: 999000,
+        pricingId: 'pro-basic',
+        success: true,
+        targetTier: 'pro',
+      })
+      expect(resolveServerCheckoutPricing('pro-advanced')).toEqual({
+        amount: 2490000,
+        pricingId: 'pro-advanced',
+        success: true,
+        targetTier: 'pro',
+      })
+    })
+
+    it('rejects enterprise self-serve checkout attempts', () => {
+      const result = resolveServerCheckoutPricing('enterprise')
+      expect(result.success).toBe(false)
+    })
+
+    it('rejects missing, free, or unknown tiers without silently defaulting to 299000', () => {
+      expect(resolveServerCheckoutPricing(undefined).success).toBe(false)
+      expect(resolveServerCheckoutPricing(null).success).toBe(false)
+      expect(resolveServerCheckoutPricing('').success).toBe(false)
+      expect(resolveServerCheckoutPricing('   ').success).toBe(false)
+      expect(resolveServerCheckoutPricing('free').success).toBe(false)
+      expect(resolveServerCheckoutPricing('unknown-tier').success).toBe(false)
+      expect(resolveServerCheckoutPricing('toString').success).toBe(false)
+    })
+  })
+
+  describe('paymentAmountMismatchError', () => {
+    it('captures orderId, expectedAmount, and receivedAmount', () => {
+      const error = new PaymentAmountMismatchError({
+        expectedAmount: 299000,
+        orderId: '00000000-0000-4000-8000-000000000001',
+        receivedAmount: 100,
+      })
+
+      expect(error).toBeInstanceOf(Error)
+      expect(error.name).toBe('PaymentAmountMismatchError')
+      expect(error.orderId).toBe('00000000-0000-4000-8000-000000000001')
+      expect(error.expectedAmount).toBe(299000)
+      expect(error.receivedAmount).toBe(100)
     })
   })
 })

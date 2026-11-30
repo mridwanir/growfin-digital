@@ -50,7 +50,9 @@ export function DashboardOverview({
   }
 
   const liveUrl =
-    tenant.status === 'published' ? `https://${tenant.slug}.${baseDomain}` : `/demo/${tenant.slug}`
+    tenant.status === 'published'
+      ? `https://${tenant.slug}.${baseDomain}`
+      : `/preview/${tenant.slug}`
 
   return (
     <div className="flex flex-col gap-6">

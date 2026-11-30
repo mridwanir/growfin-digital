@@ -1,111 +1,214 @@
 import type { NextRequest } from 'next/server'
 
+import { getSessionCookie } from 'better-auth/cookies'
 import createMiddleware from 'next-intl/middleware'
 import { NextResponse } from 'next/server'
 
 import { routing } from '@/i18n/routing'
-import { auth } from '@/lib/auth/server'
+import {
+  DEFAULT_BASE_DOMAIN,
+  extractHostnameWithoutPort,
+  isLoopbackHost,
+  isReservedSlug,
+  MARKETING_PATHS,
+  ROOT_PLATFORM_PREFIXES,
+  STATIC_ASSET_EXTENSION_REGEX,
+  TENANT_SLUG_REGEX,
+} from '@/lib/config/routing'
 import { env } from '@/lib/env'
 
 const handleMarketingI18n = createMiddleware(routing)
-const authMiddleware = auth.middleware({
-  loginUrl: '/login',
-  publicRoutes: [
-    '/',
-    '/login',
-    '/register',
-    '/onboarding',
-    '/api/generate',
-    '/demo',
-    '/site',
-    '/preview',
-  ],
-})
+const ROOT_METADATA_FILES: Record<string, true> = {
+  '/favicon.ico': true,
+  '/manifest.webmanifest': true,
+  '/robots.txt': true,
+  '/sitemap.xml': true,
+}
 
-const RESERVED_PATHS = [
-  '/dashboard',
-  '/login',
-  '/register',
-  '/onboarding',
-  '/help',
-  '/terms',
-  '/privacy',
-  '/id',
-  '/en',
-  '/demo',
-  '/checkout',
-  '/api',
-  '/site',
-  '/preview',
-]
+function hasDottedSegment(pathname: string): boolean {
+  const segments = pathname.split('/').filter(Boolean)
+  if (segments.length === 0) {
+    return false
+  }
+  if (segments.some(segment => segment.startsWith('.'))) {
+    return true
+  }
+  return segments[segments.length - 1].includes('.')
+}
 
-const MARKETING_EXACT_PATHS: Record<string, true> = {
-  '/': true,
-  '/en': true,
-  '/en/help': true,
-  '/en/privacy': true,
-  '/en/terms': true,
-  '/help': true,
-  '/privacy': true,
-  '/terms': true,
+function isEarlyPassThroughPathname(pathname: string): boolean {
+  if (
+    pathname === '/api' ||
+    pathname.startsWith('/api/') ||
+    pathname === '/_next' ||
+    pathname.startsWith('/_next/') ||
+    pathname === '/images' ||
+    pathname.startsWith('/images/') ||
+    Object.hasOwn(ROOT_METADATA_FILES, pathname)
+  ) {
+    return true
+  }
+
+  return STATIC_ASSET_EXTENSION_REGEX.test(pathname) || hasDottedSegment(pathname)
 }
 
 function isMarketingPathname(pathname: string): boolean {
-  return pathname in MARKETING_EXACT_PATHS || pathname === '/id' || pathname.startsWith('/id/')
+  if ((MARKETING_PATHS as readonly string[]).includes(pathname)) {
+    return true
+  }
+  if (pathname === '/en') {
+    return true
+  }
+  if (pathname.startsWith('/en/')) {
+    const unprefixed = pathname.slice('/en'.length)
+    return (MARKETING_PATHS as readonly string[]).includes(unprefixed)
+  }
+  return pathname === '/id' || pathname.startsWith('/id/')
 }
-export default async function proxy(request: NextRequest) {
-  const url = request.nextUrl
-  const pathname = url.pathname
 
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'
-  const rawHost = request.headers.get('host') || url.host || ''
-
-  // Normalize host: strip port and normalize local testing aliases (*.localhost)
-  let hostname = rawHost.split(':')[0].toLowerCase()
-  if (hostname.endsWith('.localhost')) {
-    const subdomain = hostname.slice(0, -'.localhost'.length)
-    hostname = `${subdomain}.${baseDomain}`
-  }
-
-  const isRootDomain =
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    hostname === baseDomain ||
-    hostname === `www.${baseDomain}`
-
-  // 1. Subdomains & Custom Domains (e.g. kopisenja.growfin.my.id or kopisenja.com)
-  if (!isRootDomain) {
-    let currentHost = hostname.replace(/^www\./, '')
-    if (currentHost.endsWith(`.${baseDomain}`)) {
-      currentHost = currentHost.slice(0, -(baseDomain.length + 1))
+function handleRootDomainRequest(request: NextRequest, pathname: string, search: string) {
+  // Optimistic /dashboard edge gate
+  if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) {
+    if (!getSessionCookie(request)) {
+      return NextResponse.redirect(new URL('/login', request.url))
     }
-
-    const rewritePath = pathname === '/' ? '' : pathname
-    return NextResponse.rewrite(new URL(`/site/${currentHost}${rewritePath}`, request.url))
+    return NextResponse.next()
   }
 
+  // /preview and /preview/* framing headers
+  if (pathname === '/preview' || pathname.startsWith('/preview/')) {
+    const response = NextResponse.next()
+    response.headers.set('Content-Security-Policy', "frame-ancestors 'self'")
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return response
+  }
+
+  // Flat platform prefixes bypassing next-intl and /site/<slug> rewrites
+  if (
+    ROOT_PLATFORM_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  ) {
+    return NextResponse.next()
+  }
+
+  // Bilingual marketing routes via next-intl middleware
   if (isMarketingPathname(pathname)) {
     return handleMarketingI18n(request)
   }
 
-  // 2. Root domain top-level slugs (e.g. growfin.my.id/kopisenja)
-  const isReserved =
-    pathname === '/' ||
-    pathname.startsWith('/_next') ||
-    RESERVED_PATHS.some(reserved => pathname === reserved || pathname.startsWith(`${reserved}/`))
-
-  if (!isReserved) {
-    return NextResponse.rewrite(new URL(`/site${pathname}`, request.url))
+  // Single-segment tenant slug fallback (e.g. meracikweb.id/kopisenja)
+  const singleSegment = pathname.startsWith('/') ? pathname.slice(1) : pathname
+  if (
+    !singleSegment.includes('/') &&
+    TENANT_SLUG_REGEX.test(singleSegment) &&
+    !isReservedSlug(singleSegment)
+  ) {
+    return NextResponse.rewrite(new URL(`/site/${singleSegment}${search}`, request.url))
   }
 
-  // 3. Fall through to authentication middleware for protected routes and static/public handlers
-  const response = await authMiddleware(request)
-  if (pathname.startsWith('/preview')) {
-    response.headers.set('Content-Security-Policy', "frame-ancestors 'self'")
+  return NextResponse.next()
+}
+
+function parseHostname(rawHost: string): string | null {
+  const hostname = extractHostnameWithoutPort(rawHost)
+  if (hostname === null) {
+    return null
   }
-  return response
+
+  if (hostname === '::1') {
+    return hostname
+  }
+
+  if (
+    hostname.length === 0 ||
+    !/^[a-z0-9.-]+$/.test(hostname) ||
+    hostname.includes('..') ||
+    hostname.startsWith('.') ||
+    hostname.endsWith('.') ||
+    hostname.startsWith('-') ||
+    hostname.endsWith('-')
+  ) {
+    return null
+  }
+
+  return hostname
+}
+
+function isRootOrLoopbackHost(hostname: string, baseDomain: string): boolean {
+  if (hostname === baseDomain) {
+    return true
+  }
+  return !hostname.endsWith('.localhost') && isLoopbackHost(hostname)
+}
+
+function resolveCanonicalRedirectProtocol(urlProtocol: string): 'http:' | 'https:' {
+  if (process.env.NODE_ENV === 'production') {
+    return 'https:'
+  }
+  return urlProtocol === 'http:' ? 'http:' : 'https:'
+}
+
+function handleTenantHostRequest(
+  request: NextRequest,
+  hostname: string,
+  baseDomain: string,
+  pathname: string,
+  search: string,
+) {
+  const rewritePath = pathname === '/' ? '' : pathname
+  const subdomainSuffix = hostname.endsWith('.localhost')
+    ? '.localhost'
+    : hostname.endsWith(`.${baseDomain}`)
+      ? `.${baseDomain}`
+      : null
+
+  if (subdomainSuffix !== null) {
+    const subdomain = hostname.slice(0, -subdomainSuffix.length)
+    if (
+      subdomain.includes('.') ||
+      !TENANT_SLUG_REGEX.test(subdomain) ||
+      isReservedSlug(subdomain)
+    ) {
+      return new NextResponse(null, { status: 404 })
+    }
+
+    return NextResponse.rewrite(new URL(`/site/${subdomain}${rewritePath}${search}`, request.url))
+  }
+
+  const customDomain = hostname.startsWith('www.') ? hostname.slice(4) : hostname
+  return NextResponse.rewrite(new URL(`/site/${customDomain}${rewritePath}${search}`, request.url))
+}
+
+export default async function proxy(request: NextRequest) {
+  const url = request.nextUrl
+  const pathname = url.pathname
+
+  if (isEarlyPassThroughPathname(pathname)) {
+    return NextResponse.next()
+  }
+
+  const baseDomain = (env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN).toLowerCase()
+  const headerHost = request.headers.get('host')
+  const rawHost = headerHost !== null ? headerHost : url.host || ''
+  const hostname = parseHostname(rawHost)
+
+  if (hostname === null) {
+    return new NextResponse(null, { status: 400 })
+  }
+
+  if (hostname === `www.${baseDomain}`) {
+    const protocol = resolveCanonicalRedirectProtocol(url.protocol)
+    return NextResponse.redirect(new URL(`${protocol}//${baseDomain}${pathname}${url.search}`), 308)
+  }
+
+  if (isRootOrLoopbackHost(hostname, baseDomain)) {
+    return handleRootDomainRequest(request, pathname, url.search)
+  }
+
+  return handleTenantHostRequest(request, hostname, baseDomain, pathname, url.search)
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: [
+    '/((?!api(?:/|$)|_next/static(?:/|$)|_next/image(?:/|$)|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|images(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff|woff2|ttf|css|js|map|txt|xml|webmanifest)$).*)',
+  ],
 }

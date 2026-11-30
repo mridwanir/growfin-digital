@@ -3,16 +3,28 @@ import { describe, expect, it } from 'vitest'
 import { getSessionCookieDomain } from '@/lib/auth/server'
 
 describe('Session Cookie Domain Configuration', () => {
-  it('returns .growfin.my.id in production to support cross-subdomain sessions', () => {
-    expect(getSessionCookieDomain('production', 'growfin.my.id')).toBe('.growfin.my.id')
-    expect(getSessionCookieDomain('production', '.growfin.my.id')).toBe('.growfin.my.id')
+  it('returns .meracikweb.id in production to support cross-subdomain sessions', () => {
+    expect(getSessionCookieDomain('production', 'meracikweb.id')).toBe('.meracikweb.id')
+    expect(getSessionCookieDomain('production', '.meracikweb.id')).toBe('.meracikweb.id')
+  })
+
+  it('returns undefined in production for loopback hosts and empty domains', () => {
+    expect(getSessionCookieDomain('production', 'localhost')).toBeUndefined()
+    expect(getSessionCookieDomain('production', 'localhost:3000')).toBeUndefined()
+    expect(getSessionCookieDomain('production', 'foo.localhost')).toBeUndefined()
+    expect(getSessionCookieDomain('production', '127.0.0.1')).toBeUndefined()
+    expect(getSessionCookieDomain('production', '127.0.0.1:3000')).toBeUndefined()
+    expect(getSessionCookieDomain('production', '[::1]')).toBeUndefined()
+    expect(getSessionCookieDomain('production', '[::1]:3000')).toBeUndefined()
+    expect(getSessionCookieDomain('production', '::1')).toBeUndefined()
+    expect(getSessionCookieDomain('production', '')).toBeUndefined()
   })
 
   it('returns localhost in development to support local cross-subdomain sessions', () => {
-    expect(getSessionCookieDomain('development', 'growfin.my.id')).toBe('localhost')
+    expect(getSessionCookieDomain('development', 'meracikweb.id')).toBe('localhost')
   })
 
   it('returns undefined in test environment', () => {
-    expect(getSessionCookieDomain('test', 'growfin.my.id')).toBeUndefined()
+    expect(getSessionCookieDomain('test', 'meracikweb.id')).toBeUndefined()
   })
 })

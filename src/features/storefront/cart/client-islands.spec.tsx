@@ -9,6 +9,8 @@ import {
 } from '../__fixtures__/storefront-fixtures'
 import { StorefrontClientIslands } from './client-islands'
 
+import '@/styles/globals.css'
+
 describe('StorefrontClientIslands Browser Mode Tests', () => {
   afterEach(() => {
     window.localStorage.clear()

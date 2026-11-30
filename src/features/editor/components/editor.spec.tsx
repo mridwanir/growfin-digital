@@ -381,7 +381,7 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(errorBadge).toBeInTheDocument()
     const errorBadgeEl = page.getByTestId('save-status-error')
     await expect.element(errorBadgeEl).toBeInTheDocument()
-    await expect.element(errorBadgeEl).toHaveClass(/destructive/)
+    await expect.element(errorBadgeEl).toHaveAttribute('data-tone', 'danger')
   })
 
   it('invokes publishStorefrontDraftAction in a transition and displays success notification upon completion', async () => {
@@ -421,6 +421,10 @@ describe('StorefrontEditor compound components and context', () => {
     const notification = page.getByRole('status')
     await expect.element(notification).toBeInTheDocument()
     await expect.element(notification).toHaveTextContent('Storefront published successfully')
+    await expect
+      .element(notification)
+      .toHaveClass('bg-success-subtle', 'text-success-text', 'border-success-border')
+    expect(notification.element().className).not.toContain('dark:')
   })
 
   it('displays error notification when publishStorefrontDraftAction fails', async () => {

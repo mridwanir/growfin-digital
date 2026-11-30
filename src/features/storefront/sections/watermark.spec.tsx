@@ -32,4 +32,14 @@ describe('MeracikWatermark component', () => {
     const cta = page.getByText('Buat Web Gratis')
     await expect.element(cta).toBeVisible()
   })
+
+  it('applies bottom safe-area inset clearance and omits outline-image-outline on transparent wordmark', async () => {
+    render(<MeracikWatermark />)
+
+    const landmark = page.getByRole('complementary', { name: 'Watermark MeracikWeb' })
+    await expect.element(landmark).toHaveClass('bottom-[calc(1rem+env(safe-area-inset-bottom))]')
+
+    const wordmark = page.getByRole('img', { name: 'MeracikWeb' })
+    await expect.element(wordmark).not.toHaveClass('outline-image-outline')
+  })
 })

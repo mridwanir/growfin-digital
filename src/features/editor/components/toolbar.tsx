@@ -83,13 +83,13 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
       aria-label="Storefront editor toolbar"
       data-slot="storefront-editor-toolbar"
       className={cn(
-        'bg-background flex h-14 shrink-0 items-center justify-between border-b px-4',
+        'border-separator bg-card flex h-14 shrink-0 items-center justify-between border-b px-4',
         className,
       )}
     >
       <ToggleGroup
         aria-label="Device viewport"
-        className="bg-muted/40 rounded-lg border p-1"
+        className="border-subtle bg-sunken rounded-lg border p-1"
         orientation="horizontal"
         size="sm"
         value={[activeViewport]}
@@ -105,7 +105,7 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
           <ToggleGroupItem
             key={mode}
             aria-label={ariaLabel}
-            className="data-pressed:bg-background data-pressed:text-foreground h-7 gap-1.5 px-2.5 text-xs font-medium data-pressed:shadow-xs"
+            className="data-pressed:bg-card data-pressed:text-primary data-pressed:shadow-raised h-7 gap-1.5 px-2.5 text-xs font-medium"
             value={mode}
           >
             <Icon className="size-3.5" />
@@ -118,17 +118,17 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
         {publishNotification && (
           <div
             aria-live="polite"
-            className="bg-card animate-in fade-in flex items-center gap-1.5 rounded-md border border-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-600 shadow-xs dark:text-emerald-400"
+            className="bg-success-subtle text-success-text border-success-border motion-safe:animate-in motion-safe:fade-in shadow-raised flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium"
             data-slot="publish-toast"
             role="status"
           >
-            <Check className="size-3.5 text-emerald-500" />
+            <Check className="text-success-text size-3.5" />
             <span>{publishNotification}</span>
           </div>
         )}
         {publishError && (
           <div
-            className="text-destructive flex items-center gap-1.5 text-xs font-medium"
+            className="text-danger-text flex items-center gap-1.5 text-xs font-medium"
             role="alert"
           >
             <AlertCircle className="size-3.5" />
@@ -140,7 +140,7 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
           <Badge
             className="gap-1 text-xs font-normal"
             data-testid="save-status-saving"
-            variant="secondary"
+            tone="neutral"
           >
             <Loader2 className="size-3 animate-spin" />
             <span>Saving...</span>
@@ -148,11 +148,11 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
         )}
         {saveStatus === 'saved' && (
           <Badge
-            className="text-muted-foreground gap-1 text-xs font-normal"
+            className="gap-1 text-xs font-normal"
             data-testid="save-status-saved"
-            variant="outline"
+            tone="neutral"
           >
-            <Check className="size-3 text-emerald-500" />
+            <Check className="text-success-text size-3" />
             <span>Saved</span>
           </Badge>
         )}
@@ -160,7 +160,7 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
           <Badge
             className="gap-1 text-xs font-normal"
             data-testid="save-status-error"
-            variant="destructive"
+            tone="danger"
           >
             <AlertCircle className="size-3" />
             <span>Save error</span>
@@ -168,9 +168,9 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
         )}
         {saveStatus === 'idle' && (
           <Badge
-            className="text-muted-foreground gap-1 text-xs font-normal"
+            className="gap-1 text-xs font-normal"
             data-testid="save-status-idle"
-            variant="outline"
+            tone="neutral"
           >
             <span>Saved</span>
           </Badge>
@@ -179,7 +179,7 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
           disabled={isPending || isPublishing || saveStatus === 'saving'}
           size="sm"
           type="button"
-          variant="default"
+          variant="primary"
           onClick={() => publishDraft()}
         >
           {isPublishing ? (

@@ -62,7 +62,7 @@ export function Hero({
     >
       <span className="relative flex size-2">
         {isOpen && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
         )}
         <span
           className={cn(
@@ -77,12 +77,12 @@ export function Hero({
 
   const lightOperationalBadge = (
     <div
-      className="border-border/60 bg-muted/70 text-foreground inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-xs"
+      className="border-subtle bg-sunken text-primary shadow-raised inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
       data-slot="operational-badge"
     >
       <span className="relative flex size-2">
         {isOpen && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+          <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
         )}
         <span
           className={cn(
@@ -98,7 +98,7 @@ export function Hero({
   if (variant === 'split') {
     return (
       <section
-        className={cn('bg-background relative w-full overflow-hidden py-12 md:py-20', className)}
+        className={cn('bg-page relative w-full overflow-hidden py-12 md:py-20', className)}
         data-slot="storefront-hero"
         id="hero"
       >
@@ -110,20 +110,20 @@ export function Hero({
                 {logoUrl ? (
                   <img
                     alt={name}
-                    className="border-border size-16 rounded-2xl border object-cover shadow-sm"
+                    className="border-subtle shadow-raised size-16 rounded-2xl border object-cover"
                     src={logoUrl}
                   />
                 ) : (
-                  <div className="bg-primary text-primary-foreground flex size-16 items-center justify-center rounded-2xl text-2xl font-bold shadow-sm">
+                  <div className="bg-accent-solid text-on-accent shadow-raised flex size-16 items-center justify-center rounded-2xl text-2xl font-bold">
                     {iconEmoji || name.charAt(0)}
                   </div>
                 )}
                 <div>
-                  <h1 className="text-foreground text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+                  <h1 className="text-primary text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
                     {name}
                   </h1>
                   {tagline && (
-                    <p className="text-muted-foreground mt-1 text-sm font-medium sm:text-base">
+                    <p className="text-secondary mt-1 text-sm font-medium sm:text-base">
                       {tagline}
                     </p>
                   )}
@@ -131,14 +131,14 @@ export function Hero({
               </div>
 
               {description && description !== tagline && (
-                <p className="text-muted-foreground max-w-xl text-base leading-relaxed sm:text-lg">
+                <p className="text-secondary max-w-xl text-base leading-relaxed sm:text-lg">
                   {description}
                 </p>
               )}
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <a
-                  className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-md transition-all hover:-translate-y-0.5 hover:opacity-90"
+                  className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-raised inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold transition-all hover:-translate-y-0.5"
                   href={`#${effectiveCatalogAnchorId}`}
                 >
                   <ShoppingBag className="size-4" />
@@ -147,7 +147,7 @@ export function Hero({
                 </a>
                 {waUrl && (
                   <a
-                    className="border-border bg-card text-card-foreground hover:bg-accent inline-flex items-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-xs transition-all hover:-translate-y-0.5"
+                    className="border-control bg-card text-primary hover:bg-sunken hover:border-control-hover shadow-raised inline-flex items-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold transition-all hover:-translate-y-0.5"
                     href={waUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -159,7 +159,7 @@ export function Hero({
               </div>
             </div>
 
-            <div className="border-border/60 relative aspect-4/3 w-full overflow-hidden rounded-3xl border shadow-xl lg:aspect-square">
+            <div className="outline-image-outline shadow-floating relative aspect-4/3 w-full overflow-hidden rounded-3xl outline-1 -outline-offset-1 lg:aspect-square">
               <img
                 alt={name}
                 className="size-full object-cover transition-transform duration-700 hover:scale-105"
@@ -217,7 +217,7 @@ export function Hero({
 
         <div className="flex flex-wrap items-center justify-center gap-4">
           <a
-            className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-base font-semibold shadow-lg transition-all hover:-translate-y-0.5 hover:opacity-90"
+            className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-floating inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-base font-semibold transition-all hover:-translate-y-0.5"
             href={`#${effectiveCatalogAnchorId}`}
           >
             <ShoppingBag className="size-5" />

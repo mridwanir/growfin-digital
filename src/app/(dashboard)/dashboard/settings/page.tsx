@@ -6,7 +6,12 @@ import { redirect } from 'next/navigation'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { getTenantSubscriptionPayments } from '@/features/billing/server'
-import { PlanBillingTab, resolveSettingsTab, SettingsClient } from '@/features/dashboard'
+import {
+  CustomDomainTab,
+  PlanBillingTab,
+  resolveSettingsTab,
+  SettingsClient,
+} from '@/features/dashboard'
 import { getTenantCatalogCounts, getTenantSettings } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
@@ -98,6 +103,13 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
               midtransIsProduction={env.MIDTRANS_IS_PRODUCTION}
               payments={serializedPayments}
               productCount={catalogCounts.productCount}
+              tenant={initialTenant}
+            />
+          }
+          domainContent={
+            <CustomDomainTab
+              baseDomain={baseDomain}
+              locale={platformLocale}
               tenant={initialTenant}
             />
           }

@@ -8,6 +8,25 @@ import { formatCurrency } from '@/lib/i18n/format'
 
 import { DEFAULT_VALIDATION_LABELS, DEFAULT_WHATSAPP_LABELS, formatChromeTemplate } from '../i18n'
 
+export const INDONESIAN_MOBILE_REGEX = /^628\d{7,12}$/
+
+export function isIndonesianMobileNumber(phone?: string | null): boolean {
+  const normalized = normalizeWaNumber(phone)
+  return INDONESIAN_MOBILE_REGEX.test(normalized)
+}
+
+export function stripIndonesianPhonePrefix(phone?: string | null): string {
+  if (!phone) return ''
+  let digits = phone.replace(/\D/g, '')
+  if (digits.startsWith('620')) {
+    digits = digits.slice(3)
+  } else if (digits.startsWith('62')) {
+    digits = digits.slice(2)
+  } else if (digits.startsWith('0')) {
+    digits = digits.slice(1)
+  }
+  return digits
+}
 /**
  * Normalizes phone numbers to international WhatsApp format without leading + sign or punctuation.
  * Converts local Indonesian formats (08..., +628..., 628..., +62 08...) to clean 628...
@@ -44,14 +63,20 @@ export function resolveTenantWhatsAppNumber(
   if (!tenant) return ''
   const branding = (tenant.brandingContent as Record<string, unknown> | null) || {}
   const socialLinks = branding.socialLinks as Record<string, { url?: string }> | undefined
-  const rawWa =
-    socialLinks?.whatsapp?.url ||
-    (branding.waNumber as string | undefined) ||
-    (branding['waNumber'] as string | undefined) ||
-    tenant.waNumber ||
-    tenant.phone ||
-    ''
-  return normalizeWaNumber(rawWa)
+  const candidates = [
+    socialLinks?.whatsapp?.url,
+    typeof branding.waNumber === 'string' ? branding.waNumber : undefined,
+    tenant.waNumber,
+    tenant.phone,
+  ]
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string') continue
+    const normalized = normalizeWaNumber(candidate)
+    if (INDONESIAN_MOBILE_REGEX.test(normalized)) {
+      return normalized
+    }
+  }
+  return ''
 }
 
 /**
@@ -195,8 +220,7 @@ export function buildOrderSummaryWithLabels(params: {
   )
 
   const message = lines.join('\n')
-  const rawPhone = params.tenant.waNumber || params.tenant.phone || ''
-  const normalizedPhone = normalizeWaNumber(rawPhone)
+  const normalizedPhone = resolveTenantWhatsAppNumber(params.tenant)
   const encodedText = encodeURIComponent(message)
   const waUrl = normalizedPhone
     ? `https://wa.me/${normalizedPhone}?text=${encodedText}`

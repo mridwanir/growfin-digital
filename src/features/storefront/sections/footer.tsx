@@ -6,7 +6,11 @@ import { cn } from 'cn'
 import { ExternalLink, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react'
 
 import { DEFAULT_FOOTER_LABELS, formatChromeTemplate } from '../i18n'
-import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
+import {
+  isIndonesianMobileNumber,
+  normalizeWaNumber,
+  resolveTenantWhatsAppNumber,
+} from '../utils/whatsapp'
 
 function InstagramIcon({ className }: { className?: string }) {
   return (
@@ -64,13 +68,15 @@ export function Footer({ tenant, content, labels, className }: FooterSectionProp
     null
 
   const waNumber = resolveTenantWhatsAppNumber(tenant)
-  const waUrl = content?.socialLinks?.whatsapp
-    ? content.socialLinks.whatsapp.startsWith('http')
-      ? content.socialLinks.whatsapp
-      : `https://wa.me/${content.socialLinks.whatsapp.replace(/\D/g, '')}`
-    : waNumber
-      ? `https://wa.me/${waNumber}`
-      : null
+  const rawContentWa = content?.socialLinks?.whatsapp
+  const resolvedContentWa = rawContentWa
+    ? rawContentWa.startsWith('http')
+      ? rawContentWa
+      : isIndonesianMobileNumber(rawContentWa)
+        ? `https://wa.me/${normalizeWaNumber(rawContentWa)}`
+        : null
+    : null
+  const waUrl = resolvedContentWa ?? (waNumber ? `https://wa.me/${waNumber}` : null)
 
   const facebookUrl =
     content?.socialLinks?.facebook ||

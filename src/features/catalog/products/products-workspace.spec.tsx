@@ -7,18 +7,20 @@ import { page } from 'vitest/browser'
 
 import { getMessagesForLocale } from '@/lib/i18n/messages'
 
+import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
 import { ProductsWorkspace } from './products-workspace'
 
 import '@/styles/globals.css'
 
 const mockRouterPush = vi.fn()
 const mockRouterReplace = vi.fn()
+const mockRouterRefresh = vi.fn()
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/dashboard/products',
   useRouter: () => ({
     push: mockRouterPush,
-    refresh: vi.fn(),
+    refresh: mockRouterRefresh,
     replace: mockRouterReplace,
   }),
 }))
@@ -358,5 +360,69 @@ describe('ProductsWorkspace', () => {
     await expect.element(page.getByText('All 1 products')).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens DeleteProductsDialog from BulkActionsBar and row Actions menu with warning copy', async () => {
+    const mockDeleteSingle = vi.mocked(deleteProductAction)
+    const mockBulkDelete = vi.mocked(bulkDeleteProductsAction)
+    mockDeleteSingle.mockResolvedValue({ data: { success: true }, success: true })
+    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 }, success: true })
+
+    const productA = createProduct({
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Kopi Tubruk',
+    })
+    const productB = createProduct({
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Teh Tarik',
+    })
+
+    await renderWorkspace({
+      initialProducts: [productA, productB],
+      maxProducts: 20,
+    })
+
+    // Row Actions -> Delete opens single DeleteProductsDialog
+    await page.getByRole('button', { name: 'Actions for Kopi Tubruk' }).click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByText('Delete "Kopi Tubruk"?')).toBeVisible()
+    await expect
+      .element(
+        page.getByText(
+          'This permanently removes this product and its variant options from your catalog and storefront.',
+        ),
+      )
+      .toBeVisible()
+    await page.getByRole('button', { name: 'Delete product' }).click()
+
+    await vi.waitFor(() => {
+      expect(mockDeleteSingle).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111')
+    })
+    expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
+
+    // Bulk selection -> BulkActionsBar Delete opens bulk DeleteProductsDialog
+    await page.getByRole('checkbox', { name: 'Select Kopi Tubruk' }).click()
+    await page.getByRole('checkbox', { name: 'Select Teh Tarik' }).click()
+    await page.getByRole('button', { name: 'Delete' }).click()
+
+    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect
+      .element(
+        page.getByText(
+          'This permanently removes 2 selected products and their variant options from your catalog and storefront.',
+        ),
+      )
+      .toBeVisible()
+    await page.getByRole('button', { name: 'Delete 2 products' }).click()
+
+    await vi.waitFor(() => {
+      expect(mockBulkDelete).toHaveBeenCalledWith([
+        '11111111-1111-4111-8111-111111111111',
+        '22222222-2222-4222-8222-222222222222',
+      ])
+    })
+    expect(mockRouterRefresh).toHaveBeenCalledTimes(2)
+    await expect.element(page.getByText('2 selected')).not.toBeInTheDocument()
   })
 })

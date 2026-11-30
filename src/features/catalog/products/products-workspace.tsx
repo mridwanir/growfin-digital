@@ -31,6 +31,7 @@ import {
   parseCatalogSearchParams,
 } from '../kpis'
 import { BulkActionsBar } from './bulk-actions-bar'
+import { DeleteProductsDialog } from './delete-products-dialog'
 import { ExportCatalogDialog } from './export-catalog-dialog'
 import { KpiSummaryRow } from './kpi-summary-row'
 import { ProductsTable } from './products-table'
@@ -77,6 +78,7 @@ export function ProductsWorkspace({
   )
   const [stockDialogProducts, setStockDialogProducts] = useState<SerializedProduct[]>([])
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
+  const [deleteDialogProducts, setDeleteDialogProducts] = useState<SerializedProduct[]>([])
 
   const initialParamsKey = buildCatalogSearchParams(
     parseCatalogSearchParams(initialSearchParams ?? {}),
@@ -197,7 +199,11 @@ export function ProductsWorkspace({
   }
 
   const handleOpenDelete = (targetProducts: SerializedProduct[]) => {
-    onDeleteProductsClick?.(targetProducts)
+    if (onDeleteProductsClick) {
+      onDeleteProductsClick(targetProducts)
+      return
+    }
+    setDeleteDialogProducts(targetProducts)
   }
 
   return (
@@ -381,6 +387,28 @@ export function ProductsWorkspace({
         open={isExportDialogOpen}
         products={products}
         onOpenChange={setIsExportDialogOpen}
+      />
+
+      <DeleteProductsDialog
+        open={deleteDialogProducts.length > 0}
+        products={deleteDialogProducts}
+        onDeleted={deletedIds => {
+          const deletedSet = new Set(deletedIds)
+          setSelectedIds(prev => {
+            const next = new Set(prev)
+            for (const id of deletedSet) {
+              next.delete(id)
+            }
+            return next
+          })
+          setDeleteDialogProducts([])
+          router.refresh()
+        }}
+        onOpenChange={open => {
+          if (!open) {
+            setDeleteDialogProducts([])
+          }
+        }}
       />
     </div>
   )

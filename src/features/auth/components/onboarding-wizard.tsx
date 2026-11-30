@@ -1,5 +1,6 @@
 'use client'
 
+import type { CreateStoreOnboardingInput } from '../actions'
 import type {
   BusinessType,
   GooglePlaceTypesPayload,
@@ -14,33 +15,21 @@ import type {
 } from '@/features/generator'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
-import { AlertCircle, ArrowLeft, CheckCircle2, ChevronRight, MapPin, Store } from 'lucide-react'
+import { ArrowLeft, ChevronRight, MapPin, Store } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  BUSINESS_TYPE_GROUPS,
-  getDefaultIntentForCategory,
-  OTHER_BUSINESS_CATEGORY,
-  resolveBusinessTypeForCategory,
-} from '@/lib/config/business-types'
+import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { createStoreOnboardingAction } from '../actions'
 import { generateSlug } from '../utils'
 import { OnboardingStepOne } from './onboarding-step-one'
-
-const ONBOARDING_CATEGORY_OPTIONS = BUSINESS_TYPE_GROUPS.flatMap(group =>
-  group.presets.map(preset => preset.value),
-)
+import { OnboardingStepTwo } from './onboarding-step-two'
 
 const KNOWN_LOOKUP_ERROR_CODES: Record<PlacesLookupErrorCode, true> = {
   INVALID_INPUT: true,
@@ -81,14 +70,6 @@ export interface OnboardingWizardProps {
   initialStep?: 1 | 2
   userEmail?: string | null
   userName?: string | null
-}
-
-function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
-  const hasError = Boolean(errors?.length)
-  return {
-    'aria-describedby': hasError ? errorId : undefined,
-    'aria-invalid': hasError,
-  }
 }
 
 function resolveLookupErrorText(t: LocaleTranslator<'auth'>, code?: unknown): string {
@@ -284,7 +265,8 @@ export function OnboardingWizard({
   const [category, setCategory] = useState<string>('')
   const [businessType, setBusinessType] = useState<BusinessType | null>(null)
   const [transactionIntent, setTransactionIntent] = useState<TransactionIntent>('direct_order')
-  const [phone, setPhone] = useState('')
+  const [isIntentManuallyEdited, setIsIntentManuallyEdited] = useState(false)
+  const [phoneDigits, setPhoneDigits] = useState('')
   const [address, setAddress] = useState('')
   const [city, setCity] = useState('')
   const [operatingHours, setOperatingHours] = useState<OperatingHours | null>(null)
@@ -313,7 +295,8 @@ export function OnboardingWizard({
     setCategory('')
     setBusinessType(null)
     setTransactionIntent('direct_order')
-    setPhone('')
+    setIsIntentManuallyEdited(false)
+    setPhoneDigits('')
     setAddress('')
     setCity('')
     setOperatingHours(null)
@@ -341,7 +324,10 @@ export function OnboardingWizard({
     setCategory(resolvedCategory)
     setBusinessType(profile.classification.businessType)
     setTransactionIntent(profile.classification.transactionIntent)
-    setPhone(profile.localMobileInput || '')
+    setIsIntentManuallyEdited(false)
+    setPhoneDigits(
+      stripIndonesianPhonePrefix(profile.localMobileInput || profile.mobilePhone || ''),
+    )
     setAddress(profile.address ?? '')
     setCity(profile.city ?? '')
     setOperatingHours(profile.operatingHours ?? null)
@@ -459,48 +445,58 @@ export function OnboardingWizard({
     setStep(1)
   }
 
-  const handleStoreNameChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const nextName = event.target.value
+  const handleStoreNameChange = (nextName: string) => {
     setStoreName(nextName)
     if (!isSlugManuallyEdited) {
       setSlug(generateSlug(nextName))
     }
+    if (fieldErrors.name) {
+      setFieldErrors(prev => ({ ...prev, name: [] }))
+    }
   }
 
-  const handleSlugChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSlugChange = (rawSlug: string) => {
     setIsSlugManuallyEdited(true)
-    setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+    setSlug(rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+    if (fieldErrors.slug) {
+      setFieldErrors(prev => ({ ...prev, slug: [] }))
+    }
   }
 
-  const handleCategoryChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextCategory = event.target.value
-    setCategory(nextCategory)
-    setBusinessType(resolveBusinessTypeForCategory(nextCategory))
-    setTransactionIntent(getDefaultIntentForCategory(nextCategory))
+  const handleCategorySelect = (selection: {
+    businessType: BusinessType | null
+    category: string
+    defaultIntent: TransactionIntent
+  }) => {
+    setCategory(selection.category)
+    setBusinessType(selection.businessType)
+    if (!isIntentManuallyEdited) {
+      setTransactionIntent(selection.defaultIntent)
+    }
+    if (fieldErrors.category) {
+      setFieldErrors(prev => ({ ...prev, category: [] }))
+    }
   }
 
-  const handleStep2Submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const handleTransactionIntentChange = (intent: TransactionIntent) => {
+    setIsIntentManuallyEdited(true)
+    setTransactionIntent(intent)
+  }
+
+  const handlePhoneDigitsChange = (digits: string) => {
+    setPhoneDigits(digits)
+    if (fieldErrors.phone) {
+      setFieldErrors(prev => ({ ...prev, phone: [] }))
+    }
+  }
+
+  const handleSubmitValidPayload = async (payload: CreateStoreOnboardingInput) => {
     setSubmitError(null)
     setFieldErrors({})
-
     setSubmitLoading(true)
+
     try {
-      const result = await createStoreOnboardingAction({
-        name: storeName.trim(),
-        address: address.trim() || null,
-        businessType,
-        category: category.trim(),
-        city: city.trim() || null,
-        googleMapsUrl,
-        googlePlaceId,
-        googlePlaceTypes,
-        locale: activeLocale,
-        operatingHours,
-        phone: phone.trim(),
-        slug: slug.trim(),
-        transactionIntent,
-      })
+      const result = await createStoreOnboardingAction(payload)
 
       if (!result.success) {
         setSubmitError(result.error)
@@ -529,7 +525,7 @@ export function OnboardingWizard({
 
   return (
     <div className="bg-page flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-lg">
+      <Card className={`w-full ${step === 2 ? 'max-w-xl' : 'max-w-lg'}`}>
         <WizardHeader entryMode={entryMode} step={step} onBack={handleBackToStep1} />
 
         <CardContent className="flex flex-col gap-6">
@@ -553,169 +549,39 @@ export function OnboardingWizard({
           )}
 
           {step === 2 && (
-            <form className="flex flex-col gap-5" onSubmit={handleStep2Submit}>
-              {submitError && (
-                <Alert variant="destructive">
-                  <AlertCircle aria-hidden="true" className="size-4" />
-                  <AlertDescription>{submitError}</AlertDescription>
-                </Alert>
-              )}
-
-              {entryMode === 'maps' && importedProfile && (
-                <div className="border-subtle bg-sunken flex items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                  <span className="text-primary text-xs font-medium">{importedProfile.name}</span>
-                  <Badge size="sm" tone="info">
-                    {t('onboarding.step2.verifiedNotice')}
-                  </Badge>
-                </div>
-              )}
-
-              {step2Notices.map(notice => (
-                <Alert key={notice}>
-                  <AlertCircle aria-hidden="true" className="size-4" />
-                  <AlertDescription>{notice}</AlertDescription>
-                </Alert>
-              ))}
-
-              <FieldGroup>
-                <Field data-invalid={fieldErrors.name ? true : undefined}>
-                  <FieldLabel htmlFor="store-name">{t('onboarding.step2.nameLabel')}</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="off"
-                    disabled={submitLoading}
-                    id="store-name"
-                    name="name"
-                    placeholder={t('onboarding.step2.namePlaceholder')}
-                    value={storeName}
-                    onChange={handleStoreNameChange}
-                    {...getFieldErrorProps(fieldErrors.name, 'store-name-error')}
-                  />
-                  <FieldError id="store-name-error">{fieldErrors.name?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.slug ? true : undefined}>
-                  <FieldLabel htmlFor="store-slug">{t('onboarding.step2.slugLabel')}</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="off"
-                    className="font-mono"
-                    disabled={submitLoading}
-                    id="store-slug"
-                    name="slug"
-                    placeholder={t('onboarding.step2.slugPlaceholder')}
-                    value={slug}
-                    onChange={handleSlugChange}
-                    {...getFieldErrorProps(fieldErrors.slug, 'store-slug-error')}
-                  />
-                  <FieldDescription>
-                    {t('onboarding.step2.slugPreviewLabel')}{' '}
-                    <span className="text-primary font-mono font-medium">
-                      {slug
-                        ? t('onboarding.step2.slugDomainPreview', { slug })
-                        : t('onboarding.step2.slugEmptyPreview')}
-                    </span>
-                  </FieldDescription>
-                  <FieldError id="store-slug-error">{fieldErrors.slug?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.category ? true : undefined}>
-                  <FieldLabel htmlFor="store-category">
-                    {t('onboarding.step2.categoryLabel')}
-                  </FieldLabel>
-                  <select
-                    required
-                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus aria-invalid:border-danger-solid disabled:bg-sunken flex h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
-                    disabled={submitLoading}
-                    id="store-category"
-                    name="category"
-                    value={category}
-                    onChange={handleCategoryChange}
-                    {...getFieldErrorProps(fieldErrors.category, 'store-category-error')}
-                  >
-                    <option value="">{t('onboarding.step2.categoryPlaceholder')}</option>
-                    {ONBOARDING_CATEGORY_OPTIONS.map(cat => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                    <option value={OTHER_BUSINESS_CATEGORY}>
-                      {t('onboarding.step2.otherCategoryLabel')}
-                    </option>
-                  </select>
-                  <FieldDescription>{t('onboarding.step2.categoryHint')}</FieldDescription>
-                  <FieldError id="store-category-error">
-                    {fieldErrors.category?.join(', ')}
-                  </FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.phone ? true : undefined}>
-                  <FieldLabel htmlFor="store-phone">{t('onboarding.step2.phoneLabel')}</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="tel"
-                    disabled={submitLoading}
-                    id="store-phone"
-                    name="phone"
-                    placeholder={t('onboarding.step2.phonePlaceholder')}
-                    type="tel"
-                    value={phone}
-                    onChange={event => setPhone(event.target.value)}
-                    {...getFieldErrorProps(fieldErrors.phone, 'store-phone-error')}
-                  />
-                  <FieldDescription>{t('onboarding.step2.phoneHint')}</FieldDescription>
-                  <FieldError id="store-phone-error">{fieldErrors.phone?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.address ? true : undefined}>
-                  <FieldLabel htmlFor="store-address">
-                    {t('onboarding.step2.addressLabel')}
-                  </FieldLabel>
-                  <Input
-                    autoComplete="street-address"
-                    disabled={submitLoading}
-                    id="store-address"
-                    name="address"
-                    placeholder={t('onboarding.step2.addressPlaceholder')}
-                    value={address}
-                    onChange={event => setAddress(event.target.value)}
-                    {...getFieldErrorProps(fieldErrors.address, 'store-address-error')}
-                  />
-                  <FieldError id="store-address-error">
-                    {fieldErrors.address?.join(', ')}
-                  </FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.city ? true : undefined}>
-                  <FieldLabel htmlFor="store-city">{t('onboarding.step2.cityLabel')}</FieldLabel>
-                  <Input
-                    autoComplete="address-level2"
-                    disabled={submitLoading}
-                    id="store-city"
-                    name="city"
-                    placeholder={t('onboarding.step2.cityPlaceholder')}
-                    value={city}
-                    onChange={event => setCity(event.target.value)}
-                    {...getFieldErrorProps(fieldErrors.city, 'store-city-error')}
-                  />
-                  <FieldError id="store-city-error">{fieldErrors.city?.join(', ')}</FieldError>
-                </Field>
-              </FieldGroup>
-
-              <Button className="w-full" disabled={submitLoading} size="lg" type="submit">
-                {submitLoading ? (
-                  <>
-                    <Spinner aria-hidden="true" className="mr-2" />
-                    {t('onboarding.step2.submitting')}
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 aria-hidden="true" className="mr-2 size-4" />
-                    {t('onboarding.step2.submit')}
-                  </>
-                )}
-              </Button>
-            </form>
+            <OnboardingStepTwo
+              activeLocale={activeLocale}
+              address={address}
+              businessType={businessType}
+              category={category}
+              city={city}
+              entryMode={entryMode}
+              fieldErrors={fieldErrors}
+              googleMapsUrl={googleMapsUrl}
+              googlePlaceId={googlePlaceId}
+              googlePlaceTypes={googlePlaceTypes}
+              importedProfile={importedProfile}
+              isIntentManuallyEdited={isIntentManuallyEdited}
+              operatingHours={operatingHours}
+              phoneDigits={phoneDigits}
+              slug={slug}
+              step2Notices={step2Notices}
+              storeName={storeName}
+              submitError={submitError}
+              submitLoading={submitLoading}
+              transactionIntent={transactionIntent}
+              onAddressChange={setAddress}
+              onBackToStep1={handleBackToStep1}
+              onCategorySelect={handleCategorySelect}
+              onCityChange={setCity}
+              onFieldErrorsChange={setFieldErrors}
+              onOperatingHoursChange={setOperatingHours}
+              onPhoneDigitsChange={handlePhoneDigitsChange}
+              onSlugChange={handleSlugChange}
+              onStoreNameChange={handleStoreNameChange}
+              onSubmitValidPayload={handleSubmitValidPayload}
+              onTransactionIntentChange={handleTransactionIntentChange}
+            />
           )}
         </CardContent>
       </Card>

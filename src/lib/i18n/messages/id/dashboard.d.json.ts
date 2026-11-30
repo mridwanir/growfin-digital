@@ -31,6 +31,14 @@ declare const messages: {
       settings: 'Pengaturan'
       storefrontEditor: 'Editor Etalase'
     }
+    catalogRetry: {
+      button: 'Buat katalog awal'
+      description: 'Pembuatan katalog awal AI belum selesai saat pendaftaran. Buat kategori dan produk awal sekarang agar etalase Anda siap ditinjau.'
+      error: 'Gagal membuat katalog awal. Silakan coba lagi.'
+      loading: 'Membuat katalog awal...'
+      success: 'Katalog awal berhasil dibuat! Memuat ulang dashboard...'
+      title: 'Katalog awal belum tersedia'
+    }
     kpis: {
       checkoutCompletes: 'Pesanan WhatsApp'
       checkoutCompletesHint: 'Total klik kirim pesanan ke WhatsApp'

@@ -13,38 +13,32 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
-import { z } from 'zod'
 
 import { db } from '@/db'
-import {
-  BUSINESS_TYPES,
-  member,
-  organization,
-  session as sessionTable,
-  TRANSACTION_INTENTS,
-} from '@/db/schema/auth'
+import { member, organization, session as sessionTable } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import {
   buildDefaultStorefrontConfigs,
   generateStorefrontSeed,
   insertCatalogSeedForTenant,
 } from '@/features/generator/server'
-import { isIndonesianMobileNumber, normalizeWaNumber } from '@/features/storefront'
+import { normalizeWaNumber } from '@/features/storefront'
 import { auth, getSessionCookieDomain } from '@/lib/auth/server'
 import {
   getDefaultIntentForCategory,
   resolveBusinessTypeForCategory,
 } from '@/lib/config/business-types'
-import { isReservedSlug, TENANT_SLUG_REGEX } from '@/lib/config/routing'
+import { isReservedSlug } from '@/lib/config/routing'
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
   NEXT_LOCALE_COOKIE,
   resolveSupportedLocale,
-  SUPPORTED_LOCALES,
 } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+
+import { createStoreOnboardingSchema, ONBOARDING_FIELD_MESSAGES } from './schemas'
 
 import 'server-only'
 
@@ -76,60 +70,6 @@ export interface CreateStoreOnboardingData {
   slug: string
   tenant: Tenant
   tenantId: string
-}
-
-const googlePlaceTypesSchema = z.object({
-  primaryType: z.string().trim().min(1).optional(),
-  types: z.array(z.string().trim().min(1)),
-})
-
-const createStoreOnboardingSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  address: z.string().trim().max(500).nullable().optional(),
-  businessType: z.enum(BUSINESS_TYPES).nullable().optional(),
-  category: z.string().trim().min(1),
-  city: z.string().trim().max(100).nullable().optional(),
-  googlePlaceId: z.string().trim().max(255).nullable().optional(),
-  googlePlaceTypes: googlePlaceTypesSchema.nullable().optional(),
-  locale: z.enum(SUPPORTED_LOCALES).optional(),
-  operatingHours: z.record(z.string(), z.unknown()).nullable().optional(),
-  slug: z.string().trim().min(1).max(50).regex(TENANT_SLUG_REGEX),
-  transactionIntent: z.enum(TRANSACTION_INTENTS).optional(),
-  googleMapsUrl: z
-    .string()
-    .trim()
-    .refine(value => value === '' || z.url().safeParse(value).success, {
-      params: { i18nKey: 'onboarding.validation.googleMapsUrlInvalid' },
-    })
-    .nullable()
-    .optional(),
-  phone: z
-    .string()
-    .trim()
-    .min(1)
-    .max(32)
-    .superRefine((value, ctx) => {
-      if (value.length > 0 && !isIndonesianMobileNumber(value)) {
-        ctx.addIssue({
-          code: 'custom',
-          params: { i18nKey: 'onboarding.validation.phoneInvalid' },
-        })
-      }
-    }),
-})
-
-const ONBOARDING_FIELD_MESSAGES: Record<string, string> = {
-  name: 'onboarding.validation.nameRequired',
-  category: 'onboarding.validation.categoryRequired',
-  'name.too_big': 'onboarding.validation.nameMax',
-  'name.too_small': 'onboarding.validation.nameRequired',
-  phone: 'onboarding.validation.phoneRequired',
-  'phone.too_big': 'onboarding.validation.phoneMax',
-  'phone.too_small': 'onboarding.validation.phoneRequired',
-  slug: 'onboarding.validation.slugRequired',
-  'slug.invalid_format': 'onboarding.validation.slugInvalid',
-  'slug.too_big': 'onboarding.validation.slugMax',
-  'slug.too_small': 'onboarding.validation.slugRequired',
 }
 
 async function resolveOnboardingActionLocale(input: unknown): Promise<AppLocale> {

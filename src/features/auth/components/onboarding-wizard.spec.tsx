@@ -21,14 +21,13 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../actions', () => ({
   createStoreOnboardingAction: vi.fn().mockResolvedValue({
-    redirect: '/dashboard',
     success: true,
     data: {
       aiSeedSucceeded: true,
-      organizationId: 'org-123',
+      organizationId: 'org-1',
       redirectUrl: '/dashboard',
-      slug: 'kopi-senja-roastery',
-      tenantId: 'org-123',
+      slug: 'kopi-senja',
+      tenantId: 'org-1',
     },
   }),
 }))
@@ -45,16 +44,25 @@ function renderOnboardingWizard(
   return render(
     <NextIntlClientProvider
       locale={locale}
-      messages={{ auth: messages.auth, common: messages.common }}
       timeZone="Asia/Jakarta"
+      messages={{
+        auth: messages.auth,
+        common: messages.common,
+      }}
     >
-      <OnboardingWizard
-        initialStep={options.initialStep ?? 1}
-        userEmail="merchant@example.com"
-        userName="Merchant"
-      />
+      <OnboardingWizard initialStep={options.initialStep} />
     </NextIntlClientProvider>,
   )
+}
+
+function getRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') {
+    return input
+  }
+  if (input instanceof URL) {
+    return input.toString()
+  }
+  return input.url
 }
 
 const SAMPLE_VERIFIED_PROFILE: VerifiedBusinessProfile = {
@@ -81,6 +89,18 @@ const SAMPLE_VERIFIED_PROFILE: VerifiedBusinessProfile = {
     primaryType: 'coffee_shop',
     types: ['coffee_shop', 'cafe', 'food'],
   },
+  operatingHours: {
+    raw: 'Monday: 08:00 - 22:00',
+    schedules: [
+      { close: '22:00', closed: false, day: 'monday', open: '08:00' },
+      { close: '22:00', closed: false, day: 'tuesday', open: '08:00' },
+      { close: '22:00', closed: false, day: 'wednesday', open: '08:00' },
+      { close: '22:00', closed: false, day: 'thursday', open: '08:00' },
+      { close: '23:00', closed: false, day: 'friday', open: '08:00' },
+      { close: '23:00', closed: false, day: 'saturday', open: '09:00' },
+      { close: '', closed: true, day: 'sunday', open: '' },
+    ],
+  },
 }
 
 describe('OnboardingWizard browser mode component', () => {
@@ -89,6 +109,7 @@ describe('OnboardingWizard browser mode component', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -121,9 +142,33 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
   })
 
-  it('resolves a single Google Maps link with loading state and pre-fills Step 2 fields and provenance', async () => {
-    const deferred = Promise.withResolvers<Response>()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(deferred.promise)
+  it('resolves a Google Maps link, renders Verified Card without ratings/reviews, pre-fills Step 2 & hours, and submits normalized 628...', async () => {
+    const mapsDeferred = Promise.withResolvers<Response>()
+    const submitDeferred = Promise.withResolvers<{
+      success: true
+      data: {
+        aiSeedSucceeded: boolean
+        organizationId: string
+        redirectUrl: string
+        slug: string
+        tenantId: string
+      }
+    }>()
+    vi.mocked(createStoreOnboardingAction).mockReturnValueOnce(submitDeferred.promise as never)
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = getRequestUrl(input)
+      if (url.includes('/api/onboarding/resolve-maps-link')) {
+        return mapsDeferred.promise
+      }
+      if (url.includes('/api/onboarding/slug-availability')) {
+        return new Response(
+          JSON.stringify({ available: true, reason: null, slug: 'kopi-senja-roastery' }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`)
+    })
 
     renderOnboardingWizard({ locale: 'en' })
 
@@ -142,7 +187,7 @@ describe('OnboardingWizard browser mode component', () => {
     const loadingButton = page.getByRole('button', { name: 'Importing from Google Maps...' })
     await expect.element(loadingButton).toBeDisabled()
 
-    deferred.resolve(
+    mapsDeferred.resolve(
       new Response(
         JSON.stringify({
           cached: false,
@@ -159,20 +204,40 @@ describe('OnboardingWizard browser mode component', () => {
       .element(page.getByRole('heading', { name: 'Confirm your business details' }))
       .toBeVisible()
 
+    // Google Places Verified Card displays verified name, address, operational badge, Change button, zero ratings/reviews
+    await expect.element(page.getByText('Verified on Google Maps')).toBeVisible()
+    await expect.element(page.getByText('Operational')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Change' })).toBeVisible()
+    expect(page.getByText(/4\.9|reviews|ulasan/i).query()).toBeNull()
+
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Senja Roastery')
     await expect
-      .element(page.getByLabelText('Business / Storefront Name'))
-      .toHaveValue('Kopi Senja Roastery')
-    await expect
-      .element(page.getByLabelText('Storefront Link Slug'))
+      .element(page.getByLabelText('Storefront web address'))
       .toHaveValue('kopi-senja-roastery')
-    await expect.element(page.getByText('kopi-senja-roastery.meracikweb.id')).toBeVisible()
-    await expect.element(page.getByLabelText('WhatsApp Number')).toHaveValue('81234567890')
+    await expect.element(page.getByText('.meracikweb.id', { exact: true })).toBeVisible()
     await expect
-      .element(page.getByLabelText('Business Address (Optional)'))
+      .element(page.getByText('kopi-senja-roastery.meracikweb.id is available'))
+      .toBeVisible()
+
+    await expect
+      .element(page.getByText('Auto-selected for Coffee Shop & Roastery — you can switch anytime.'))
+      .toBeVisible()
+    await expect.element(page.getByLabelText('Phone number')).toHaveValue('81234567890')
+    await expect
+      .element(page.getByLabelText('Address (Optional)'))
       .toHaveValue('Jl. Senopati No. 12, Jakarta Selatan')
     await expect.element(page.getByLabelText('City (Optional)')).toHaveValue('Jakarta Selatan')
 
-    await page.getByRole('button', { name: 'Create Storefront & Open Dashboard' }).click()
+    // Pre-filled Monday-Sunday operating hours
+    await expect.element(page.getByLabelText('Monday Open')).toHaveValue('08:00')
+    await expect.element(page.getByLabelText('Monday Close')).toHaveValue('22:00')
+    await expect.element(page.getByLabelText('Sunday Close')).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+
+    await expect
+      .element(page.getByText('Creating your storefront and starter catalog...'))
+      .toBeVisible()
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -184,18 +249,39 @@ describe('OnboardingWizard browser mode component', () => {
         googleMapsUrl: 'https://maps.google.com/?cid=123456',
         googlePlaceId: 'ChIJ_kopi_senja',
         locale: 'en',
-        phone: '81234567890',
+        phone: '6281234567890',
         slug: 'kopi-senja-roastery',
         transactionIntent: 'direct_order',
         googlePlaceTypes: {
           primaryType: 'coffee_shop',
           types: ['coffee_shop', 'cafe', 'food'],
         },
+        operatingHours: expect.objectContaining({
+          schedules: expect.arrayContaining([
+            expect.objectContaining({
+              close: '22:00',
+              closed: false,
+              day: 'monday',
+              open: '08:00',
+            }),
+          ]),
+        }),
       }),
     )
+
+    submitDeferred.resolve({
+      success: true,
+      data: {
+        aiSeedSucceeded: true,
+        organizationId: 'org-1',
+        redirectUrl: '/dashboard',
+        slug: 'kopi-senja-roastery',
+        tenantId: 'org-1',
+      },
+    })
   })
 
-  it('displays up to 3 candidate cards for ambiguous queries and resolves the selected candidate', async () => {
+  it('displays up to 3 candidate cards, shows closed warning badge and Change link back to Step 1', async () => {
     const candidateDeferred = Promise.withResolvers<Response>()
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
@@ -215,6 +301,12 @@ describe('OnboardingWizard browser mode component', () => {
         ),
       )
       .mockReturnValueOnce(candidateDeferred.promise)
+      .mockResolvedValue(
+        new Response(JSON.stringify({ available: true, reason: null, slug: 'bakmi-dago-asli' }), {
+          headers: { 'Content-Type': 'application/json' },
+          status: 200,
+        }),
+      )
 
     renderOnboardingWizard({ locale: 'id' })
 
@@ -252,6 +344,7 @@ describe('OnboardingWizard browser mode component', () => {
             ...SAMPLE_VERIFIED_PROFILE,
             name: 'Bakmi Dago Asli',
             address: 'Jl. Dago No. 88, Bandung',
+            businessStatus: 'CLOSED_TEMPORARILY',
             city: 'Kota Bandung',
             googlePlaceId: 'ChIJ_2',
             landlineNotice: '(022) 555-0199',
@@ -268,6 +361,10 @@ describe('OnboardingWizard browser mode component', () => {
           },
           warnings: [
             {
+              code: 'CLOSED_TEMPORARILY',
+              message: 'Temporarily closed',
+            },
+            {
               code: 'LANDLINE_PHONE_DETECTED',
               detail: '(022) 555-0199',
               message: 'Landline detected',
@@ -279,13 +376,18 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     await expect.element(page.getByText('Langkah 2 dari 2')).toBeVisible()
-    await expect.element(page.getByLabelText('Nama Usaha / Etalase')).toHaveValue('Bakmi Dago Asli')
-    await expect.element(page.getByLabelText('Alamat Link Etalase')).toHaveValue('bakmi-dago-asli')
-    await expect.element(page.getByLabelText('Nomor WhatsApp')).toHaveValue('')
+    await expect.element(page.getByText('Tutup sementara')).toBeVisible()
+    await expect.element(page.getByLabelText('Nama Usaha')).toHaveValue('Bakmi Dago Asli')
+    await expect.element(page.getByLabelText('Alamat Web Etalase')).toHaveValue('bakmi-dago-asli')
+    await expect.element(page.getByLabelText('Nomor Telepon')).toHaveValue('')
     await expect
       .element(page.getByLabelText('Kota / Kabupaten (Opsional)'))
       .toHaveValue('Kota Bandung')
     await expect.element(page.getByText(/\(022\) 555-0199/)).toBeVisible()
+
+    // Verified Card Change button returns to Step 1 of 2
+    await page.getByRole('button', { name: 'Ubah' }).click()
+    await expect.element(page.getByText('Langkah 1 dari 2')).toBeVisible()
   })
 
   it('shows non-blocking alerts on 400, 429, 502, network errors, and empty candidates while keeping manual setup active', async () => {
@@ -373,56 +475,272 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
   })
 
-  it('switches to manual mode with blank fields and clears imported Google provenance when switching from Maps', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          cached: false,
-          profile: SAMPLE_VERIFIED_PROFILE,
-          status: 'resolved',
-          warnings: [],
-        }),
-        { headers: { 'Content-Type': 'application/json' }, status: 200 },
-      ),
+  it('supports 5-group BusinessTypeCombobox search, 6 filter pills, Transaction Intent auto-selection & override, and +62 phone validation in en and id', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'salon-cantik' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
     )
+
+    const enRender = await renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    // Manual mode should NOT show Verified Card and should omit invented hours
+    expect(page.getByText('Verified on Google Maps').query()).toBeNull()
+    await expect.element(page.getByText(/No operating hours provided yet/i)).toBeVisible()
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Salon Cantik')
+    await expect.element(page.getByLabelText('Storefront web address')).toHaveValue('salon-cantik')
+
+    // Open Business Type combobox
+    const combobox = page.getByRole('combobox', { name: /Business Type/i })
+    await combobox.click()
+
+    // Verify 6 filter pills and ungrouped Other visible under All
+    for (const pillName of [
+      'All',
+      'Food & Beverage',
+      'Beauty & Wellness',
+      'Services',
+      'Hospitality',
+      'Retail',
+    ]) {
+      await expect.element(page.getByRole('button', { name: pillName, exact: true })).toBeVisible()
+    }
+    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
+
+    // Filtering by a group pill hides Other
+    await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
+    expect(page.getByRole('option', { name: 'Other', exact: true }).query()).toBeNull()
+
+    // Selecting All reveals Other at bottom again
+    await page.getByRole('button', { name: 'All', exact: true }).click()
+    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
+
+    // Typing "other" reveals Other
+    const searchInput = page.getByLabelText('Search business types')
+    await userEvent.fill(searchInput, 'other')
+    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
+
+    // Search for Salon and select Hair Salon & Barbershop -> auto-selects appointment_booking
+    await userEvent.fill(searchInput, 'Hair Salon')
+    await page.getByRole('option', { name: 'Hair Salon & Barbershop' }).click()
+
+    await expect
+      .element(
+        page.getByText('Auto-selected for Hair Salon & Barbershop — you can switch anytime.'),
+      )
+      .toBeVisible()
+    const intentGroup = page.getByRole('radiogroup', { name: /Transaction Intent/i })
+    await expect.element(intentGroup).toBeVisible()
+    await expect.element(page.getByRole('radio', { name: /Appointment & booking/i })).toBeChecked()
+
+    // Manual override removes auto-selected helper text
+    await page.getByText('Inquiry & custom quote').click()
+    await expect.element(page.getByRole('radio', { name: /Inquiry & custom quote/i })).toBeChecked()
+    expect(page.getByText(/Auto-selected for/).query()).toBeNull()
+
+    // Subsequent category change keeps manual override
+    await combobox.click()
+    await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await expect.element(page.getByRole('radio', { name: /Inquiry & custom quote/i })).toBeChecked()
+
+    // Landline rejection with +62 static prefix
+    const phoneInput = page.getByLabelText('Phone number')
+    await userEvent.fill(phoneInput, '0215551234')
+    await expect.element(phoneInput).toHaveValue('215551234')
+    await expect.element(page.getByText(/Landlines are not supported/i)).toBeVisible()
+
+    // Strips pasted +62 prefix cleanly and submits normalized 628...
+    await userEvent.fill(phoneInput, '+6281234567899')
+    await expect.element(phoneInput).toHaveValue('81234567899')
+
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Salon Cantik',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        operatingHours: null,
+        phone: '6281234567899',
+        slug: 'salon-cantik',
+        transactionIntent: 'inquiry_quote',
+      }),
+    )
+
+    await enRender.unmount()
+
+    // Verify Indonesian locale labels, "lainnya" search, and Indonesian helper copy
+    await renderOnboardingWizard({ initialStep: 2, locale: 'id' })
+    const idCombobox = page.getByRole('combobox', { name: /Tipe Usaha/i })
+    await idCombobox.click()
+    await page.getByRole('button', { name: 'Makanan & Minuman', exact: true }).click()
+    expect(page.getByRole('option', { name: 'Lainnya', exact: true }).query()).toBeNull()
+
+    await userEvent.fill(page.getByLabelText('Cari tipe usaha'), 'lainnya')
+    await expect.element(page.getByRole('option', { name: 'Lainnya', exact: true })).toBeVisible()
+    await page.getByRole('option', { name: 'Lainnya', exact: true }).click()
+
+    await expect
+      .element(
+        page.getByText('Dipilih otomatis untuk Lainnya — Anda dapat mengubahnya kapan saja.'),
+      )
+      .toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Buat etalase' })).toBeVisible()
+  })
+
+  it('checks live slug availability with AbortController and surfaces reserved, taken, and invalid statuses', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = new URL(getRequestUrl(input), 'http://localhost:3000')
+      const slug = url.searchParams.get('slug')
+      if (slug === 'admin') {
+        return new Response(JSON.stringify({ available: false, reason: 'reserved', slug }), {
+          headers: { 'Content-Type': 'application/json' },
+          status: 200,
+        })
+      }
+      if (slug === 'taken-store') {
+        return new Response(JSON.stringify({ available: false, reason: 'taken', slug }), {
+          headers: { 'Content-Type': 'application/json' },
+          status: 200,
+        })
+      }
+      return new Response(JSON.stringify({ available: true, reason: null, slug }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      })
+    })
+
+    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    const slugInput = page.getByLabelText('Storefront web address')
+
+    await userEvent.fill(slugInput, 'admin')
+    await expect
+      .element(page.getByText('This web address is reserved by the system.'))
+      .toBeVisible()
+
+    await userEvent.fill(slugInput, 'taken-store')
+    await expect
+      .element(page.getByText('This web address is already taken. Try another slug.'))
+      .toBeVisible()
+
+    await userEvent.fill(slugInput, 'invalid--slug')
+    await expect
+      .element(
+        page.getByText('Use lowercase letters, numbers, and single hyphens (max 50 characters).'),
+      )
+      .toBeVisible()
+
+    await userEvent.fill(slugInput, 'fresh-roastery')
+    await expect.element(page.getByText('fresh-roastery.meracikweb.id is available')).toBeVisible()
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/onboarding/slug-availability?slug=fresh-roastery',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
+  })
+
+  it('keeps unclassified_non_merchant unselected with inline prompt and runs localized client Zod validation', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = getRequestUrl(input)
+      if (url.includes('/api/onboarding/resolve-maps-link')) {
+        return new Response(
+          JSON.stringify({
+            cached: false,
+            status: 'resolved',
+            profile: {
+              ...SAMPLE_VERIFIED_PROFILE,
+              name: 'Taman Kota Hijau',
+              operatingHours: undefined,
+              classification: {
+                businessType: null,
+                category: null,
+                isUnclassifiedNonMerchant: true,
+                matchedType: null,
+                status: 'unclassified_non_merchant',
+                transactionIntent: 'direct_order',
+              },
+            },
+            warnings: [
+              {
+                code: 'UNCLASSIFIED_NON_MERCHANT',
+                message: 'Non-merchant type',
+              },
+            ],
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response(
+        JSON.stringify({ available: true, reason: null, slug: 'taman-kota-hijau' }),
+        {
+          headers: { 'Content-Type': 'application/json' },
+          status: 200,
+        },
+      )
+    })
+
+    renderOnboardingWizard({ locale: 'en' })
+    await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_park')
+    await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+
+    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    await expect
+      .element(page.getByText('Pick a commercial business type below, or choose Other.'))
+      .toBeVisible()
+
+    // Submit without choosing a business type or entering phone -> client-side createZodErrorMap prevents server action
+    await userEvent.clear(page.getByLabelText('Phone number'))
+    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+
+    await expect.element(page.getByText('Business type is required')).toBeVisible()
+    await expect.element(page.getByText('WhatsApp number is required')).toBeVisible()
+    expect(createStoreOnboardingAction).not.toHaveBeenCalled()
+  })
+
+  it('clears Google provenance when switching from Maps back to manual mode', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = getRequestUrl(input)
+      if (url.includes('/api/onboarding/resolve-maps-link')) {
+        return new Response(
+          JSON.stringify({
+            cached: false,
+            profile: SAMPLE_VERIFIED_PROFILE,
+            status: 'resolved',
+            warnings: [],
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response(JSON.stringify({ available: true, reason: null, slug: 'toko-manual' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      })
+    })
 
     renderOnboardingWizard({ locale: 'en' })
 
     await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_kopi_senja')
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Senja Roastery')
 
-    await expect
-      .element(page.getByLabelText('Business / Storefront Name'))
-      .toHaveValue('Kopi Senja Roastery')
-
-    await page.getByRole('button', { name: 'Back' }).click()
-    await expect.element(page.getByText('Step 1 of 2')).toBeVisible()
-
+    await page.getByRole('button', { name: 'Change' }).click()
     await page.getByRole('button', { name: 'Enter business details manually' }).click()
 
-    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
-    await expect
-      .element(page.getByRole('heading', { name: 'Tell us about your business' }))
-      .toBeVisible()
-    await expect.element(page.getByLabelText('Business / Storefront Name')).toHaveValue('')
-    await expect.element(page.getByLabelText('Storefront Link Slug')).toHaveValue('')
-    await expect.element(page.getByLabelText('WhatsApp Number')).toHaveValue('')
-    await expect.element(page.getByLabelText('Business Address (Optional)')).toHaveValue('')
-    await expect.element(page.getByLabelText('City (Optional)')).toHaveValue('')
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('')
+    await expect.element(page.getByLabelText('Storefront web address')).toHaveValue('')
+    await expect.element(page.getByLabelText('Phone number')).toHaveValue('')
 
-    await userEvent.fill(page.getByLabelText('Business / Storefront Name'), 'Toko Manual')
-    await expect.element(page.getByLabelText('Storefront Link Slug')).toHaveValue('toko-manual')
+    await userEvent.fill(page.getByLabelText('Business name'), 'Toko Manual')
+    await expect.element(page.getByLabelText('Storefront web address')).toHaveValue('toko-manual')
 
-    // Returning via Back and choosing manual again preserves manual draft edits
-    await page.getByRole('button', { name: 'Back' }).click()
-    await page.getByRole('button', { name: 'Enter business details manually' }).click()
-    await expect
-      .element(page.getByLabelText('Business / Storefront Name'))
-      .toHaveValue('Toko Manual')
-
-    await userEvent.selectOptions(page.getByLabelText('Business Type'), 'Coffee Shop & Roastery')
-    await userEvent.fill(page.getByLabelText('WhatsApp Number'), '081299988877')
-    await page.getByRole('button', { name: 'Create Storefront & Open Dashboard' }).click()
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081299988877')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -432,7 +750,8 @@ describe('OnboardingWizard browser mode component', () => {
         googleMapsUrl: null,
         googlePlaceId: null,
         googlePlaceTypes: null,
-        phone: '081299988877',
+        operatingHours: null,
+        phone: '6281299988877',
         slug: 'toko-manual',
         transactionIntent: 'direct_order',
       }),

@@ -15,6 +15,7 @@ import { useState, useTransition } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -112,9 +113,9 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {successMessage && (
-        <Alert className="border-emerald-500/50 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+        <Alert className="border-success-border bg-success-subtle text-success-text">
           <CheckCircle2 className="size-4" />
           <AlertTitle className="font-semibold">Sukses</AlertTitle>
           <AlertDescription>{successMessage}</AlertDescription>
@@ -129,12 +130,12 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
         </Alert>
       )}
 
-      <form className="space-y-6" onSubmit={handleSave}>
+      <form className="flex flex-col gap-6" onSubmit={handleSave}>
         {/* Contact & Location */}
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <MapPin className="text-primary size-5" />
+              <MapPin className="text-accent-text size-5" />
               <CardTitle>Kontak & Lokasi Usaha</CardTitle>
             </div>
             <CardDescription>
@@ -142,43 +143,43 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="phone">Nomor Telepon / WhatsApp</Label>
               <Input
+                aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.phone)}
                 id="phone"
                 placeholder="08123456789"
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
               />
-              {fieldErrors.phone && (
-                <p className="text-destructive text-xs">{fieldErrors.phone.join(', ')}</p>
-              )}
+              <FieldError id="phone-error">{fieldErrors.phone?.join(', ')}</FieldError>
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="city">Kota / Kabupaten</Label>
               <Input
+                aria-describedby={fieldErrors.city ? 'city-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.city)}
                 id="city"
                 placeholder="Jakarta Selatan"
                 value={city}
                 onChange={e => setCity(e.target.value)}
               />
-              {fieldErrors.city && (
-                <p className="text-destructive text-xs">{fieldErrors.city.join(', ')}</p>
-              )}
+              <FieldError id="city-error">{fieldErrors.city?.join(', ')}</FieldError>
             </div>
 
-            <div className="space-y-2 sm:col-span-2">
+            <div className="flex flex-col gap-2 sm:col-span-2">
               <Label htmlFor="address">Alamat Lengkap</Label>
               <Input
+                aria-describedby={fieldErrors.address ? 'address-error' : undefined}
+                aria-invalid={Boolean(fieldErrors.address)}
                 id="address"
                 placeholder="Jl. Senopati No. 42, Kebayoran Baru"
                 value={address}
                 onChange={e => setAddress(e.target.value)}
               />
-              {fieldErrors.address && (
-                <p className="text-destructive text-xs">{fieldErrors.address.join(', ')}</p>
-              )}
+              <FieldError id="address-error">{fieldErrors.address?.join(', ')}</FieldError>
             </div>
           </CardContent>
         </Card>
@@ -187,16 +188,16 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Clock className="text-primary size-5" />
+              <Clock className="text-accent-text size-5" />
               <CardTitle>Jam Operasional</CardTitle>
             </div>
             <CardDescription>
               Jadwal buka dan tutup toko untuk pengunjung dan pesanan.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="openTime">Jam Buka</Label>
                 <Input
                   id="openTime"
@@ -206,7 +207,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="closeTime">Jam Tutup</Label>
                 <Input
                   id="closeTime"
@@ -217,7 +218,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="hoursRaw">Teks Jadwal Lengkap</Label>
               <Input
                 id="hoursRaw"
@@ -230,7 +231,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
             <div className="flex items-center gap-2 pt-2">
               <input
                 checked={isOpen}
-                className="text-primary focus:ring-primary size-4 rounded border-gray-300"
+                className="border-control accent-accent-solid focus-visible:outline-focus size-4 rounded focus-visible:outline-2 focus-visible:outline-offset-2"
                 id="isOpenToggle"
                 type="checkbox"
                 onChange={e => setIsOpen(e.target.checked)}
@@ -246,7 +247,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Share2 className="text-primary size-5" />
+              <Share2 className="text-accent-text size-5" />
               <CardTitle>Media Sosial & WhatsApp</CardTitle>
             </div>
             <CardDescription>
@@ -254,7 +255,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="waLink">WhatsApp Direct URL / Phone</Label>
               <Input
                 id="waLink"
@@ -264,7 +265,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="igLink">Instagram Profile URL</Label>
               <Input
                 id="igLink"
@@ -274,7 +275,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="tiktokLink">TikTok Profile URL</Label>
               <Input
                 id="tiktokLink"
@@ -284,7 +285,7 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="fbLink">Facebook Page URL</Label>
               <Input
                 id="fbLink"
@@ -300,19 +301,19 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Globe className="text-primary size-5" />
+              <Globe className="text-accent-text size-5" />
               <CardTitle>Domain Kustom</CardTitle>
             </div>
             <CardDescription>
               Status dan konfigurasi domain kustom untuk storefront toko Anda.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="customDomain">Domain Kustom</Label>
               <Input
                 readOnly
-                className="bg-muted font-mono"
+                className="bg-sunken font-mono"
                 id="customDomain"
                 placeholder="Belum ada domain kustom terhubung"
                 value={initialTenant.customDomain || ''}
@@ -320,18 +321,18 @@ export function SettingsClient({ initialTenant }: SettingsClientProps) {
             </div>
 
             {initialTenant.customDomain ? (
-              <div className="bg-muted/30 space-y-2 rounded-lg border p-4 text-xs">
-                <div className="flex items-center gap-2 font-semibold text-emerald-600 dark:text-emerald-400">
+              <div className="bg-sunken border-subtle flex flex-col gap-2 rounded-lg border p-4 text-xs">
+                <div className="text-success-text flex items-center gap-2 font-semibold">
                   <CheckCircle2 className="size-4" />
                   <span>Domain kustom terhubung: {initialTenant.customDomain}</span>
                 </div>
-                <p className="text-muted-foreground">
+                <p className="text-secondary">
                   Konfigurasi DNS: Arahkan CNAME www ke cname.meracik.web atau A record ke IP
                   server. Verifikasi domain diproses secara otomatis.
                 </p>
               </div>
             ) : (
-              <div className="bg-muted/30 text-muted-foreground space-y-2 rounded-lg border p-4 text-xs">
+              <div className="bg-sunken border-subtle text-secondary flex flex-col gap-2 rounded-lg border p-4 text-xs">
                 <p>
                   Toko Anda saat ini menggunakan subdomain bawaan ({initialTenant.slug}
                   .meracik.web).

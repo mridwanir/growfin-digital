@@ -55,17 +55,17 @@ export function NavUser({ user }: NavUserProps) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton
-                className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+                className="data-popup-open:bg-sunken data-popup-open:text-primary"
                 size="lg"
               />
             }
           >
-            <div className="bg-sidebar-accent text-sidebar-accent-foreground flex aspect-square size-8 items-center justify-center rounded-lg text-xs font-medium">
+            <div className="bg-sunken text-primary flex aspect-square size-8 items-center justify-center rounded-lg text-xs font-medium">
               {initials}
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-semibold">{displayName}</span>
-              <span className="text-muted-foreground truncate text-xs">{displayEmail}</span>
+              <span className="text-secondary truncate text-xs">{displayEmail}</span>
             </div>
             <ChevronsUpDown className="ml-auto size-4 group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>
@@ -78,19 +78,20 @@ export function NavUser({ user }: NavUserProps) {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <div className="bg-muted text-muted-foreground flex aspect-square size-8 items-center justify-center rounded-lg text-xs font-medium">
+                  <div className="bg-sunken text-secondary flex aspect-square size-8 items-center justify-center rounded-lg text-xs font-medium">
                     {initials}
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-semibold">{displayName}</span>
-                    <span className="text-muted-foreground truncate text-xs">{displayEmail}</span>
+                    <span className="text-secondary truncate text-xs">{displayEmail}</span>
                   </div>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              className="text-destructive focus:text-destructive cursor-pointer"
+              className="cursor-pointer"
+              variant="destructive"
               onClick={async () => {
                 await authClient.signOut({
                   fetchOptions: {

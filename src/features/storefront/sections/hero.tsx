@@ -7,6 +7,41 @@ import { ArrowRight, MessageCircle, ShoppingBag } from 'lucide-react'
 
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
 
+function OperationalBadge({
+  appearance,
+  hoursText,
+  isOpen,
+}: {
+  appearance: 'light' | 'overlay'
+  hoursText: string
+  isOpen: boolean
+}) {
+  return (
+    <div
+      data-slot="operational-badge"
+      className={cn(
+        'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold',
+        appearance === 'overlay'
+          ? 'text-inverse border-white/20 bg-black/40 shadow-xs backdrop-blur-md'
+          : 'border-subtle bg-sunken text-primary shadow-raised',
+      )}
+    >
+      <span className="relative flex size-2">
+        {isOpen && (
+          <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
+        )}
+        <span
+          className={cn(
+            'relative inline-flex size-2 rounded-full',
+            isOpen ? 'bg-success-solid' : 'bg-danger-solid',
+          )}
+        />
+      </span>
+      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
+    </div>
+  )
+}
+
 export interface HeroSectionProps {
   tenant: Tenant
   content?: HeroSectionContent
@@ -54,76 +89,37 @@ export function Hero({
     ? `https://wa.me/${waNumber}?text=Halo%20${encodeURIComponent(name)},%20saya%20tertarik%20dengan%20produk%20Anda.`
     : undefined
 
-  // Operational Badge component
-  const operationalBadge = (
-    <div
-      className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs backdrop-blur-md"
-      data-slot="operational-badge"
-    >
-      <span className="relative flex size-2">
-        {isOpen && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-        )}
-        <span
-          className={cn(
-            'relative inline-flex size-2 rounded-full',
-            isOpen ? 'bg-emerald-500' : 'bg-rose-500',
-          )}
-        />
-      </span>
-      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
-    </div>
-  )
-
-  const lightOperationalBadge = (
-    <div
-      className="border-border/60 bg-muted/70 text-foreground inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold shadow-xs"
-      data-slot="operational-badge"
-    >
-      <span className="relative flex size-2">
-        {isOpen && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-        )}
-        <span
-          className={cn(
-            'relative inline-flex size-2 rounded-full',
-            isOpen ? 'bg-emerald-500' : 'bg-rose-500',
-          )}
-        />
-      </span>
-      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
-    </div>
-  )
-
   if (variant === 'split') {
     return (
       <section
-        className={cn('bg-background relative w-full overflow-hidden py-12 md:py-20', className)}
+        className={cn('bg-page relative w-full overflow-hidden py-12 md:py-20', className)}
         data-slot="storefront-hero"
         id="hero"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
             <div className="flex flex-col items-start gap-6">
-              {showOperationalBadge && lightOperationalBadge}
+              {showOperationalBadge && (
+                <OperationalBadge appearance="light" hoursText={hoursText} isOpen={isOpen} />
+              )}
               <div className="flex items-center gap-4">
                 {logoUrl ? (
                   <img
                     alt={name}
-                    className="border-border size-16 rounded-2xl border object-cover shadow-sm"
+                    className="border-subtle shadow-raised size-16 rounded-2xl border object-cover"
                     src={logoUrl}
                   />
                 ) : (
-                  <div className="bg-primary text-primary-foreground flex size-16 items-center justify-center rounded-2xl text-2xl font-bold shadow-sm">
+                  <div className="bg-accent-solid text-on-accent shadow-raised flex size-16 items-center justify-center rounded-2xl text-2xl font-bold">
                     {iconEmoji || name.charAt(0)}
                   </div>
                 )}
                 <div>
-                  <h1 className="text-foreground text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
+                  <h1 className="text-primary text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">
                     {name}
                   </h1>
                   {tagline && (
-                    <p className="text-muted-foreground mt-1 text-sm font-medium sm:text-base">
+                    <p className="text-secondary mt-1 text-sm font-medium sm:text-base">
                       {tagline}
                     </p>
                   )}
@@ -131,14 +127,14 @@ export function Hero({
               </div>
 
               {description && description !== tagline && (
-                <p className="text-muted-foreground max-w-xl text-base leading-relaxed sm:text-lg">
+                <p className="text-secondary max-w-xl text-base leading-relaxed sm:text-lg">
                   {description}
                 </p>
               )}
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <a
-                  className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-md transition-all hover:-translate-y-0.5 hover:opacity-90"
+                  className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-raised inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold transition-all hover:-translate-y-0.5"
                   href={`#${effectiveCatalogAnchorId}`}
                 >
                   <ShoppingBag className="size-4" />
@@ -147,7 +143,7 @@ export function Hero({
                 </a>
                 {waUrl && (
                   <a
-                    className="border-border bg-card text-card-foreground hover:bg-accent inline-flex items-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold shadow-xs transition-all hover:-translate-y-0.5"
+                    className="border-control bg-card text-primary hover:bg-sunken hover:border-control-hover shadow-raised inline-flex items-center gap-2 rounded-xl border px-6 py-3.5 text-sm font-semibold transition-all hover:-translate-y-0.5"
                     href={waUrl}
                     rel="noopener noreferrer"
                     target="_blank"
@@ -159,7 +155,7 @@ export function Hero({
               </div>
             </div>
 
-            <div className="border-border/60 relative aspect-4/3 w-full overflow-hidden rounded-3xl border shadow-xl lg:aspect-square">
+            <div className="outline-image-outline shadow-floating relative aspect-4/3 w-full overflow-hidden rounded-3xl outline-1 -outline-offset-1 lg:aspect-square">
               <img
                 alt={name}
                 className="size-full object-cover transition-transform duration-700 hover:scale-105"
@@ -179,7 +175,7 @@ export function Hero({
       data-slot="storefront-hero"
       id="hero"
       className={cn(
-        'relative flex min-h-[480px] w-full items-center justify-center overflow-hidden py-20 text-white md:min-h-[580px]',
+        'text-inverse relative flex min-h-[480px] w-full items-center justify-center overflow-hidden py-20 md:min-h-[580px]',
         className,
       )}
     >
@@ -189,7 +185,11 @@ export function Hero({
       </div>
 
       <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 text-center sm:px-6">
-        {showOperationalBadge && <div className="mb-6">{operationalBadge}</div>}
+        {showOperationalBadge && (
+          <div className="mb-6">
+            <OperationalBadge appearance="overlay" hoursText={hoursText} isOpen={isOpen} />
+          </div>
+        )}
 
         <div className="mb-6 flex flex-col items-center gap-4">
           {logoUrl ? (
@@ -203,21 +203,21 @@ export function Hero({
               {iconEmoji || name.charAt(0)}
             </div>
           )}
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl md:text-6xl">
+          <h1 className="text-inverse text-4xl font-extrabold tracking-tight sm:text-5xl md:text-6xl">
             {name}
           </h1>
           {tagline && (
-            <p className="max-w-xl text-lg font-medium text-stone-200 sm:text-xl">{tagline}</p>
+            <p className="text-inverse-muted max-w-xl text-lg font-medium sm:text-xl">{tagline}</p>
           )}
         </div>
 
         {description && description !== tagline && (
-          <p className="mb-8 max-w-lg text-sm text-stone-300 sm:text-base">{description}</p>
+          <p className="text-inverse-muted mb-8 max-w-lg text-sm sm:text-base">{description}</p>
         )}
 
         <div className="flex flex-wrap items-center justify-center gap-4">
           <a
-            className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-base font-semibold shadow-lg transition-all hover:-translate-y-0.5 hover:opacity-90"
+            className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-floating inline-flex items-center gap-2 rounded-xl px-8 py-3.5 text-base font-semibold transition-all hover:-translate-y-0.5"
             href={`#${effectiveCatalogAnchorId}`}
           >
             <ShoppingBag className="size-5" />
@@ -225,7 +225,7 @@ export function Hero({
           </a>
           {waUrl && (
             <a
-              className="inline-flex items-center gap-2 rounded-xl bg-white/90 px-6 py-3.5 text-base font-semibold text-stone-900 shadow-lg backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white"
+              className="bg-card/90 text-primary hover:bg-card inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-base font-semibold shadow-lg backdrop-blur-md transition-all hover:-translate-y-0.5"
               href={waUrl}
               rel="noopener noreferrer"
               target="_blank"

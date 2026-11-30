@@ -17,10 +17,11 @@ export const env = createEnv({
     CRON_SECRET: z.string().min(32, { message: 'CRON_SECRET must be at least 32 characters long' }),
     EMAIL_FROM: z.string().default('MeracikWeb <noreply@meracikweb.id>'),
 
-    GEMINI_API_KEY: z.string().min(1),
     GOOGLE_CLIENT_ID: z.string().optional(),
     GOOGLE_CLIENT_SECRET: z.string().optional(),
     GOOGLE_MAPS_API_KEY: z.string().min(1),
+    OPENAI_API_KEY: z.string().min(1),
+    OPENAI_MODEL: z.string().min(1).default('gpt-6.2-sol'),
     RESEND_API_KEY: z.string().min(1),
 
     AWS_ACCESS_KEY_ID: z.string().min(1),

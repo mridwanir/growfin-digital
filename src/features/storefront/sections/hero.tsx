@@ -7,6 +7,41 @@ import { ArrowRight, MessageCircle, ShoppingBag } from 'lucide-react'
 
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp'
 
+function OperationalBadge({
+  appearance,
+  hoursText,
+  isOpen,
+}: {
+  appearance: 'light' | 'overlay'
+  hoursText: string
+  isOpen: boolean
+}) {
+  return (
+    <div
+      data-slot="operational-badge"
+      className={cn(
+        'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold',
+        appearance === 'overlay'
+          ? 'text-inverse border-white/20 bg-black/40 shadow-xs backdrop-blur-md'
+          : 'border-subtle bg-sunken text-primary shadow-raised',
+      )}
+    >
+      <span className="relative flex size-2">
+        {isOpen && (
+          <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
+        )}
+        <span
+          className={cn(
+            'relative inline-flex size-2 rounded-full',
+            isOpen ? 'bg-success-solid' : 'bg-danger-solid',
+          )}
+        />
+      </span>
+      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
+    </div>
+  )
+}
+
 export interface HeroSectionProps {
   tenant: Tenant
   content?: HeroSectionContent
@@ -54,47 +89,6 @@ export function Hero({
     ? `https://wa.me/${waNumber}?text=Halo%20${encodeURIComponent(name)},%20saya%20tertarik%20dengan%20produk%20Anda.`
     : undefined
 
-  // Operational Badge component
-  const operationalBadge = (
-    <div
-      className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs backdrop-blur-md"
-      data-slot="operational-badge"
-    >
-      <span className="relative flex size-2">
-        {isOpen && (
-          <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
-        )}
-        <span
-          className={cn(
-            'relative inline-flex size-2 rounded-full',
-            isOpen ? 'bg-emerald-500' : 'bg-rose-500',
-          )}
-        />
-      </span>
-      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
-    </div>
-  )
-
-  const lightOperationalBadge = (
-    <div
-      className="border-subtle bg-sunken text-primary shadow-raised inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold"
-      data-slot="operational-badge"
-    >
-      <span className="relative flex size-2">
-        {isOpen && (
-          <span className="bg-success-solid absolute inline-flex size-full rounded-full opacity-75 motion-safe:animate-ping" />
-        )}
-        <span
-          className={cn(
-            'relative inline-flex size-2 rounded-full',
-            isOpen ? 'bg-emerald-500' : 'bg-rose-500',
-          )}
-        />
-      </span>
-      <span>{isOpen ? `Buka Sekarang • ${hoursText}` : 'Sedang Tutup'}</span>
-    </div>
-  )
-
   if (variant === 'split') {
     return (
       <section
@@ -105,7 +99,9 @@ export function Hero({
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
             <div className="flex flex-col items-start gap-6">
-              {showOperationalBadge && lightOperationalBadge}
+              {showOperationalBadge && (
+                <OperationalBadge appearance="light" hoursText={hoursText} isOpen={isOpen} />
+              )}
               <div className="flex items-center gap-4">
                 {logoUrl ? (
                   <img
@@ -179,7 +175,7 @@ export function Hero({
       data-slot="storefront-hero"
       id="hero"
       className={cn(
-        'relative flex min-h-[480px] w-full items-center justify-center overflow-hidden py-20 text-white md:min-h-[580px]',
+        'text-inverse relative flex min-h-[480px] w-full items-center justify-center overflow-hidden py-20 md:min-h-[580px]',
         className,
       )}
     >
@@ -189,7 +185,11 @@ export function Hero({
       </div>
 
       <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center px-4 text-center sm:px-6">
-        {showOperationalBadge && <div className="mb-6">{operationalBadge}</div>}
+        {showOperationalBadge && (
+          <div className="mb-6">
+            <OperationalBadge appearance="overlay" hoursText={hoursText} isOpen={isOpen} />
+          </div>
+        )}
 
         <div className="mb-6 flex flex-col items-center gap-4">
           {logoUrl ? (
@@ -203,16 +203,16 @@ export function Hero({
               {iconEmoji || name.charAt(0)}
             </div>
           )}
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl md:text-6xl">
+          <h1 className="text-inverse text-4xl font-extrabold tracking-tight sm:text-5xl md:text-6xl">
             {name}
           </h1>
           {tagline && (
-            <p className="max-w-xl text-lg font-medium text-stone-200 sm:text-xl">{tagline}</p>
+            <p className="text-inverse-muted max-w-xl text-lg font-medium sm:text-xl">{tagline}</p>
           )}
         </div>
 
         {description && description !== tagline && (
-          <p className="mb-8 max-w-lg text-sm text-stone-300 sm:text-base">{description}</p>
+          <p className="text-inverse-muted mb-8 max-w-lg text-sm sm:text-base">{description}</p>
         )}
 
         <div className="flex flex-wrap items-center justify-center gap-4">
@@ -225,7 +225,7 @@ export function Hero({
           </a>
           {waUrl && (
             <a
-              className="inline-flex items-center gap-2 rounded-xl bg-white/90 px-6 py-3.5 text-base font-semibold text-stone-900 shadow-lg backdrop-blur-md transition-all hover:-translate-y-0.5 hover:bg-white"
+              className="bg-card/90 text-primary hover:bg-card inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-base font-semibold shadow-lg backdrop-blur-md transition-all hover:-translate-y-0.5"
               href={waUrl}
               rel="noopener noreferrer"
               target="_blank"

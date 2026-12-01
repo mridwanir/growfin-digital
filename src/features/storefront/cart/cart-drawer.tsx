@@ -2,11 +2,12 @@
 
 import type { StorefrontCartLabels, StorefrontValidationLabels } from '../i18n'
 import type { WhatsAppOrderMessages } from '../utils/whatsapp-client'
+import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import { MinusIcon, PlusIcon, ShoppingBagIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
@@ -51,6 +52,8 @@ export interface StorefrontCartDrawerProps {
     name: string
     fulfillmentModes?: ReadonlyArray<'DELIVERY' | 'DINE_IN' | 'PICKUP' | 'TAKEAWAY'>
     phone?: string | null
+    slug?: string
+    transactionIntent?: TransactionIntent | null
     waNumber?: string | null
   }
 }
@@ -98,11 +101,13 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
   const [pickupPreferences, setPickupPreferences] = useState(() => initialPickupPreferences ?? '')
   const [address, setAddress] = useState(() => initialAddress ?? '')
   const [errors, setErrors] = useState<Record<string, string>>(() => initialErrors ?? {})
+  const wasOpenRef = useRef(false)
   useEffect(() => {
-    if (open) {
-      trackEvent('checkout_start')
+    if (open && !wasOpenRef.current && items.length > 0) {
+      trackEvent('checkout_start', undefined, tenant.slug)
     }
-  }, [open])
+    wasOpenRef.current = open
+  }, [open, items.length, tenant.slug])
 
   const handleIncrement = (itemKey: string, fallbackQty: number) => {
     const currentItem = store
@@ -169,15 +174,19 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
       messages: whatsappLabels,
       tenant,
     })
-    trackEvent('checkout_complete', {
-      fulfillmentMode: parseResult.data.mode,
-      itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-      transactionIntent: 'direct_order',
-      items: items.slice(0, 100).map(item => ({
-        productId: item.productId,
-        quantity: item.quantity,
-      })),
-    })
+    trackEvent(
+      'checkout_complete',
+      {
+        fulfillmentMode: parseResult.data.mode,
+        itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+        transactionIntent: tenant.transactionIntent ?? 'direct_order',
+        items: items.slice(0, 100).map(item => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+      },
+      tenant.slug,
+    )
 
     if (typeof window !== 'undefined' && window.open) {
       window.open(waUrl, '_blank')

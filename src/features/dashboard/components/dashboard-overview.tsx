@@ -1,30 +1,35 @@
+import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { ExternalLink, Package, Palette, Settings } from 'lucide-react'
+import { ChevronRightIcon, ExternalLink, Home } from 'lucide-react'
 import Link from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { createEmptyAnalyticsMetrics, resolveAnalyticsRange } from '@/features/analytics'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { CatalogRetryBanner } from './catalog-retry-banner'
-import { TenantStatusBadge, TenantTierBadge } from './tenant-badges'
-
-export interface DashboardOverviewMetrics {
-  checkoutCompletes: number
-  checkoutStarts: number
-  conversionRate: number
-  pageViews: number
-  topSources: Array<{ count: number; source: string }>
-  uniqueVisitors: number
-}
+import { ActivityChart } from './overview/activity-chart'
+import { CategoryInterestCard } from './overview/category-interest-card'
+import { CheckoutFunnelCard } from './overview/checkout-funnel-card'
+import { DraftLaunchBanner } from './overview/draft-launch-banner'
+import { ExportCsvButton } from './overview/export-csv-button'
+import { OverviewKpiCards } from './overview/kpi-cards'
+import { OverviewRangeSelect } from './overview/overview-range-select'
+import { PopularProductsCard } from './overview/popular-products-card'
+import { StorefrontProfileCard } from './overview/storefront-profile-card'
+import { TrafficSourcesCard } from './overview/traffic-sources-card'
 
 export interface DashboardOverviewTenant {
-  address?: string | null
+  businessType?: string | null
   category?: string | null
   city?: string | null
   customDomain?: string | null
+  domainActiveUntil?: Date | string | null
   id: string
   name: string
   packageTier?: string | null
@@ -32,215 +37,148 @@ export interface DashboardOverviewTenant {
   siteActiveUntil?: Date | string | null
   slug: string
   status?: string | null
+  transactionIntent?: string | null
 }
 
 export interface DashboardOverviewProps {
   baseDomain?: string
   locale?: AppLocale
-  metrics?: DashboardOverviewMetrics | null
+  metrics?: TenantAnalyticsMetrics | null
   productCount?: number
+  range?: AnalyticsRange
   tenant: DashboardOverviewTenant
+  userName?: string | null
 }
 
 export function DashboardOverview({
-  baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN,
+  baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN,
   locale,
   metrics,
   productCount,
+  range,
   tenant,
+  userName,
 }: DashboardOverviewProps) {
+  const resolvedLocale = resolveSupportedLocale(locale)
+  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
+  const resolvedRange = resolveAnalyticsRange(range ?? metrics?.range)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+  const analytics = metrics ?? createEmptyAnalyticsMetrics(resolvedRange)
 
-  const analytics: DashboardOverviewMetrics = metrics ?? {
-    checkoutCompletes: 0,
-    checkoutStarts: 0,
-    conversionRate: 0,
-    pageViews: 0,
-    topSources: [],
-    uniqueVisitors: 0,
-  }
+  const trimmedUserName = userName?.trim() ?? ''
+  const greeting =
+    trimmedUserName.length > 0
+      ? t('overview.greetingNamed', { name: trimmedUserName })
+      : t('overview.greetingFallback')
 
-  const liveUrl =
-    tenant.status === 'published'
-      ? `https://${tenant.slug}.${baseDomain}`
-      : `/preview/${tenant.slug}`
+  const isPublished = tenant.status === 'published'
+  const activeCustomDomain = !entitlements.isDomainExpired ? tenant.customDomain?.trim() : null
+  const host = activeCustomDomain || `${tenant.slug}.${baseDomain}`
+  const publicStorefrontUrl = `https://${host}`
+  const storefrontHref = isPublished ? publicStorefrontUrl : `/preview/${tenant.slug}`
+  const showDraftLaunchBanner = tenant.status === 'draft' || tenant.packageTier == null
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="font-heading text-primary text-2xl font-bold tracking-tight">
-              {tenant.name}
-            </h1>
-            <TenantStatusBadge
-              isPlanExpired={entitlements.isPlanExpired}
-              locale={locale}
-              status={tenant.status}
-            />
-            <TenantTierBadge locale={locale} tier={tenant.packageTier} />
-          </div>
-          <p className="text-secondary mt-1 text-sm">
-            Ringkasan performa harian dan akses cepat pengelolaan toko.
-          </p>
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <nav
+            aria-label={t('overview.breadcrumbLabel')}
+            className="text-secondary flex items-center gap-1.5 text-xs font-medium"
+          >
+            <Link
+              aria-label={t('overview.breadcrumbHome')}
+              className="hover:text-primary focus-visible:outline-focus inline-flex items-center rounded-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              href="/dashboard"
+            >
+              <Home aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{t('overview.breadcrumbHome')}</span>
+            </Link>
+            <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+            <span className="text-primary">{t('overview.breadcrumbOverview')}</span>
+          </nav>
+
+          <h1 className="font-heading text-h2 text-primary font-semibold tracking-tight text-balance">
+            {greeting}
+          </h1>
+          <p className="text-secondary text-sm">{t('overview.subtitle')}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
+          <ExportCsvButton
+            locale={resolvedLocale}
+            metrics={analytics}
+            range={resolvedRange}
+            tenantName={tenant.name}
+            tenantSlug={tenant.slug}
+          />
           <Link
-            className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            href="/dashboard/products"
-          >
-            <Package className="mr-1.5 size-4" />
-            Katalog Produk
-          </Link>
-          <Link
-            className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            href="/dashboard/settings"
-          >
-            <Settings className="mr-1.5 size-4" />
-            Pengaturan
-          </Link>
-          <Link
-            className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            href="/dashboard/editor"
-          >
-            <Palette className="mr-1.5 size-4" />
-            Editor Storefront
-          </Link>
-          <Link
-            className={buttonVariants({ size: 'sm' })}
-            href={liveUrl}
-            rel="noreferrer"
+            className={buttonVariants({ size: 'md', variant: 'primary' })}
+            href={storefrontHref}
+            rel="noopener noreferrer"
             target="_blank"
           >
-            <ExternalLink className="mr-1.5 size-4" />
-            Buka Website
+            {isPublished
+              ? t('overview.actions.openStorefront')
+              : t('overview.actions.previewDraft')}
+            <ExternalLink aria-hidden="true" className="size-4" />
           </Link>
         </div>
-      </div>
+      </header>
+
+      {showDraftLaunchBanner && (
+        <DraftLaunchBanner baseDomain={baseDomain} locale={resolvedLocale} slug={tenant.slug} />
+      )}
+
       {productCount === 0 && <CatalogRetryBanner />}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Tayangan Hari Ini</CardDescription>
-            <CardTitle className="text-2xl font-bold tabular-nums">{analytics.pageViews}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-secondary text-xs">Total kunjungan halaman storefront</p>
-          </CardContent>
-        </Card>
+      <OverviewKpiCards kpis={analytics.kpis} locale={resolvedLocale} range={resolvedRange} />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Pengunjung Unik</CardDescription>
-            <CardTitle className="text-2xl font-bold tabular-nums">
-              {analytics.uniqueVisitors}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-secondary text-xs">Pengunjung teridentifikasi berbeda</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Mulai Checkout</CardDescription>
-            <CardTitle className="text-2xl font-bold tabular-nums">
-              {analytics.checkoutStarts}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-secondary text-xs tabular-nums">
-              {analytics.checkoutCompletes} transaksi selesai
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Tingkat Konversi</CardDescription>
-            <CardTitle className="text-2xl font-bold tabular-nums">
-              {analytics.conversionRate}%
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-secondary text-xs">Rasio penyelesaian dari checkout</p>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <ActivityChart
+            activitySeries={analytics.activitySeries}
+            locale={resolvedLocale}
+            range={resolvedRange}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <CategoryInterestCard
+            categoryInterest={analytics.categoryInterest}
+            locale={resolvedLocale}
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Profil Toko</CardTitle>
-            <CardDescription>Informasi ringkas usaha dan alamat storefront</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            <div className="border-separator flex items-center justify-between border-b pb-2">
-              <span className="text-secondary">Kategori</span>
-              <span className="text-primary font-medium">{tenant.category}</span>
-            </div>
-            <div className="border-separator flex items-center justify-between border-b pb-2">
-              <span className="text-secondary">Domain Slug</span>
-              <span className="text-primary font-mono text-xs">{tenant.slug}</span>
-            </div>
-            {tenant.customDomain && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">Custom Domain</span>
-                <span className="text-accent-text font-mono text-xs">{tenant.customDomain}</span>
-              </div>
-            )}
-            {tenant.city && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">Kota</span>
-                <span className="text-primary">{tenant.city}</span>
-              </div>
-            )}
-            {tenant.phone && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">Telepon / WhatsApp</span>
-                <span className="text-primary tabular-nums">{tenant.phone}</span>
-              </div>
-            )}
-            {tenant.address && (
-              <div className="flex items-center justify-between">
-                <span className="text-secondary">Alamat</span>
-                <span className="text-primary max-w-[200px] truncate text-right">
-                  {tenant.address}
-                </span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-4">
+          <TrafficSourcesCard
+            locale={resolvedLocale}
+            range={resolvedRange}
+            trafficSources={analytics.trafficSources}
+          />
+        </div>
+        <div className="lg:col-span-8">
+          <CheckoutFunnelCard checkoutFunnel={analytics.checkoutFunnel} locale={resolvedLocale} />
+        </div>
+      </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Sumber Rujukan Teratas</CardTitle>
-            <CardDescription>Kanal akuisisi pengunjung hari ini</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {analytics.topSources.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                {analytics.topSources.map(source => (
-                  <div
-                    key={source.source}
-                    className="border-separator flex items-center justify-between border-b pb-2 text-sm last:border-0 last:pb-0"
-                  >
-                    <span className="text-primary font-medium">{source.source}</span>
-                    <span className="text-secondary font-mono text-xs tabular-nums">
-                      {source.count} kunjungan
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-secondary flex flex-col items-center justify-center py-6 text-center text-sm">
-                <p>Belum ada sumber rujukan tercatat hari ini.</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <StorefrontProfileCard
+            locale={resolvedLocale}
+            storefrontUrl={publicStorefrontUrl}
+            tenant={tenant}
+          />
+        </div>
+        <div className="lg:col-span-6">
+          <PopularProductsCard
+            locale={resolvedLocale}
+            popularProducts={analytics.popularProducts}
+            storefrontUrl={publicStorefrontUrl}
+          />
+        </div>
       </div>
     </div>
   )

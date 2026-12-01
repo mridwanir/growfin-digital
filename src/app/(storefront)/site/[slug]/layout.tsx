@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { PageViewTracker } from '@/features/analytics'
-import { getCachedStorefrontLocaleBySlug } from '@/features/storefront/server'
+import { getCachedStorefrontBootstrapBySlug } from '@/features/storefront/server'
 import { rootFontClassName } from '@/lib/fonts'
 
 import '@/styles/globals.css'
@@ -17,12 +17,12 @@ interface SiteLayoutProps {
 
 export default async function SiteLayout({ children, params }: SiteLayoutProps) {
   const { slug } = await params
-  const tenantLocale = await getCachedStorefrontLocaleBySlug(slug)
+  const bootstrap = await getCachedStorefrontBootstrapBySlug(slug)
 
   return (
-    <html className={rootFontClassName} lang={tenantLocale}>
+    <html className={rootFontClassName} lang={bootstrap.defaultLocale}>
       <body>
-        <PageViewTracker />
+        <PageViewTracker tenantSlug={bootstrap.slug} />
         {children}
       </body>
     </html>

@@ -95,11 +95,139 @@ export const analyticsTrackSchema = z.discriminatedUnion('event', [
 
 export type TrackEventPayload = z.infer<typeof analyticsTrackSchema>
 
-export interface TenantAnalyticsMetrics {
-  checkoutCompletes: number
+export const ANALYTICS_RANGES = ['today', '7d', '30d'] as const
+export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number]
+
+export function resolveAnalyticsRange(value?: string | null): AnalyticsRange {
+  const normalized = value?.trim()
+  if (normalized === 'today' || normalized === '7d' || normalized === '30d') {
+    return normalized
+  }
+  return '30d'
+}
+
+export interface AnalyticsKpiSummary {
   checkoutStarts: number
   conversionRate: number
-  pageViews: number
-  topSources: Array<{ count: number; source: string }>
-  uniqueVisitors: number
+  conversionRateDelta: number
+  conversionRatePrevious: number
+  storefrontViews: number
+  storefrontViewsDeltaPercent: number | null
+  storefrontViewsPrevious: number
+  uniqueDailyVisits: number
+  uniqueDailyVisitsDeltaPercent: number | null
+  uniqueDailyVisitsPrevious: number
+  whatsappDispatches: number
+  whatsappDispatchesDeltaPercent: number | null
+  whatsappDispatchesPrevious: number
+}
+
+export interface AnalyticsActivityPoint {
+  bucketKey: string
+  bucketLabel: string
+  dispatches: number
+  views: number
+}
+
+export interface CategoryInterestItem {
+  categoryId: string | null
+  clicks: number
+  isOther?: boolean
+  isUncategorized?: boolean
+  name: string
+  sharePercent: number
+}
+
+export interface CategoryInterestSummary {
+  items: CategoryInterestItem[]
+  totalClicks: number
+}
+
+export interface TrafficSourceItem {
+  channelKey: string
+  deltaPercent: number | null
+  isCanonicalGroup: boolean
+  label: string
+  previousVisits: number
+  sharePercent: number
+  visits: number
+}
+
+export interface TrafficSourcesSummary {
+  items: TrafficSourceItem[]
+  topDriver: TrafficSourceItem | null
+  totalVisits: number
+}
+
+export const CHECKOUT_FUNNEL_STEPS = [
+  'storefront_views',
+  'product_clicks',
+  'tray_additions',
+  'checkout_starts',
+  'whatsapp_dispatches',
+] as const
+
+export type CheckoutFunnelStepKey = (typeof CHECKOUT_FUNNEL_STEPS)[number]
+
+export interface CheckoutFunnelStep {
+  count: number
+  dropPercent: number | null
+  step: CheckoutFunnelStepKey
+}
+
+export interface PopularProductItem {
+  basePrice: number
+  categoryName: string | null
+  clicks: number
+  dispatches: number
+  imageUrl: string | null
+  name: string
+  productId: string
+}
+
+export interface TenantAnalyticsMetrics {
+  activitySeries: AnalyticsActivityPoint[]
+  categoryInterest: CategoryInterestSummary
+  checkoutFunnel: CheckoutFunnelStep[]
+  kpis: AnalyticsKpiSummary
+  popularProducts: PopularProductItem[]
+  range: AnalyticsRange
+  trafficSources: TrafficSourcesSummary
+}
+
+export function createEmptyAnalyticsMetrics(range: AnalyticsRange = '30d'): TenantAnalyticsMetrics {
+  return {
+    activitySeries: [],
+    popularProducts: [],
+    range,
+    categoryInterest: {
+      items: [],
+      totalClicks: 0,
+    },
+    checkoutFunnel: CHECKOUT_FUNNEL_STEPS.map(step => ({
+      count: 0,
+      dropPercent: null,
+      step,
+    })),
+    kpis: {
+      checkoutStarts: 0,
+      conversionRate: 0,
+      conversionRateDelta: 0,
+      conversionRatePrevious: 0,
+      storefrontViews: 0,
+      storefrontViewsDeltaPercent: null,
+      storefrontViewsPrevious: 0,
+      uniqueDailyVisits: 0,
+      uniqueDailyVisitsDeltaPercent: null,
+      uniqueDailyVisitsPrevious: 0,
+      whatsappDispatches: 0,
+      whatsappDispatchesDeltaPercent: null,
+      whatsappDispatchesPrevious: 0,
+    },
+    trafficSources: {
+      items: [],
+      topDriver: null,
+      totalVisits: 0,
+    },
+  }
 }

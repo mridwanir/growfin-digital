@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
 import { Textarea } from '@/components/ui/textarea'
+import { trackEvent } from '@/features/analytics'
 
 import { DEFAULT_CUSTOMIZATION_LABELS, formatChromeTemplate } from '../i18n'
 import { getDiscountPercentage } from '../utils/currency'
@@ -35,6 +36,7 @@ export interface ProductCustomizationDialogProps {
   open: boolean
   product: ProductWithVariants | null
   labels?: Partial<StorefrontCustomizationLabels>
+  tenantSlug?: string
 }
 
 export function ProductCustomizationDialog(props: ProductCustomizationDialogProps) {
@@ -47,6 +49,7 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
     onOpenChange,
     open,
     product,
+    tenantSlug,
   } = props
   const resolvedLabels = { ...DEFAULT_CUSTOMIZATION_LABELS, ...labels }
   const { addItem } = useCartActions()
@@ -117,6 +120,15 @@ export function ProductCustomizationDialog(props: ProductCustomizationDialogProp
       subtotal,
       unitPrice,
     })
+    trackEvent(
+      'cart_add',
+      {
+        categoryId: product.categoryId ?? null,
+        productId: product.id,
+        quantity,
+      },
+      tenantSlug,
+    )
     onOpenChange(false)
   }
 

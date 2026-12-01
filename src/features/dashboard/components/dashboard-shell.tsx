@@ -1,16 +1,18 @@
 /* oxlint-disable tailwindcss/no-conflicting-classes -- accessible skip link */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import type { SidebarUser } from './sidebar/nav-user'
 import type { TenantSwitcherTenant } from './sidebar/tenant-switcher'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { DashboardSidebar } from './sidebar'
 
 export interface DashboardShellProps {
+  baseDomain?: string
   children: ReactNode
   currentLocale?: AppLocale
   currentTenant: TenantSwitcherTenant
@@ -18,29 +20,35 @@ export interface DashboardShellProps {
 }
 
 export function DashboardShell({
+  baseDomain,
   children,
   currentLocale = 'id',
   currentTenant,
   user,
 }: DashboardShellProps) {
+  const resolvedLocale = resolveSupportedLocale(currentLocale)
+  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
+
   return (
-    <SidebarProvider>
+    <SidebarProvider style={{ '--sidebar-width': '15rem' } as CSSProperties}>
       <a
         className="bg-accent-solid text-on-accent focus-visible:outline-focus sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2"
         href="#main-content"
       >
-        Skip to main content
+        {t('shell.skipToContent')}
       </a>
-      <DashboardSidebar currentLocale={currentLocale} currentTenant={currentTenant} user={user} />
-      <SidebarInset>
-        <header className="bg-card border-separator sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Separator className="mr-2 h-4" orientation="vertical" />
-          <div className="flex items-center gap-2 font-medium">
-            <span>{currentTenant.name}</span>
-          </div>
+      <DashboardSidebar
+        baseDomain={baseDomain}
+        currentLocale={resolvedLocale}
+        currentTenant={currentTenant}
+        user={user}
+      />
+      <SidebarInset className="bg-page text-body">
+        <header className="border-separator bg-card sticky top-0 z-10 flex h-14 items-center gap-3 border-b px-4 md:hidden">
+          <SidebarTrigger aria-label={t('shell.openNavMenu')} />
+          <span className="text-primary truncate text-sm font-semibold">{currentTenant.name}</span>
         </header>
-        <main className="flex-1 p-4 md:p-6" id="main-content">
+        <main className="flex-1 p-6 lg:p-8" id="main-content">
           {children}
         </main>
       </SidebarInset>

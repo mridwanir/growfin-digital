@@ -1,22 +1,20 @@
 import { NextIntlClientProvider } from 'next-intl'
-import { getLocale } from 'next-intl/server'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
 import { CategoriesManager } from '@/features/catalog'
 import { getTenantCategories } from '@/features/catalog/server'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 export default async function ProductCategoriesPage() {
-  const [{ currentTenant: tenant, session }, rawLocale] = await Promise.all([
+  const [{ currentTenant: tenant, session }, platformLocale] = await Promise.all([
     requireActiveTenantContext(),
-    getLocale(),
+    getPlatformRequestLocale(),
   ])
 
   const categories = await getTenantCategories(tenant.id, session.user.id)
   const entitlements = resolveTenantEntitlements(tenant)
-  const platformLocale = resolveSupportedLocale(rawLocale)
   const messages = getMessagesForLocale(platformLocale)
 
   return (

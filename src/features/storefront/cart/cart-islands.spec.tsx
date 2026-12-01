@@ -898,4 +898,173 @@ describe('Storefront Client Islands Browser Mode Tests', () => {
         .toBeVisible()
     })
   })
+  describe('analytics tracking in cart islands', () => {
+    it('does not emit checkout_start when StorefrontCartDrawer opens with an empty cart', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        render(
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <StorefrontCartDrawer
+              open={true}
+              tenant={{ ...mockStorefrontTenant, slug: 'kopi-senja' }}
+              onOpenChange={vi.fn()}
+            />
+          </StorefrontCartProvider>,
+        )
+
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+        expect(fetchSpy).not.toHaveBeenCalled()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+        fetchSpy.mockRestore()
+      }
+    })
+
+    it('emits checkout_start on non-empty open and checkout_complete with tenant transactionIntent without monetary or PII fields', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      vi.spyOn(window, 'open').mockImplementation(() => null)
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      cartStore.getState().addItem({
+        name: 'Kopi Susu Gula Aren',
+        basePrice: 20000,
+        productId: '11111111-1111-4111-8111-111111111111',
+        quantity: 2,
+        subtotal: 40000,
+        unitPrice: 20000,
+      })
+
+      try {
+        render(
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <StorefrontCartDrawer
+              initialCustomerName="Siti"
+              initialFulfillmentMode="TAKEAWAY"
+              open={true}
+              onOpenChange={vi.fn()}
+              tenant={{
+                ...mockStorefrontTenant,
+                slug: 'kopi-senja',
+                transactionIntent: 'appointment_booking',
+              }}
+            />
+          </StorefrontCartProvider>,
+        )
+
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)).toEqual({
+          event: 'checkout_start',
+          metadata: undefined,
+          slug: 'kopi-senja',
+        })
+
+        await page.getByRole('button', { name: 'Pesan via WhatsApp' }).click()
+
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        const completePayload = JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)
+        expect(completePayload).toEqual({
+          event: 'checkout_complete',
+          slug: 'kopi-senja',
+          metadata: {
+            fulfillmentMode: 'TAKEAWAY',
+            itemCount: 2,
+            transactionIntent: 'appointment_booking',
+            items: [
+              {
+                productId: '11111111-1111-4111-8111-111111111111',
+                quantity: 2,
+              },
+            ],
+          },
+        })
+        expect(completePayload.metadata.total).toBeUndefined()
+        expect(completePayload.metadata.customerName).toBeUndefined()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+        fetchSpy.mockRestore()
+      }
+    })
+
+    it('emits cart_add with tenantSlug when ProductCustomizationDialog submits', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        render(
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <ProductCustomizationDialog
+              initialQuantity={3}
+              open={true}
+              product={mockFnbProduct}
+              tenantSlug="kopi-senja"
+              onOpenChange={vi.fn()}
+            />
+          </StorefrontCartProvider>,
+        )
+
+        await page.getByRole('button', { name: 'Tambahkan ke Keranjang' }).click()
+
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)).toEqual({
+          event: 'cart_add',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockFnbProduct.categoryId,
+            productId: mockFnbProduct.id,
+            quantity: 3,
+          },
+        })
+      } finally {
+        window.history.pushState({}, '', originalPath)
+        fetchSpy.mockRestore()
+      }
+    })
+
+    it('suppresses cart analytics fetches on /preview/* paths', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/preview/kopi-senja')
+
+      cartStore.getState().addItem({
+        name: 'Donat Cokelat',
+        basePrice: 12000,
+        productId: '11111111-1111-4111-8111-111111111111',
+        quantity: 1,
+        subtotal: 12000,
+        unitPrice: 12000,
+      })
+
+      try {
+        render(
+          <StorefrontCartProvider initialStore={cartStore} tenantId="tenant-test">
+            <StorefrontCartDrawer
+              open={true}
+              tenant={{ ...mockStorefrontTenant, slug: 'kopi-senja' }}
+              onOpenChange={vi.fn()}
+            />
+          </StorefrontCartProvider>,
+        )
+
+        await expect.element(page.getByRole('dialog')).toBeVisible()
+        expect(fetchSpy).not.toHaveBeenCalled()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+        fetchSpy.mockRestore()
+      }
+    })
+  })
 })

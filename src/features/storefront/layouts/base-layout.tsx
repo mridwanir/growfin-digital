@@ -69,6 +69,7 @@ export function BaseStorefrontLayout({
             allCategoryLabel={catalogLabels.allCategory}
             categories={categories}
             products={products}
+            tenantSlug={tenant.slug}
           >
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>

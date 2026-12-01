@@ -1,8 +1,11 @@
 {
   "comingSoon": {
+    "backToOverview": "Back to Overview",
     "badge": "Coming Soon",
+    "breadcrumbHome": "Home",
+    "breadcrumbLabel": "Breadcrumb",
     "description": "This workspace is planned for an upcoming release. Use your product catalog and WhatsApp ordering for daily operations.",
-    "title": "{feature} is coming soon"
+    "title": "This feature is coming soon"
   },
   "errors": {
     "createCategoryFailed": "Failed to create category",
@@ -23,11 +26,22 @@
   },
   "overview": {
     "actions": {
+      "exportCsv": "Export CSV",
       "openStorefront": "Open Storefront",
+      "previewDraft": "Preview Draft",
       "products": "Products",
-      "settings": "Settings",
-      "storefrontEditor": "Storefront Editor"
+      "settings": "Settings"
     },
+    "activity": {
+      "chartAriaLabel": "Storefront views and WhatsApp dispatches activity chart",
+      "dispatchesLabel": "WhatsApp Dispatches",
+      "empty": "No storefront activity recorded in this range.",
+      "title": "Storefront Activity",
+      "viewsLabel": "Storefront Views"
+    },
+    "breadcrumbHome": "Home",
+    "breadcrumbLabel": "Breadcrumb",
+    "breadcrumbOverview": "Overview",
     "catalogRetry": {
       "button": "Generate starter catalog",
       "description": "AI catalog generation did not finish during setup. Generate starter categories and products now so your storefront is ready to preview.",
@@ -36,20 +50,162 @@
       "success": "Starter catalog generated! Refreshing dashboard...",
       "title": "Starter catalog is empty"
     },
-    "kpis": {
-      "checkoutCompletes": "WhatsApp Orders",
-      "checkoutCompletesHint": "Total clicks dispatching orders to WhatsApp",
-      "checkoutStarts": "Checkout Starts",
-      "checkoutStartsHint": "Visitors opening the cart drawer",
-      "conversionRate": "Conversion Rate",
-      "conversionRateHint": "Completed orders divided by storefront visits",
-      "pageViews": "Views Today",
-      "pageViewsHint": "Total storefront page visits",
-      "topSources": "Top Acquisition Sources",
-      "uniqueVisitors": "Unique Visitors",
-      "uniqueVisitorsHint": "Daily unique storefront visitors"
+    "categoryInterest": {
+      "chartAriaLabel": "Category interest donut chart",
+      "clicksCount": "{count} clicks",
+      "emptyDescription": "Share your storefront URL so visitors begin browsing your product categories.",
+      "emptyTitle": "No category clicks yet",
+      "other": "Other",
+      "title": "Category Interest",
+      "totalClicksLabel": "Total Clicks",
+      "uncategorized": "Uncategorized"
     },
-    "subtitle": "Daily performance overview and quick access to manage your storefront."
+    "csv": {
+      "headers": {
+        "basePrice": "Base Price (IDR)",
+        "bucket": "Bucket (WIB)",
+        "category": "Category",
+        "channel": "Acquisition Channel",
+        "clicks": "Clicks",
+        "delta": "Change",
+        "dispatches": "WhatsApp Dispatches",
+        "metric": "Metric",
+        "priorValue": "Prior Period",
+        "productName": "Product",
+        "share": "Share (%)",
+        "value": "Value",
+        "views": "Storefront Views",
+        "visits": "Visits",
+        "whatsapp": "WhatsApp"
+      },
+      "meta": {
+        "generatedAt": "Generated at (WIB)",
+        "range": "Range",
+        "tenant": "Tenant"
+      },
+      "metrics": {
+        "checkoutStarts": "Checkout Starts",
+        "conversionRate": "Conversion Rate (%)",
+        "storefrontViews": "Storefront Views",
+        "uniqueDailyVisits": "Unique Daily Visits",
+        "whatsappDispatches": "WhatsApp Dispatches"
+      },
+      "reportTitle": "Storefront Analytics Overview Report",
+      "sections": {
+        "activity": "Storefront Activity",
+        "popularProducts": "Most Popular Products",
+        "summary": "Summary KPIs",
+        "traffic": "Traffic Sources"
+      }
+    },
+    "draftBanner": {
+      "description": "Your storefront is in Draft Preview and not yet visible to visitors. Review your design and catalog, then choose a plan to publish {domain} live.",
+      "steps": {
+        "choosePlan": "Choose Plan & Publish",
+        "customize": "Customize in Storefront Editor",
+        "reviewProducts": "Review Products"
+      },
+      "title": "Storefront in Draft Preview"
+    },
+    "funnel": {
+      "baseline": "Baseline",
+      "dropLabel": "-{drop}% drop",
+      "noDelta": "—",
+      "steps": {
+        "checkout_starts": "Checkout Starts",
+        "product_clicks": "Product Clicks",
+        "storefront_views": "Storefront Views",
+        "tray_additions": "Tray Additions",
+        "whatsapp_dispatches": "WhatsApp Dispatches"
+      },
+      "title": "Checkout Funnel"
+    },
+    "greetingFallback": "Welcome back!",
+    "greetingNamed": "Hello, {name}!",
+    "kpis": {
+      "conversionRate": "Conversion Rate",
+      "conversionRateContext": "visit-to-WhatsApp",
+      "conversionRatePts": "{delta} pts",
+      "noDelta": "—",
+      "noPriorBaseline": "No prior baseline",
+      "storefrontViews": "Storefront Views",
+      "uniqueDailyVisits": "Unique Daily Visits",
+      "uniqueDailyVisitsInfoLabel": "Unique Daily Visits Visitor Hash info",
+      "uniqueDailyVisitsTooltip": "Counted using a daily-rotating Visitor Hash for privacy without persistent cross-day tracking.",
+      "vsPriorRange": {
+        "30d": "vs prior 30 days",
+        "7d": "vs prior 7 days",
+        "today": "vs yesterday"
+      },
+      "whatsappDispatches": "WhatsApp Dispatches",
+      "whatsappDispatchesStarts": "{count} checkout starts"
+    },
+    "popularProducts": {
+      "allProducts": "All products",
+      "columns": {
+        "clicks": "CLICKS",
+        "price": "PRICE",
+        "product": "PRODUCT",
+        "whatsapp": "WHATSAPP"
+      },
+      "emptyDescription": "Share your storefront URL {url} to see which products get the most clicks and WhatsApp dispatches.",
+      "emptyTitle": "No product activity yet",
+      "title": "Most Popular Products",
+      "uncategorized": "Uncategorized"
+    },
+    "profile": {
+      "address": "Address",
+      "businessType": "Business Type",
+      "category": "Category",
+      "city": "City",
+      "customDomain": "Custom Domain",
+      "description": "Business summary and storefront address",
+      "editInSettings": "Edit in Settings",
+      "name": "Business Name",
+      "notSet": "Not set",
+      "phone": "Phone / WhatsApp",
+      "readinessTitle": "Storefront Profile & Readiness",
+      "slug": "Domain Slug",
+      "storefrontUrl": "Storefront URL",
+      "title": "Storefront Profile",
+      "transactionIntent": "Transaction Intent",
+      "whatsapp": "WhatsApp",
+      "whatsappFixLink": "Configure WhatsApp in Settings",
+      "whatsappMissingDescription": "Add a valid Indonesian mobile number (+62) so visitors can dispatch orders via WhatsApp.",
+      "whatsappMissingTitle": "WhatsApp mobile number missing or invalid",
+      "whatsappReady": "Ready (+62)"
+    },
+    "range": {
+      "label": "Date range",
+      "options": {
+        "30d": "Last 30 days",
+        "7d": "Last 7 days",
+        "today": "Today"
+      }
+    },
+    "subtitle": "Monitor storefront visits, funnel activity, and WhatsApp dispatch performance.",
+    "traffic": {
+      "channels": {
+        "direct": "Direct & Bookmarks",
+        "organic": "Organic Search",
+        "social": "Social Media",
+        "utm": "UTM Campaigns",
+        "whatsapp": "WhatsApp & Referral"
+      },
+      "empty": "No traffic sources recorded in this range.",
+      "manageProducts": "Manage Products",
+      "stackedBarAriaLabel": "Traffic source distribution bar",
+      "title": "Traffic Sources",
+      "topDriverDeltaVsPrior": {
+        "30d": "{delta} vs prior 30d",
+        "7d": "{delta} vs prior 7d",
+        "today": "{delta} vs yesterday"
+      },
+      "topDriverLabel": "Top driver",
+      "topDriverNoBaseline": "No prior baseline",
+      "topDriverSummary": "{channel} ({share}%)",
+      "visitsCount": "{count} visits"
+    }
   },
   "settings": {
     "contact": {
@@ -219,20 +375,31 @@
     }
   },
   "shell": {
+    "openNavMenu": "Open navigation menu",
     "skipToContent": "Skip to main content"
   },
   "sidebar": {
+    "activeBusiness": "Active Business",
+    "businessSettings": "Business Settings",
     "campaigns": "Campaigns",
     "customers": "Customers",
     "discounts": "Discounts",
     "helpDocs": "Help & Docs",
+    "merchantFallback": "Merchant",
+    "openStorefront": "Open Storefront",
+    "opensInNewTab": "opens in a new tab",
     "orders": "Orders",
     "overview": "Overview",
+    "previewDraft": "Preview Draft",
     "products": "Products",
     "settings": "Settings",
     "signOut": "Sign out",
     "soonBadge": "Soon",
     "storefrontEditor": "Storefront Editor",
-    "switchTenant": "Switch Tenant"
+    "storefrontGroup": "STOREFRONT",
+    "storefrontUrl": "Storefront",
+    "subscriptionTier": "Subscription Tier",
+    "switchTenant": "Switch Tenant",
+    "workspaceGroup": "WORKSPACE"
   }
 }

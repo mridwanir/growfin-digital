@@ -1,22 +1,23 @@
-import { getLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 
 import { StorefrontEditor } from '@/features/editor'
 import { getStorefrontEditorDraftData } from '@/features/editor/server'
 import { serializeRecord } from '@/features/storefront'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 export default async function StorefrontEditorPage() {
-  const [draftData, rawLocale] = await Promise.all([getStorefrontEditorDraftData(), getLocale()])
+  const [draftData, platformLocale] = await Promise.all([
+    getStorefrontEditorDraftData(),
+    getPlatformRequestLocale(),
+  ])
   if (!draftData) {
     notFound()
   }
 
   const { config, tenant } = draftData
-  const platformLocale = resolveSupportedLocale(rawLocale)
 
   return (
-    <div className="-m-4 flex h-[calc(100vh-4rem)] flex-col overflow-hidden md:-m-6">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <StorefrontEditor.Root
         className="flex h-full flex-col"
         initialConfig={serializeRecord(config)}

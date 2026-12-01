@@ -156,7 +156,9 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
         }),
       )
       expect(idHtml).toContain('lang="id"')
-      expect(idHtml).toContain('Mulai Sekarang')
+      expect(idHtml).toContain('Buat dan pratinjau gratis')
+      expect(idHtml).toContain('Dirancang untuk bisnis lokal di seluruh Indonesia')
+      expect(idHtml).toContain('Rp 299.000')
       expect(idHtml).toContain('Pilih bahasa')
 
       mockRootLocale.mockResolvedValue('en')
@@ -166,8 +168,12 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
         }),
       )
       expect(enHtml).toContain('lang="en"')
-      expect(enHtml).toContain('Get Started')
+      expect(enHtml).toContain('Build and preview free')
+      expect(enHtml).toContain('Built for local businesses across Indonesia')
+      expect(enHtml).toContain('Rp 299.000')
       expect(enHtml).toContain('Select language')
+      expect(mockCookies).not.toHaveBeenCalled()
+      expect(mockHeaders).not.toHaveBeenCalled()
     })
   })
 

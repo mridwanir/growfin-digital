@@ -1,0 +1,227 @@
+'use client'
+
+import type { ReactNode } from 'react'
+
+import type { AppLocale } from '@/lib/i18n/locales'
+
+import { MenuIcon } from 'lucide-react'
+import Image from 'next/image'
+import NextLink from 'next/link'
+import { useState } from 'react'
+
+import { MeracikWordmark } from '@/components/brand'
+import { buttonVariants } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { LocaleSwitcher } from '@/components/ui/locale-switcher'
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { Link as MarketingLink } from '@/i18n/navigation'
+
+export interface NavbarLabels {
+  closeMenu: string
+  faq: string
+  features: string
+  help: string
+  login: string
+  menuDescription: string
+  menuTitle: string
+  openMenu: string
+  pricing: string
+  register: string
+  skipToContent: string
+  themes: string
+}
+
+export interface NavbarProps {
+  anchorPrefix?: '' | '/'
+  desktopActionsSlot?: ReactNode
+  labels: NavbarLabels
+  locale: AppLocale
+  mobileActionsSlot?: ReactNode
+}
+
+const SECTION_ANCHORS = [
+  { id: 'features', labelKey: 'features' },
+  { id: 'themes', labelKey: 'themes' },
+  { id: 'pricing', labelKey: 'pricing' },
+  { id: 'faq', labelKey: 'faq' },
+] as const
+
+export function Navbar({
+  anchorPrefix = '',
+  desktopActionsSlot,
+  labels,
+  locale,
+  mobileActionsSlot,
+}: NavbarProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  function renderAnchorLink(
+    sectionId: (typeof SECTION_ANCHORS)[number]['id'],
+    label: string,
+    className: string,
+    onNavigate?: () => void,
+  ) {
+    if (anchorPrefix === '/') {
+      return (
+        <MarketingLink
+          key={sectionId}
+          className={className}
+          href={`/#${sectionId}`}
+          onClick={onNavigate}
+        >
+          {label}
+        </MarketingLink>
+      )
+    }
+
+    return (
+      <a key={sectionId} className={className} href={`#${sectionId}`} onClick={onNavigate}>
+        {label}
+      </a>
+    )
+  }
+
+  return (
+    <header className="desktop:px-24 sticky top-4 z-40 px-4 pt-5 pb-4 md:px-8">
+      <a
+        className="focus-visible:outline-focus bg-card text-primary shadow-floating sr-only rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:mb-2 focus:inline-flex"
+        href="#main-content"
+      >
+        {labels.skipToContent}
+      </a>
+
+      <nav
+        aria-label={labels.menuTitle}
+        className="max-w-content border-subtle bg-card shadow-raised mx-auto flex h-[62px] items-center justify-between rounded-lg border px-5 pr-2"
+      >
+        <MarketingLink
+          className="focus-visible:outline-focus flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+          href="/"
+        >
+          <Image
+            alt=""
+            aria-hidden="true"
+            className="h-7 w-[42px] object-contain"
+            height={599}
+            src="/images/marketing/brand/mark-colored-trimmed.png"
+            width={976}
+          />
+          <MeracikWordmark size="lg" />
+        </MarketingLink>
+
+        <div className="text-ui text-primary hidden items-center gap-8 font-medium md:flex">
+          {SECTION_ANCHORS.map(section =>
+            renderAnchorLink(
+              section.id,
+              labels[section.labelKey],
+              'hover:text-accent-text focus-visible:outline-focus rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-4',
+            ),
+          )}
+        </div>
+
+        <div className="hidden items-center gap-2 md:flex">
+          <LocaleSwitcher currentLocale={locale} mode="marketing" />
+          {desktopActionsSlot ?? (
+            <>
+              <NextLink className={buttonVariants({ size: 'lg', variant: 'ghost' })} href="/login">
+                {labels.login}
+              </NextLink>
+              <NextLink
+                className={buttonVariants({ size: 'lg', variant: 'primary' })}
+                href="/register"
+              >
+                {labels.register}
+              </NextLink>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 md:hidden">
+          {mobileActionsSlot ?? (
+            <NextLink
+              className={buttonVariants({ size: 'sm', variant: 'primary' })}
+              href="/register"
+            >
+              {labels.register}
+            </NextLink>
+          )}
+          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+            <SheetTrigger
+              render={<IconButton aria-label={labels.openMenu} size="lg" tone="outline" />}
+            >
+              <MenuIcon />
+            </SheetTrigger>
+            <SheetContent closeLabel={labels.closeMenu} side="right">
+              <SheetHeader>
+                <SheetTitle>{labels.menuTitle}</SheetTitle>
+                <SheetDescription>{labels.menuDescription}</SheetDescription>
+              </SheetHeader>
+              <SheetBody className="flex flex-col gap-6">
+                <div className="flex flex-col gap-1">
+                  {SECTION_ANCHORS.map(section => (
+                    <div key={section.id}>
+                      {renderAnchorLink(
+                        section.id,
+                        labels[section.labelKey],
+                        'text-primary hover:bg-sunken focus-visible:outline-focus flex min-h-11 items-center rounded-md px-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                        () => setMobileMenuOpen(false),
+                      )}
+                    </div>
+                  ))}
+                  <MarketingLink
+                    className="text-primary hover:bg-sunken focus-visible:outline-focus flex min-h-11 items-center rounded-md px-3 text-base font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href="/help"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    {labels.help}
+                  </MarketingLink>
+                </div>
+
+                <div className="border-separator flex items-center justify-between border-t pt-4">
+                  <LocaleSwitcher currentLocale={locale} mode="marketing" />
+                </div>
+              </SheetBody>
+              <SheetFooter>
+                {mobileActionsSlot ?? (
+                  <>
+                    <NextLink
+                      href="/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={buttonVariants({
+                        className: 'w-full',
+                        size: 'lg',
+                        variant: 'outline',
+                      })}
+                    >
+                      {labels.login}
+                    </NextLink>
+                    <NextLink
+                      href="/register"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={buttonVariants({
+                        className: 'w-full',
+                        size: 'lg',
+                        variant: 'primary',
+                      })}
+                    >
+                      {labels.register}
+                    </NextLink>
+                  </>
+                )}
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </nav>
+    </header>
+  )
+}

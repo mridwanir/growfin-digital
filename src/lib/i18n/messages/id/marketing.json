@@ -6,18 +6,36 @@
     "tagline": "Platform pembuatan website etalase UMKM Indonesia dengan AI dan pemesanan WhatsApp.",
     "termsLink": "Syarat & Ketentuan"
   },
-  "home": {
-    "ctaPrimary": "Mulai Sekarang",
-    "ctaSecondary": "Pelajari Fitur",
-    "subtitle": "Platform SaaS & Generator Website AI untuk UMKM Indonesia. Buat etalase digital siap terima pesanan WhatsApp dalam hitungan menit.",
-    "title": "MeracikWeb — Website UMKM & Katalog WhatsApp Siap Pakai"
+  "hero": {
+    "headline": "Luncurkan etalase online bisnis Anda dalam hitungan menit.",
+    "imageAlt": "Pratinjau dasbor MeracikWeb yang menampilkan ringkasan etalase, katalog produk, dan analitik pesanan",
+    "primaryCta": "Buat dan pratinjau gratis",
+    "secondaryCta": "Lihat tema",
+    "subhead": "Impor detail usaha dari Google Maps, pilih tema, dan terima pesanan WhatsApp tanpa komisi.",
+    "trustLine": "Buat dan pratinjau gratis hingga {maxProducts} produk. Publikasikan mulai {starterPrice}."
+  },
+  "merchantStrip": {
+    "businessTypes": {
+      "beauty_wellness": "Kecantikan & Kebugaran",
+      "fnb": "Makanan & Minuman",
+      "hospitality": "Perhotelan & Venue",
+      "retail": "Ritel & Toko",
+      "services": "Jasa & Layanan"
+    },
+    "caption": "Dirancang untuk bisnis lokal di seluruh Indonesia"
   },
   "navbar": {
+    "closeMenu": "Tutup menu navigasi",
+    "faq": "FAQ",
     "features": "Fitur",
-    "help": "Bantuan",
+    "help": "Bantuan & Dokumentasi",
     "login": "Masuk",
+    "menuDescription": "Jelajahi fitur, tema, harga, dan panduan MeracikWeb.",
+    "menuTitle": "Navigasi",
+    "openMenu": "Buka menu navigasi",
     "pricing": "Harga",
-    "register": "Daftar Gratis",
+    "register": "Daftar gratis",
+    "skipToContent": "Lewati ke konten utama",
     "themes": "Tema"
   },
   "notFound": {

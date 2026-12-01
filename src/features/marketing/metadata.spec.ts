@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 
 import { buildMarketingMetadata } from './metadata'
 
 describe('buildMarketingMetadata', () => {
-  const expectedBaseUrl = `https://${env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'}`
+  const expectedBaseUrl = `https://${env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN}`
 
   it('emits unprefixed Indonesian metadata, canonical, and bidirectional hreflang for home', () => {
     const metadata = buildMarketingMetadata('id')
@@ -13,8 +14,9 @@ describe('buildMarketingMetadata', () => {
     expect(metadata.metadataBase?.toString()).toBe(`${expectedBaseUrl}/`)
     expect(metadata.title).toBe('MeracikWeb — Platform Website & Katalog WhatsApp UMKM')
     expect(metadata.description).toBe(
-      'Buat website etalase UMKM dengan katalog produk, variasi harga, dan pemesanan langsung ke WhatsApp. Mulai gratis di MeracikWeb.',
+      'Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket seumur hidup untuk publikasi di MeracikWeb.',
     )
+    expect(metadata.description).not.toMatch(/mulai gratis|gratis selamanya/i)
     expect(metadata.openGraph?.locale).toBe('id_ID')
     expect(metadata.openGraph?.alternateLocale).toEqual(['en_US'])
     expect(metadata.alternates?.canonical).toBe('/')
@@ -30,8 +32,9 @@ describe('buildMarketingMetadata', () => {
 
     expect(metadata.title).toBe('MeracikWeb — Storefront & WhatsApp Catalog Platform')
     expect(metadata.description).toBe(
-      'Build a storefront with product catalogs, price modifiers, and direct WhatsApp ordering. Start free on MeracikWeb.',
+      'Build and preview your draft catalog free with product variants and direct WhatsApp ordering, then choose a lifetime plan to publish on MeracikWeb.',
     )
+    expect(metadata.description).not.toMatch(/start free|free forever/i)
     expect(metadata.openGraph?.locale).toBe('en_US')
     expect(metadata.openGraph?.alternateLocale).toEqual(['id_ID'])
     expect(metadata.alternates?.canonical).toBe('/en')

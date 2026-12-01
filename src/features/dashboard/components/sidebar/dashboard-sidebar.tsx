@@ -15,6 +15,7 @@ import {
   SidebarHeader,
   SidebarRail,
 } from '@/components/ui/sidebar'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { NavMain } from './nav-main'
 import { NavUser } from './nav-user'
@@ -34,6 +35,8 @@ export function DashboardSidebar({
   user,
   ...props
 }: DashboardSidebarProps) {
+  const resolvedLocale = resolveSupportedLocale(currentLocale)
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader className="gap-2">
@@ -47,17 +50,17 @@ export function DashboardSidebar({
         <TenantSwitcher
           baseDomain={baseDomain}
           currentTenant={currentTenant}
-          locale={currentLocale}
+          locale={resolvedLocale}
         />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain tenantSlug={currentTenant.slug} />
+        <NavMain currentLocale={resolvedLocale} tenantSlug={currentTenant.slug} />
       </SidebarContent>
       <SidebarFooter>
         <div className="flex items-center justify-end px-2 pb-1 group-data-[collapsible=icon]:hidden">
-          <LocaleSwitcher currentLocale={currentLocale} mode="platform" />
+          <LocaleSwitcher currentLocale={resolvedLocale} mode="platform" />
         </div>
-        <NavUser user={user} />
+        <NavUser currentLocale={resolvedLocale} user={user} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

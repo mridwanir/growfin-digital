@@ -3,9 +3,52 @@
 
 declare const messages: {
   comingSoon: {
+    backToOverview: 'Kembali ke Ringkasan'
     badge: 'Segera Hadir'
+    breadcrumbHome: 'Beranda'
+    breadcrumbLabel: 'Navigasi breadcrumb'
+    currentWorkflowTitle: 'Cara kerja Versi 1 saat ini'
     description: 'Fitur ini sedang dipersiapkan untuk versi berikutnya. Gunakan katalog produk dan pemesanan WhatsApp untuk operasional harian.'
+    plannedTitle: 'Direncanakan di Versi 2'
     title: '{feature} akan segera hadir'
+    version2Badge: 'Segera di Versi 2'
+    workspaces: {
+      campaigns: {
+        description: 'Bagikan URL etalase dengan parameter UTM (?utm_source=...&utm_medium=...&utm_campaign=...) dan pantau klik kampanye di Sumber Trafik Ringkasan.'
+        planned1: 'Halaman kampanye musiman dan penjadwalan pengumuman'
+        planned2: 'Laporan atribusi kampanye UTM'
+        planned3: 'Pemicu siaran untuk pembeli berulang'
+        primaryCta: 'Edit Pengumuman Etalase'
+        secondaryCta: 'Kembali ke Ringkasan'
+        title: 'Kampanye'
+      }
+      customers: {
+        description: 'Versi 1 menghubungkan pengunjung langsung ke bisnis Anda melalui WhatsApp tanpa menyimpan profil pelanggan pribadi. Pantau volume kunjungan harian dan mulai checkout di Ringkasan.'
+        planned1: 'Direktori pelanggan dengan riwayat kunjungan ulang dan belanja'
+        planned2: 'Tag merchant (VIP, Repeat) dan metrik nilai seumur hidup'
+        planned3: 'Ekspor CSV direktori pelanggan'
+        primaryCta: 'Lihat Ringkasan'
+        title: 'Pelanggan'
+      }
+      discounts: {
+        description: 'Tampilkan harga promo hari ini menggunakan Harga coret pada setiap produk untuk menampilkan harga asli yang dicoret dan lencana persentase diskon.'
+        planned1: 'Kode promo dan voucher keranjang persentase atau nominal tetap'
+        planned2: 'Jadwal flash sale per kategori'
+        planned3: 'Minimum belanja dan batas penggunaan promo'
+        primaryCta: 'Kelola Katalog Produk'
+        secondaryCta: 'Kembali ke Ringkasan'
+        title: 'Diskon'
+      }
+      orders: {
+        description: 'Versi 1 mengirimkan setiap pilihan pengunjung langsung ke WhatsApp Anda sebagai Ringkasan Pesanan terstruktur. Atur nomor WhatsApp dan Niat Transaksi Anda di Pengaturan Bisnis.'
+        planned1: 'Antrean pesanan persisten (Pending, Processing, Shipped, Completed)'
+        planned2: 'Halaman detail pelanggan dan item pesanan'
+        planned3: 'Ekspor CSV dan pembaruan pelacakan kurir'
+        primaryCta: 'Buka Pengaturan Bisnis'
+        secondaryCta: 'Lihat Funnel'
+        title: 'Pesanan'
+      }
+    }
   }
   errors: {
     createCategoryFailed: 'Gagal membuat kategori'
@@ -232,7 +275,9 @@ declare const messages: {
     customers: 'Pelanggan'
     discounts: 'Diskon'
     helpDocs: 'Bantuan & Dokumentasi'
+    merchantFallback: 'Merchant'
     openStorefront: 'Buka Etalase'
+    opensInNewTab: 'membuka di tab baru'
     orders: 'Pesanan'
     overview: 'Ringkasan'
     previewDraft: 'Pratinjau Draf'
@@ -240,10 +285,12 @@ declare const messages: {
     settings: 'Pengaturan'
     signOut: 'Keluar'
     soonBadge: 'Segera'
+    storefrontEditor: 'Editor Etalase'
+    storefrontGroup: 'ETALASE'
     storefrontUrl: 'Etalase'
     subscriptionTier: 'Paket Langganan'
-    storefrontEditor: 'Editor Etalase'
     switchTenant: 'Pindah Bisnis'
+    workspaceGroup: 'RUANG KERJA'
   }
 }
 export default messages

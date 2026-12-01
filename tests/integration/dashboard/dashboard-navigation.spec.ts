@@ -2,12 +2,17 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type * as DropdownMenuModule from '@/components/ui/dropdown-menu'
 
 import { inArray } from 'drizzle-orm'
+import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import CampaignsPage from '@/app/(dashboard)/(workspace)/dashboard/campaigns/page'
+import CustomersPage from '@/app/(dashboard)/(workspace)/dashboard/customers/page'
+import DiscountsPage from '@/app/(dashboard)/(workspace)/dashboard/discounts/page'
+import OrdersPage from '@/app/(dashboard)/(workspace)/dashboard/orders/page'
 import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
 import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
 import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
@@ -16,7 +21,7 @@ import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { userInNeonAuth } from '@/db/schema/auth'
+import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import {
   DashboardGuard,
@@ -99,34 +104,30 @@ describe('Dashboard Navigation Integration Seam', () => {
   let unauthorizedTenantFixture: TestTenantFixture
 
   beforeAll(async () => {
-    await db.insert(userInNeonAuth).values([
+    await db.insert(user).values([
       {
         id: singleUserId,
         name: 'Single Store Merchant',
         email: `single-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
       {
         id: multiUserId,
         name: 'Multi Store Merchant',
         email: `multi-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
       {
         id: zeroUserId,
         name: 'Zero Store Merchant',
         email: `zero-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
       {
         id: unauthorizedUserId,
         name: 'Unauthorized Merchant',
         email: `unauthorized-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
     ])
 
@@ -252,10 +253,8 @@ describe('Dashboard Navigation Integration Seam', () => {
     await multiTenantFixture2?.cleanup()
     await unauthorizedTenantFixture?.cleanup()
     await db
-      .delete(userInNeonAuth)
-      .where(
-        inArray(userInNeonAuth.id, [singleUserId, multiUserId, zeroUserId, unauthorizedUserId]),
-      )
+      .delete(user)
+      .where(inArray(user.id, [singleUserId, multiUserId, zeroUserId, unauthorizedUserId]))
   })
 
   describe('unauthenticated caller access protection across all dashboard routes', () => {
@@ -569,10 +568,18 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain(singleTenantFixture.tenant.name)
       expect(html).toContain('kopitokodjawa.com')
       expect(html).toContain('Aktif')
-      expect(html).toContain('Overview')
-      expect(html).toContain('Storefront Editor')
-      expect(html).toContain('Products')
-      expect(html).toContain('Settings')
+      expect(html).toContain('RUANG KERJA')
+      expect(html).toContain('ETALASE')
+      expect(html).toContain('Ringkasan')
+      expect(html).toContain('Pesanan')
+      expect(html).toContain('Produk')
+      expect(html).toContain('Pelanggan')
+      expect(html).toContain('Editor Etalase')
+      expect(html).toContain('Kampanye')
+      expect(html).toContain('Diskon')
+      expect(html).toContain('Pengaturan')
+      expect(html).toContain('Bantuan &amp; Dokumentasi')
+      expect(html).toContain('href="/help"')
       expect(html).toContain('href="#main-content"')
       expect(html).toContain('Langsung ke konten utama')
       expect(html).toContain('id="main-content"')
@@ -580,18 +587,44 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('Custom Tenant Dashboard View')
     })
 
-    it('renders NavMain with flat URLs', () => {
+    it('renders NavMain with flat URLs, Soon badges, zero numeric badge on Products, and locale-aware Help & Docs', () => {
       currentPathname = '/dashboard/editor'
 
-      const html = renderToStaticMarkup(
-        React.createElement(SidebarProvider, null, React.createElement(NavMain, null)),
+      const idHtml = renderToStaticMarkup(
+        React.createElement(
+          SidebarProvider,
+          null,
+          React.createElement(NavMain, { currentLocale: 'id' }),
+        ),
       )
 
-      expect(html).toContain('href="/dashboard"')
-      expect(html).toContain('href="/dashboard/editor"')
-      expect(html).toContain('href="/dashboard/products"')
-      expect(html).toContain('href="/dashboard/settings"')
-      expect(html).not.toContain('/dashboard/[tenantSlug]')
+      expect(idHtml).toContain('href="/dashboard"')
+      expect(idHtml).toContain('href="/dashboard/orders"')
+      expect(idHtml).toContain('href="/dashboard/products"')
+      expect(idHtml).toContain('href="/dashboard/customers"')
+      expect(idHtml).toContain('href="/dashboard/editor"')
+      expect(idHtml).toContain('href="/dashboard/campaigns"')
+      expect(idHtml).toContain('href="/dashboard/discounts"')
+      expect(idHtml).toContain('href="/dashboard/settings"')
+      expect(idHtml).toContain('href="/help"')
+      expect(idHtml).toContain('target="_blank"')
+      expect(idHtml).toContain('rel="noopener noreferrer"')
+      expect(idHtml).toContain('membuka di tab baru')
+      expect(idHtml).toContain('Segera')
+      expect(idHtml).not.toContain('/dashboard/[tenantSlug]')
+
+      const enHtml = renderToStaticMarkup(
+        React.createElement(
+          SidebarProvider,
+          null,
+          React.createElement(NavMain, { currentLocale: 'en' }),
+        ),
+      )
+      expect(enHtml).toContain('WORKSPACE')
+      expect(enHtml).toContain('STOREFRONT')
+      expect(enHtml).toContain('href="/en/help"')
+      expect(enHtml).toContain('opens in a new tab')
+      expect(enHtml).toContain('Soon')
     })
 
     it('renders tenant header displaying active store identity without multi-tenant scaffolding', () => {
@@ -666,6 +699,122 @@ describe('Dashboard Navigation Integration Seam', () => {
       )
 
       expect(markup).toContain('href="https://kopi-senja.meracikweb.id"')
+    })
+  })
+
+  describe('comingSoonWorkspace routes (/orders, /customers, /campaigns, /discounts)', () => {
+    it('renders all 4 coming-soon routes in Indonesian (id) with zero DB queries, fake rows, or disabled forms', async () => {
+      const selectSpy = vi.spyOn(db, 'select')
+      const executeSpy = vi.spyOn(db, 'execute')
+
+      const cases = [
+        {
+          expectedLinks: ['href="/dashboard/settings?tab=general"', 'href="/dashboard"'],
+          page: OrdersPage,
+          expectedText: [
+            'Beranda',
+            'Pesanan',
+            'Segera di Versi 2',
+            'Lihat Funnel',
+            'Direncanakan di Versi 2',
+          ],
+        },
+        {
+          expectedLinks: ['href="/dashboard"'],
+          page: CustomersPage,
+          expectedText: [
+            'Beranda',
+            'Pelanggan',
+            'Segera di Versi 2',
+            'Lihat Ringkasan',
+            'Direncanakan di Versi 2',
+          ],
+        },
+        {
+          expectedLinks: ['href="/dashboard/editor"', 'href="/dashboard"'],
+          page: CampaignsPage,
+          expectedText: [
+            'Beranda',
+            'Kampanye',
+            'Segera di Versi 2',
+            'Edit Pengumuman Etalase',
+            'Direncanakan di Versi 2',
+          ],
+        },
+        {
+          expectedLinks: ['href="/dashboard/products"', 'href="/dashboard"'],
+          page: DiscountsPage,
+          expectedText: [
+            'Beranda',
+            'Diskon',
+            'Segera di Versi 2',
+            'Kelola Katalog Produk',
+            'Direncanakan di Versi 2',
+          ],
+        },
+      ]
+
+      for (const testCase of cases) {
+        const element = await testCase.page()
+        const html = renderToStaticMarkup(element)
+
+        for (const text of testCase.expectedText) {
+          expect(html).toContain(text)
+        }
+        for (const href of testCase.expectedLinks) {
+          expect(html).toContain(href)
+        }
+        expect(html).toContain('<h1')
+        expect((html.match(/<li/g) ?? []).length).toBe(3)
+        expect(html).not.toContain('<table')
+        expect(html).not.toContain('<form')
+        expect(html).not.toContain('<input')
+        expect(html).not.toMatch(/\sdisabled[=>\s]/)
+        expect(html).not.toContain('aria-disabled="true"')
+        expect(html).not.toContain('space-y-')
+        expect(html).not.toContain('dark:')
+      }
+
+      expect(selectSpy).not.toHaveBeenCalled()
+      expect(executeSpy).not.toHaveBeenCalled()
+    })
+
+    it('renders all 4 coming-soon routes in English (en) with Version 1 CTAs and 3 planned bullets', async () => {
+      const mockedGetLocale = vi.mocked(getLocale)
+
+      mockedGetLocale.mockResolvedValueOnce('en')
+      const ordersHtml = renderToStaticMarkup(await OrdersPage())
+      expect(ordersHtml).toContain('Home')
+      expect(ordersHtml).toContain('Orders')
+      expect(ordersHtml).toContain('Coming in Version 2')
+      expect(ordersHtml).toContain('Planned in Version 2')
+      expect(ordersHtml).toContain('href="/dashboard/settings?tab=general"')
+      expect(ordersHtml).toContain('View Funnel')
+      expect(ordersHtml).toContain('href="/dashboard"')
+      expect((ordersHtml.match(/<li/g) ?? []).length).toBe(3)
+
+      mockedGetLocale.mockResolvedValueOnce('en')
+      const customersHtml = renderToStaticMarkup(await CustomersPage())
+      expect(customersHtml).toContain('Customers')
+      expect(customersHtml).toContain('Coming in Version 2')
+      expect(customersHtml).toContain('href="/dashboard"')
+      expect((customersHtml.match(/<li/g) ?? []).length).toBe(3)
+
+      mockedGetLocale.mockResolvedValueOnce('en')
+      const campaignsHtml = renderToStaticMarkup(await CampaignsPage())
+      expect(campaignsHtml).toContain('Campaigns')
+      expect(campaignsHtml).toContain('Edit Storefront Announcement')
+      expect(campaignsHtml).toContain('href="/dashboard/editor"')
+      expect(campaignsHtml).toContain('href="/dashboard"')
+      expect((campaignsHtml.match(/<li/g) ?? []).length).toBe(3)
+
+      mockedGetLocale.mockResolvedValueOnce('en')
+      const discountsHtml = renderToStaticMarkup(await DiscountsPage())
+      expect(discountsHtml).toContain('Discounts')
+      expect(discountsHtml).toContain('Coming in Version 2')
+      expect(discountsHtml).toContain('href="/dashboard/products"')
+      expect(discountsHtml).toContain('href="/dashboard"')
+      expect((discountsHtml.match(/<li/g) ?? []).length).toBe(3)
     })
   })
 })

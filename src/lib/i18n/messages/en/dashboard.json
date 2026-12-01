@@ -1,8 +1,51 @@
 {
   "comingSoon": {
+    "backToOverview": "Back to Overview",
     "badge": "Coming Soon",
+    "breadcrumbHome": "Home",
+    "breadcrumbLabel": "Breadcrumb",
+    "currentWorkflowTitle": "How Version 1 handles this today",
     "description": "This workspace is planned for an upcoming release. Use your product catalog and WhatsApp ordering for daily operations.",
-    "title": "{feature} is coming soon"
+    "plannedTitle": "Planned in Version 2",
+    "title": "{feature} is coming soon",
+    "version2Badge": "Coming in Version 2",
+    "workspaces": {
+      "campaigns": {
+        "description": "Share storefront URLs tagged with UTM parameters (?utm_source=...&utm_medium=...&utm_campaign=...) and measure campaign clicks inside Overview Traffic Sources.",
+        "planned1": "Seasonal campaign pages and announcement scheduling",
+        "planned2": "UTM campaign attribution reports",
+        "planned3": "Repeat-buyer broadcast triggers",
+        "primaryCta": "Edit Storefront Announcement",
+        "secondaryCta": "Back to Overview",
+        "title": "Campaigns"
+      },
+      "customers": {
+        "description": "Version 1 connects visitors directly to your business over WhatsApp without storing personal customer profiles. Monitor daily visit volume and checkout starts in Overview.",
+        "planned1": "Customer directory with repeat visit and spend history",
+        "planned2": "Merchant tags (VIP, Repeat) and lifetime metrics",
+        "planned3": "Customer directory CSV export",
+        "primaryCta": "View Overview",
+        "title": "Customers"
+      },
+      "discounts": {
+        "description": "Highlight promotional prices today using Compare-at price on individual products to display crossed-out original prices and percentage-off badges.",
+        "planned1": "Promo codes and percentage or fixed cart vouchers",
+        "planned2": "Category-wide flash sale schedules",
+        "planned3": "Minimum spend and usage limits",
+        "primaryCta": "Manage Product Catalog",
+        "secondaryCta": "Back to Overview",
+        "title": "Discounts"
+      },
+      "orders": {
+        "description": "Version 1 dispatches every visitor selection straight to your WhatsApp as a structured Order Summary. Configure your WhatsApp number and Transaction Intent in Business Settings.",
+        "planned1": "Persistent order queue (Pending, Processing, Shipped, Completed)",
+        "planned2": "Customer and line-item detail pages",
+        "planned3": "CSV export and courier tracking updates",
+        "primaryCta": "Open Business Settings",
+        "secondaryCta": "View Funnel",
+        "title": "Orders"
+      }
+    }
   },
   "errors": {
     "createCategoryFailed": "Failed to create category",
@@ -229,7 +272,9 @@
     "customers": "Customers",
     "discounts": "Discounts",
     "helpDocs": "Help & Docs",
+    "merchantFallback": "Merchant",
     "openStorefront": "Open Storefront",
+    "opensInNewTab": "opens in a new tab",
     "orders": "Orders",
     "overview": "Overview",
     "previewDraft": "Preview Draft",
@@ -237,9 +282,11 @@
     "settings": "Settings",
     "signOut": "Sign out",
     "soonBadge": "Soon",
+    "storefrontEditor": "Storefront Editor",
+    "storefrontGroup": "STOREFRONT",
     "storefrontUrl": "Storefront",
     "subscriptionTier": "Subscription Tier",
-    "storefrontEditor": "Storefront Editor",
-    "switchTenant": "Switch Tenant"
+    "switchTenant": "Switch Tenant",
+    "workspaceGroup": "WORKSPACE"
   }
 }

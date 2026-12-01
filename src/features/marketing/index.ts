@@ -5,12 +5,26 @@ export {
   type BentoFeaturesLabels,
   type BentoFeaturesProps,
 } from './components/bento-features'
+export { FaqAccordion, type FaqAccordionProps, type FaqItem } from './components/faq-accordion'
+export {
+  type FaqItemKey,
+  type FaqItemLabels,
+  FaqSection,
+  type FaqSectionLabels,
+  type FaqSectionProps,
+} from './components/faq-section'
+export { FinalCta, type FinalCtaLabels, type FinalCtaProps } from './components/final-cta'
+export {
+  Footer,
+  type FooterLabels,
+  type FooterLinkLabels,
+  type FooterProps,
+} from './components/footer'
 export {
   HelpCenter,
   type HelpCenterLabels,
   type HelpCenterProps,
   type HelpFaqLabel,
-  type HelpFooterLabels,
   type HelpGuideLabel,
 } from './components/help-center'
 export {
@@ -32,6 +46,13 @@ export {
 } from './components/merchant-strip'
 export { Navbar, type NavbarLabels, type NavbarProps } from './components/navbar'
 export {
+  type PricingPlanBullets,
+  type PricingPlanLabels,
+  PricingSection,
+  type PricingSectionLabels,
+  type PricingSectionProps,
+} from './components/pricing-section'
+export {
   PrivacyContent,
   type PrivacyContentProps,
   type PrivacySectionItem,
@@ -48,4 +69,5 @@ export {
   type ThemesMarqueeLabels,
   type ThemesMarqueeProps,
 } from './components/themes-marquee'
+export { buildFooterLabels } from './footer-labels'
 export { buildMarketingMetadata, type MarketingRouteSegment } from './metadata'

@@ -25,12 +25,64 @@
     "headline": "Kelola etalase dan katalog dalam satu tempat.",
     "subhead": "Atur produk, tampilan etalase, dan checkout WhatsApp tanpa plugin tambahan atau spreadsheet."
   },
+  "faq": {
+    "cta": "Lihat harga",
+    "headline": "Pertanyaan yang sering diajukan",
+    "items": {
+      "faq-1": {
+        "answer": "Tempelkan tautan Google Maps Anda saat onboarding dan MeracikWeb otomatis mengambil nama usaha, alamat, jam operasional, serta rekomendasi jenis bisnis. Anda bisa meninjau katalog awal dalam hitungan menit dan memublikasikannya setelah memilih paket.",
+        "question": "Seberapa cepat saya dapat meluncurkan etalase dari Google Maps?"
+      },
+      "faq-2": {
+        "answer": "Pengunjung memilih produk ke daftar pilihan dan mengirim ringkasan pesanan terstruktur langsung ke nomor WhatsApp bisnis Anda. MeracikWeb mengenakan nol komisi transaksi atas pesanan pelanggan.",
+        "question": "Apakah pelanggan checkout lewat WhatsApp atau dikenakan komisi?"
+      },
+      "faq-3": {
+        "answer": "Anda dapat membuat dan meninjau draf katalog gratis sebelum publikasi. Starter aktif di .meracikweb.id hingga 20 produk, Growth menambah domain .com 1 tahun, label CTA kustom, penghapusan watermark, dan 100 produk, Scale menambah domain .com atau .id serta 300 produk dengan onboarding prioritas, dan Enterprise mendukung integrasi kustom hingga 1.000 produk.",
+        "question": "Apa perbedaan antara Starter, Growth, Scale, dan Enterprise?"
+      },
+      "faq-4": {
+        "answer": "Ya. Produk, harga, variasi harga, dan domain Anda terpisah dari tata letak tema, sehingga mengganti tema di Storefront Editor tetap menjaga seluruh data katalog utuh. Versi 1 hadir dengan tema Roast Craft aktif dan tema pilihan lainnya menyusul ke dalam editor.",
+        "question": "Bisakah saya mengganti tema etalase setelah dipublikasikan?"
+      },
+      "faq-5": {
+        "answer": "Ya. Paket seumur hidup menjaga etalase .meracikweb.id Anda tetap online tanpa biaya platform berulang, domain yang termasuk pada Growth dan Scale berlaku untuk tahun pertama dengan opsi perpanjangan tahunan berikutnya, dan Anda dapat mengekspor katalog ke CSV kapan saja.",
+        "question": "Apakah saya memiliki domain .com atau .id serta data katalog saya?"
+      }
+    },
+    "subhead": "Temukan jawaban jelas tentang pengaturan, harga, tema etalase, dan pesanan WhatsApp."
+  },
+  "finalCta": {
+    "headline": "Buka etalase online Anda hari ini.",
+    "imageAlt": "Tampilan 3D editor etalase MeracikWeb untuk menyesuaikan tema dan produk",
+    "primaryCta": "Buat dan pratinjau gratis",
+    "secondaryCta": "Lihat harga",
+    "subhead": "Buat akun terlebih dahulu, lalu sesuaikan etalase dan impor produk dari Google Maps dalam hitungan menit."
+  },
   "footer": {
-    "copyright": "© {year} MeracikWeb. Seluruh hak cipta dilindungi.",
-    "helpLink": "Bantuan & Dokumentasi",
-    "privacyLink": "Kebijakan Privasi",
-    "tagline": "Platform pembuatan website etalase UMKM Indonesia dengan AI dan pemesanan WhatsApp.",
-    "termsLink": "Syarat & Ketentuan"
+    "contactEmail": "Email",
+    "contactWhatsApp": "WhatsApp",
+    "copyright": "© 2026 MeracikWeb",
+    "legalColumn": "Legal & Kontak",
+    "links": {
+      "editor": "Editor etalase",
+      "emailSupport": "Dukungan Email",
+      "faq": "FAQ",
+      "features": "Fitur",
+      "googleMaps": "Impor Google Maps",
+      "help": "Bantuan & Dokumentasi",
+      "login": "Masuk",
+      "pricing": "Harga",
+      "privacy": "Kebijakan Privasi",
+      "register": "Buat akun",
+      "terms": "Syarat & Ketentuan",
+      "themes": "Tema",
+      "whatsappSupport": "Dukungan WhatsApp"
+    },
+    "localeLabel": "Pilih bahasa",
+    "pageColumn": "Halaman",
+    "platformColumn": "Platform",
+    "tagline": "Pembuat etalase, editor langsung, dan checkout WhatsApp untuk bisnis lokal di Indonesia."
   },
   "help": {
     "backToDashboard": "Kembali ke Dashboard",
@@ -146,7 +198,7 @@
       "title": "Bantuan & Dokumentasi | MeracikWeb"
     },
     "home": {
-      "description": "Buat website etalase UMKM dengan katalog produk, variasi harga, dan pemesanan langsung ke WhatsApp. Mulai gratis di MeracikWeb.",
+      "description": "Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket seumur hidup untuk publikasi di MeracikWeb.",
       "title": "MeracikWeb — Platform Website & Katalog WhatsApp UMKM"
     },
     "privacy": {
@@ -161,6 +213,60 @@
       "subtitle": "Ketentuan layanan penggunaan platform MeracikWeb bagi merchant dan pengunjung.",
       "title": "Syarat & Ketentuan | MeracikWeb"
     }
+  },
+  "pricing": {
+    "enterprisePrice": "Hubungi Kami",
+    "enterpriseWhatsAppMessage": "Halo MeracikWeb, saya ingin berkonsultasi mengenai paket Enterprise untuk bisnis kami.",
+    "headline": "Harga sederhana untuk setiap tahap bisnis.",
+    "lifetimeSuffix": "/selamanya",
+    "mostPopular": "Paling Populer",
+    "plans": {
+      "enterprise": {
+        "bullets": {
+          "b1": "Hingga {maxProducts} produk dan {maxCategories} kategori",
+          "b2": "Onboarding multi-cabang dan alur kerja khusus",
+          "b3": "Integrasi perangkat lunak dan API kustom",
+          "b4": "Dukungan teknis khusus",
+          "b5": "Tanpa watermark MeracikWeb"
+        },
+        "cta": "Hubungi penjualan",
+        "description": "Arsitektur dan integrasi khusus untuk bisnis multi-cabang dengan alur kerja kompleks."
+      },
+      "growth": {
+        "bullets": {
+          "b1": "Gratis domain .com selama 1 tahun",
+          "b2": "Hingga {maxProducts} produk dan {maxCategories} kategori",
+          "b3": "Label tombol CTA kustom",
+          "b4": "Tanpa watermark MeracikWeb",
+          "b5": "Semua fitur Starter termasuk"
+        },
+        "cta": "Pilih Growth",
+        "description": "Tampil lebih profesional dengan domain .com milik Anda, katalog lebih besar, dan branding khusus."
+      },
+      "scale": {
+        "bullets": {
+          "b1": "Gratis domain .com atau .id selama 1 tahun",
+          "b2": "Hingga {maxProducts} produk dan {maxCategories} kategori",
+          "b3": "Label tombol CTA kustom",
+          "b4": "Tanpa watermark MeracikWeb",
+          "b5": "Onboarding dan pengaturan prioritas"
+        },
+        "cta": "Pilih Scale",
+        "description": "Kembangkan katalog bervolume tinggi dengan domain .com atau .id serta pengaturan prioritas."
+      },
+      "starter": {
+        "bullets": {
+          "b1": "1 etalase di .meracikweb.id",
+          "b2": "Hingga {maxProducts} produk dan {maxCategories} kategori",
+          "b3": "Editor etalase langsung dan tema pilihan",
+          "b4": "Checkout ringkasan pesanan WhatsApp",
+          "b5": "Nol komisi transaksi"
+        },
+        "cta": "Pilih Starter",
+        "description": "Luncurkan katalog aktif dan terima pesanan WhatsApp melalui tautan .meracikweb.id."
+      }
+    },
+    "subhead": "Buat dan pratinjau draf katalog Anda secara gratis, lalu pilih paket seumur hidup untuk publikasi."
   },
   "privacy": {
     "intro": "Kebijakan Privasi ini menjelaskan bagaimana MeracikWeb mengumpulkan, menggunakan, menyimpan, dan melindungi data merchant serta informasi pengunjung etalase.",

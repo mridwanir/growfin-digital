@@ -38,19 +38,8 @@ vi.mock('next/navigation', () => ({
   }),
 }))
 
-const enFooterLabels = {
-  copyright: '© 2026 MeracikWeb. All rights reserved.',
-  privacyLink: enMarketing.footer.privacyLink,
-  tagline: enMarketing.footer.tagline,
-  termsLink: enMarketing.footer.termsLink,
-}
-
-const idFooterLabels = {
-  copyright: '© 2026 MeracikWeb. Seluruh hak cipta dilindungi.',
-  privacyLink: idMarketing.footer.privacyLink,
-  tagline: idMarketing.footer.tagline,
-  termsLink: idMarketing.footer.termsLink,
-}
+const enFooterLabels = enMarketing.footer
+const idFooterLabels = idMarketing.footer
 
 describe('HelpCenter', () => {
   beforeEach(() => {
@@ -102,14 +91,14 @@ describe('HelpCenter', () => {
     expect(whatsappLink.element().getAttribute('href')).toContain('https://wa.me/6289630352370')
 
     await expect
-      .element(page.getByRole('link', { name: enMarketing.help.emailCta }))
+      .element(page.getByRole('link', { name: enMarketing.help.emailCta }).first())
       .toHaveAttribute('href', 'mailto:support@meracikweb.id')
 
     await expect
-      .element(page.getByRole('link', { name: enMarketing.footer.termsLink }))
+      .element(page.getByRole('link', { name: enMarketing.footer.links.terms }))
       .toHaveAttribute('href', '/en/terms')
     await expect
-      .element(page.getByRole('link', { name: enMarketing.footer.privacyLink }))
+      .element(page.getByRole('link', { name: enMarketing.footer.links.privacy }))
       .toHaveAttribute('href', '/en/privacy')
   })
 
@@ -180,7 +169,7 @@ describe('HelpCenter', () => {
       .element(page.getByRole('link', { name: idMarketing.help.backToDashboard }).first())
       .toHaveAttribute('href', '/dashboard')
     await expect
-      .element(page.getByRole('link', { name: idMarketing.footer.termsLink }))
+      .element(page.getByRole('link', { name: idMarketing.footer.links.terms }))
       .toHaveAttribute('href', '/terms')
   })
 })

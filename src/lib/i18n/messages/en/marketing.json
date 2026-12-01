@@ -25,12 +25,64 @@
     "headline": "Run your storefront and catalog in one place.",
     "subhead": "Manage your products, storefront design, and WhatsApp checkouts without plugins or spreadsheets."
   },
+  "faq": {
+    "cta": "View pricing",
+    "headline": "Frequently asked questions",
+    "items": {
+      "faq-1": {
+        "answer": "Paste your Google Maps link during onboarding and MeracikWeb pulls your business name, address, operating hours, and suggested Business Type automatically. You can review your starter catalog in minutes and publish once you choose a plan.",
+        "question": "How fast can I launch a storefront from Google Maps?"
+      },
+      "faq-2": {
+        "answer": "Visitors add items to their selection and send a structured Order Summary straight to your business WhatsApp number. MeracikWeb charges zero transaction commission on customer orders.",
+        "question": "Do customers check out on WhatsApp or pay a commission fee?"
+      },
+      "faq-3": {
+        "answer": "You can build and preview your draft catalog free before publishing. Starter publishes on .meracikweb.id for up to 20 products, Growth adds a 1-year .com domain, custom CTA labels, watermark removal, and 100 products, Scale adds .com or .id domains and 300 products with priority onboarding, and Enterprise supports custom integrations for up to 1,000 products.",
+        "question": "What is the difference between Starter, Growth, Scale, and Enterprise?"
+      },
+      "faq-4": {
+        "answer": "Yes. Your products, prices, variant modifiers, and domain stay separate from your theme layout, so switching inside Storefront Editor keeps all catalog data intact. Version 1 launches with Roast Craft live and additional curated themes rolling out into the editor.",
+        "question": "Can I switch between storefront themes after publishing?"
+      },
+      "faq-5": {
+        "answer": "Yes. Lifetime plans keep your .meracikweb.id storefront online with no recurring platform fee, domains included on Growth and Scale cover the first year with annual renewal options afterward, and you can export your catalog to CSV anytime.",
+        "question": "Do I own my .com or .id domain and merchant catalog data?"
+      }
+    },
+    "subhead": "Find clear answers about setup, pricing, storefront themes, and WhatsApp orders."
+  },
+  "finalCta": {
+    "headline": "Open your storefront today.",
+    "imageAlt": "3D view of the MeracikWeb storefront editor for customizing themes and products",
+    "primaryCta": "Build and preview free",
+    "secondaryCta": "View pricing",
+    "subhead": "Create your account first, then customize your storefront and import products from Google Maps in minutes."
+  },
   "footer": {
-    "copyright": "© {year} MeracikWeb. All rights reserved.",
-    "helpLink": "Help & Docs",
-    "privacyLink": "Privacy Policy",
-    "tagline": "AI storefront builder and WhatsApp ordering platform built for Indonesian businesses.",
-    "termsLink": "Terms of Service"
+    "contactEmail": "Email",
+    "contactWhatsApp": "WhatsApp",
+    "copyright": "© 2026 MeracikWeb",
+    "legalColumn": "Legal & Contact",
+    "links": {
+      "editor": "Storefront editor",
+      "emailSupport": "Email support",
+      "faq": "FAQ",
+      "features": "Features",
+      "googleMaps": "Google Maps import",
+      "help": "Help & Docs",
+      "login": "Log in",
+      "pricing": "Pricing",
+      "privacy": "Privacy policy",
+      "register": "Create account",
+      "terms": "Terms of service",
+      "themes": "Themes",
+      "whatsappSupport": "WhatsApp support"
+    },
+    "localeLabel": "Select language",
+    "pageColumn": "Page",
+    "platformColumn": "Platform",
+    "tagline": "Storefront builder, live editor, and WhatsApp checkout for Indonesian businesses."
   },
   "help": {
     "backToDashboard": "Back to Dashboard",
@@ -146,7 +198,7 @@
       "title": "Help & Documentation | MeracikWeb"
     },
     "home": {
-      "description": "Build a storefront with product catalogs, price modifiers, and direct WhatsApp ordering. Start free on MeracikWeb.",
+      "description": "Build and preview your draft catalog free with product variants and direct WhatsApp ordering, then choose a lifetime plan to publish on MeracikWeb.",
       "title": "MeracikWeb — Storefront & WhatsApp Catalog Platform"
     },
     "privacy": {
@@ -161,6 +213,60 @@
       "subtitle": "Terms governing the use of the MeracikWeb platform for merchants and visitors.",
       "title": "Terms of Service | MeracikWeb"
     }
+  },
+  "pricing": {
+    "enterprisePrice": "Let's Talk",
+    "enterpriseWhatsAppMessage": "Hello MeracikWeb, I would like to discuss the Enterprise plan for our business.",
+    "headline": "Simple pricing for every stage.",
+    "lifetimeSuffix": "/lifetime",
+    "mostPopular": "Most Popular",
+    "plans": {
+      "enterprise": {
+        "bullets": {
+          "b1": "Up to {maxProducts} products and {maxCategories} categories",
+          "b2": "Multi-branch onboarding and tailored workflows",
+          "b3": "Custom software and API integrations",
+          "b4": "Dedicated technical support",
+          "b5": "No MeracikWeb watermark"
+        },
+        "cta": "Contact sales",
+        "description": "Tailored architecture and integrations for multi-branch stores with complex workflows."
+      },
+      "growth": {
+        "bullets": {
+          "b1": "Free .com domain for 1 year",
+          "b2": "Up to {maxProducts} products and {maxCategories} categories",
+          "b3": "Custom CTA button labels",
+          "b4": "No MeracikWeb watermark",
+          "b5": "All Starter features included"
+        },
+        "cta": "Choose Growth",
+        "description": "Stand out with your own .com domain, larger catalog, and custom branding."
+      },
+      "scale": {
+        "bullets": {
+          "b1": "Free .com or .id domain for 1 year",
+          "b2": "Up to {maxProducts} products and {maxCategories} categories",
+          "b3": "Custom CTA button labels",
+          "b4": "No MeracikWeb watermark",
+          "b5": "Priority onboarding and setup"
+        },
+        "cta": "Choose Scale",
+        "description": "Scale high-volume catalogs with a .com or .id domain and priority setup."
+      },
+      "starter": {
+        "bullets": {
+          "b1": "1 storefront on .meracikweb.id",
+          "b2": "Up to {maxProducts} products and {maxCategories} categories",
+          "b3": "Live storefront editor and curated themes",
+          "b4": "WhatsApp order summary checkout",
+          "b5": "Zero transaction commission"
+        },
+        "cta": "Choose Starter",
+        "description": "Launch a live catalog and take WhatsApp orders on a .meracikweb.id link."
+      }
+    },
+    "subhead": "Build and preview your draft catalog free, then choose a lifetime plan to publish."
   },
   "privacy": {
     "intro": "This Privacy Policy explains how MeracikWeb collects, uses, stores, and protects merchant account data and storefront visitor information.",

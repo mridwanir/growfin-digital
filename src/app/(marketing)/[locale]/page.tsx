@@ -5,7 +5,11 @@ import { notFound } from 'next/navigation'
 import { locale as getRootLocale } from 'next/root-params'
 
 import { DRAFT_PREVIEW_CAPABILITIES, PLAN_DEFINITIONS } from '@/features/billing'
-import { buildMarketingMetadata, MarketingLandingPage } from '@/features/marketing'
+import {
+  buildFooterLabels,
+  buildMarketingMetadata,
+  MarketingLandingPage,
+} from '@/features/marketing'
 import { isSupportedLocale, resolveSupportedLocale } from '@/lib/i18n/locales'
 
 interface MarketingHomePageProps {
@@ -27,9 +31,19 @@ export default async function Home() {
 
   setRequestLocale(rawLocale)
   const t = await getTranslations({ locale: rawLocale, namespace: 'marketing' })
+  const numberFormatter = new Intl.NumberFormat(rawLocale === 'id' ? 'id-ID' : 'en-US')
+
+  function planLimitArgs(tier: keyof typeof PLAN_DEFINITIONS) {
+    const caps = PLAN_DEFINITIONS[tier].capabilities
+    return {
+      maxCategories: numberFormatter.format(caps.maxCategories),
+      maxProducts: numberFormatter.format(caps.maxProducts),
+    }
+  }
 
   return (
     <MarketingLandingPage
+      footerLabels={buildFooterLabels(t)}
       locale={rawLocale}
       bentoLabels={{
         headline: t('bento.headline'),
@@ -56,6 +70,40 @@ export default async function Home() {
             title: t('bento.cards.whatsappAnalytics.title'),
           },
         },
+      }}
+      faqLabels={{
+        cta: t('faq.cta'),
+        headline: t('faq.headline'),
+        subhead: t('faq.subhead'),
+        items: {
+          'faq-1': {
+            answer: t('faq.items.faq-1.answer'),
+            question: t('faq.items.faq-1.question'),
+          },
+          'faq-2': {
+            answer: t('faq.items.faq-2.answer'),
+            question: t('faq.items.faq-2.question'),
+          },
+          'faq-3': {
+            answer: t('faq.items.faq-3.answer'),
+            question: t('faq.items.faq-3.question'),
+          },
+          'faq-4': {
+            answer: t('faq.items.faq-4.answer'),
+            question: t('faq.items.faq-4.question'),
+          },
+          'faq-5': {
+            answer: t('faq.items.faq-5.answer'),
+            question: t('faq.items.faq-5.question'),
+          },
+        },
+      }}
+      finalCtaLabels={{
+        headline: t('finalCta.headline'),
+        imageAlt: t('finalCta.imageAlt'),
+        primaryCta: t('finalCta.primaryCta'),
+        secondaryCta: t('finalCta.secondaryCta'),
+        subhead: t('finalCta.subhead'),
       }}
       heroLabels={{
         headline: t('hero.headline'),
@@ -91,6 +139,60 @@ export default async function Home() {
         register: t('navbar.register'),
         skipToContent: t('navbar.skipToContent'),
         themes: t('navbar.themes'),
+      }}
+      pricingLabels={{
+        enterprisePrice: t('pricing.enterprisePrice'),
+        enterpriseWhatsAppMessage: t('pricing.enterpriseWhatsAppMessage'),
+        headline: t('pricing.headline'),
+        lifetimeSuffix: t('pricing.lifetimeSuffix'),
+        mostPopular: t('pricing.mostPopular'),
+        subhead: t('pricing.subhead'),
+        plans: {
+          enterprise: {
+            cta: t('pricing.plans.enterprise.cta'),
+            description: t('pricing.plans.enterprise.description'),
+            bullets: {
+              b1: t('pricing.plans.enterprise.bullets.b1', planLimitArgs('enterprise')),
+              b2: t('pricing.plans.enterprise.bullets.b2'),
+              b3: t('pricing.plans.enterprise.bullets.b3'),
+              b4: t('pricing.plans.enterprise.bullets.b4'),
+              b5: t('pricing.plans.enterprise.bullets.b5'),
+            },
+          },
+          growth: {
+            cta: t('pricing.plans.growth.cta'),
+            description: t('pricing.plans.growth.description'),
+            bullets: {
+              b1: t('pricing.plans.growth.bullets.b1'),
+              b2: t('pricing.plans.growth.bullets.b2', planLimitArgs('growth')),
+              b3: t('pricing.plans.growth.bullets.b3'),
+              b4: t('pricing.plans.growth.bullets.b4'),
+              b5: t('pricing.plans.growth.bullets.b5'),
+            },
+          },
+          scale: {
+            cta: t('pricing.plans.scale.cta'),
+            description: t('pricing.plans.scale.description'),
+            bullets: {
+              b1: t('pricing.plans.scale.bullets.b1'),
+              b2: t('pricing.plans.scale.bullets.b2', planLimitArgs('scale')),
+              b3: t('pricing.plans.scale.bullets.b3'),
+              b4: t('pricing.plans.scale.bullets.b4'),
+              b5: t('pricing.plans.scale.bullets.b5'),
+            },
+          },
+          starter: {
+            cta: t('pricing.plans.starter.cta'),
+            description: t('pricing.plans.starter.description'),
+            bullets: {
+              b1: t('pricing.plans.starter.bullets.b1'),
+              b2: t('pricing.plans.starter.bullets.b2', planLimitArgs('starter')),
+              b3: t('pricing.plans.starter.bullets.b3'),
+              b4: t('pricing.plans.starter.bullets.b4'),
+              b5: t('pricing.plans.starter.bullets.b5'),
+            },
+          },
+        },
       }}
       themesLabels={{
         headline: t('themes.headline'),

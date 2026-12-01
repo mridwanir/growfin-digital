@@ -7,6 +7,7 @@ import { locale as getRootLocale } from 'next/root-params'
 
 import { rootFontClassName } from '@/lib/fonts'
 import { isSupportedLocale, SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { cn } from '@/lib/utils'
 
 import '@/styles/globals.css'
 
@@ -28,7 +29,7 @@ export default async function MarketingLocaleLayout({ children }: MarketingLocal
   setRequestLocale(rawLocale)
 
   return (
-    <html className={rootFontClassName} lang={rawLocale}>
+    <html className={cn(rootFontClassName, 'scroll-smooth')} lang={rawLocale}>
       <body>
         <NextIntlClientProvider locale={rawLocale} messages={null}>
           {children}

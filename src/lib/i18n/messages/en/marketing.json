@@ -6,18 +6,36 @@
     "tagline": "AI storefront builder and WhatsApp ordering platform built for Indonesian businesses.",
     "termsLink": "Terms of Service"
   },
-  "home": {
-    "ctaPrimary": "Get Started",
-    "ctaSecondary": "Explore Features",
-    "subtitle": "AI-powered SaaS storefront builder for Indonesian SMBs. Launch your product catalog and receive WhatsApp orders in minutes.",
-    "title": "MeracikWeb — Ready-to-Use Business Storefronts & WhatsApp Catalogs"
+  "hero": {
+    "headline": "Launch your online storefront in minutes.",
+    "imageAlt": "MeracikWeb dashboard preview showing storefront overview, product catalog, and order analytics",
+    "primaryCta": "Build and preview free",
+    "secondaryCta": "Browse themes",
+    "subhead": "Import your business details from Google Maps, pick a theme, and take WhatsApp orders with zero commission.",
+    "trustLine": "Build and preview free with up to {maxProducts} products. Publish from {starterPrice}."
+  },
+  "merchantStrip": {
+    "businessTypes": {
+      "beauty_wellness": "Beauty & Wellness",
+      "fnb": "Food & Beverage",
+      "hospitality": "Hospitality",
+      "retail": "Retail",
+      "services": "Services"
+    },
+    "caption": "Built for local businesses across Indonesia"
   },
   "navbar": {
+    "closeMenu": "Close navigation menu",
+    "faq": "FAQ",
     "features": "Features",
-    "help": "Help",
-    "login": "Sign In",
+    "help": "Help & Docs",
+    "login": "Log in",
+    "menuDescription": "Browse MeracikWeb features, themes, pricing, and help guides.",
+    "menuTitle": "Navigation",
+    "openMenu": "Open navigation menu",
     "pricing": "Pricing",
-    "register": "Start Free",
+    "register": "Get started",
+    "skipToContent": "Skip to main content",
     "themes": "Themes"
   },
   "notFound": {

@@ -1,19 +1,28 @@
 import { eq, inArray } from 'drizzle-orm'
+import { http, HttpResponse } from 'msw'
 import { redirect } from 'next/navigation'
 import React from 'react'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DashboardGuard } from '@/app/(dashboard)/dashboard/layout'
 import { POST as authRouteHandler } from '@/app/api/auth/[...all]/route'
+import { POST as generateHandler } from '@/app/api/generate/route'
 import { db } from '@/db'
 import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
+import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { createStoreOnboardingAction } from '@/features/auth/actions'
-import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
+import {
+  buildDefaultStorefrontConfigs,
+  OPENAI_RESPONSES_API_URL,
+  ROAST_CRAFT_DEFAULTS,
+} from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { mockOpenAiError } from '../msw/handlers'
+import { server } from '../setup'
 
 const mockCookieStore = {
   delete: vi.fn(),
@@ -136,6 +145,33 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(failure.fieldErrors?.phone).toBeDefined()
     })
 
+    it('rejects malformed operatingHours payloads structurally with fieldErrors.operatingHours', async () => {
+      const invalidSlug = `invalid-hours-${Date.now()}`
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: createdUserId || 'test-user-id' }),
+      )
+
+      const result = await createStoreOnboardingAction({
+        name: 'Toko Jam Aneh',
+        category: 'Coffee Shop & Roastery',
+        phone: '081234567890',
+        slug: invalidSlug,
+        operatingHours: {
+          schedules: [{ close: '22:00', day: 'monday', open: 800 }],
+        },
+      })
+
+      expect(result.success).toBe(false)
+      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
+      expect(failure.fieldErrors?.operatingHours).toBeDefined()
+
+      const inserted = await db
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.slug, invalidSlug))
+      expect(inserted).toHaveLength(0)
+    })
+
     it('validates slug uniqueness when slug is already taken', async () => {
       const existingSlug = `unique-test-${Date.now()}`
       const existingFixture = await createTestTenant({
@@ -212,11 +248,132 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(inserted).toHaveLength(0)
     })
 
-    it('provisions organization, owner membership, storefront configs, active org session, and returns success redirect', async () => {
+    it('rejects landline phone numbers with localized fieldErrors.phone and zero OpenAI/DB mutations', async () => {
+      let openAiCalled = false
+      server.use(
+        http.post(OPENAI_RESPONSES_API_URL, () => {
+          openAiCalled = true
+          return HttpResponse.json({})
+        }),
+      )
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: createdUserId || 'test-user-id' }),
+      )
+
+      const idLandline = await createStoreOnboardingAction({
+        name: 'Toko Telepon Rumah',
+        category: 'Coffee Shop & Roastery',
+        locale: 'id',
+        phone: '0215551234',
+        slug: `landline-id-${Date.now()}`,
+      })
+
+      expect(idLandline).toMatchObject({
+        success: false,
+        fieldErrors: {
+          phone: [expect.stringContaining('nomor HP')],
+        },
+      })
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: createdUserId || 'test-user-id' }),
+      )
+
+      const enLandline = await createStoreOnboardingAction({
+        name: 'Landline Cafe',
+        category: 'Coffee Shop & Roastery',
+        locale: 'en',
+        phone: '+62215551234',
+        slug: `landline-en-${Date.now()}`,
+      })
+
+      expect(enLandline).toMatchObject({
+        success: false,
+        fieldErrors: {
+          phone: [expect.stringContaining('Indonesian mobile')],
+        },
+      })
+
+      expect(openAiCalled).toBe(false)
+    })
+
+    it('invokes OpenAI outside db.transaction and atomically commits organization, Roast Craft configs, catalog, and session', async () => {
       const slug = `toko-wizard-${Date.now()}`
       const storeName = 'Toko Kopi Mantap'
-      const category = 'Makanan & Minuman'
-      const phone = '081298765432'
+      const category = 'Coffee Shop & Roastery'
+      const phone = '0812-9876-5432'
+      let orgVisibleDuringOpenAi: boolean | null = null
+
+      server.use(
+        http.post(OPENAI_RESPONSES_API_URL, async () => {
+          // Verify organization row does NOT exist yet while OpenAI HTTP call is in-flight
+          const [inFlightOrg] = await db
+            .select({ id: organization.id })
+            .from(organization)
+            .where(eq(organization.slug, slug))
+            .limit(1)
+          orgVisibleDuringOpenAi = Boolean(inFlightOrg)
+
+          const seedPayload = JSON.stringify({
+            heroSubtitle: 'Racikan kopi nusantara di Bandung',
+            heroTitle: 'Toko Kopi Mantap',
+            tagline: 'Seduhan segar setiap hari',
+            categories: [
+              { name: 'Kopi Signature', sortOrder: 0 },
+              { name: 'Camilan', sortOrder: 1 },
+            ],
+            products: [
+              {
+                name: 'Es Kopi Susu Mantap',
+                basePrice: 22000,
+                categoryName: 'Kopi Signature',
+                description: 'Espresso arabika dengan susu segar dan gula aren.',
+                duration: null,
+                originalPrice: 25000,
+                variants: [
+                  {
+                    name: 'Ukuran',
+                    required: true,
+                    options: [
+                      { label: 'Regular', priceModifier: 0 },
+                      { label: 'Large', priceModifier: 5000 },
+                    ],
+                  },
+                ],
+              },
+              {
+                name: 'Americano Dingin',
+                basePrice: 18000,
+                categoryName: 'Kopi Signature',
+                description: 'Double shot espresso dingin.',
+                duration: null,
+                originalPrice: null,
+                variants: [],
+              },
+              {
+                name: 'Matcha Latte',
+                basePrice: 24000,
+                categoryName: 'Kopi Signature',
+                description: 'Matcha premium dengan susu segar.',
+                duration: null,
+                originalPrice: null,
+                variants: [],
+              },
+              {
+                name: 'Croissant Mentega',
+                basePrice: 20000,
+                categoryName: 'Camilan',
+                description: 'Pastry renyah dipanggang setiap pagi.',
+                duration: null,
+                originalPrice: null,
+                variants: [],
+              },
+            ],
+          })
+          return HttpResponse.json({ output_text: seedPayload })
+        }),
+      )
 
       const sessionFixture = createMerchantSession({
         userId: createdUserId || 'test-user-id',
@@ -237,27 +394,47 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
       const result = await createStoreOnboardingAction({
         name: storeName,
+        address: 'Jl. Braga No. 12',
+        businessType: 'fnb',
         category,
+        city: 'Bandung',
+        googleMapsUrl: 'https://maps.google.com/?cid=998877',
+        googlePlaceId: 'ChIJ_test_place_123',
+        googlePlaceTypes: { primaryType: 'coffee_shop', types: ['coffee_shop', 'cafe'] },
         phone,
         slug,
+        transactionIntent: 'direct_order',
+        operatingHours: {
+          monday: { close: '22:00', isOpen: true, open: '08:00' },
+        },
       })
 
+      expect(orgVisibleDuringOpenAi).toBe(false)
       expect(result.success).toBe(true)
-      const successResult = result as {
-        data: { organizationId: string; redirectUrl: string }
-        success: true
-      }
-      expect(successResult.data.redirectUrl).toBe('/dashboard')
-      expect(successResult.data.organizationId).toBeDefined()
-      createdOrgId = successResult.data.organizationId
+      if (!result.success) return
 
-      // Assert organization entity created with custom store attributes
-      const [org] = await db.select().from(organization).where(eq(organization.id, createdOrgId!))
+      expect(result.data.redirectUrl).toBe('/dashboard')
+      expect(result.data.aiSeedSucceeded).toBe(true)
+      expect(result.data.organizationId).toBeDefined()
+      createdOrgId = result.data.organizationId
+
+      // Assert organization entity created with merchant-confirmed fields and normalized phone
+      const [org] = await db.select().from(organization).where(eq(organization.id, createdOrgId))
       expect(org).toBeDefined()
       expect(org.name).toBe(storeName)
       expect(org.slug).toBe(slug)
+      expect(org.businessType).toBe('fnb')
       expect(org.category).toBe(category)
-      expect(org.phone).toBe(phone)
+      expect(org.transactionIntent).toBe('direct_order')
+      expect(org.phone).toBe('6281298765432')
+      expect(org.address).toBe('Jl. Braga No. 12')
+      expect(org.city).toBe('Bandung')
+      expect(org.googlePlaceId).toBe('ChIJ_test_place_123')
+      expect(org.googleMapsUrl).toBe('https://maps.google.com/?cid=998877')
+      expect(org.googlePlaceTypes).toEqual({
+        primaryType: 'coffee_shop',
+        types: ['coffee_shop', 'cafe'],
+      })
       expect(org.packageTier).toBeNull()
       expect(org.status).toBe('draft')
 
@@ -265,26 +442,58 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       const [ownerMember] = await db
         .select()
         .from(member)
-        .where(eq(member.organizationId, createdOrgId!))
+        .where(eq(member.organizationId, createdOrgId))
       expect(ownerMember).toBeDefined()
       expect(ownerMember.userId).toBe(sessionFixture.data!.user.id)
       expect(ownerMember.role).toBe('owner')
 
-      // Assert draft and published storefront_configs provisioned with default sections and theme
+      // Assert draft and published storefront_configs provisioned with Roast Craft defaults, AI hero copy, zero Chrome headings, zero reviews
+      const expectedConfigs = buildDefaultStorefrontConfigs({
+        heroSubtitle: 'Racikan kopi nusantara di Bandung',
+        heroTitle: 'Toko Kopi Mantap',
+        tagline: 'Seduhan segar setiap hari',
+      })
       const configs = await db
         .select()
         .from(storefrontConfigs)
-        .where(eq(storefrontConfigs.organizationId, createdOrgId!))
+        .where(eq(storefrontConfigs.organizationId, createdOrgId))
       expect(configs).toHaveLength(2)
 
       const draftConfig = configs.find(c => c.status === 'draft')
       const publishedConfig = configs.find(c => c.status === 'published')
-      expect(draftConfig).toBeDefined()
-      expect(publishedConfig).toBeDefined()
-      expect(draftConfig!.sections).toEqual(DEFAULT_STOREFRONT_SECTIONS)
-      expect(draftConfig!.theme).toEqual(DEFAULT_STOREFRONT_THEME)
-      expect(publishedConfig!.sections).toEqual(DEFAULT_STOREFRONT_SECTIONS)
-      expect(publishedConfig!.theme).toEqual(DEFAULT_STOREFRONT_THEME)
+      expect(draftConfig?.theme).toEqual(ROAST_CRAFT_DEFAULTS)
+      expect(publishedConfig?.theme).toEqual(ROAST_CRAFT_DEFAULTS)
+      expect(draftConfig?.sections).toEqual(expectedConfigs[0].sections)
+      expect(publishedConfig?.sections).toEqual(expectedConfigs[1].sections)
+
+      // Assert status: 'active' catalog rows persisted atomically
+      const persistedCategories = await db
+        .select()
+        .from(categories)
+        .where(eq(categories.organizationId, createdOrgId))
+      expect(persistedCategories).toHaveLength(2)
+
+      const persistedProducts = await db
+        .select()
+        .from(products)
+        .where(eq(products.organizationId, createdOrgId))
+      expect(persistedProducts).toHaveLength(4)
+      for (const product of persistedProducts) {
+        expect(product.status).toBe('active')
+      }
+
+      const firstProduct = persistedProducts.find(p => p.name === 'Es Kopi Susu Mantap')!
+      const persistedVariants = await db
+        .select()
+        .from(productVariants)
+        .where(eq(productVariants.productId, firstProduct.id))
+      expect(persistedVariants).toHaveLength(1)
+
+      const persistedOptions = await db
+        .select()
+        .from(variantOptions)
+        .where(eq(variantOptions.variantId, persistedVariants[0].id))
+      expect(persistedOptions).toHaveLength(2)
 
       // Assert active organization session updated in DB
       const [updatedSession] = await db
@@ -301,6 +510,170 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       )
     })
 
+    it('commits tenant, membership, and Roast Craft defaults gracefully on OpenAI failure and allows retry via POST /api/generate', async () => {
+      const slug = `ai-fallback-${Date.now()}`
+      const fallbackUserId = createdUserId || `fallback-user-${Date.now()}`
+      await db
+        .insert(user)
+        .values({
+          id: fallbackUserId,
+          name: 'Fallback Merchant',
+          email: `fallback-${Date.now()}@growfin.test`,
+          emailVerified: true,
+        })
+        .onConflictDoNothing()
+
+      const sessionFixture = createMerchantSession({ userId: fallbackUserId })
+      await db
+        .insert(sessionTable)
+        .values({
+          id: sessionFixture.data!.session.id,
+          expiresAt: sessionFixture.data!.session.expiresAt,
+          token: sessionFixture.data!.session.token,
+          userId: fallbackUserId,
+        })
+        .onConflictDoNothing()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      server.use(mockOpenAiError(503, { error: { message: 'OpenAI upstream unavailable' } }))
+
+      const result = await createStoreOnboardingAction({
+        name: 'Salon Fallback Cantik',
+        businessType: 'beauty_wellness',
+        category: 'Hair Salon & Barbershop',
+        locale: 'id',
+        phone: '081311223344',
+        slug,
+        transactionIntent: 'appointment_booking',
+      })
+
+      expect(result.success).toBe(true)
+      if (!result.success) return
+
+      expect(result.data.aiSeedSucceeded).toBe(false)
+      expect(result.data.redirectUrl).toBe('/dashboard')
+      const fallbackOrgId = result.data.organizationId
+
+      try {
+        const [org] = await db.select().from(organization).where(eq(organization.id, fallbackOrgId))
+        expect(org).toBeDefined()
+        expect(org.businessType).toBe('beauty_wellness')
+        expect(org.transactionIntent).toBe('appointment_booking')
+        expect(org.phone).toBe('6281311223344')
+        expect(org.status).toBe('draft')
+        expect(org.packageTier).toBeNull()
+
+        const existingProducts = await db
+          .select()
+          .from(products)
+          .where(eq(products.organizationId, fallbackOrgId))
+        expect(existingProducts).toHaveLength(0)
+
+        const configs = await db
+          .select()
+          .from(storefrontConfigs)
+          .where(eq(storefrontConfigs.organizationId, fallbackOrgId))
+        expect(configs).toHaveLength(2)
+        for (const config of configs) {
+          expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
+          for (const section of config.sections) {
+            expect(section.content).toEqual({})
+          }
+        }
+
+        // Now OpenAI recovers and merchant retries via POST /api/generate
+        server.resetHandlers()
+        server.use(
+          http.post(OPENAI_RESPONSES_API_URL, () => {
+            return HttpResponse.json({
+              output_text: JSON.stringify({
+                heroSubtitle: 'Perawatan rambut profesional',
+                heroTitle: 'Salon Fallback Cantik',
+                tagline: 'Tampil percaya diri setiap hari',
+                categories: [
+                  { name: 'Potong Rambut', sortOrder: 0 },
+                  { name: 'Perawatan', sortOrder: 1 },
+                ],
+                products: [
+                  {
+                    name: 'Signature Haircut',
+                    basePrice: 85000,
+                    categoryName: 'Potong Rambut',
+                    description: 'Potong rambut dan cuci blow.',
+                    duration: 45,
+                    originalPrice: null,
+                    variants: [],
+                  },
+                  {
+                    name: 'Creambath Spa',
+                    basePrice: 120000,
+                    categoryName: 'Perawatan',
+                    description: 'Creambath relaksasi kulit kepala.',
+                    duration: 60,
+                    originalPrice: null,
+                    variants: [],
+                  },
+                  {
+                    name: 'Hair Coloring',
+                    basePrice: 350000,
+                    categoryName: 'Perawatan',
+                    description: 'Pewarnaan rambut natural.',
+                    duration: 90,
+                    originalPrice: null,
+                    variants: [],
+                  },
+                  {
+                    name: 'Beard Trim',
+                    basePrice: 50000,
+                    categoryName: 'Potong Rambut',
+                    description: 'Rapikan jenggot dan kumis.',
+                    duration: 30,
+                    originalPrice: null,
+                    variants: [],
+                  },
+                ],
+              }),
+            })
+          }),
+        )
+
+        const retryRequest = new Request('http://localhost:3000/api/generate', {
+          body: JSON.stringify({}),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        })
+        const retryResponse = await generateHandler(retryRequest as never)
+        expect(retryResponse.status).toBe(200)
+
+        const retriedProducts = await db
+          .select()
+          .from(products)
+          .where(eq(products.organizationId, fallbackOrgId))
+        expect(retriedProducts).toHaveLength(4)
+
+        const updatedConfigs = await db
+          .select()
+          .from(storefrontConfigs)
+          .where(eq(storefrontConfigs.organizationId, fallbackOrgId))
+        for (const cfg of updatedConfigs) {
+          expect(cfg.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+            subtitle: 'Perawatan rambut profesional',
+            title: 'Salon Fallback Cantik',
+          })
+          expect(cfg.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+            tagline: 'Tampil percaya diri setiap hari',
+          })
+        }
+      } finally {
+        consoleErrorSpy.mockRestore()
+        await db.delete(organization).where(eq(organization.id, fallbackOrgId))
+        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.data!.session.id))
+        if (fallbackUserId !== createdUserId) {
+          await db.delete(user).where(eq(user.id, fallbackUserId))
+        }
+      }
+    })
     it('sanitizes unexpected server errors and logs them to console.error', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),

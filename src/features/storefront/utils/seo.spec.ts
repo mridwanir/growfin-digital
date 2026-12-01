@@ -18,6 +18,8 @@ const baseMockTenant: Tenant = {
   defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: 'https://maps.google.com/?q=test',
+  googlePlaceId: null,
+  googlePlaceTypes: null,
   logo: null,
   metadata: null,
   packageTier: 'starter',
@@ -37,30 +39,204 @@ const baseMockTenant: Tenant = {
 
 describe('SEO Domain Module (seo.ts)', () => {
   describe('getLocalBusinessType', () => {
-    it('returns Store for retail archetype', () => {
-      expect(getLocalBusinessType('Clothing & Apparel', 'retail')).toBe('Store')
-      expect(getLocalBusinessType('Cafe & Coffee', 'retail')).toBe('Store')
+    it('resolves exact Schema.org @type across all 5 Business Type groups and 22 presets', () => {
+      const expectedMappings = [
+        // fnb (7)
+        { businessType: 'fnb', category: 'Coffee Shop & Roastery', expected: 'CafeOrCoffeeShop' },
+        { businessType: 'fnb', category: 'Bakery, Pastry & Dessert', expected: 'Bakery' },
+        { businessType: 'fnb', category: 'Fast Food & Takeaway', expected: 'FastFoodRestaurant' },
+        { businessType: 'fnb', category: 'Full-Service Restaurant', expected: 'Restaurant' },
+        { businessType: 'fnb', category: 'Fine Dining & Buffet', expected: 'Restaurant' },
+        { businessType: 'fnb', category: 'Bar, Lounge & Winery', expected: 'BarOrPub' },
+        { businessType: 'fnb', category: 'Catering & Meal Prep', expected: 'FoodEstablishment' },
+        // beauty_wellness (5)
+        {
+          businessType: 'beauty_wellness',
+          category: 'Hair Salon & Barbershop',
+          expected: 'HairSalon',
+        },
+        {
+          businessType: 'beauty_wellness',
+          category: 'Beauty Salon & Skincare',
+          expected: 'BeautySalon',
+        },
+        {
+          businessType: 'beauty_wellness',
+          category: 'Spa, Massage & Wellness',
+          expected: 'DaySpa',
+        },
+        {
+          businessType: 'beauty_wellness',
+          category: 'Clinic & Healthcare',
+          expected: 'MedicalClinic',
+        },
+        {
+          businessType: 'beauty_wellness',
+          category: 'Fitness, Gym & Yoga Studio',
+          expected: 'ExerciseGym',
+        },
+        // services (4)
+        {
+          businessType: 'services',
+          category: 'Custom Interior & Renovation',
+          expected: 'HomeAndConstructionBusiness',
+        },
+        {
+          businessType: 'services',
+          category: 'Professional, B2B & Agency',
+          expected: 'ProfessionalService',
+        },
+        {
+          businessType: 'services',
+          category: 'Automotive & Equipment Services',
+          expected: 'AutoRepair',
+        },
+        {
+          businessType: 'services',
+          category: 'Laundry, Pet & Childcare',
+          expected: 'LocalBusiness',
+        },
+        // hospitality (2)
+        {
+          businessType: 'hospitality',
+          category: 'Boutique Hotel & Villa',
+          expected: 'LodgingBusiness',
+        },
+        {
+          businessType: 'hospitality',
+          category: 'Event, Wedding & Entertainment Venue',
+          expected: 'EventVenue',
+        },
+        // retail (4)
+        {
+          businessType: 'retail',
+          category: 'Fashion, Beauty & Lifestyle Retail',
+          expected: 'Store',
+        },
+        {
+          businessType: 'retail',
+          category: 'Grocery, Pharmacy & Daily Needs',
+          expected: 'Store',
+        },
+        {
+          businessType: 'retail',
+          category: 'Electronics, Home & Hobby Retail',
+          expected: 'Store',
+        },
+        {
+          businessType: 'retail',
+          category: 'Wholesale, Vehicles & Building Materials',
+          expected: 'Store',
+        },
+      ] as const
+
+      for (const { businessType, category, expected } of expectedMappings) {
+        expect(getLocalBusinessType({ businessType, category })).toBe(expected)
+      }
     })
 
-    it('returns specific business types for fnb archetype', () => {
-      expect(getLocalBusinessType('cafe & roastery', 'fnb')).toBe('CafeOrCoffeeShop')
-      expect(getLocalBusinessType('kopi susu kekinian', 'fnb')).toBe('CafeOrCoffeeShop')
-      expect(getLocalBusinessType('bakery and pastry', 'fnb')).toBe('Bakery')
-      expect(getLocalBusinessType('roti bakar premium', 'fnb')).toBe('Bakery')
-      expect(getLocalBusinessType('restoran nusantara', 'fnb')).toBe('Restaurant')
+    it('refines broad preset Schema.org types using googlePlaceTypes when businessType is set', () => {
+      expect(
+        getLocalBusinessType({
+          businessType: 'retail',
+          category: 'Fashion, Beauty & Lifestyle Retail',
+          googlePlaceTypes: { primaryType: 'clothing_store', types: ['clothing_store', 'store'] },
+        }),
+      ).toBe('ClothingStore')
+      expect(
+        getLocalBusinessType({
+          businessType: 'retail',
+          category: 'Grocery, Pharmacy & Daily Needs',
+          googlePlaceTypes: { primaryType: 'pharmacy', types: ['pharmacy', 'health', 'store'] },
+        }),
+      ).toBe('Pharmacy')
+      expect(
+        getLocalBusinessType({
+          businessType: 'retail',
+          category: 'Electronics, Home & Hobby Retail',
+          googlePlaceTypes: {
+            primaryType: 'electronics_store',
+            types: ['electronics_store', 'store'],
+          },
+        }),
+      ).toBe('ElectronicsStore')
+      expect(
+        getLocalBusinessType({
+          businessType: 'beauty_wellness',
+          category: 'Clinic & Healthcare',
+          googlePlaceTypes: { primaryType: 'dental_clinic', types: ['dental_clinic', 'dentist'] },
+        }),
+      ).toBe('Dentist')
+      expect(
+        getLocalBusinessType({
+          businessType: 'hospitality',
+          category: 'Boutique Hotel & Villa',
+          googlePlaceTypes: { primaryType: 'hotel', types: ['hotel', 'lodging'] },
+        }),
+      ).toBe('Hotel')
+      expect(
+        getLocalBusinessType({
+          businessType: 'services',
+          category: 'Laundry, Pet & Childcare',
+          googlePlaceTypes: { primaryType: 'laundry', types: ['laundry'] },
+        }),
+      ).toBe('DryCleaningOrLaundry')
     })
 
-    it('defaults archetype to retail when omitted', () => {
-      expect(getLocalBusinessType('Cafe')).toBe('Store')
+    it('falls back to googlePlaceTypes or businessType group default when category is unrecognized', () => {
+      expect(
+        getLocalBusinessType({
+          businessType: 'fnb',
+          category: null,
+          googlePlaceTypes: {
+            primaryType: 'indonesian_restaurant',
+            types: ['indonesian_restaurant', 'restaurant', 'food'],
+          },
+        }),
+      ).toBe('Restaurant')
+      expect(
+        getLocalBusinessType({
+          businessType: 'fnb',
+          category: 'Fast Food & Takeaway',
+          googlePlaceTypes: { primaryType: 'restaurant', types: ['restaurant', 'food'] },
+        }),
+      ).toBe('FastFoodRestaurant')
+      expect(getLocalBusinessType({ businessType: 'fnb', category: 'Custom FnB' })).toBe(
+        'FoodEstablishment',
+      )
+      expect(
+        getLocalBusinessType({ businessType: 'beauty_wellness', category: 'Custom Beauty' }),
+      ).toBe('HealthAndBeautyBusiness')
+      expect(getLocalBusinessType({ businessType: 'services', category: 'Custom Service' })).toBe(
+        'LocalBusiness',
+      )
+      expect(
+        getLocalBusinessType({ businessType: 'hospitality', category: 'Custom Hospitality' }),
+      ).toBe('LodgingBusiness')
+      expect(getLocalBusinessType({ businessType: 'retail', category: 'Custom Retail' })).toBe(
+        'Store',
+      )
+    })
+
+    it('falls back to LocalBusiness when businessType is null (Other)', () => {
+      expect(getLocalBusinessType({ businessType: null, category: 'Other' })).toBe('LocalBusiness')
+      expect(
+        getLocalBusinessType({
+          businessType: null,
+          category: 'Other',
+          googlePlaceTypes: { primaryType: 'restaurant', types: ['restaurant'] },
+        }),
+      ).toBe('LocalBusiness')
+      expect(getLocalBusinessType({})).toBe('LocalBusiness')
     })
   })
 
   describe('buildLocalBusinessJsonLd', () => {
-    it('generates valid schema.org LocalBusiness JSON-LD with archetype parameter', () => {
-      const jsonLd = buildLocalBusinessJsonLd(baseMockTenant, 'retail')
+    it('generates valid schema.org LocalBusiness JSON-LD with LocalBusiness fallback for businessType null', () => {
+      const jsonLd = buildLocalBusinessJsonLd(baseMockTenant)
 
       expect(jsonLd['@context']).toBe('https://schema.org')
-      expect(jsonLd['@type']).toBe('Store')
+      expect(jsonLd['@type']).toBe('LocalBusiness')
       expect(jsonLd.name).toBe('Toko Keren')
       expect(jsonLd.telephone).toBe('081234567890')
       expect(jsonLd.url).toBe(
@@ -71,27 +247,30 @@ describe('SEO Domain Module (seo.ts)', () => {
       expect(jsonLd.hasMap).toBe('https://maps.google.com/?q=test')
     })
 
-    it('uses fnb archetype to resolve restaurant type in JSON-LD', () => {
+    it('derives preset and googlePlaceTypes Schema.org @type in JSON-LD', () => {
       const fnbTenant: Tenant = {
         ...baseMockTenant,
         name: 'Kopi Senja',
-        category: 'Kopi & Cafe',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
       }
-      const jsonLd = buildLocalBusinessJsonLd(fnbTenant, 'fnb')
+      const retailClothingTenant: Tenant = {
+        ...baseMockTenant,
+        name: 'Distro Keren',
+        businessType: 'retail',
+        category: 'Fashion, Beauty & Lifestyle Retail',
+        googlePlaceTypes: { primaryType: 'clothing_store', types: ['clothing_store', 'store'] },
+      }
 
-      expect(jsonLd['@type']).toBe('CafeOrCoffeeShop')
-    })
-
-    it('defaults archetype to retail if not specified', () => {
-      const jsonLd = buildLocalBusinessJsonLd(baseMockTenant)
-      expect(jsonLd['@type']).toBe('Store')
+      expect(buildLocalBusinessJsonLd(fnbTenant)['@type']).toBe('CafeOrCoffeeShop')
+      expect(buildLocalBusinessJsonLd(retailClothingTenant)['@type']).toBe('ClothingStore')
     })
 
     it('localizes fallback description in Indonesian and English', () => {
-      const idJsonLd = buildLocalBusinessJsonLd(baseMockTenant, 'retail', undefined, {
+      const idJsonLd = buildLocalBusinessJsonLd(baseMockTenant, undefined, {
         locale: 'id',
       })
-      const enJsonLd = buildLocalBusinessJsonLd(baseMockTenant, 'retail', undefined, {
+      const enJsonLd = buildLocalBusinessJsonLd(baseMockTenant, undefined, {
         locale: 'en',
       })
 

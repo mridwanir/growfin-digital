@@ -42,4 +42,17 @@ function InputPrefix({ className, ...props }: React.ComponentProps<'span'>) {
   )
 }
 
-export { Input, InputGroup, InputPrefix }
+function InputSuffix({ className, ...props }: React.ComponentProps<'span'>) {
+  return (
+    <span
+      data-slot="input-suffix"
+      className={cn(
+        'bg-sunken border-control text-secondary inline-flex shrink-0 items-center border-l px-3 text-sm select-none',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export { Input, InputGroup, InputPrefix, InputSuffix }

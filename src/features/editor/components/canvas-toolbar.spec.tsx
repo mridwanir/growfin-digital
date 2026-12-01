@@ -26,6 +26,8 @@ const mockTenant: Tenant = {
   defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: null,
+  googlePlaceId: null,
+  googlePlaceTypes: null,
   logo: null,
   metadata: null,
   operatingHours: {},

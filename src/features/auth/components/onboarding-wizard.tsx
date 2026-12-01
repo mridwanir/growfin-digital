@@ -1,48 +1,197 @@
 'use client'
 
-import { CheckCircle2, ChevronRight, Store, UserCheck } from 'lucide-react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import type { CreateStoreOnboardingInput } from '../actions'
+import type {
+  BusinessType,
+  GooglePlaceTypesPayload,
+  OperatingHours,
+  TransactionIntent,
+} from '@/db/schema/auth'
+import type {
+  PlaceCandidate,
+  PlacesLookupErrorCode,
+  PlacesLookupWarning,
+  VerifiedBusinessProfile,
+} from '@/features/generator'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
-import { GoogleIcon } from '@/components/brand'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ArrowLeft, ChevronRight, MapPin, Store } from 'lucide-react'
+import { useLocale, useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
+import { useRef, useState } from 'react'
+
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import { authClient } from '@/lib/auth/client'
+import { stripIndonesianPhonePrefix } from '@/features/storefront'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { createStoreOnboardingAction } from '../actions'
-import { STORE_CATEGORIES } from '../constants'
 import { generateSlug } from '../utils'
+import { OnboardingStepOne } from './onboarding-step-one'
+import { OnboardingStepTwo } from './onboarding-step-two'
 
-interface OnboardingWizardProps {
+const KNOWN_LOOKUP_ERROR_CODES: Record<PlacesLookupErrorCode, true> = {
+  INVALID_INPUT: true,
+  NOT_FOUND: true,
+  RATE_LIMITED: true,
+  SSRF_BLOCKED: true,
+  TIMEOUT: true,
+  UNSUPPORTED_HOST: true,
+  UPSTREAM_ERROR: true,
+}
+
+type EntryMode = 'manual' | 'maps' | null
+
+interface ResolveMapsApiResolvedResponse {
+  movedFromPlaceId?: string
+  profile: VerifiedBusinessProfile
+  status: 'resolved'
+  warnings?: PlacesLookupWarning[]
+}
+
+interface ResolveMapsApiCandidatesResponse {
+  candidates: PlaceCandidate[]
+  status: 'candidates'
+}
+
+interface ResolveMapsApiErrorResponse {
+  code?: PlacesLookupErrorCode
+  error?: string
+  status: 'error'
+}
+
+type ResolveMapsApiResponse =
+  | ResolveMapsApiCandidatesResponse
+  | ResolveMapsApiErrorResponse
+  | ResolveMapsApiResolvedResponse
+
+export interface OnboardingWizardProps {
   initialStep?: 1 | 2
   userEmail?: string | null
   userName?: string | null
 }
 
-function validateStep1Credentials(name: string, email: string, password: string): string | null {
-  if (!name.trim()) {
-    return 'Nama lengkap wajib diisi'
+function resolveLookupErrorText(t: LocaleTranslator<'auth'>, code?: unknown): string {
+  const knownCode =
+    typeof code === 'string' && Object.hasOwn(KNOWN_LOOKUP_ERROR_CODES, code)
+      ? (code as PlacesLookupErrorCode)
+      : null
+
+  switch (knownCode) {
+    case 'INVALID_INPUT':
+      return t('onboarding.step1.errors.INVALID_INPUT')
+    case 'NOT_FOUND':
+      return t('onboarding.step1.errors.NOT_FOUND')
+    case 'RATE_LIMITED':
+      return t('onboarding.step1.errors.RATE_LIMITED')
+    case 'SSRF_BLOCKED':
+      return t('onboarding.step1.errors.SSRF_BLOCKED')
+    case 'TIMEOUT':
+      return t('onboarding.step1.errors.TIMEOUT')
+    case 'UNSUPPORTED_HOST':
+      return t('onboarding.step1.errors.UNSUPPORTED_HOST')
+    case 'UPSTREAM_ERROR':
+      return t('onboarding.step1.errors.UPSTREAM_ERROR')
+    default:
+      return t('onboarding.step1.errors.generic')
   }
-  if (!email.trim() || !email.includes('@')) {
-    return 'Format email tidak valid'
-  }
-  if (!password || password.length < 8) {
-    return 'Kata sandi minimal 8 karakter'
-  }
-  return null
 }
 
-function WizardHeader({ step }: { step: 1 | 2 }) {
+function buildStep2Notices(params: {
+  entryMode: EntryMode
+  landlineNotice: string | null
+  lookupWarnings: PlacesLookupWarning[]
+  movedFromPlaceId: string | null
+  t: LocaleTranslator<'auth'>
+}): string[] {
+  if (params.entryMode !== 'maps') {
+    return []
+  }
+
+  const notices: string[] = []
+  const seenCodes = new Set<string>()
+
+  if (params.movedFromPlaceId) {
+    seenCodes.add('MOVED_PLACE')
+    notices.push(params.t('onboarding.step2.warnings.MOVED_PLACE'))
+  }
+
+  for (const warning of params.lookupWarnings) {
+    if (seenCodes.has(warning.code)) {
+      continue
+    }
+    seenCodes.add(warning.code)
+    switch (warning.code) {
+      case 'CLOSED_PERMANENTLY':
+        notices.push(params.t('onboarding.step2.warnings.CLOSED_PERMANENTLY'))
+        break
+      case 'CLOSED_TEMPORARILY':
+        notices.push(params.t('onboarding.step2.warnings.CLOSED_TEMPORARILY'))
+        break
+      case 'LANDLINE_PHONE_DETECTED':
+        if (params.landlineNotice) {
+          notices.push(
+            params.t('onboarding.step2.landlineNotice', { number: params.landlineNotice }),
+          )
+        }
+        break
+      case 'MOVED_PLACE':
+        notices.push(params.t('onboarding.step2.warnings.MOVED_PLACE'))
+        break
+      case 'UNCLASSIFIED_NON_MERCHANT':
+        notices.push(params.t('onboarding.step2.warnings.UNCLASSIFIED_NON_MERCHANT'))
+        break
+    }
+  }
+
+  if (!seenCodes.has('LANDLINE_PHONE_DETECTED') && params.landlineNotice) {
+    notices.push(params.t('onboarding.step2.landlineNotice', { number: params.landlineNotice }))
+  }
+
+  return notices
+}
+
+function WizardHeader({
+  entryMode,
+  step,
+  onBack,
+}: {
+  entryMode: EntryMode
+  step: 1 | 2
+  onBack: () => void
+}) {
+  const t = useTranslations('auth')
   const isStep1 = step === 1
+  const stepTitle = isStep1
+    ? t('onboarding.step1.title')
+    : entryMode === 'maps'
+      ? t('onboarding.step2.confirmTitle')
+      : t('onboarding.step2.title')
+
   return (
     <CardHeader className="text-center">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex min-w-16 justify-start">
+          {!isStep1 && (
+            <Button size="sm" type="button" variant="ghost" onClick={onBack}>
+              <ArrowLeft aria-hidden="true" className="mr-1.5 size-4" />
+              {t('onboarding.step1.backButton')}
+            </Button>
+          )}
+        </div>
+        <Badge tone="accent">
+          {isStep1 ? t('onboarding.step1.stepIndicator') : t('onboarding.step2.stepIndicator')}
+        </Badge>
+        <div aria-hidden="true" className="min-w-16" />
+      </div>
+
       <div className="bg-accent-subtle text-accent-text mx-auto flex size-12 items-center justify-center rounded-xl">
-        {isStep1 ? <UserCheck className="size-6" /> : <Store className="size-6" />}
+        {isStep1 ? (
+          <MapPin aria-hidden="true" className="size-6" />
+        ) : (
+          <Store aria-hidden="true" className="size-6" />
+        )}
       </div>
 
       <div className="mt-4 flex items-center justify-center gap-2">
@@ -53,8 +202,10 @@ function WizardHeader({ step }: { step: 1 | 2 }) {
         >
           1
         </span>
-        <span className="text-secondary text-xs font-medium">Buat Akun</span>
-        <ChevronRight className="text-secondary size-3.5" />
+        <span className="text-secondary text-xs font-medium">
+          {t('onboarding.step1.stepBadge')}
+        </span>
+        <ChevronRight aria-hidden="true" className="text-secondary size-3.5" />
         <span
           className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${
             !isStep1 ? 'bg-accent-solid text-on-accent' : 'bg-sunken text-secondary'
@@ -62,371 +213,375 @@ function WizardHeader({ step }: { step: 1 | 2 }) {
         >
           2
         </span>
-        <span className="text-secondary text-xs font-medium">Informasi Toko</span>
+        <span className="text-secondary text-xs font-medium">
+          {t('onboarding.step2.stepBadge')}
+        </span>
       </div>
 
       <CardTitle aria-level={1} className="mt-4 text-2xl font-bold tracking-tight" role="heading">
-        {isStep1 ? 'Mulai Bersama MeracikWeb' : 'Atur Toko Online Anda'}
+        {stepTitle}
       </CardTitle>
       <CardDescription>
-        {isStep1
-          ? 'Langkah 1 dari 2: Daftarkan akun pemilik toko Anda'
-          : 'Langkah 2 dari 2: Masukkan informasi toko untuk menyiapkan website Anda'}
+        {isStep1 ? t('onboarding.step1.subtitle') : t('onboarding.step2.subtitle')}
       </CardDescription>
     </CardHeader>
   )
 }
 
-function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
-  const hasError = Boolean(errors?.length)
-  return {
-    'aria-describedby': hasError ? errorId : undefined,
-    'aria-invalid': hasError,
-  }
-}
-
 export function OnboardingWizard({
   initialStep = 1,
-  userEmail = null,
-  userName = null,
+  userEmail: _userEmail = null,
+  userName: _userName = null,
 }: OnboardingWizardProps) {
   const router = useRouter()
+  const t = useTranslations('auth')
+  const rawLocale = useLocale()
+  const activeLocale = resolveSupportedLocale(rawLocale)
+
   const [step, setStep] = useState<1 | 2>(initialStep)
+  const [entryMode, setEntryMode] = useState<EntryMode>(initialStep === 2 ? 'manual' : null)
 
-  // Step 1 State: User Credentials
-  const [name, setName] = useState(userName || '')
-  const [email, setEmail] = useState(userEmail || '')
-  const [password, setPassword] = useState('')
+  // Step 1 State: Google Maps Lookup
+  const [mapsInput, setMapsInput] = useState('')
+  const [isLookupPending, setIsLookupPending] = useState(false)
+  const [resolvingCandidateId, setResolvingCandidateId] = useState<string | null>(null)
+  const [candidates, setCandidates] = useState<PlaceCandidate[]>([])
+  const [lookupError, setLookupError] = useState<string | null>(null)
+  const [mapsInputError, setMapsInputError] = useState<string | null>(null)
 
-  // Step 2 State: Store Information
+  // Imported Google Maps Provenance & Notices
+  const [importedProfile, setImportedProfile] = useState<VerifiedBusinessProfile | null>(null)
+  const [lookupWarnings, setLookupWarnings] = useState<PlacesLookupWarning[]>([])
+  const [movedFromPlaceId, setMovedFromPlaceId] = useState<string | null>(null)
+  const [landlineNotice, setLandlineNotice] = useState<string | null>(null)
+  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null)
+  const [googleMapsUrl, setGoogleMapsUrl] = useState<string | null>(null)
+  const [googlePlaceTypes, setGooglePlaceTypes] = useState<GooglePlaceTypesPayload | null>(null)
+
+  // Step 2 State: Business Details
   const [storeName, setStoreName] = useState('')
   const [slug, setSlug] = useState('')
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false)
-  const [category, setCategory] = useState<string>(STORE_CATEGORIES[0])
-  const [phone, setPhone] = useState('')
+  const [category, setCategory] = useState<string>('')
+  const [businessType, setBusinessType] = useState<BusinessType | null>(null)
+  const [transactionIntent, setTransactionIntent] = useState<TransactionIntent>('direct_order')
+  const [isIntentManuallyEdited, setIsIntentManuallyEdited] = useState(false)
+  const [phoneDigits, setPhoneDigits] = useState('')
+  const [address, setAddress] = useState('')
+  const [city, setCity] = useState('')
+  const [operatingHours, setOperatingHours] = useState<OperatingHours | null>(null)
 
-  // UI State
-  const [loading, setLoading] = useState(false)
-  const [googleLoading, setGoogleLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Step 2 Submit State
+  const [submitLoading, setSubmitLoading] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
 
-  // Handle store name change with auto-slug generation
-  const handleStoreNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const nextName = e.target.value
+  const lookupAbortControllerRef = useRef<AbortController | null>(null)
+
+  const clearGoogleProvenance = () => {
+    setImportedProfile(null)
+    setLookupWarnings([])
+    setMovedFromPlaceId(null)
+    setLandlineNotice(null)
+    setGooglePlaceId(null)
+    setGoogleMapsUrl(null)
+    setGooglePlaceTypes(null)
+  }
+
+  const resetStep2Fields = () => {
+    setStoreName('')
+    setSlug('')
+    setIsSlugManuallyEdited(false)
+    setCategory('')
+    setBusinessType(null)
+    setTransactionIntent('direct_order')
+    setIsIntentManuallyEdited(false)
+    setPhoneDigits('')
+    setAddress('')
+    setCity('')
+    setOperatingHours(null)
+  }
+
+  const applyResolvedProfile = (
+    profile: VerifiedBusinessProfile,
+    warnings: PlacesLookupWarning[],
+    resolvedMovedFromPlaceId?: string,
+  ) => {
+    const resolvedCategory = profile.classification.category ?? ''
+
+    setEntryMode('maps')
+    setImportedProfile(profile)
+    setLookupWarnings(warnings)
+    setMovedFromPlaceId(resolvedMovedFromPlaceId ?? profile.movedFromPlaceId ?? null)
+    setLandlineNotice(profile.landlineNotice ?? null)
+    setGooglePlaceId(profile.googlePlaceId)
+    setGoogleMapsUrl(profile.googleMapsUrl ?? null)
+    setGooglePlaceTypes(profile.googlePlaceTypes ?? null)
+
+    setStoreName(profile.name)
+    setSlug(generateSlug(profile.name))
+    setIsSlugManuallyEdited(false)
+    setCategory(resolvedCategory)
+    setBusinessType(profile.classification.businessType)
+    setTransactionIntent(profile.classification.transactionIntent)
+    setIsIntentManuallyEdited(false)
+    setPhoneDigits(
+      stripIndonesianPhonePrefix(profile.localMobileInput || profile.mobilePhone || ''),
+    )
+    setAddress(profile.address ?? '')
+    setCity(profile.city ?? '')
+    setOperatingHours(profile.operatingHours ?? null)
+
+    setCandidates([])
+    setLookupError(null)
+    setMapsInputError(null)
+    setSubmitError(null)
+    setFieldErrors({})
+    setStep(2)
+  }
+
+  const executeMapsLookup = async (rawInput: string, candidateId: string | null = null) => {
+    lookupAbortControllerRef.current?.abort()
+    const abortController = new AbortController()
+    lookupAbortControllerRef.current = abortController
+
+    setIsLookupPending(true)
+    setResolvingCandidateId(candidateId)
+    setLookupError(null)
+    setMapsInputError(null)
+
+    try {
+      const response = await fetch('/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ input: rawInput, locale: activeLocale }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        signal: abortController.signal,
+      })
+
+      const payload = (await response.json()) as ResolveMapsApiResponse
+
+      if (abortController.signal.aborted) {
+        return
+      }
+
+      if (!response.ok || payload.status === 'error') {
+        const errorCode = 'code' in payload ? payload.code : undefined
+        setLookupError(resolveLookupErrorText(t, errorCode))
+        return
+      }
+
+      if (payload.status === 'resolved') {
+        applyResolvedProfile(payload.profile, payload.warnings ?? [], payload.movedFromPlaceId)
+        return
+      }
+
+      if (payload.status === 'candidates') {
+        const nextCandidates = payload.candidates.slice(0, 3)
+        if (nextCandidates.length === 0) {
+          setCandidates([])
+          setLookupError(t('onboarding.step1.errors.EMPTY_CANDIDATES'))
+          return
+        }
+        setCandidates(nextCandidates)
+        return
+      }
+
+      setLookupError(t('onboarding.step1.errors.generic'))
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return
+      }
+      setLookupError(t('onboarding.step1.errors.generic'))
+    } finally {
+      if (lookupAbortControllerRef.current === abortController) {
+        setIsLookupPending(false)
+        setResolvingCandidateId(null)
+      }
+    }
+  }
+
+  const handleLookupSubmit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    const trimmed = mapsInput.trim()
+
+    if (!trimmed) {
+      setMapsInputError(t('onboarding.step1.errors.INVALID_INPUT'))
+      setLookupError(null)
+      return
+    }
+
+    setCandidates([])
+    await executeMapsLookup(trimmed, null)
+  }
+
+  const handleSelectCandidate = async (candidate: PlaceCandidate) => {
+    await executeMapsLookup(candidate.id, candidate.id)
+  }
+
+  const handleManualSetup = () => {
+    lookupAbortControllerRef.current?.abort()
+    lookupAbortControllerRef.current = null
+    setIsLookupPending(false)
+    setResolvingCandidateId(null)
+    setLookupError(null)
+    setMapsInputError(null)
+
+    if (entryMode !== 'manual') {
+      clearGoogleProvenance()
+      resetStep2Fields()
+      setEntryMode('manual')
+    } else {
+      clearGoogleProvenance()
+    }
+
+    setSubmitError(null)
+    setFieldErrors({})
+    setStep(2)
+  }
+
+  const handleBackToStep1 = () => {
+    setSubmitError(null)
+    setFieldErrors({})
+    setStep(1)
+  }
+
+  const handleStoreNameChange = (nextName: string) => {
     setStoreName(nextName)
     if (!isSlugManuallyEdited) {
       setSlug(generateSlug(nextName))
     }
+    if (fieldErrors.name) {
+      setFieldErrors(prev => ({ ...prev, name: [] }))
+    }
   }
 
-  // Handle manual slug change
-  const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSlugChange = (rawSlug: string) => {
     setIsSlugManuallyEdited(true)
-    setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+    setSlug(rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, ''))
+    if (fieldErrors.slug) {
+      setFieldErrors(prev => ({ ...prev, slug: [] }))
+    }
   }
 
-  // Handle Step 1 submit: Create account via Better Auth
-  const handleStep1Submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
+  const handleCategorySelect = (selection: {
+    businessType: BusinessType | null
+    category: string
+    defaultIntent: TransactionIntent
+  }) => {
+    setCategory(selection.category)
+    setBusinessType(selection.businessType)
+    if (!isIntentManuallyEdited) {
+      setTransactionIntent(selection.defaultIntent)
+    }
+    if (fieldErrors.category) {
+      setFieldErrors(prev => ({ ...prev, category: [] }))
+    }
+  }
+
+  const handleTransactionIntentChange = (intent: TransactionIntent) => {
+    setIsIntentManuallyEdited(true)
+    setTransactionIntent(intent)
+  }
+
+  const handlePhoneDigitsChange = (digits: string) => {
+    setPhoneDigits(digits)
+    if (fieldErrors.phone) {
+      setFieldErrors(prev => ({ ...prev, phone: [] }))
+    }
+  }
+
+  const handleSubmitValidPayload = async (payload: CreateStoreOnboardingInput) => {
+    setSubmitError(null)
     setFieldErrors({})
+    setSubmitLoading(true)
 
-    const validationError = validateStep1Credentials(name, email, password)
-    if (validationError) {
-      setError(validationError)
-      return
-    }
-
-    setLoading(true)
     try {
-      const result = await authClient.signUp.email({
-        name: name.trim(),
-        email: email.trim(),
-        password,
-      })
-
-      if (result.error) {
-        setError(result.error.message || 'Gagal mendaftarkan akun. Silakan coba lagi.')
-        return
-      }
-
-      // Proceed to Step 2
-      setStep(2)
-    } catch {
-      setError('Terjadi kendala saat mendaftarkan akun. Silakan coba lagi.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Handle Google OAuth sign up: initiate Better Auth Google social sign-in
-  const handleGoogleSignUp = async () => {
-    setGoogleLoading(true)
-    setError(null)
-    try {
-      await authClient.signIn.social({
-        callbackURL: '/dashboard',
-        provider: 'google',
-      })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mendaftar dengan Google.')
-      setGoogleLoading(false)
-    }
-  }
-
-  // Handle Step 2 submit: Create organization & provision storefront via Server Action
-  const handleStep2Submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setFieldErrors({})
-
-    setLoading(true)
-    try {
-      const result = await createStoreOnboardingAction({
-        name: storeName.trim(),
-        category: category.trim(),
-        phone: phone.trim(),
-        slug: slug.trim(),
-      })
+      const result = await createStoreOnboardingAction(payload)
 
       if (!result.success) {
-        setError(result.error)
+        setSubmitError(result.error)
         if (result.fieldErrors) {
           setFieldErrors(result.fieldErrors)
         }
         return
       }
 
-      // Success: redirect to dashboard
       const targetUrl = result.data?.redirectUrl || '/dashboard'
       router.push(targetUrl)
     } catch {
-      setError('Terjadi kendala saat menyimpan informasi toko. Silakan coba lagi.')
+      setSubmitError(t('onboarding.errors.unexpectedStep2'))
     } finally {
-      setLoading(false)
+      setSubmitLoading(false)
     }
   }
 
+  const step2Notices = buildStep2Notices({
+    entryMode,
+    landlineNotice,
+    lookupWarnings,
+    movedFromPlaceId,
+    t,
+  })
+
   return (
     <div className="bg-page flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-lg">
-        <WizardHeader step={step} />
+      <Card className={`w-full ${step === 2 ? 'max-w-xl' : 'max-w-lg'}`}>
+        <WizardHeader entryMode={entryMode} step={step} onBack={handleBackToStep1} />
 
         <CardContent className="flex flex-col gap-6">
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
           {step === 1 && (
-            <form className="flex flex-col gap-5" onSubmit={handleStep1Submit}>
-              <FieldGroup>
-                <Field data-invalid={fieldErrors.name ? true : undefined}>
-                  <FieldLabel htmlFor="name">Nama Lengkap</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="name"
-                    disabled={loading}
-                    id="name"
-                    name="name"
-                    placeholder="Contoh: Budi Santoso"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    {...getFieldErrorProps(fieldErrors.name, 'name-error')}
-                  />
-                  <FieldError id="name-error">{fieldErrors.name?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.email ? true : undefined}>
-                  <FieldLabel htmlFor="email">Alamat Email</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="email"
-                    disabled={loading}
-                    id="email"
-                    name="email"
-                    placeholder="nama@tokoanda.com"
-                    type="email"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    {...getFieldErrorProps(fieldErrors.email, 'email-error')}
-                  />
-                  <FieldError id="email-error">{fieldErrors.email?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.password ? true : undefined}>
-                  <FieldLabel htmlFor="password">Kata Sandi</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="new-password"
-                    disabled={loading}
-                    id="password"
-                    name="password"
-                    placeholder="Minimal 8 karakter"
-                    type="password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    {...getFieldErrorProps(fieldErrors.password, 'password-error')}
-                  />
-                  <FieldDescription>Gunakan kombinasi huruf, angka, dan simbol.</FieldDescription>
-                  <FieldError id="password-error">{fieldErrors.password?.join(', ')}</FieldError>
-                </Field>
-              </FieldGroup>
-
-              <Button className="w-full" disabled={loading || googleLoading} type="submit">
-                {loading ? (
-                  <>
-                    <Spinner className="mr-2" />
-                    Mendaftarkan...
-                  </>
-                ) : (
-                  'Lanjut ke Detail Toko'
-                )}
-              </Button>
-
-              <div className="relative my-1">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="border-separator w-full border-t" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-card text-secondary px-2">Atau</span>
-                </div>
-              </div>
-
-              <Button
-                className="w-full"
-                disabled={loading || googleLoading}
-                type="button"
-                variant="outline"
-                onClick={handleGoogleSignUp}
-              >
-                {googleLoading ? (
-                  <Spinner className="mr-2" />
-                ) : (
-                  <GoogleIcon className="mr-2 size-4" />
-                )}
-                <span>Daftar dengan Google</span>
-              </Button>
-
-              <div className="text-secondary text-center text-xs">
-                Sudah memiliki akun?{' '}
-                <Link
-                  className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
-                  href="/login"
-                >
-                  Masuk di sini
-                </Link>
-              </div>
-            </form>
+            <OnboardingStepOne
+              candidates={candidates}
+              errorMessage={lookupError}
+              inputError={mapsInputError}
+              isLookupPending={isLookupPending}
+              mapsInput={mapsInput}
+              resolvingCandidateId={resolvingCandidateId}
+              onLookupSubmit={handleLookupSubmit}
+              onManualSetup={handleManualSetup}
+              onMapsInputChange={value => {
+                setMapsInput(value)
+                if (mapsInputError) setMapsInputError(null)
+                if (lookupError) setLookupError(null)
+              }}
+              onSelectCandidate={handleSelectCandidate}
+            />
           )}
 
           {step === 2 && (
-            <form className="flex flex-col gap-5" onSubmit={handleStep2Submit}>
-              <FieldGroup>
-                <Field data-invalid={fieldErrors.name ? true : undefined}>
-                  <FieldLabel htmlFor="store-name">Nama Toko / Usaha</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="off"
-                    disabled={loading}
-                    id="store-name"
-                    name="name"
-                    placeholder="Contoh: Kopi Kenangan Mantap"
-                    value={storeName}
-                    onChange={handleStoreNameChange}
-                    {...getFieldErrorProps(fieldErrors.name, 'store-name-error')}
-                  />
-                  <FieldError id="store-name-error">{fieldErrors.name?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.slug ? true : undefined}>
-                  <FieldLabel htmlFor="store-slug">Alamat Link Toko</FieldLabel>
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      required
-                      autoComplete="off"
-                      className="font-mono"
-                      disabled={loading}
-                      id="store-slug"
-                      name="slug"
-                      placeholder="kopi-kenangan-mantap"
-                      value={slug}
-                      onChange={handleSlugChange}
-                      {...getFieldErrorProps(fieldErrors.slug, 'store-slug-error')}
-                    />
-                  </div>
-                  <FieldDescription>
-                    Alamat toko online Anda:{' '}
-                    <span className="text-primary font-mono font-medium">
-                      {slug ? `${slug}.growfin.my.id` : 'namatoko.growfin.my.id'}
-                    </span>
-                  </FieldDescription>
-                  <FieldError id="store-slug-error">{fieldErrors.slug?.join(', ')}</FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.category ? true : undefined}>
-                  <FieldLabel htmlFor="store-category">Kategori Usaha</FieldLabel>
-                  <select
-                    className="border-control bg-card text-primary hover:border-control-hover focus-visible:outline-focus aria-invalid:border-danger-solid disabled:bg-sunken flex h-11 w-full rounded-md border px-3.5 py-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45"
-                    disabled={loading}
-                    id="store-category"
-                    name="category"
-                    value={category}
-                    onChange={e => setCategory(e.target.value)}
-                    {...getFieldErrorProps(fieldErrors.category, 'store-category-error')}
-                  >
-                    {STORE_CATEGORIES.map(cat => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                  <FieldDescription>
-                    Pilih kategori yang paling sesuai untuk menyesuaikan tampilan katalog dan order.
-                  </FieldDescription>
-                  <FieldError id="store-category-error">
-                    {fieldErrors.category?.join(', ')}
-                  </FieldError>
-                </Field>
-
-                <Field data-invalid={fieldErrors.phone ? true : undefined}>
-                  <FieldLabel htmlFor="store-phone">Nomor WhatsApp</FieldLabel>
-                  <Input
-                    required
-                    autoComplete="tel"
-                    disabled={loading}
-                    id="store-phone"
-                    name="phone"
-                    placeholder="Contoh: 081234567890"
-                    type="tel"
-                    value={phone}
-                    onChange={e => setPhone(e.target.value)}
-                    {...getFieldErrorProps(fieldErrors.phone, 'store-phone-error')}
-                  />
-                  <FieldDescription>
-                    Nomor WhatsApp aktif untuk menerima notifikasi dan pesanan langsung dari
-                    pelanggan.
-                  </FieldDescription>
-                  <FieldError id="store-phone-error">{fieldErrors.phone?.join(', ')}</FieldError>
-                </Field>
-              </FieldGroup>
-
-              <Button className="w-full" disabled={loading} type="submit">
-                {loading ? (
-                  <>
-                    <Spinner className="mr-2" />
-                    Menyiapkan Toko...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="mr-2 size-4" />
-                    Buat Toko & Buka Dashboard
-                  </>
-                )}
-              </Button>
-            </form>
+            <OnboardingStepTwo
+              activeLocale={activeLocale}
+              address={address}
+              businessType={businessType}
+              category={category}
+              city={city}
+              entryMode={entryMode}
+              fieldErrors={fieldErrors}
+              googleMapsUrl={googleMapsUrl}
+              googlePlaceId={googlePlaceId}
+              googlePlaceTypes={googlePlaceTypes}
+              importedProfile={importedProfile}
+              isIntentManuallyEdited={isIntentManuallyEdited}
+              operatingHours={operatingHours}
+              phoneDigits={phoneDigits}
+              slug={slug}
+              step2Notices={step2Notices}
+              storeName={storeName}
+              submitError={submitError}
+              submitLoading={submitLoading}
+              transactionIntent={transactionIntent}
+              onAddressChange={setAddress}
+              onBackToStep1={handleBackToStep1}
+              onCategorySelect={handleCategorySelect}
+              onCityChange={setCity}
+              onFieldErrorsChange={setFieldErrors}
+              onOperatingHoursChange={setOperatingHours}
+              onPhoneDigitsChange={handlePhoneDigitsChange}
+              onSlugChange={handleSlugChange}
+              onStoreNameChange={handleStoreNameChange}
+              onSubmitValidPayload={handleSubmitValidPayload}
+              onTransactionIntentChange={handleTransactionIntentChange}
+            />
           )}
         </CardContent>
       </Card>

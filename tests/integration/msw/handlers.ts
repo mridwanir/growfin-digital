@@ -1,7 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
-export const GEMINI_API_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'
+export const OPENAI_RESPONSES_API_URL = 'https://api.openai.com/v1/responses'
 
 const MIDTRANS_SNAP_URL_PATTERN =
   /^https:\/\/app\.(?:sandbox\.)?midtrans\.com\/snap\/v1\/transactions$/
@@ -13,67 +12,77 @@ const NEON_AUTH_JWKS_URL =
   'https://test.neonauth.us-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json'
 
 export const handlers = [
-  // 1. Google Gemini API
-  http.post(GEMINI_API_URL, async () => {
-    return HttpResponse.json({
-      candidates: [
+  // 1. OpenAI Responses API
+  http.post(OPENAI_RESPONSES_API_URL, async () => {
+    const seedPayload = JSON.stringify({
+      heroSubtitle: 'Biji kopi pilihan nusantara yang diseduh segar setiap hari.',
+      heroTitle: 'Nikmati Kopi Terbaik Bandung',
+      tagline: 'Kopi nikmat harga bersahabat',
+      categories: [
+        { name: 'Minuman Kopi', sortOrder: 0 },
+        { name: 'Camilan', sortOrder: 1 },
+      ],
+      products: [
         {
-          content: {
-            parts: [
-              {
-                text: JSON.stringify({
-                  business: {
-                    name: 'Warung Kopi Mantap',
-                    address: 'Jl. Riau No. 12',
-                    category: 'Cafe & Coffee Shop',
-                    city: 'Bandung',
-                    googleMapsUrl: '',
-                    phone: '081234567890',
-                    tagline: 'Kopi nikmat harga bersahabat',
-                    brandingContent: {
-                      faqs: [{ answer: '09:00 - 21:00', question: 'Buka jam berapa?' }],
-                      heroSubtitle: 'Biji kopi pilihan nusantara',
-                      heroTitle: 'Nikmati Kopi Terbaik',
-                      tagline: 'Kopi nikmat harga bersahabat',
-                      usps: [{ description: 'Biji kopi murni', title: 'Asli' }],
-                    },
-                    operatingHours: {
-                      closeTime: '21:00',
-                      openTime: '09:00',
-                      raw: '09:00 - 21:00',
-                    },
-                    themeConfig: {
-                      fbType: 'DINE_IN',
-                      layoutId: 'retail-theme-urban',
-                      themeColor: '#0f766e',
-                    },
-                  },
-                  categories: [
-                    { name: 'Minuman Kopi', sortOrder: 0 },
-                    { name: 'Camilan', sortOrder: 1 },
-                  ],
-                  products: [
-                    {
-                      name: 'Es Kopi Susu',
-                      basePrice: 18000,
-                      categoryName: 'Minuman Kopi',
-                      description: 'Kopi susu gula aren',
-                      imageUrl: 'https://images.unsplash.com/kopi',
-                      variants: [
-                        {
-                          name: 'Ukuran',
-                          options: [
-                            { label: 'Regular', priceModifier: 0 },
-                            { label: 'Large', priceModifier: 5000 },
-                          ],
-                        },
-                      ],
-                    },
-                  ],
-                }),
-              },
-            ],
-          },
+          name: 'Es Kopi Susu Gula Aren',
+          basePrice: 18000,
+          categoryName: 'Minuman Kopi',
+          description: 'Espresso arabika dengan susu segar dan gula aren asli.',
+          duration: null,
+          originalPrice: 22000,
+          variants: [
+            {
+              name: 'Ukuran',
+              required: true,
+              options: [
+                { label: 'Regular', priceModifier: 0 },
+                { label: 'Large', priceModifier: 5000 },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Americano Dingin',
+          basePrice: 16000,
+          categoryName: 'Minuman Kopi',
+          description: 'Double shot espresso murni disajikan dingin.',
+          duration: null,
+          originalPrice: null,
+          variants: [],
+        },
+        {
+          name: 'Matcha Latte',
+          basePrice: 24000,
+          categoryName: 'Minuman Kopi',
+          description: 'Bubuk matcha premium dipadukan dengan susu segar.',
+          duration: null,
+          originalPrice: null,
+          variants: [],
+        },
+        {
+          name: 'Croissant Mentega',
+          basePrice: 22000,
+          categoryName: 'Camilan',
+          description: 'Pastry berlapis renyah dipanggang setiap pagi.',
+          duration: null,
+          originalPrice: null,
+          variants: [],
+        },
+      ],
+    })
+
+    return HttpResponse.json({
+      output_text: seedPayload,
+      output: [
+        {
+          type: 'message',
+          role: 'assistant',
+          content: [
+            {
+              type: 'output_text',
+              text: seedPayload,
+            },
+          ],
         },
       ],
     })
@@ -155,10 +164,10 @@ export function mockHttpError(
 /**
  * Dedicated error simulation handlers satisfying spec requirement 16.
  */
-export const mockGeminiError = (
+export const mockOpenAiError = (
   status = 500,
-  body: unknown = { error: { message: `Google Gemini error (${status})` } },
-) => mockHttpError(GEMINI_API_URL, status, body, 'post')
+  body: unknown = { error: { message: `OpenAI API error (${status})` } },
+) => mockHttpError(OPENAI_RESPONSES_API_URL, status, body, 'post')
 
 export const mockMidtransSnapError = (
   status = 500,

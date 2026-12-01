@@ -28,6 +28,14 @@
       "settings": "Settings",
       "storefrontEditor": "Storefront Editor"
     },
+    "catalogRetry": {
+      "button": "Generate starter catalog",
+      "description": "AI catalog generation did not finish during setup. Generate starter categories and products now so your storefront is ready to preview.",
+      "error": "Failed to generate starter catalog. Please try again.",
+      "loading": "Generating starter catalog...",
+      "success": "Starter catalog generated! Refreshing dashboard...",
+      "title": "Starter catalog is empty"
+    },
     "kpis": {
       "checkoutCompletes": "WhatsApp Orders",
       "checkoutCompletesHint": "Total clicks dispatching orders to WhatsApp",

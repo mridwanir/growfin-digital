@@ -1,3 +1,4 @@
+export * from './catalog-retry-banner'
 export * from './dashboard-overview'
 export * from './dashboard-shell'
 export * from './settings-client'

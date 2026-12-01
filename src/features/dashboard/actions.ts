@@ -14,7 +14,7 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
-import { normalizeWaNumber } from '@/features/storefront'
+import { INDONESIAN_MOBILE_REGEX, normalizeWaNumber } from '@/features/storefront'
 import {
   DEFAULT_LOCALE,
   NEXT_LOCALE_COOKIE,
@@ -24,7 +24,6 @@ import {
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
-import { INDONESIAN_MOBILE_REGEX } from './constants'
 import { getTenantSettings } from './queries'
 
 import 'server-only'

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { generateSlug } from './utils'
+import {
+  deriveUserNameFromEmail,
+  generateSlug,
+  getLegalRoutesForLocale,
+  sanitizePlanHint,
+} from './utils'
 
 describe('generateSlug', () => {
   it('converts uppercase to lowercase', () => {
@@ -27,5 +32,50 @@ describe('generateSlug', () => {
 
   it('handles empty input', () => {
     expect(generateSlug('')).toBe('')
+  })
+})
+
+describe('deriveUserNameFromEmail', () => {
+  it('extracts and cleans the local-part before @', () => {
+    expect(deriveUserNameFromEmail('budi@kopisenja.id')).toBe('budi')
+    expect(deriveUserNameFromEmail('  andi.wijaya+toko@example.com  ')).toBe('andi.wijaya+toko')
+  })
+
+  it('falls back to Merchant when local-part or email is empty', () => {
+    expect(deriveUserNameFromEmail('')).toBe('Merchant')
+    expect(deriveUserNameFromEmail('   ')).toBe('Merchant')
+    expect(deriveUserNameFromEmail('@example.com')).toBe('Merchant')
+    expect(deriveUserNameFromEmail('   @example.com')).toBe('Merchant')
+  })
+})
+
+describe('sanitizePlanHint', () => {
+  it('accepts valid registerable plans and normalizes casing and whitespace', () => {
+    expect(sanitizePlanHint('starter')).toBe('starter')
+    expect(sanitizePlanHint('GROWTH')).toBe('growth')
+    expect(sanitizePlanHint('  scale  ')).toBe('scale')
+    expect(sanitizePlanHint(['growth', 'starter'])).toBe('growth')
+  })
+
+  it('returns null for enterprise, invalid, or missing plan values without throwing', () => {
+    expect(sanitizePlanHint('enterprise')).toBeNull()
+    expect(sanitizePlanHint('unknown-plan')).toBeNull()
+    expect(sanitizePlanHint('')).toBeNull()
+    expect(sanitizePlanHint(null)).toBeNull()
+    expect(sanitizePlanHint(undefined)).toBeNull()
+    expect(sanitizePlanHint([])).toBeNull()
+  })
+})
+
+describe('getLegalRoutesForLocale', () => {
+  it('returns root legal routes for Indonesian locale and prefixed routes for English', () => {
+    expect(getLegalRoutesForLocale('id')).toEqual({
+      privacyHref: '/privacy',
+      termsHref: '/terms',
+    })
+    expect(getLegalRoutesForLocale('en')).toEqual({
+      privacyHref: '/en/privacy',
+      termsHref: '/en/terms',
+    })
   })
 })

@@ -182,3 +182,15 @@ export async function requireActiveTenantApiContext(): Promise<
   }
   return { tenantContext }
 }
+
+/**
+ * Returns true if an organization with the given normalized slug already exists.
+ */
+export async function isOrganizationSlugTaken(slug: string): Promise<boolean> {
+  const [existing] = await db
+    .select({ id: organization.id })
+    .from(organization)
+    .where(eq(organization.slug, slug))
+    .limit(1)
+  return Boolean(existing)
+}

@@ -6,11 +6,13 @@ import { db } from '@/db'
 import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { createStoreOnboardingAction } from '@/features/auth/actions'
-import { persistGeneratedWebsite } from '@/features/generator/server'
+import { persistGeneratedWebsite, ROAST_CRAFT_DEFAULTS } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
+import { mockOpenAiError } from '../msw/handlers'
+import { server } from '../setup'
 
 const mockCookieGet = vi.fn<(name: string) => { name: string; value: string } | undefined>()
 const mockCookieStore = {
@@ -37,6 +39,10 @@ const FROZEN_CHROME_HEADINGS = [
   'Ulasan Pelanggan',
   'Galeri Foto',
   'Jam Operasional',
+  'Product Catalog',
+  'Customer Reviews',
+  'Photo Gallery',
+  'Operating Hours',
 ]
 
 describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome seeding', () => {
@@ -116,10 +122,44 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     expect(configs).toHaveLength(2)
 
     for (const config of configs) {
+      expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       const serialized = JSON.stringify(config.sections)
       for (const frozenHeading of FROZEN_CHROME_HEADINGS) {
         expect(serialized).not.toContain(frozenHeading)
       }
+      const heroSection = config.sections.find(s => s.type === 'hero')
+      const footerSection = config.sections.find(s => s.type === 'footer')
+      const emptySections = config.sections.filter(s => s.type !== 'hero' && s.type !== 'footer')
+      expect(heroSection?.content.title).toBeDefined()
+      expect(heroSection?.content.subtitle).toBeDefined()
+      expect(footerSection?.content.tagline).toBeDefined()
+      for (const emptySection of emptySections) {
+        expect(emptySection.content).toEqual({})
+      }
+    }
+
+    // Also verify empty fallback sections when OpenAI is unavailable
+    server.use(mockOpenAiError(500))
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const fallbackSlug = `locale-fallback-${crypto.randomUUID().slice(0, 8)}`
+    const fallbackResult = await createStoreOnboardingAction({
+      name: 'Warung Tanpa AI',
+      category: 'Food & Beverage',
+      phone: '081234567898',
+      slug: fallbackSlug,
+    })
+    consoleErrorSpy.mockRestore()
+    expect(fallbackResult.success).toBe(true)
+    if (!fallbackResult.success) return
+    createdOrgIds.push(fallbackResult.data.organizationId)
+    expect(fallbackResult.data.aiSeedSucceeded).toBe(false)
+
+    const fallbackConfigs = await db
+      .select()
+      .from(storefrontConfigs)
+      .where(eq(storefrontConfigs.organizationId, fallbackResult.data.organizationId))
+    for (const config of fallbackConfigs) {
+      expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       for (const section of config.sections) {
         expect(section.content).toEqual({})
       }

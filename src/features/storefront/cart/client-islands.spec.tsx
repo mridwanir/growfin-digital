@@ -24,7 +24,7 @@ describe('StorefrontClientIslands Browser Mode Tests', () => {
     it('renders F&B default modes [Dine In, Takeaway, Delivery] for cafe/restaurant categories in DOM', async () => {
       const fnbTenant = {
         ...mockStorefrontTenant,
-        category: 'Cafe & Coffee Shop',
+        category: 'Coffee Shop & Roastery',
         fulfillmentModes: undefined,
         themeConfig: undefined,
       }
@@ -49,7 +49,7 @@ describe('StorefrontClientIslands Browser Mode Tests', () => {
     it('renders Retail default modes [Pickup, Delivery] for retail categories in DOM', async () => {
       const retailTenant = {
         ...mockStorefrontTenant,
-        category: 'Fashion & Retail',
+        category: 'Fashion, Beauty & Lifestyle Retail',
         fulfillmentModes: undefined,
         themeConfig: undefined,
       }
@@ -74,7 +74,7 @@ describe('StorefrontClientIslands Browser Mode Tests', () => {
     it('renders custom fulfillment modes when configured in themeConfig.fulfillmentModes', async () => {
       const customTenant = {
         ...mockStorefrontTenant,
-        category: 'Cafe & Coffee Shop',
+        category: 'Coffee Shop & Roastery',
         fulfillmentModes: undefined,
         themeConfig: {
           fulfillmentModes: ['TAKEAWAY', 'DELIVERY'],
@@ -205,7 +205,7 @@ describe('StorefrontClientIslands Browser Mode Tests', () => {
       const retailTenant = {
         id: 'retail-tenant-456',
         name: 'Boutique Cantik',
-        category: 'Fashion & Retail',
+        category: 'Fashion, Beauty & Lifestyle Retail',
         phone: '081298765432',
         brandingContent: {
           waNumber: '6281298765432',

@@ -5,6 +5,7 @@ export {
   BUSINESS_TYPES,
   type BusinessType,
   type DailySchedule,
+  type GooglePlaceTypesPayload,
   invitation,
   invitationInNeonAuth,
   jwksInNeonAuth,

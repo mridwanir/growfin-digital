@@ -1,4 +1,3 @@
-export * from './archetype'
 export * from './currency'
 export * from './fulfillment'
 export * from './mock-data'

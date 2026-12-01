@@ -1,8 +1,8 @@
 'use client'
 
-import type { NormalizedDailySchedule, WeekdayKey } from '../../constants'
 import type { TenantSettingsData } from '../settings-client'
 import type { ActionResult, TenantSettings } from '@/features/dashboard/types'
+import type { NormalizedDailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
 
 import { Clock, Loader2, Save } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -13,9 +13,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { normalizeWeeklySchedules } from '@/lib/config/operating-hours'
 
 import { updateTenantSettingsAction } from '../../actions'
-import { normalizeWeeklySchedules } from '../../constants'
 
 export interface OperatingHoursTabProps {
   onSaveError: (message: string) => void

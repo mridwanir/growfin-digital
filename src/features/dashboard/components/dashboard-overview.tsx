@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { env } from '@/lib/env'
 
+import { CatalogRetryBanner } from './catalog-retry-banner'
 import { TenantStatusBadge, TenantTierBadge } from './tenant-badges'
 
 export interface DashboardOverviewMetrics {
@@ -37,6 +38,7 @@ export interface DashboardOverviewProps {
   baseDomain?: string
   locale?: AppLocale
   metrics?: DashboardOverviewMetrics | null
+  productCount?: number
   tenant: DashboardOverviewTenant
 }
 
@@ -44,6 +46,7 @@ export function DashboardOverview({
   baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN,
   locale,
   metrics,
+  productCount,
   tenant,
 }: DashboardOverviewProps) {
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
@@ -115,6 +118,7 @@ export function DashboardOverview({
           </Link>
         </div>
       </div>
+      {productCount === 0 && <CatalogRetryBanner />}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>

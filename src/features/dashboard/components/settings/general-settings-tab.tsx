@@ -34,17 +34,19 @@ import {
 } from '@/components/ui/select'
 import { TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
-import { normalizeWaNumber } from '@/features/storefront'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-
-import { updateTenantSettingsAction } from '../../actions'
+import {
+  INDONESIAN_MOBILE_REGEX,
+  normalizeWaNumber,
+  stripIndonesianPhonePrefix,
+} from '@/features/storefront'
 import {
   BUSINESS_TYPE_GROUPS,
   findBusinessPreset,
-  INDONESIAN_MOBILE_REGEX,
   OTHER_BUSINESS_CATEGORY,
-  stripIndonesianPhonePrefix,
-} from '../../constants'
+} from '@/lib/config/business-types'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+
+import { updateTenantSettingsAction } from '../../actions'
 import { TenantStatusBadge } from '../tenant-badges'
 
 export interface GeneralSettingsTabProps {

@@ -1,5 +1,6 @@
 import type {
   BusinessType,
+  GooglePlaceTypesPayload,
   OperatingHours,
   SubscriptionTier,
   Tenant,
@@ -41,6 +42,8 @@ export interface CreateTestTenantOptions {
   domainActiveUntil?: Date | null
   fomoExpiresAt?: Date | null
   googleMapsUrl?: string | null
+  googlePlaceId?: string | null
+  googlePlaceTypes?: GooglePlaceTypesPayload | null
   operatingHours?: OperatingHours
   organizationId?: string | null
   packageTier?: SubscriptionTier | null
@@ -87,6 +90,8 @@ export async function createTestTenant(
       defaultLocale: options.defaultLocale ?? 'id',
       domainActiveUntil: options.domainActiveUntil ?? null,
       googleMapsUrl: options.googleMapsUrl ?? null,
+      googlePlaceId: options.googlePlaceId ?? null,
+      googlePlaceTypes: options.googlePlaceTypes ?? null,
       operatingHours: options.operatingHours ?? {},
       packageTier: options.packageTier ?? null,
       phone: options.phone ?? null,

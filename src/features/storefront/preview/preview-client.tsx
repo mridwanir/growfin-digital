@@ -16,7 +16,6 @@ import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/
 import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
 import { getStorefrontLayout } from '../layouts'
 import { MeracikWatermark } from '../sections/watermark'
-import { resolveArchetype } from '../utils/archetype'
 import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 export interface StorefrontPreviewClientProps {
@@ -93,13 +92,12 @@ export function StorefrontPreviewClient({
     }
   }, [])
 
-  const archetype = resolveArchetype(tenant.category)
   const layoutId =
     config?.theme?.layoutId ||
     ('themeConfig' in tenant
       ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
       : undefined)
-  const LayoutComponent = getStorefrontLayout(layoutId, archetype)
+  const LayoutComponent = getStorefrontLayout(layoutId)
 
   const normalizedTenant = {
     ...tenant,

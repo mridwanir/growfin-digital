@@ -1,14 +1,88 @@
+import type { GeneratedSeed } from './server'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import * as clientIndex from './index'
 import {
-  buildGeminiPrompt,
+  buildDefaultStorefrontConfigs,
+  buildOpenAiSeedPrompt,
+  classifyGooglePlaceTypes,
+  ENTERPRISE_PLACE_FIELD_MASK,
   generateCategorySlug,
-  generateInputSchema,
+  generatedSeedSchema,
+  generateRequestSchema,
   generateTenantSlug,
+  lookupGoogleMapsBusiness,
+  mapGooglePlaceToProfile,
+  OPENAI_RESPONSES_API_URL,
+  OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
+  parseGoogleMapsInput,
+  resolveMapsLinkInputSchema,
+  ROAST_CRAFT_DEFAULTS,
+  slugAvailabilityQuerySchema,
+  validateGeneratedSeedForIntent,
 } from './server'
 
 vi.mock('server-only', () => ({}))
+
+function createValidSeed(): GeneratedSeed {
+  return {
+    heroSubtitle: 'Racikan kopi lokal terbaik di jantung Bandung.',
+    heroTitle: 'Kopi Senja Nusantara',
+    tagline: 'Seduhan hangat setiap hari',
+    categories: [
+      { name: 'Kopi Signature', sortOrder: 0 },
+      { name: 'Camilan', sortOrder: 1 },
+    ],
+    products: [
+      {
+        name: 'Es Kopi Susu Gula Aren',
+        basePrice: 22000,
+        categoryName: 'Kopi Signature',
+        description: 'Espresso arabika dengan susu segar dan gula aren.',
+        duration: null,
+        originalPrice: 25000,
+        variants: [
+          {
+            name: 'Ukuran',
+            required: true,
+            options: [
+              { label: 'Regular', priceModifier: 0 },
+              { label: 'Large', priceModifier: 5000 },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'Americano Dingin',
+        basePrice: 18000,
+        categoryName: 'Kopi Signature',
+        description: 'Double shot espresso dengan air dingin.',
+        duration: null,
+        originalPrice: null,
+        variants: [],
+      },
+      {
+        name: 'Matcha Latte',
+        basePrice: 26000,
+        categoryName: 'Kopi Signature',
+        description: 'Matcha pilihan dengan susu creamy.',
+        duration: null,
+        originalPrice: null,
+        variants: [],
+      },
+      {
+        name: 'Croissant Mentega',
+        basePrice: 24000,
+        categoryName: 'Camilan',
+        description: 'Pastry renyah dipanggang segar setiap pagi.',
+        duration: null,
+        originalPrice: null,
+        variants: [],
+      },
+    ],
+  }
+}
 
 describe('Generator feature slice - domain unit logic', () => {
   describe('generateTenantSlug', () => {
@@ -30,39 +104,329 @@ describe('Generator feature slice - domain unit logic', () => {
     })
   })
 
-  describe('generateInputSchema', () => {
-    it('validates required business name and optional Maps URL', () => {
-      const data = generateInputSchema.parse({
-        name: 'Warung Bu Sri',
-        mapsUrl: 'https://maps.google.com/test',
+  describe('generateRequestSchema', () => {
+    it('defaults replaceEmptyOnly to true when given an empty payload', () => {
+      const parsed = generateRequestSchema.parse({})
+      expect(parsed).toEqual({
+        replaceEmptyOnly: true,
       })
-      expect(data.name).toBe('Warung Bu Sri')
-      expect(data.mapsUrl).toBe('https://maps.google.com/test')
     })
 
-    it('rejects whitespace-only name', () => {
-      const invalid = generateInputSchema.safeParse({
-        name: '   ',
+    it('accepts explicit replaceEmptyOnly and contentLanguage values', () => {
+      const parsed = generateRequestSchema.parse({
+        contentLanguage: 'en',
+        replaceEmptyOnly: false,
       })
-      expect(invalid.success).toBe(false)
+      expect(parsed).toEqual({
+        contentLanguage: 'en',
+        replaceEmptyOnly: false,
+      })
     })
-  })
 
-  describe('buildGeminiPrompt', () => {
-    it('constructs prompt containing business name and maps url', () => {
-      const prompt = buildGeminiPrompt({
-        name: 'Toko Bunga Mawar',
-        mapsUrl: 'https://maps.google.com/?cid=999',
-      })
-      expect(prompt).toContain('Toko Bunga Mawar')
-      expect(prompt).toContain('https://maps.google.com/?cid=999')
+    it('rejects unsupported contentLanguage or non-boolean replaceEmptyOnly', () => {
+      expect(generateRequestSchema.safeParse({ contentLanguage: 'fr' }).success).toBe(false)
+      expect(generateRequestSchema.safeParse({ replaceEmptyOnly: 'false' }).success).toBe(false)
     })
   })
 
+  describe('buildDefaultStorefrontConfigs and ROAST_CRAFT_DEFAULTS', () => {
+    it('builds matching draft and published Roast Craft configs without Storefront Chrome headings or reviews', () => {
+      expect(ROAST_CRAFT_DEFAULTS).toEqual({
+        fontFamily: 'font-sans',
+        layoutId: 'roast-craft',
+        themeColor: '#C6936B',
+        colorPalette: {
+          accent: '#C6936B',
+          background: '#FBF8F3',
+          foreground: '#110D0A',
+          primary: '#110D0A',
+          secondary: '#C6936B',
+        },
+      })
+
+      const configs = buildDefaultStorefrontConfigs({
+        heroSubtitle: 'Fresh single-origin brews',
+        heroTitle: 'Kopi Senja',
+        tagline: 'Roasted in Bandung',
+      })
+
+      expect(configs).toHaveLength(2)
+      expect(configs.map(c => c.status).sort()).toEqual(['draft', 'published'])
+
+      for (const config of configs) {
+        expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
+        expect(config.sections.map(s => s.id)).toEqual([
+          'sec-hero',
+          'sec-catalog',
+          'sec-reviews',
+          'sec-gallery',
+          'sec-hours',
+          'sec-footer',
+        ])
+        expect(config.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+          subtitle: 'Fresh single-origin brews',
+          title: 'Kopi Senja',
+        })
+        expect(config.sections.find(s => s.id === 'sec-catalog')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-reviews')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-gallery')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-hours')?.content).toEqual({})
+        expect(config.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+          tagline: 'Roasted in Bandung',
+        })
+      }
+    })
+
+    it('omits hero and footer copy cleanly when heroCopy is omitted', () => {
+      const configs = buildDefaultStorefrontConfigs()
+      for (const config of configs) {
+        for (const section of config.sections) {
+          expect(section.content).toEqual({})
+        }
+      }
+    })
+  })
+
+  describe('generatedSeedSchema', () => {
+    it('accepts valid seed with 2-4 categories, 4-6 products, integer IDR pricing, and 0-modifier base option', () => {
+      const parsed = generatedSeedSchema.parse(createValidSeed())
+      expect(parsed.categories).toHaveLength(2)
+      expect(parsed.products).toHaveLength(4)
+      expect(parsed.products[0].basePrice).toBe(22000)
+    })
+
+    it('rejects fewer than 2 or more than 4 categories', () => {
+      const tooFew = createValidSeed()
+      tooFew.categories = [{ name: 'Kopi', sortOrder: 0 }]
+      expect(generatedSeedSchema.safeParse(tooFew).success).toBe(false)
+
+      const tooMany = createValidSeed()
+      tooMany.categories = [
+        { name: 'A', sortOrder: 0 },
+        { name: 'B', sortOrder: 1 },
+        { name: 'C', sortOrder: 2 },
+        { name: 'D', sortOrder: 3 },
+        { name: 'E', sortOrder: 4 },
+      ]
+      expect(generatedSeedSchema.safeParse(tooMany).success).toBe(false)
+    })
+
+    it('rejects fewer than 4 or more than 6 products', () => {
+      const tooFew = createValidSeed()
+      tooFew.products = tooFew.products.slice(0, 3)
+      expect(generatedSeedSchema.safeParse(tooFew).success).toBe(false)
+
+      const tooMany = createValidSeed()
+      tooMany.products = [
+        ...tooMany.products,
+        { ...tooMany.products[1], name: 'Extra 1' },
+        { ...tooMany.products[1], name: 'Extra 2' },
+        { ...tooMany.products[1], name: 'Extra 3' },
+      ]
+      expect(generatedSeedSchema.safeParse(tooMany).success).toBe(false)
+    })
+
+    it('requires integer IDR basePrice > 0 and originalPrice > basePrice when present', () => {
+      const zeroPrice = createValidSeed()
+      zeroPrice.products[0].basePrice = 0
+      expect(generatedSeedSchema.safeParse(zeroPrice).success).toBe(false)
+
+      const floatPrice = createValidSeed()
+      floatPrice.products[0].basePrice = 15000.5
+      expect(generatedSeedSchema.safeParse(floatPrice).success).toBe(false)
+
+      const badOriginal = createValidSeed()
+      badOriginal.products[0].originalPrice = 22000
+      expect(generatedSeedSchema.safeParse(badOriginal).success).toBe(false)
+    })
+
+    it('requires at least one 0-modifier base option when a variant has options', () => {
+      const missingBase = createValidSeed()
+      missingBase.products[0].variants = [
+        {
+          name: 'Ukuran',
+          required: true,
+          options: [
+            { label: 'Medium', priceModifier: 3000 },
+            { label: 'Large', priceModifier: 6000 },
+          ],
+        },
+      ]
+      expect(generatedSeedSchema.safeParse(missingBase).success).toBe(false)
+    })
+
+    it('requires positive duration minutes when validating appointment_booking intent', () => {
+      const seedWithoutDuration = createValidSeed()
+      expect(
+        validateGeneratedSeedForIntent(seedWithoutDuration, 'appointment_booking').success,
+      ).toBe(false)
+
+      const seedWithDuration = createValidSeed()
+      seedWithDuration.products = seedWithDuration.products.map(product => ({
+        ...product,
+        duration: 45,
+      }))
+      expect(validateGeneratedSeedForIntent(seedWithDuration, 'appointment_booking').success).toBe(
+        true,
+      )
+    })
+  })
+
+  describe('buildOpenAiSeedPrompt', () => {
+    it('builds Indonesian prompt with business context, integer IDR pricing, and Transaction Intent guidance', () => {
+      const prompt = buildOpenAiSeedPrompt({
+        address: 'Jl. Riau No. 12',
+        businessName: 'Kopi Senja Utama',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        city: 'Bandung',
+        contentLanguage: 'id',
+        primaryType: 'coffee_shop',
+        transactionIntent: 'direct_order',
+      })
+
+      expect(prompt).toContain('Kopi Senja Utama')
+      expect(prompt).toContain('Bandung')
+      expect(prompt).toContain('Jl. Riau No. 12')
+      expect(prompt).toContain('Coffee Shop & Roastery')
+      expect(prompt).toContain('coffee_shop')
+      expect(prompt).toContain('Bahasa Indonesia')
+      expect(prompt).toContain('IDR')
+      expect(prompt).toContain('direct_order')
+    })
+
+    it('builds English prompt with appointment_booking duration guidance when contentLanguage is en', () => {
+      const prompt = buildOpenAiSeedPrompt({
+        businessName: 'Serenity Hair Studio',
+        businessType: 'beauty_wellness',
+        category: 'Hair Salon & Barbershop',
+        city: 'Jakarta Selatan',
+        contentLanguage: 'en',
+        transactionIntent: 'appointment_booking',
+      })
+
+      expect(prompt).toContain('Serenity Hair Studio')
+      expect(prompt).toContain('English')
+      expect(prompt).toContain('appointment_booking')
+      expect(prompt).toContain('duration')
+      expect(prompt).toContain('IDR')
+    })
+
+    it('includes intent-specific guidance for inquiry_quote and reservation', () => {
+      const inquiryPrompt = buildOpenAiSeedPrompt({
+        businessName: 'Ruang Rupa Interior',
+        businessType: 'services',
+        category: 'Custom Interior & Renovation',
+        contentLanguage: 'id',
+        transactionIntent: 'inquiry_quote',
+      })
+      expect(inquiryPrompt).toContain('inquiry_quote')
+
+      const reservationPrompt = buildOpenAiSeedPrompt({
+        businessName: 'Villa Ombak',
+        businessType: 'hospitality',
+        category: 'Boutique Hotel & Villa',
+        contentLanguage: 'en',
+        transactionIntent: 'reservation',
+      })
+      expect(reservationPrompt).toContain('reservation')
+    })
+  })
+
+  describe('strict OpenAI JSON Schema', () => {
+    it('satisfies OpenAI strict structured output constraints on all objects and nullable fields', () => {
+      expect(OPENAI_RESPONSES_API_URL).toBe('https://api.openai.com/v1/responses')
+
+      function collectObjectSchemas(node: Record<string, unknown>): Array<Record<string, unknown>> {
+        if (node.type === 'object') {
+          const properties = node.properties as Record<string, Record<string, unknown>>
+          return [node, ...Object.values(properties).flatMap(collectObjectSchemas)]
+        }
+        if (node.type === 'array' && node.items) {
+          return collectObjectSchemas(node.items as Record<string, unknown>)
+        }
+        return []
+      }
+
+      const objectSchemas = collectObjectSchemas(OPENAI_STOREFRONT_SEED_JSON_SCHEMA)
+      expect(objectSchemas.length).toBeGreaterThan(0)
+
+      for (const objectSchema of objectSchemas) {
+        expect(objectSchema.additionalProperties).toBe(false)
+        const properties = objectSchema.properties as Record<string, Record<string, unknown>>
+        const required = [...(objectSchema.required as string[])].sort()
+        expect(required).toEqual(Object.keys(properties).sort())
+      }
+      const productProps = (
+        (OPENAI_STOREFRONT_SEED_JSON_SCHEMA.properties as Record<string, Record<string, unknown>>)
+          .products.items as Record<string, Record<string, unknown>>
+      ).properties as Record<string, Record<string, unknown>>
+      expect(productProps.originalPrice.type).toEqual(['integer', 'null'])
+      expect(productProps.duration.type).toEqual(['integer', 'null'])
+    })
+  })
   describe('generator index public barrel', () => {
-    it('does not export node:crypto or slug generator from client index', () => {
+    it('exports generatedSeedSchema from client index without leaking server-only OpenAI or slug modules', () => {
+      expect('generatedSeedSchema' in clientIndex).toBe(true)
       expect('generateTenantSlug' in clientIndex).toBe(false)
       expect('generateCategorySlug' in clientIndex).toBe(false)
+      expect('buildOpenAiSeedPrompt' in clientIndex).toBe(false)
+      expect('generateStorefrontSeed' in clientIndex).toBe(false)
+      expect('OPENAI_RESPONSES_API_URL' in clientIndex).toBe(false)
+    })
+    it('exports resolveMapsLinkInputSchema and slugAvailabilityQuerySchema without leaking places or maps-url runtime code', () => {
+      expect('resolveMapsLinkInputSchema' in clientIndex).toBe(true)
+      expect('slugAvailabilityQuerySchema' in clientIndex).toBe(true)
+      expect('lookupGoogleMapsBusiness' in clientIndex).toBe(false)
+      expect('parseGoogleMapsInput' in clientIndex).toBe(false)
+      expect('expandMapsUrlSafely' in clientIndex).toBe(false)
+      expect('mapGooglePlaceToProfile' in clientIndex).toBe(false)
+      expect('classifyGooglePlaceTypes' in clientIndex).toBe(false)
+      expect(typeof parseGoogleMapsInput).toBe('function')
+      expect(typeof classifyGooglePlaceTypes).toBe('function')
+      expect(typeof mapGooglePlaceToProfile).toBe('function')
+      expect(typeof lookupGoogleMapsBusiness).toBe('function')
+      expect(typeof ENTERPRISE_PLACE_FIELD_MASK).toBe('string')
+    })
+  })
+  describe('resolveMapsLinkInputSchema', () => {
+    it('coalesces input, url, and placeId and trims whitespace', () => {
+      expect(
+        resolveMapsLinkInputSchema.parse({
+          input: '  https://maps.app.goo.gl/abc  ',
+          locale: 'en',
+        }),
+      ).toEqual({
+        input: 'https://maps.app.goo.gl/abc',
+        locale: 'en',
+      })
+      expect(resolveMapsLinkInputSchema.parse({ url: ' https://g.page/kopi ' })).toEqual({
+        input: 'https://g.page/kopi',
+        locale: undefined,
+      })
+      expect(resolveMapsLinkInputSchema.parse({ placeId: ' ChIJabc123456 ' })).toEqual({
+        input: 'ChIJabc123456',
+        locale: undefined,
+      })
+    })
+
+    it('rejects missing or whitespace-only inputs with a field error on input', () => {
+      const emptyResult = resolveMapsLinkInputSchema.safeParse({ input: '   ' })
+      expect(emptyResult.success).toBe(false)
+      expect(emptyResult.error?.flatten().fieldErrors.input?.length).toBeGreaterThan(0)
+
+      const missingResult = resolveMapsLinkInputSchema.safeParse({})
+      expect(missingResult.success).toBe(false)
+    })
+  })
+  describe('slugAvailabilityQuerySchema', () => {
+    it('trims, lowercases, and validates tenant slug syntax and length', () => {
+      expect(slugAvailabilityQuerySchema.parse({ slug: '  Kopi-Senja-1  ' })).toEqual({
+        slug: 'kopi-senja-1',
+      })
+      expect(slugAvailabilityQuerySchema.safeParse({ slug: '' }).success).toBe(false)
+      expect(slugAvailabilityQuerySchema.safeParse({ slug: 'INVALID SLUG' }).success).toBe(false)
+      expect(slugAvailabilityQuerySchema.safeParse({ slug: 'a'.repeat(51) }).success).toBe(false)
     })
   })
 })

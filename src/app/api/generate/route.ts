@@ -1,18 +1,29 @@
 import type { NextRequest } from 'next/server'
 
+import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 
-import { generateStorefrontDraft } from '@/features/generator/server'
-import { parseJsonBody } from '@/lib/http/request'
+import { requireActiveTenantApiContext } from '@/features/auth/server'
+import { generateCatalogForTenant } from '@/features/generator/server'
 
 export async function POST(request: NextRequest) {
   try {
-    const bodyResult = await parseJsonBody(request)
-    if ('response' in bodyResult) {
-      return bodyResult.response
+    const authResult = await requireActiveTenantApiContext()
+    if ('response' in authResult) {
+      return authResult.response
     }
 
-    const result = await generateStorefrontDraft(bodyResult.data)
+    let rawBody: unknown = {}
+    try {
+      const rawText = await request.text()
+      if (rawText.trim().length > 0) {
+        rawBody = JSON.parse(rawText) as unknown
+      }
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 })
+    }
+
+    const result = await generateCatalogForTenant(authResult.tenantContext.currentTenant, rawBody)
     if (!result.success) {
       return NextResponse.json(
         result.fieldErrors
@@ -22,11 +33,18 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    try {
+      revalidatePath('/dashboard')
+      revalidatePath('/dashboard/products')
+      revalidatePath(`/site/${result.slug}`)
+      revalidatePath(`/preview/${result.slug}`)
+    } catch {
+      // Ignored outside Next.js request context
+    }
+
     return NextResponse.json(result)
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Internal Server Error'
     console.error('Website generation error:', error)
-
-    return NextResponse.json({ error: `Failed to generate website: ${message}` }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to generate storefront catalog' }, { status: 500 })
   }
 }

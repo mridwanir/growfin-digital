@@ -59,6 +59,7 @@ export const THEME_LAYOUTS: Record<string, ComponentType<StorefrontLayoutProps>>
   modern: ModernLayout,
   'modern-default': ClassicLayout,
   premium: PremiumLayout,
+  'roast-craft': ClassicLayout,
   vibrant: VibrantLayout,
 
   // Retail layouts
@@ -78,14 +79,9 @@ export const THEME_LAYOUTS: Record<string, ComponentType<StorefrontLayoutProps>>
 
 export function getStorefrontLayout(
   layoutId?: string | null,
-  archetype?: 'fnb' | 'retail',
 ): ComponentType<StorefrontLayoutProps> {
   if (layoutId && THEME_LAYOUTS[layoutId]) {
     return THEME_LAYOUTS[layoutId]
-  }
-
-  if (archetype === 'retail') {
-    return UrbanLayout
   }
 
   return ClassicLayout

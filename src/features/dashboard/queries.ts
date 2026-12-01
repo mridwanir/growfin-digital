@@ -89,17 +89,33 @@ export async function getTenantSettings(tenantId: string, userId: string) {
  */
 export async function getDashboardOverviewData() {
   const context = await requireActiveTenantContext()
-  const metrics = await getTenantAnalyticsMetrics(context.currentTenant.id, context.session.user.id)
+  const metrics = await getTenantAnalyticsMetrics(
+    context.currentTenant.id,
+    context.session.user.id,
+    '30d',
+  )
 
   return {
     ...context,
-    metrics: metrics ?? {
-      checkoutCompletes: 0,
-      checkoutStarts: 0,
-      conversionRate: 0,
-      pageViews: 0,
-      topSources: [],
-      uniqueVisitors: 0,
-    },
+    metrics: metrics
+      ? {
+          checkoutCompletes: metrics.kpis.whatsappDispatches,
+          checkoutStarts: metrics.kpis.checkoutStarts,
+          conversionRate: metrics.kpis.conversionRate,
+          pageViews: metrics.kpis.storefrontViews,
+          uniqueVisitors: metrics.kpis.uniqueDailyVisits,
+          topSources: metrics.trafficSources.items.slice(0, 5).map(item => ({
+            count: item.visits,
+            source: item.label,
+          })),
+        }
+      : {
+          checkoutCompletes: 0,
+          checkoutStarts: 0,
+          conversionRate: 0,
+          pageViews: 0,
+          topSources: [],
+          uniqueVisitors: 0,
+        },
   }
 }

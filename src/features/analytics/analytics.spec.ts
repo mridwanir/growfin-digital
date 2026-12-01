@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { trackEvent } from './client'
+import { ANALYTICS_RANGES, resolveAnalyticsRange } from './types'
 
 interface WindowMock {
   location: {
@@ -224,5 +225,22 @@ describe('Analytics client utilities (trackEvent)', () => {
         transactionIntent: 'appointment_booking',
       },
     })
+  })
+})
+
+describe('Analytics range resolution (resolveAnalyticsRange)', () => {
+  it('exposes supported analytics ranges and defaults invalid or missing values to 30d', () => {
+    expect(ANALYTICS_RANGES).toEqual(['today', '7d', '30d'])
+    expect(resolveAnalyticsRange()).toBe('30d')
+    expect(resolveAnalyticsRange(null)).toBe('30d')
+    expect(resolveAnalyticsRange('')).toBe('30d')
+    expect(resolveAnalyticsRange('90d')).toBe('30d')
+  })
+
+  it('accepts valid range values', () => {
+    expect(resolveAnalyticsRange('today')).toBe('today')
+    expect(resolveAnalyticsRange('7d')).toBe('7d')
+    expect(resolveAnalyticsRange('30d')).toBe('30d')
+    expect(resolveAnalyticsRange(' 7d ')).toBe('7d')
   })
 })

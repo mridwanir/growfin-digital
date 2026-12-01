@@ -73,6 +73,16 @@
     "subhead": "Import your business details from Google Maps, pick a theme, and take WhatsApp orders with zero commission.",
     "trustLine": "Build and preview free with up to {maxProducts} products. Publish from {starterPrice}."
   },
+  "legal": {
+    "backToHome": "Back to Home",
+    "copyright": "© 2026 MeracikWeb",
+    "helpLink": "Help & Docs",
+    "lastUpdatedLabel": "Last updated",
+    "lastUpdatedValue": "December 2026",
+    "privacyLink": "Privacy Policy",
+    "supportLabel": "Support contact",
+    "termsLink": "Terms of Service"
+  },
   "merchantStrip": {
     "businessTypes": {
       "beauty_wellness": "Beauty & Wellness",
@@ -124,6 +134,64 @@
       "heading": "Terms of Service",
       "subtitle": "Terms governing the use of the MeracikWeb platform for merchants and visitors.",
       "title": "Terms of Service | MeracikWeb"
+    }
+  },
+  "privacy": {
+    "intro": "This Privacy Policy explains how MeracikWeb collects, uses, stores, and protects merchant account data and storefront visitor information.",
+    "sections": {
+      "accountData": {
+        "body": "When you register and manage a store, we collect your email address, Google OAuth identity when you sign in with Google, and your business or tenant profile including store name, address, operating hours, and business WhatsApp number.",
+        "title": "1. Merchant Account and Business Profile Data"
+      },
+      "catalogStorage": {
+        "body": "Uploaded catalog product photos, brand assets, and storefront media are stored on S3/R2 object storage solely to deliver your live storefront and editor previews.",
+        "title": "3. Catalog Image Storage on S3/R2"
+      },
+      "dataRightsAndContact": {
+        "body": "Merchants can export their product catalog anytime and request full account or store data export or deletion by contacting support@meracikweb.id.",
+        "title": "5. Data Export, Deletion, and Privacy Contact"
+      },
+      "googleMapsLookup": {
+        "body": "When you paste a Google Maps URL during onboarding, MeracikWeb reads business lookup fields (store name, address, and opening hours) in compliance with Google Places Terms of Service. We do not store or republish Google ratings or user reviews.",
+        "title": "2. Google Maps URL Lookup and Google Places Compliance"
+      },
+      "visitorHashAnalytics": {
+        "body": "Storefront traffic and WhatsApp checkout funnel analytics use a daily-rotating, non-reversible Visitor Hash with zero advertising cookies or cross-site tracking.",
+        "title": "4. Daily-Rotating Visitor Hash Analytics"
+      }
+    }
+  },
+  "terms": {
+    "intro": "These Terms of Service govern the use of the MeracikWeb platform by business owners (merchants) building and operating online storefronts.",
+    "sections": {
+      "domainsAndRenewals": {
+        "body": "Published paid plans include lifetime .meracikweb.id subdomain hosting with no recurring platform fee for the active plan tier. Custom .com or .id domains included in Growth or Scale plans cover the initial 1-year registration period, and annual renewal rules apply after the first year to keep the custom domain active.",
+        "title": "4. Subdomain Hosting and Custom Domain Renewals"
+      },
+      "governingLaw": {
+        "body": "These Terms of Service are governed by the laws of the Republic of Indonesia, and disputes fall under Indonesian jurisdiction. For billing, domain, or legal inquiries, contact support@meracikweb.id.",
+        "title": "7. Governing Indonesian Law and Contact"
+      },
+      "merchantResponsibility": {
+        "body": "Merchants are solely responsible for product legality, pricing accuracy, inventory availability, and direct WhatsApp customer fulfillment. MeracikWeb provides storefront software tools only and does not intermediate payments, shipping, or disputes between merchants and customers.",
+        "title": "2. Merchant Responsibility and Direct WhatsApp Fulfillment"
+      },
+      "midtransBilling": {
+        "body": "Plan purchases are processed as one-time payments through Midtrans billing verification. Once Midtrans confirms settlement and your paid plan activates, payments are non-refundable unless required by applicable Indonesian consumer law.",
+        "title": "5. Midtrans Billing Verification and Non-Refundable Policy"
+      },
+      "platformScope": {
+        "body": "MeracikWeb provides hosted storefront infrastructure and Storefront Editor tools so merchants can assemble draft catalogs, preview themes, and publish live storefronts. Merchants can build and preview draft catalogs for free before selecting a paid plan to publish.",
+        "title": "1. MeracikWeb Platform Scope"
+      },
+      "suspensionRules": {
+        "body": "MeracikWeb may suspend or terminate storefronts that list prohibited or illegal goods, infringe intellectual property rights, distribute fraud or spam, or abuse platform infrastructure.",
+        "title": "6. Suspension Rules for Abuse and Prohibited Goods"
+      },
+      "zeroCommission": {
+        "body": "MeracikWeb charges zero platform transaction commission on customer orders sent through your storefront WhatsApp checkout flow. All customer order revenue belongs directly to the merchant.",
+        "title": "3. Zero Platform Transaction Commission"
+      }
     }
   }
 }

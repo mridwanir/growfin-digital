@@ -1,7 +1,11 @@
+import type { DashboardOverviewData } from './types'
+import type { AnalyticsRange } from '@/features/analytics'
+
 import { and, eq } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
+import { createEmptyAnalyticsMetrics, resolveAnalyticsRange } from '@/features/analytics'
 import { getTenantAnalyticsMetrics } from '@/features/analytics/server'
 import { getMerchantTenants, requireActiveTenantContext, tenants } from '@/features/auth/server'
 
@@ -85,37 +89,36 @@ export async function getTenantSettings(tenantId: string, userId: string) {
 }
 
 /**
- * Retrieves dashboard overview data including active tenant context and analytics metrics.
+ * Retrieves serialized dashboard overview data including active tenant DTO, merchant user name, and
+ * behavioral analytics metrics for the resolved date range.
  */
-export async function getDashboardOverviewData() {
+export async function getDashboardOverviewData(
+  range: AnalyticsRange = '30d',
+): Promise<DashboardOverviewData> {
+  const resolvedRange = resolveAnalyticsRange(range)
   const context = await requireActiveTenantContext()
-  const metrics = await getTenantAnalyticsMetrics(
-    context.currentTenant.id,
-    context.session.user.id,
-    '30d',
-  )
+  const { currentTenant, session } = context
+  const metrics = await getTenantAnalyticsMetrics(currentTenant.id, session.user.id, resolvedRange)
 
   return {
-    ...context,
-    metrics: metrics
-      ? {
-          checkoutCompletes: metrics.kpis.whatsappDispatches,
-          checkoutStarts: metrics.kpis.checkoutStarts,
-          conversionRate: metrics.kpis.conversionRate,
-          pageViews: metrics.kpis.storefrontViews,
-          uniqueVisitors: metrics.kpis.uniqueDailyVisits,
-          topSources: metrics.trafficSources.items.slice(0, 5).map(item => ({
-            count: item.visits,
-            source: item.label,
-          })),
-        }
-      : {
-          checkoutCompletes: 0,
-          checkoutStarts: 0,
-          conversionRate: 0,
-          pageViews: 0,
-          topSources: [],
-          uniqueVisitors: 0,
-        },
+    metrics: metrics ?? createEmptyAnalyticsMetrics(resolvedRange),
+    range: resolvedRange,
+    userName: session.user.name ?? '',
+    tenant: {
+      id: currentTenant.id,
+      name: currentTenant.name,
+      address: currentTenant.address,
+      businessType: currentTenant.businessType,
+      category: currentTenant.category,
+      city: currentTenant.city,
+      customDomain: currentTenant.customDomain,
+      domainActiveUntil: currentTenant.domainActiveUntil?.toISOString() ?? null,
+      packageTier: currentTenant.packageTier,
+      phone: currentTenant.phone,
+      siteActiveUntil: currentTenant.siteActiveUntil?.toISOString() ?? null,
+      slug: currentTenant.slug,
+      status: currentTenant.status,
+      transactionIntent: currentTenant.transactionIntent,
+    },
   }
 }

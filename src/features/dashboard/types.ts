@@ -1,4 +1,12 @@
-import type { BusinessType, OperatingHours, Tenant, TransactionIntent } from '@/db/schema/auth'
+import type {
+  BusinessType,
+  OperatingHours,
+  StoreStatus,
+  SubscriptionTier,
+  Tenant,
+  TransactionIntent,
+} from '@/db/schema/auth'
+import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { MerchantTenantSummary } from '@/features/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -27,4 +35,28 @@ export interface UpdateTenantSettingsInput {
   operatingHours?: OperatingHours
   phone?: string | null
   transactionIntent?: TransactionIntent
+}
+
+export interface SerializedOverviewTenant {
+  address: string | null
+  businessType: BusinessType | null
+  category: string | null
+  city: string | null
+  customDomain: string | null
+  domainActiveUntil: string | null
+  id: string
+  name: string
+  packageTier: SubscriptionTier | null
+  phone: string | null
+  siteActiveUntil: string | null
+  slug: string
+  status: StoreStatus
+  transactionIntent: TransactionIntent
+}
+
+export interface DashboardOverviewData {
+  metrics: TenantAnalyticsMetrics
+  range: AnalyticsRange
+  tenant: SerializedOverviewTenant
+  userName: string
 }

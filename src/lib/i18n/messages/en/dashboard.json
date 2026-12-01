@@ -67,10 +67,14 @@
   "overview": {
     "actions": {
       "openStorefront": "Open Storefront",
+      "previewDraft": "Preview Draft",
       "products": "Products",
       "settings": "Settings",
       "storefrontEditor": "Storefront Editor"
     },
+    "breadcrumbHome": "Home",
+    "breadcrumbLabel": "Breadcrumb",
+    "breadcrumbOverview": "Overview",
     "catalogRetry": {
       "button": "Generate starter catalog",
       "description": "AI catalog generation did not finish during setup. Generate starter categories and products now so your storefront is ready to preview.",
@@ -79,20 +83,59 @@
       "success": "Starter catalog generated! Refreshing dashboard...",
       "title": "Starter catalog is empty"
     },
-    "kpis": {
-      "checkoutCompletes": "WhatsApp Orders",
-      "checkoutCompletesHint": "Total clicks dispatching orders to WhatsApp",
-      "checkoutStarts": "Checkout Starts",
-      "checkoutStartsHint": "Visitors opening the cart drawer",
-      "conversionRate": "Conversion Rate",
-      "conversionRateHint": "Completed orders divided by storefront visits",
-      "pageViews": "Views Today",
-      "pageViewsHint": "Total storefront page visits",
-      "topSources": "Top Acquisition Sources",
-      "uniqueVisitors": "Unique Visitors",
-      "uniqueVisitorsHint": "Daily unique storefront visitors"
+    "draftBanner": {
+      "description": "Your storefront is in Draft Preview and not yet visible to visitors. Review your design and catalog, then choose a plan to publish {domain} live.",
+      "steps": {
+        "choosePlan": "Choose Plan & Publish",
+        "customize": "Customize in Storefront Editor",
+        "reviewProducts": "Review Products"
+      },
+      "title": "Storefront in Draft Preview"
     },
-    "subtitle": "Daily performance overview and quick access to manage your storefront."
+    "greetingFallback": "Welcome back!",
+    "greetingNamed": "Hello, {name}!",
+    "kpis": {
+      "conversionRate": "Conversion Rate",
+      "conversionRateHint": "Visit-to-WhatsApp dispatch rate",
+      "deltaVsPrior": "{delta} vs prior period",
+      "noPriorBaseline": "No prior period baseline",
+      "storefrontViews": "Storefront Views",
+      "storefrontViewsHint": "Total storefront page views",
+      "uniqueDailyVisits": "Unique Daily Visits",
+      "uniqueDailyVisitsInfoLabel": "Unique Daily Visits Visitor Hash info",
+      "uniqueDailyVisitsNote": "Based on daily-rotating Visitor Hash",
+      "uniqueDailyVisitsTooltip": "Counted using a daily-rotating Visitor Hash for privacy without persistent cross-day tracking.",
+      "whatsappDispatches": "WhatsApp Dispatches",
+      "whatsappDispatchesStarts": "{count} checkout starts"
+    },
+    "profile": {
+      "address": "Address",
+      "category": "Category",
+      "city": "City",
+      "customDomain": "Custom Domain",
+      "description": "Business summary and storefront address",
+      "editInSettings": "Edit in Settings",
+      "name": "Business Name",
+      "phone": "Phone / WhatsApp",
+      "slug": "Domain Slug",
+      "title": "Storefront Profile"
+    },
+    "range": {
+      "label": "Date range",
+      "options": {
+        "30d": "Last 30 days",
+        "7d": "Last 7 days",
+        "today": "Today"
+      }
+    },
+    "subtitle": "Monitor storefront visits, funnel activity, and WhatsApp dispatch performance.",
+    "traffic": {
+      "description": "Visitor acquisition channels for the active range",
+      "empty": "No traffic sources recorded in this range.",
+      "manageProducts": "Manage Products",
+      "title": "Traffic Sources",
+      "visitsCount": "{count} visits"
+    }
   },
   "settings": {
     "contact": {

@@ -194,3 +194,40 @@ export interface TenantAnalyticsMetrics {
   range: AnalyticsRange
   trafficSources: TrafficSourcesSummary
 }
+
+export function createEmptyAnalyticsMetrics(range: AnalyticsRange = '30d'): TenantAnalyticsMetrics {
+  return {
+    activitySeries: [],
+    popularProducts: [],
+    range,
+    categoryInterest: {
+      items: [],
+      totalClicks: 0,
+    },
+    checkoutFunnel: CHECKOUT_FUNNEL_STEPS.map(step => ({
+      count: 0,
+      dropPercent: null,
+      step,
+    })),
+    kpis: {
+      checkoutStarts: 0,
+      conversionRate: 0,
+      conversionRateDelta: 0,
+      conversionRatePrevious: 0,
+      storefrontViews: 0,
+      storefrontViewsDeltaPercent: null,
+      storefrontViewsPrevious: 0,
+      uniqueDailyVisits: 0,
+      uniqueDailyVisitsDeltaPercent: null,
+      uniqueDailyVisitsPrevious: 0,
+      whatsappDispatches: 0,
+      whatsappDispatchesDeltaPercent: null,
+      whatsappDispatchesPrevious: 0,
+    },
+    trafficSources: {
+      items: [],
+      topDriver: null,
+      totalVisits: 0,
+    },
+  }
+}

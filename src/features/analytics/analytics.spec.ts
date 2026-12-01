@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { trackEvent } from './client'
+import {
+  CHECKOUT_FUNNEL_STEPS,
+  ANALYTICS_RANGES as INDEX_ANALYTICS_RANGES,
+  resolveAnalyticsRange as indexResolveAnalyticsRange,
+} from './index'
 import { ANALYTICS_RANGES, resolveAnalyticsRange } from './types'
 
 interface WindowMock {
@@ -237,10 +242,19 @@ describe('Analytics range resolution (resolveAnalyticsRange)', () => {
     expect(resolveAnalyticsRange('90d')).toBe('30d')
   })
 
-  it('accepts valid range values', () => {
+  it('accepts valid range values and re-exports range/funnel helpers from analytics index', () => {
     expect(resolveAnalyticsRange('today')).toBe('today')
     expect(resolveAnalyticsRange('7d')).toBe('7d')
     expect(resolveAnalyticsRange('30d')).toBe('30d')
     expect(resolveAnalyticsRange(' 7d ')).toBe('7d')
+    expect(INDEX_ANALYTICS_RANGES).toEqual(['today', '7d', '30d'])
+    expect(indexResolveAnalyticsRange('7d')).toBe('7d')
+    expect(CHECKOUT_FUNNEL_STEPS).toEqual([
+      'storefront_views',
+      'product_clicks',
+      'tray_additions',
+      'checkout_starts',
+      'whatsapp_dispatches',
+    ])
   })
 })

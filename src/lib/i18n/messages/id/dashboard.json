@@ -67,10 +67,14 @@
   "overview": {
     "actions": {
       "openStorefront": "Buka Etalase",
+      "previewDraft": "Pratinjau Draf",
       "products": "Katalog Produk",
       "settings": "Pengaturan",
       "storefrontEditor": "Editor Etalase"
     },
+    "breadcrumbHome": "Beranda",
+    "breadcrumbLabel": "Navigasi breadcrumb",
+    "breadcrumbOverview": "Ringkasan",
     "catalogRetry": {
       "button": "Buat katalog awal",
       "description": "Pembuatan katalog awal AI belum selesai saat pendaftaran. Buat kategori dan produk awal sekarang agar etalase Anda siap ditinjau.",
@@ -79,20 +83,59 @@
       "success": "Katalog awal berhasil dibuat! Memuat ulang dashboard...",
       "title": "Katalog awal belum tersedia"
     },
-    "kpis": {
-      "checkoutCompletes": "Pesanan WhatsApp",
-      "checkoutCompletesHint": "Total klik kirim pesanan ke WhatsApp",
-      "checkoutStarts": "Mulai Checkout",
-      "checkoutStartsHint": "Pengunjung membuka laci keranjang",
-      "conversionRate": "Tingkat Konversi",
-      "conversionRateHint": "Rasio pesanan selesai terhadap kunjungan",
-      "pageViews": "Tayangan Hari Ini",
-      "pageViewsHint": "Total kunjungan halaman etalase",
-      "topSources": "Sumber Kunjungan Teratas",
-      "uniqueVisitors": "Pengunjung Unik",
-      "uniqueVisitorsHint": "Jumlah pengunjung unik harian"
+    "draftBanner": {
+      "description": "Etalase Anda sedang dalam Pratinjau Draf dan belum dapat diakses pengunjung. Tinjau desain dan katalog Anda, lalu pilih paket untuk mempublikasikan {domain} secara langsung.",
+      "steps": {
+        "choosePlan": "Pilih Paket & Publikasikan",
+        "customize": "Sesuaikan di Editor Etalase",
+        "reviewProducts": "Tinjau Produk"
+      },
+      "title": "Etalase dalam Pratinjau Draf"
     },
-    "subtitle": "Ringkasan performa harian dan akses cepat pengelolaan etalase."
+    "greetingFallback": "Selamat datang kembali!",
+    "greetingNamed": "Halo, {name}!",
+    "kpis": {
+      "conversionRate": "Tingkat Konversi",
+      "conversionRateHint": "Rasio pengiriman WhatsApp terhadap kunjungan unik",
+      "deltaVsPrior": "{delta} vs periode sebelumnya",
+      "noPriorBaseline": "Belum ada data pembanding sebelumnya",
+      "storefrontViews": "Tayangan Etalase",
+      "storefrontViewsHint": "Total kunjungan halaman etalase",
+      "uniqueDailyVisits": "Kunjungan Unik Harian",
+      "uniqueDailyVisitsInfoLabel": "Info Visitor Hash Kunjungan Unik Harian",
+      "uniqueDailyVisitsNote": "Berdasarkan Visitor Hash harian yang berotasi",
+      "uniqueDailyVisitsTooltip": "Dihitung menggunakan Visitor Hash harian yang berotasi setiap hari untuk menjaga privasi tanpa pelacakan lintas hari.",
+      "whatsappDispatches": "Pengiriman WhatsApp",
+      "whatsappDispatchesStarts": "{count} mulai checkout"
+    },
+    "profile": {
+      "address": "Alamat",
+      "category": "Kategori",
+      "city": "Kota",
+      "customDomain": "Domain Kustom",
+      "description": "Informasi ringkas usaha dan alamat etalase",
+      "editInSettings": "Ubah di Pengaturan",
+      "name": "Nama Bisnis",
+      "phone": "Telepon / WhatsApp",
+      "slug": "Slug Domain",
+      "title": "Profil Etalase"
+    },
+    "range": {
+      "label": "Rentang waktu",
+      "options": {
+        "30d": "30 hari terakhir",
+        "7d": "7 hari terakhir",
+        "today": "Hari ini"
+      }
+    },
+    "subtitle": "Pantau kunjungan etalase, aktivitas funnel, dan performa pengiriman WhatsApp.",
+    "traffic": {
+      "description": "Kanal akuisisi kunjungan untuk rentang aktif",
+      "empty": "Belum ada sumber kunjungan tercatat pada rentang ini.",
+      "manageProducts": "Kelola Produk",
+      "title": "Sumber Kunjungan",
+      "visitsCount": "{count} kunjungan"
+    }
   },
   "settings": {
     "contact": {

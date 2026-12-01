@@ -30,6 +30,7 @@ import {
   NavMain,
   TenantSwitcher,
 } from '@/features/dashboard'
+import { getDashboardOverviewData } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
@@ -368,9 +369,9 @@ describe('Dashboard Navigation Integration Seam', () => {
   })
 
   describe('flat session-scoped routes and active store context resolution', () => {
-    it('renders single-tenant overview page at /dashboard with flat action links', async () => {
+    it('renders single-tenant overview page at /dashboard with ?range=30d default, greeting, badges, behavioral KPIs, and customDomain Open Storefront link', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+        createMerchantSession({ name: 'Single Store Merchant', userId: singleUserId }),
       )
 
       const element = await DashboardPage()
@@ -378,6 +379,10 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
+      expect(html).toContain('Halo, Single Store Merchant!')
+      expect(html).toContain('Beranda')
+      expect(html).toContain('Ringkasan')
+      expect(html).toContain('30 hari terakhir')
       expect(html).toContain(singleTenantFixture.tenant.name)
       expect(html).toContain(singleTenantFixture.slug)
       expect(html).toContain('Bandung')
@@ -385,12 +390,44 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('kopitokodjawa.com')
       expect(html).toContain('Aktif')
       expect(html).toContain('Growth')
+      expect(html).toContain('Tayangan Etalase')
+      expect(html).toContain('Kunjungan Unik Harian')
+      expect(html).toContain('Visitor Hash')
+      expect(html).toContain('Pengiriman WhatsApp')
+      expect(html).toContain('1 mulai checkout')
+      expect(html).toContain('Tingkat Konversi')
       expect(html).toContain('100%')
+      expect(html).not.toContain('Total Revenue')
+      expect(html).not.toContain('Average Order Value')
+      expect(html).not.toContain('Items Sold')
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
       expect(html).toContain('href="/dashboard/editor"')
       expect(html).not.toContain(`/dashboard/${singleTenantFixture.slug}`)
-      expect(html).toContain(`https://${singleTenantFixture.slug}.${env.NEXT_PUBLIC_BASE_DOMAIN}`)
+      expect(html).toContain('href="https://kopitokodjawa.com"')
+      expect(html).not.toContain('/dashboard/settings?tab=billing')
+    })
+
+    it('supports ?range= searchParams and returns strictly JSON-serializable overview DTOs without Date instances', async () => {
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+
+      const overviewDto = await getDashboardOverviewData('7d')
+      expect(overviewDto.range).toBe('7d')
+      expect(overviewDto.userName).toBe('Test Merchant')
+      expect(overviewDto.tenant.id).toBe(singleTenantFixture.tenantId)
+      expect(overviewDto.tenant.siteActiveUntil).toBeNull()
+      expect(overviewDto.tenant.domainActiveUntil).toBeNull()
+      expect('createdAt' in overviewDto.tenant).toBe(false)
+      expect('updatedAt' in overviewDto.tenant).toBe(false)
+      expect(overviewDto.metrics.kpis.whatsappDispatches).toBe(1)
+
+      const element = await DashboardPage({
+        searchParams: Promise.resolve({ range: 'today' }),
+      })
+      const html = renderToStaticMarkup(element)
+      expect(html).toContain('Hari ini')
     })
 
     it('renders storefront editor at flat route /dashboard/editor for active store', async () => {
@@ -465,6 +502,9 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain(multiTenantFixture2.slug)
       expect(html).toContain('Surabaya')
       expect(html).toContain('081345678901')
+      expect(html).toContain(`href="/preview/${multiTenantFixture2.slug}"`)
+      expect(html).toContain(`${multiTenantFixture2.slug}.${env.NEXT_PUBLIC_BASE_DOMAIN}`)
+      expect(html).toContain('href="/dashboard/settings?tab=billing"')
       expect(html).not.toContain(multiTenantFixture1.tenant.name)
     })
 

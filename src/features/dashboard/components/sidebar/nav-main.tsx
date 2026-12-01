@@ -32,7 +32,6 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 export interface NavMainProps {
   currentLocale?: AppLocale
-  tenantSlug?: string
 }
 
 interface NavItem {
@@ -47,7 +46,7 @@ function isRouteActive(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`)
 }
 
-export function NavMain({ currentLocale = 'id', tenantSlug: _tenantSlug }: NavMainProps) {
+export function NavMain({ currentLocale = 'id' }: NavMainProps) {
   const pathname = usePathname() || ''
   const resolvedLocale = resolveSupportedLocale(currentLocale)
   const t = createLocaleTranslator(resolvedLocale, 'dashboard')

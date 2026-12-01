@@ -27,8 +27,11 @@ import {
   updateProductAction,
   updateProductCategoryAction,
 } from '@/features/catalog/server'
-import { DashboardGuard } from '@/features/dashboard'
-import { getTenantBySlug, updateTenantSettingsAction } from '@/features/dashboard/server'
+import {
+  DashboardGuard,
+  getTenantBySlug,
+  updateTenantSettingsAction,
+} from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 
 import {
@@ -738,7 +741,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(html).toContain(singleTenantFixture.slug)
         expect(html).toContain('Bandung')
         expect(html).toContain('081234567890')
-        expect(html).toContain('instagram')
+        expect(html).toContain('Media Sosial')
         expect(html).toContain('href="/dashboard/products"')
         expect(html).toContain('href="/dashboard/settings"')
         expect(html).toContain('href="/dashboard/editor"')

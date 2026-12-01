@@ -54,7 +54,7 @@ export function DashboardSidebar({
         />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain currentLocale={resolvedLocale} tenantSlug={currentTenant.slug} />
+        <NavMain currentLocale={resolvedLocale} />
       </SidebarContent>
       <SidebarFooter>
         <div className="flex items-center justify-end px-2 pb-1 group-data-[collapsible=icon]:hidden">

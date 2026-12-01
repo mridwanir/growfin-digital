@@ -106,16 +106,16 @@ export function getJakartaWindowBounds(
 function buildCheckoutFunnel(
   counts: Record<(typeof CHECKOUT_FUNNEL_STEPS)[number], number>,
 ): CheckoutFunnelStep[] {
+  let previousStepCount = 0
+
   return CHECKOUT_FUNNEL_STEPS.map((step, index) => {
-    const count = counts[step]
-    if (index === 0) {
-      return { count, dropPercent: null, step }
-    }
-    const previousCount = counts[CHECKOUT_FUNNEL_STEPS[index - 1]]
+    const rawCount = counts[step]
+    const count = index === 0 ? rawCount : Math.min(rawCount, previousStepCount)
     const dropPercent =
-      previousCount > 0
-        ? Math.max(0, Number((((previousCount - count) / previousCount) * 100).toFixed(1)))
+      index > 0 && previousStepCount > 0
+        ? Number((((previousStepCount - count) / previousStepCount) * 100).toFixed(1))
         : null
+    previousStepCount = count
     return { count, dropPercent, step }
   })
 }

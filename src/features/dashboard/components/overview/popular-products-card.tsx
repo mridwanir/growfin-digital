@@ -84,7 +84,7 @@ export function PopularProductsCard({
                         {product.imageUrl ? (
                           <Image
                             alt={product.name}
-                            className="border-subtle size-10 shrink-0 rounded-sm border object-cover"
+                            className="outline-image-outline size-10 shrink-0 rounded-sm object-cover outline-1 -outline-offset-1"
                             height={40}
                             src={product.imageUrl}
                             width={40}

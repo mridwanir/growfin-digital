@@ -97,7 +97,7 @@ export function CategoryInterestCard({ categoryInterest, locale }: CategoryInter
                   cy={DONUT_CENTER}
                   fill="none"
                   r={DONUT_RADIUS}
-                  stroke="var(--color-sunken)"
+                  stroke="var(--background-color-sunken)"
                   strokeWidth={DONUT_STROKE_WIDTH}
                 />
                 {segments.map(segment => (

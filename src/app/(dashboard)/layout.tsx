@@ -5,7 +5,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { setRequestLocale } from 'next-intl/server'
 import { cookies } from 'next/headers'
 
-import { DashboardGuard } from '@/features/dashboard'
+import { DashboardGuard } from '@/features/dashboard/server'
 import { rootFontClassName } from '@/lib/fonts'
 import { NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
 

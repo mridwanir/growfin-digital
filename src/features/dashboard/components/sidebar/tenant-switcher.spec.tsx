@@ -105,6 +105,66 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     await expect.element(openLink).toHaveAttribute('target', '_blank')
   })
 
+  it('falls back to slug.baseDomain when customDomain is expired', async () => {
+    await render(
+      <SidebarProvider>
+        <TenantSwitcher
+          baseDomain="meracikweb.id"
+          locale="en"
+          currentTenant={{
+            id: 'tenant-expired-domain',
+            name: 'Kopi Senja Expired Domain',
+            customDomain: 'kopisenja.id',
+            domainActiveUntil: '2020-01-01T00:00:00.000Z',
+            packageTier: 'growth',
+            siteActiveUntil: '2099-01-01T00:00:00.000Z',
+            slug: 'kopi-senja',
+            status: 'published',
+          }}
+        />
+      </SidebarProvider>,
+    )
+
+    const trigger = page.getByRole('button', { name: /Kopi Senja Expired Domain/i })
+    await expect.element(page.getByText('kopi-senja.meracikweb.id')).toBeVisible()
+    expect(page.getByText('kopisenja.id').query()).toBeNull()
+    await expect.element(page.getByText('Live')).toBeVisible()
+
+    await userEvent.click(trigger)
+    await expect.element(page.getByText('https://kopi-senja.meracikweb.id')).toBeVisible()
+    const openLink = page.getByRole('link', { name: 'Open Storefront' })
+    await expect.element(openLink).toHaveAttribute('href', 'https://kopi-senja.meracikweb.id')
+  })
+
+  it('shows Expired status and Preview Draft link when subscription plan is expired', async () => {
+    await render(
+      <SidebarProvider>
+        <TenantSwitcher
+          baseDomain="meracikweb.id"
+          locale="en"
+          currentTenant={{
+            id: 'tenant-expired-plan',
+            name: 'Kopi Senja Expired Plan',
+            customDomain: 'kopisenja.id',
+            domainActiveUntil: '2099-01-01T00:00:00.000Z',
+            packageTier: 'growth',
+            siteActiveUntil: '2020-01-01T00:00:00.000Z',
+            slug: 'kopi-senja',
+            status: 'published',
+          }}
+        />
+      </SidebarProvider>,
+    )
+
+    const trigger = page.getByRole('button', { name: /Kopi Senja Expired Plan/i })
+    await expect.element(page.getByText('Expired')).toBeVisible()
+
+    await userEvent.click(trigger)
+    const previewLink = page.getByRole('link', { name: 'Preview Draft' })
+    await expect.element(previewLink).toHaveAttribute('href', '/preview/kopi-senja')
+    expect(page.getByRole('link', { name: 'Open Storefront' }).query()).toBeNull()
+  })
+
   it('renders Indonesian localized labels when locale is id', async () => {
     await render(
       <SidebarProvider>

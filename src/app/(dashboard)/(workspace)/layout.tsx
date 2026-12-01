@@ -2,23 +2,21 @@
 import type { ReactNode } from 'react'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { getLocale } from 'next-intl/server'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { DashboardShell } from '@/features/dashboard'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 export const instant = false
 
 export default async function DashboardWorkspaceLayout({ children }: { children: ReactNode }) {
-  const [{ currentTenant, session }, rawLocale] = await Promise.all([
+  const [{ currentTenant, session }, platformLocale] = await Promise.all([
     requireActiveTenantContext(),
-    getLocale(),
+    getPlatformRequestLocale(),
   ])
-  const platformLocale = resolveSupportedLocale(rawLocale)
   const messages = getMessagesForLocale(platformLocale)
   const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
 
@@ -27,7 +25,9 @@ export default async function DashboardWorkspaceLayout({ children }: { children:
     name: currentTenant.name,
     category: currentTenant.category,
     customDomain: currentTenant.customDomain,
+    domainActiveUntil: currentTenant.domainActiveUntil?.toISOString() ?? null,
     packageTier: currentTenant.packageTier,
+    siteActiveUntil: currentTenant.siteActiveUntil?.toISOString() ?? null,
     slug: currentTenant.slug,
     status: currentTenant.status,
   }

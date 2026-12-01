@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
@@ -20,8 +21,10 @@ export interface TenantSwitcherTenant {
   name: string
   slug: string
   customDomain?: string | null
+  domainActiveUntil?: Date | string | null
   packageTier?: string | null
   status?: string | null
+  siteActiveUntil?: Date | string | null
   category?: string | null
   [key: string]: unknown
 }
@@ -41,11 +44,18 @@ export function TenantSwitcher({
   const billingT = createLocaleTranslator(resolvedLocale, 'billing')
   const dashboardT = createLocaleTranslator(resolvedLocale, 'dashboard')
 
-  const customDomain = currentTenant.customDomain?.trim()
-  const host = customDomain || `${currentTenant.slug}.${baseDomain}`
+  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(currentTenant))
+  const activeCustomDomain = !entitlements.isDomainExpired
+    ? currentTenant.customDomain?.trim()
+    : null
+  const host = activeCustomDomain || `${currentTenant.slug}.${baseDomain}`
   const storefrontUrl = `https://${host}`
-  const isPublished = currentTenant.status === 'published'
-  const statusLabel = isPublished ? billingT('statuses.live') : billingT('statuses.draft')
+  const isPublished = currentTenant.status === 'published' && !entitlements.isPlanExpired
+  const statusLabel = entitlements.isPlanExpired
+    ? billingT('statuses.expired')
+    : currentTenant.status === 'published'
+      ? billingT('statuses.live')
+      : billingT('statuses.draft')
 
   return (
     <SidebarMenu>

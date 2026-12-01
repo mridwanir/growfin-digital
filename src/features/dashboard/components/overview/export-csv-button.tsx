@@ -14,7 +14,6 @@ import { serializeOverviewReportToCsv } from './overview-csv'
 export interface ExportCsvButtonProps {
   locale?: AppLocale
   metrics: TenantAnalyticsMetrics
-  onExportDownload?: (csvContent: string, filename: string) => void
   range: AnalyticsRange
   tenantName: string
   tenantSlug: string
@@ -34,16 +33,13 @@ function triggerCsvDownload(csvContent: string, filename: string) {
   URL.revokeObjectURL(objectUrl)
 }
 
-function exportOverviewCsv(
-  params: {
-    locale: AppLocale
-    metrics: TenantAnalyticsMetrics
-    range: AnalyticsRange
-    tenantName: string
-    tenantSlug: string
-  },
-  onExportDownload?: (csvContent: string, filename: string) => void,
-) {
+function exportOverviewCsv(params: {
+  locale: AppLocale
+  metrics: TenantAnalyticsMetrics
+  range: AnalyticsRange
+  tenantName: string
+  tenantSlug: string
+}) {
   const now = new Date()
   const dateStamp = new Date(now.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10)
   const filename = `overview-${params.tenantSlug}-${params.range}-${dateStamp}.csv`
@@ -58,13 +54,11 @@ function exportOverviewCsv(
   )
 
   triggerCsvDownload(csvContent, filename)
-  onExportDownload?.(csvContent, filename)
 }
 
 export function ExportCsvButton({
   locale,
   metrics,
-  onExportDownload,
   range,
   tenantName,
   tenantSlug,
@@ -73,16 +67,13 @@ export function ExportCsvButton({
   const t = createLocaleTranslator(resolvedLocale, 'dashboard')
 
   const handleExport = () => {
-    exportOverviewCsv(
-      {
-        locale: resolvedLocale,
-        metrics,
-        range,
-        tenantName,
-        tenantSlug,
-      },
-      onExportDownload,
-    )
+    exportOverviewCsv({
+      locale: resolvedLocale,
+      metrics,
+      range,
+      tenantName,
+      tenantSlug,
+    })
   }
   return (
     <Button size="sm" type="button" variant="outline" onClick={handleExport}>

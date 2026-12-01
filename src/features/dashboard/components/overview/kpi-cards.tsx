@@ -12,6 +12,8 @@ import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { cn } from '@/lib/utils'
 
+import { formatSignedPercentDelta } from './formatters'
+
 export interface OverviewKpiCardsProps {
   kpis: AnalyticsKpiSummary
   locale?: AppLocale
@@ -22,23 +24,6 @@ function resolveDeltaTone(delta: number | null): string {
     return 'text-secondary'
   }
   return delta > 0 ? 'text-success-text' : 'text-danger-text'
-}
-
-function formatSignedPercentDelta(
-  delta: number | null,
-  formatAbsolute: (value: number) => string,
-): string | null {
-  if (delta === null || !Number.isFinite(delta)) {
-    return null
-  }
-  const absFormatted = formatAbsolute(Math.abs(delta))
-  if (delta > 0) {
-    return `+${absFormatted}%`
-  }
-  if (delta < 0) {
-    return `-${absFormatted}%`
-  }
-  return `${absFormatted}%`
 }
 
 export function OverviewKpiCards({ kpis, locale }: OverviewKpiCardsProps) {

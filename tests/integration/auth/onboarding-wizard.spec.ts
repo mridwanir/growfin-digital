@@ -11,7 +11,7 @@ import { member, organization, session as sessionTable, user } from '@/db/schema
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { createStoreOnboardingAction } from '@/features/auth/actions'
-import { DashboardGuard } from '@/features/dashboard'
+import { DashboardGuard } from '@/features/dashboard/server'
 import {
   buildDefaultStorefrontConfigs,
   OPENAI_RESPONSES_API_URL,

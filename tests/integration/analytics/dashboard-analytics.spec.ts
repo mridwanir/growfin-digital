@@ -736,4 +736,31 @@ describe('Dashboard analytics metrics seam (getTenantAnalyticsMetrics)', () => {
     expect(ownMetrics?.kpis.storefrontViews).toBe(0)
     expect(ownMetrics?.trafficSources.totalVisits).toBe(0)
   })
+
+  it('normalizes non-monotonic raw funnel counts (1 -> 3 -> 2 -> 4 -> 1) monotonically', async () => {
+    const now = new Date('2026-12-01T05:00:00.000Z')
+
+    await db.insert(analyticsEvents).values([
+      { createdAt: now, event: 'page_view', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'product_click', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'product_click', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'product_click', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'cart_add', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'cart_add', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'checkout_start', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'checkout_start', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'checkout_start', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'checkout_start', organizationId: tenant1Id, visitorHash: 'm1' },
+      { createdAt: now, event: 'checkout_complete', organizationId: tenant1Id, visitorHash: 'm1' },
+    ])
+
+    const metrics = await getTenantAnalyticsMetrics(tenant1Id, merchant1Id, '30d', { now })
+    expect(metrics?.checkoutFunnel).toEqual([
+      { count: 1, dropPercent: null, step: 'storefront_views' },
+      { count: 1, dropPercent: 0, step: 'product_clicks' },
+      { count: 1, dropPercent: 0, step: 'tray_additions' },
+      { count: 1, dropPercent: 0, step: 'checkout_starts' },
+      { count: 1, dropPercent: 0, step: 'whatsapp_dispatches' },
+    ])
+  })
 })

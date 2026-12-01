@@ -1,12 +1,13 @@
 import { ArrowRight, CheckCircle2, ChevronRightIcon } from 'lucide-react'
-import { getLocale } from 'next-intl/server'
 import Link from 'next/link'
 
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
+
+import 'server-only'
 
 export type ComingSoonWorkspaceKey = 'orders' | 'customers' | 'campaigns' | 'discounts'
 
@@ -39,7 +40,7 @@ const WORKSPACE_ROUTES: Record<
 }
 
 export async function ComingSoonWorkspace({ workspace }: ComingSoonWorkspaceProps) {
-  const platformLocale = resolveSupportedLocale(await getLocale())
+  const platformLocale = await getPlatformRequestLocale()
   const t = createLocaleTranslator(platformLocale, 'dashboard')
 
   const routeConfig = WORKSPACE_ROUTES[workspace]

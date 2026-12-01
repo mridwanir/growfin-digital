@@ -13,12 +13,14 @@ import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { isIndonesianMobileNumber } from '@/features/storefront'
 import { findBusinessPreset, OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 export interface StorefrontProfileCardProps {
-  baseDomain: string
+  baseDomain?: string
   locale?: AppLocale
+  storefrontUrl?: string
   tenant: DashboardOverviewTenant
 }
 
@@ -30,7 +32,12 @@ function isTransactionIntent(value: string | null | undefined): value is Transac
   return Boolean(value && (TRANSACTION_INTENTS as readonly string[]).includes(value))
 }
 
-export function StorefrontProfileCard({ baseDomain, locale, tenant }: StorefrontProfileCardProps) {
+export function StorefrontProfileCard({
+  baseDomain = DEFAULT_BASE_DOMAIN,
+  locale,
+  storefrontUrl,
+  tenant,
+}: StorefrontProfileCardProps) {
   const resolvedLocale = resolveSupportedLocale(locale)
   const t = createLocaleTranslator(resolvedLocale, 'dashboard')
 
@@ -50,11 +57,15 @@ export function StorefrontProfileCard({ baseDomain, locale, tenant }: Storefront
 
   const combinedBusinessDisplay = [businessTypeLabel, categoryLabel].filter(Boolean).join(' · ')
 
-  const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
-  const activeCustomDomain = !entitlements.isDomainExpired ? tenant.customDomain?.trim() : null
-  const storefrontUrl = activeCustomDomain
-    ? `https://${activeCustomDomain}`
-    : `https://${tenant.slug}.${baseDomain}`
+  const resolvedStorefrontUrl =
+    storefrontUrl ??
+    (() => {
+      const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+      const activeCustomDomain = !entitlements.isDomainExpired ? tenant.customDomain?.trim() : null
+      return activeCustomDomain
+        ? `https://${activeCustomDomain}`
+        : `https://${tenant.slug}.${baseDomain}`
+    })()
   const intentLabel = isTransactionIntent(tenant.transactionIntent)
     ? t(`settings.general.transactionIntents.${tenant.transactionIntent}.label`)
     : null
@@ -115,7 +126,7 @@ export function StorefrontProfileCard({ baseDomain, locale, tenant }: Storefront
 
           <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">
             <dt className="text-secondary shrink-0">{t('overview.profile.storefrontUrl')}</dt>
-            <dd className="text-accent-text truncate font-mono text-xs">{storefrontUrl}</dd>
+            <dd className="text-accent-text truncate font-mono text-xs">{resolvedStorefrontUrl}</dd>
           </div>
 
           <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">

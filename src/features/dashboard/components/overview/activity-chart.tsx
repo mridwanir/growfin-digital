@@ -82,7 +82,7 @@ export function ActivityChart({ activitySeries, locale, range }: ActivityChartPr
     (max, point) => Math.max(max, point.views, point.dispatches),
     0,
   )
-  const yScaleMax = Math.max(1, maxObserved)
+  const yScaleMax = maxObserved <= 1 ? 2 : maxObserved % 2 === 1 ? maxObserved + 1 : maxObserved
 
   const resolveX = (index: number) => {
     if (activitySeries.length <= 1) {

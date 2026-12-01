@@ -1,7 +1,7 @@
 import type { TenantAnalyticsMetrics } from '@/features/analytics'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
@@ -164,6 +164,10 @@ describe('DashboardOverview browser mode component', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     currentPathname = '/dashboard'
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('renders localized greeting fallback vs userName, badges, and Preview Draft vs Open Storefront links', async () => {
@@ -510,6 +514,10 @@ describe('DashboardOverview browser mode component', () => {
       })
       .element()
     expect(activitySvg.innerHTML).not.toContain('NaN')
+    const zeroActivityYLabels = Array.from(
+      activitySvg.querySelectorAll('text[dominant-baseline="middle"]'),
+    ).map(node => node.textContent)
+    expect(zeroActivityYLabels).toEqual(['0', '1', '2'])
     await expect.element(page.getByText('00:00')).toBeVisible()
     await expect.element(page.getByText('23:00')).toBeVisible()
 
@@ -519,6 +527,43 @@ describe('DashboardOverview browser mode component', () => {
     await expect
       .element(page.getByText(/Share your storefront URL https:\/\/kopi-senja\.meracikweb\.id/))
       .toBeVisible()
+  })
+
+  it('renders non-duplicate Y-axis ticks when maxObserved === 1', async () => {
+    const singleEventMetrics = createEmptyAnalyticsMetrics('7d')
+    singleEventMetrics.activitySeries = [
+      { bucketKey: '2026-11-29', bucketLabel: '2026-11-29', dispatches: 0, views: 1 },
+      { bucketKey: '2026-11-30', bucketLabel: '2026-11-30', dispatches: 0, views: 0 },
+    ]
+
+    await render(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
+        locale="en"
+        metrics={singleEventMetrics}
+        productCount={2}
+        range="7d"
+        userName="Sari"
+        tenant={{
+          id: 'tenant-single-activity',
+          name: 'Kopi Senja',
+          packageTier: 'starter',
+          phone: '081234567890',
+          slug: 'kopi-senja',
+          status: 'published',
+        }}
+      />,
+    )
+
+    const activitySvg = page
+      .getByRole('img', {
+        name: 'Storefront views and WhatsApp dispatches activity chart',
+      })
+      .element()
+    const yLabels = Array.from(
+      activitySvg.querySelectorAll('text[dominant-baseline="middle"]'),
+    ).map(node => node.textContent)
+    expect(yLabels).toEqual(['0', '1', '2'])
   })
 
   it('renders Storefront Profile & Readiness with valid WhatsApp vs missing/invalid WhatsApp warning alert', async () => {
@@ -622,7 +667,19 @@ describe('DashboardOverview browser mode component', () => {
   })
 
   it('triggers Export CSV with UTF-8 BOM, formula-safe cells, and localized headers for the active range', async () => {
-    const onExportDownload = vi.fn()
+    let capturedBlob: Blob | null = null
+    let capturedFilename = ''
+
+    const createObjectUrlSpy = vi.spyOn(URL, 'createObjectURL').mockImplementation(object => {
+      capturedBlob = object as Blob
+      return 'blob:overview-export-test'
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        capturedFilename = this.download
+      })
 
     await render(
       <DashboardOverview
@@ -632,7 +689,6 @@ describe('DashboardOverview browser mode component', () => {
         productCount={4}
         range="7d"
         userName="Sari"
-        onExportDownload={onExportDownload}
         tenant={{
           id: 'tenant-csv',
           name: 'Kopi Senja',
@@ -648,10 +704,16 @@ describe('DashboardOverview browser mode component', () => {
     await expect.element(exportButton).toBeVisible()
     await userEvent.click(exportButton)
 
-    expect(onExportDownload).toHaveBeenCalledTimes(1)
-    const [csvContent, filename] = onExportDownload.mock.calls[0] as [string, string]
-    expect(filename).toMatch(/^overview-kopi-senja-7d-\d{4}-\d{2}-\d{2}\.csv$/)
-    expect(csvContent.startsWith('\uFEFF')).toBe(true)
+    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1)
+    expect(anchorClickSpy).toHaveBeenCalledTimes(1)
+    expect(capturedFilename).toMatch(/^overview-kopi-senja-7d-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(capturedBlob).toBeInstanceOf(Blob)
+
+    const blob = capturedBlob!
+    const bomBytes = new Uint8Array(await blob.slice(0, 3).arrayBuffer())
+    expect(Array.from(bomBytes)).toEqual([0xef, 0xbb, 0xbf])
+
+    const csvContent = await blob.text()
     expect(csvContent).toContain('Range,Last 7 days')
     expect(csvContent).toContain("'=Es Kopi Awan,Coffee,28000,32,6")
     expect(csvContent).not.toContain('Total Revenue')

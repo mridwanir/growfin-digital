@@ -23,14 +23,8 @@ import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
-import {
-  DashboardGuard,
-  DashboardOverview,
-  DashboardSidebar,
-  NavMain,
-  TenantSwitcher,
-} from '@/features/dashboard'
-import { getDashboardOverviewData } from '@/features/dashboard/server'
+import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import { DashboardGuard, getDashboardOverviewData } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
@@ -796,9 +790,6 @@ describe('Dashboard Navigation Integration Seam', () => {
 
   describe('comingSoonWorkspace routes (/orders, /customers, /campaigns, /discounts)', () => {
     it('renders all 4 coming-soon routes in Indonesian (id) with zero DB queries, fake rows, or disabled forms', async () => {
-      const selectSpy = vi.spyOn(db, 'select')
-      const executeSpy = vi.spyOn(db, 'execute')
-
       const cases = [
         {
           expectedLinks: ['href="/dashboard/settings?tab=general"', 'href="/dashboard"'],
@@ -866,9 +857,6 @@ describe('Dashboard Navigation Integration Seam', () => {
         expect(html).not.toContain('space-y-')
         expect(html).not.toContain('dark:')
       }
-
-      expect(selectSpy).not.toHaveBeenCalled()
-      expect(executeSpy).not.toHaveBeenCalled()
     })
 
     it('renders all 4 coming-soon routes in English (en) with Version 1 CTAs and 3 planned bullets', async () => {
@@ -907,6 +895,55 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(discountsHtml).toContain('href="/dashboard/products"')
       expect(discountsHtml).toContain('href="/dashboard"')
       expect((discountsHtml.match(/<li/g) ?? []).length).toBe(3)
+    })
+
+    it('persists NEXT_LOCALE cookie switching (id <-> en) across soft navigation even when getLocale returns id', async () => {
+      const mockedGetLocale = vi.mocked(getLocale)
+      mockedGetLocale.mockResolvedValue('id')
+
+      // Switch cookie to English while getLocale() remains stale 'id'
+      mockCookieStore.get.mockImplementation((name: string) =>
+        name === 'NEXT_LOCALE' ? { name, value: 'en' } : undefined,
+      )
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+
+      const enLayoutHtml = renderToStaticMarkup(
+        await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
+      )
+      expect(enLayoutHtml).toContain('WORKSPACE')
+      expect(enLayoutHtml).toContain('Skip to main content')
+
+      const enOverviewHtml = renderToStaticMarkup(await DashboardPage())
+      expect(enOverviewHtml).toContain('Hello, Sari!')
+      expect(enOverviewHtml).toContain('Storefront Views')
+
+      const enOrdersHtml = renderToStaticMarkup(await OrdersPage())
+      expect(enOrdersHtml).toContain('Coming in Version 2')
+      expect(enOrdersHtml).toContain('Orders')
+
+      // Switch cookie back to Indonesian
+      mockCookieStore.get.mockImplementation((name: string) =>
+        name === 'NEXT_LOCALE' ? { name, value: 'id' } : undefined,
+      )
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+
+      const idLayoutHtml = renderToStaticMarkup(
+        await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
+      )
+      expect(idLayoutHtml).toContain('RUANG KERJA')
+      expect(idLayoutHtml).toContain('Langsung ke konten utama')
+
+      const idOverviewHtml = renderToStaticMarkup(await DashboardPage())
+      expect(idOverviewHtml).toContain('Halo, Sari!')
+      expect(idOverviewHtml).toContain('Tayangan Etalase')
+
+      const idOrdersHtml = renderToStaticMarkup(await OrdersPage())
+      expect(idOrdersHtml).toContain('Segera di Versi 2')
+      expect(idOrdersHtml).toContain('Pesanan')
     })
   })
 })

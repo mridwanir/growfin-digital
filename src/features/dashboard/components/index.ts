@@ -1,6 +1,4 @@
 export * from './catalog-retry-banner'
-export * from './coming-soon-workspace'
-export * from './dashboard-guard'
 export * from './dashboard-overview'
 export * from './dashboard-shell'
 export * from './settings-client'

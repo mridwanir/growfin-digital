@@ -46,7 +46,6 @@ export interface DashboardOverviewProps {
   baseDomain?: string
   locale?: AppLocale
   metrics?: TenantAnalyticsMetrics | null
-  onExportDownload?: (csvContent: string, filename: string) => void
   productCount?: number
   range?: AnalyticsRange
   tenant: DashboardOverviewTenant
@@ -57,7 +56,6 @@ export function DashboardOverview({
   baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN,
   locale,
   metrics,
-  onExportDownload,
   productCount,
   range,
   tenant,
@@ -122,7 +120,6 @@ export function DashboardOverview({
             range={resolvedRange}
             tenantName={tenant.name}
             tenantSlug={tenant.slug}
-            onExportDownload={onExportDownload}
           />
           <Link
             className={buttonVariants({ size: 'sm', variant: 'outline' })}
@@ -176,7 +173,11 @@ export function DashboardOverview({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <StorefrontProfileCard baseDomain={baseDomain} locale={resolvedLocale} tenant={tenant} />
+          <StorefrontProfileCard
+            locale={resolvedLocale}
+            storefrontUrl={publicStorefrontUrl}
+            tenant={tenant}
+          />
         </div>
         <div className="lg:col-span-7">
           <PopularProductsCard

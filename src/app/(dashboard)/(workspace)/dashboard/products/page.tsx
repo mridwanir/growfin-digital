@@ -1,23 +1,23 @@
 import { NextIntlClientProvider } from 'next-intl'
-import { getLocale } from 'next-intl/server'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
 import { ProductsWorkspace } from '@/features/catalog'
 import { getTenantCategories, getTenantProducts } from '@/features/catalog/server'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 interface TenantProductsPageProps {
   searchParams?: Promise<Record<string, string | string[] | undefined>>
 }
 
 export default async function TenantProductsPage(props?: TenantProductsPageProps) {
-  const [{ currentTenant: tenant, session }, rawLocale, resolvedSearchParams] = await Promise.all([
-    requireActiveTenantContext(),
-    getLocale(),
-    props?.searchParams ?? Promise.resolve(undefined),
-  ])
+  const [{ currentTenant: tenant, session }, platformLocale, resolvedSearchParams] =
+    await Promise.all([
+      requireActiveTenantContext(),
+      getPlatformRequestLocale(),
+      props?.searchParams ?? Promise.resolve(undefined),
+    ])
 
   const [categories, products] = await Promise.all([
     getTenantCategories(tenant.id, session.user.id),
@@ -25,7 +25,6 @@ export default async function TenantProductsPage(props?: TenantProductsPageProps
   ])
 
   const entitlements = resolveTenantEntitlements(tenant)
-  const platformLocale = resolveSupportedLocale(rawLocale)
   const messages = getMessagesForLocale(platformLocale)
 
   return (

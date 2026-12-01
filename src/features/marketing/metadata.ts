@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 
 import type { AppLocale } from '@/lib/i18n/locales'
 
+import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveSupportedLocale, toOpenGraphLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
@@ -14,7 +15,7 @@ export function buildMarketingMetadata(
 ): Metadata {
   const resolvedLocale = resolveSupportedLocale(locale)
   const t = createLocaleTranslator(resolvedLocale, 'marketing')
-  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'growfin.my.id'
+  const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
   const metadataBase = new URL(`https://${baseDomain}`)
 
   const pageKey = routeSegment || 'home'

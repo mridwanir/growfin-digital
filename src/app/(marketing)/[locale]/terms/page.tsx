@@ -6,7 +6,12 @@ import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { locale as getRootLocale } from 'next/root-params'
 
-import { buildMarketingMetadata, LegalPageShell, TermsContent } from '@/features/marketing'
+import {
+  buildFooterLabels,
+  buildMarketingMetadata,
+  LegalPageShell,
+  TermsContent,
+} from '@/features/marketing'
 import { isSupportedLocale, resolveSupportedLocale } from '@/lib/i18n/locales'
 
 interface TermsPageProps {
@@ -48,17 +53,13 @@ export default async function TermsPage() {
   return (
     <LegalPageShell
       description={t('pages.terms.subtitle')}
+      footerLabels={buildFooterLabels(t)}
       heading={t('pages.terms.heading')}
       locale={rawLocale}
       labels={{
         backToHome: t('legal.backToHome'),
-        copyright: t('legal.copyright'),
-        helpLink: t('legal.helpLink'),
         lastUpdatedLabel: t('legal.lastUpdatedLabel'),
         lastUpdatedValue: t('legal.lastUpdatedValue'),
-        privacyLink: t('legal.privacyLink'),
-        supportLabel: t('legal.supportLabel'),
-        termsLink: t('legal.termsLink'),
       }}
       navbarLabels={{
         closeMenu: t('navbar.closeMenu'),

@@ -8,10 +8,8 @@ import { Suspense } from 'react'
 
 import { buttonVariants } from '@/components/ui/button'
 import { getSession } from '@/features/auth/server'
-import { buildMarketingMetadata, HelpCenter } from '@/features/marketing'
+import { buildFooterLabels, buildMarketingMetadata, HelpCenter } from '@/features/marketing'
 import { isSupportedLocale, resolveSupportedLocale } from '@/lib/i18n/locales'
-
-const MARKETING_COPYRIGHT_YEAR = '2026'
 
 interface HelpPageProps {
   params: Promise<{ locale: string }>
@@ -113,6 +111,7 @@ export default async function HelpPage() {
 
   return (
     <HelpCenter
+      footerLabels={buildFooterLabels(t)}
       locale={rawLocale}
       desktopActionsSlot={
         <Suspense
@@ -132,12 +131,6 @@ export default async function HelpPage() {
           />
         </Suspense>
       }
-      footerLabels={{
-        copyright: t('footer.copyright', { year: MARKETING_COPYRIGHT_YEAR }),
-        privacyLink: t('footer.privacyLink'),
-        tagline: t('footer.tagline'),
-        termsLink: t('footer.termsLink'),
-      }}
       labels={{
         backToDashboard: backToDashboardLabel,
         emailCta: t('help.emailCta'),

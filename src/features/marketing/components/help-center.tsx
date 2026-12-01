@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import type { FooterLabels } from './footer'
 import type { HelpFaqItem } from './help-faq-accordion'
 import type { NavbarLabels } from './navbar'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -16,12 +17,11 @@ import {
 } from 'lucide-react'
 import NextLink from 'next/link'
 
-import { MeracikWordmark } from '@/components/brand'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Link as MarketingLink } from '@/i18n/navigation'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
 
+import { Footer } from './footer'
 import { HelpFaqAccordion } from './help-faq-accordion'
 import { Navbar } from './navbar'
 
@@ -64,16 +64,9 @@ export interface HelpCenterLabels {
   whatsappMessage: string
 }
 
-export interface HelpFooterLabels {
-  copyright: string
-  privacyLink: string
-  tagline: string
-  termsLink: string
-}
-
 export interface HelpCenterProps {
   desktopActionsSlot?: ReactNode
-  footerLabels: HelpFooterLabels
+  footerLabels: FooterLabels
   labels: HelpCenterLabels
   locale: AppLocale
   mobileActionsSlot?: ReactNode
@@ -276,40 +269,7 @@ export function HelpCenter({
         </section>
       </main>
 
-      <footer className="border-separator bg-card border-t">
-        <div className="max-w-content desktop:px-24 mx-auto flex flex-col gap-6 px-4 py-10 md:flex-row md:items-center md:justify-between md:px-8">
-          <div className="flex flex-col gap-2">
-            <MarketingLink
-              className="focus-visible:outline-focus inline-flex w-fit items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-              href="/"
-            >
-              <MeracikWordmark size="md" />
-            </MarketingLink>
-            <p className="text-ui text-secondary max-w-[420px]">{footerLabels.tagline}</p>
-            <p className="text-caption text-secondary">{footerLabels.copyright}</p>
-          </div>
-          <div className="text-ui text-secondary flex flex-wrap items-center gap-6">
-            <a
-              className="hover:text-primary focus-visible:outline-focus rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-              href={`mailto:${SUPPORT_EMAIL}`}
-            >
-              {SUPPORT_EMAIL}
-            </a>
-            <MarketingLink
-              className="hover:text-primary focus-visible:outline-focus rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-              href="/terms"
-            >
-              {footerLabels.termsLink}
-            </MarketingLink>
-            <MarketingLink
-              className="hover:text-primary focus-visible:outline-focus rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-              href="/privacy"
-            >
-              {footerLabels.privacyLink}
-            </MarketingLink>
-          </div>
-        </div>
-      </footer>
+      <Footer anchorPrefix="/" labels={footerLabels} locale={locale} />
     </div>
   )
 }

@@ -73,17 +73,9 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
     expect(document.querySelector('#features')).not.toBeNull()
     expect(document.querySelector('#themes')).not.toBeNull()
 
-    // 05 ThemesMarquee accessibility: pause toggle & aria-hidden/inert duplicated track
-    const pauseButton = page.getByRole('button', { name: enMarketing.themes.pauseLabel })
-    await expect.element(pauseButton).toHaveAttribute('aria-pressed', 'false')
-    await pauseButton.click()
-    await expect
-      .element(page.getByRole('button', { name: enMarketing.themes.playLabel }))
-      .toHaveAttribute('aria-pressed', 'true')
-
+    // 05 ThemesMarquee accessibility: aria-hidden/inert duplicated track
     const duplicatedTrack = document.querySelector('#themes [aria-hidden="true"][inert]')
     expect(duplicatedTrack).not.toBeNull()
-
     // 06 Pricing driven dynamically from PLAN_DEFINITIONS
     const pricingSection = document.querySelector('#pricing')
     expect(pricingSection).not.toBeNull()
@@ -127,7 +119,10 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
     await expect.element(faq1Trigger).toHaveAttribute('aria-expanded', 'true')
     await expect.element(faq2Trigger).toHaveAttribute('aria-expanded', 'false')
 
-    const faq2Element = faq2Trigger.element() as HTMLElement
+    const faq2Element = faq2Trigger.element()
+    if (!(faq2Element instanceof HTMLElement)) {
+      throw new TypeError('Expected FAQ trigger to be an HTMLElement')
+    }
     faq2Element.focus()
     await userEvent.keyboard('{Enter}')
 
@@ -153,7 +148,7 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
     expect(window.getComputedStyle(finalPrimaryLink).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
     expect(window.getComputedStyle(finalSecondaryLink).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 
-    // 09 Footer links & decorative aria-hidden brand stage
+    // 09 Footer links without giant decorative brand stage or language switcher
     const footer = document.querySelector('footer')
     expect(footer).not.toBeNull()
     expect(footer?.querySelector('a[href="/en/help#editor"]')).not.toBeNull()
@@ -164,11 +159,9 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
     expect(footer?.querySelector(`a[href="mailto:${SUPPORT_EMAIL}"]`)).not.toBeNull()
     expect(footer?.querySelector(`a[href="${buildSupportWhatsAppUrl()}"]`)).not.toBeNull()
     expect(footer?.textContent).toContain(enMarketing.footer.copyright)
+    expect(footer?.querySelector('div[aria-hidden="true"]')).toBeNull()
+    expect(footer?.querySelectorAll('button')).toHaveLength(0)
 
-    const brandStage = footer?.querySelector('[aria-hidden="true"]')
-    expect(brandStage).not.toBeNull()
-
-    // Copy compliance checks
     const bodyText = document.body.textContent ?? ''
     expect(bodyText).not.toMatch(/8 themes|8 tema/i)
     expect(bodyText).not.toMatch(/free forever|gratis selamanya|start free|mulai gratis/i)
@@ -201,22 +194,24 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
     expect(footer?.querySelector('a[href="/terms"]')).not.toBeNull()
     expect(footer?.querySelector('a[href="/privacy"]')).not.toBeNull()
 
-    // LocaleSwitcher in footer switches from id -> en (only visible switcher at 375px)
-    const footerSwitchButton = page.getByRole('button', { name: 'Ganti ke English' }).last()
-    await expect.element(footerSwitchButton).toBeVisible()
-    await footerSwitchButton.click()
-    expect(document.cookie).toContain('NEXT_LOCALE=en')
-    expect(marketingReplaceMock).toHaveBeenCalledWith('/', { locale: 'en' })
-
-    // Mobile drawer IconButton aria-label and Help & Docs link
+    // Mobile drawer IconButton aria-label, Help & Docs link, and LocaleSwitcher inside drawer at 375px
     const menuTrigger = page.getByRole('button', { name: idMarketing.navbar.openMenu })
     await expect.element(menuTrigger).toBeVisible()
     await menuTrigger.click()
-    await expect
-      .element(page.getByRole('link', { name: idMarketing.navbar.help }))
-      .toHaveAttribute('href', '/help')
-    await userEvent.keyboard('{Escape}')
 
+    const drawer = page.getByRole('dialog')
+    await expect.element(drawer).toBeVisible()
+    await expect
+      .element(drawer.getByRole('link', { name: idMarketing.navbar.help }))
+      .toHaveAttribute('href', '/help')
+
+    const drawerSwitchButton = drawer.getByRole('button', { name: 'Ganti ke English' })
+    await expect.element(drawerSwitchButton).toBeVisible()
+    await drawerSwitchButton.click()
+    expect(document.cookie).toContain('NEXT_LOCALE=en')
+    expect(marketingReplaceMock).toHaveBeenCalledWith('/', { locale: 'en' })
+
+    await userEvent.keyboard('{Escape}')
     // Mobile zero horizontal overflow & unclipped navbar menu trigger
     const navElement = document.querySelector('header nav')
     if (!navElement) {

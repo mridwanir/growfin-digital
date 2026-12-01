@@ -122,6 +122,8 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.items['faq-1'].question))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.items['faq-5'].question))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.finalCta.headline))
+      expect(idHtml).toContain('hero-dashboard-preview.png')
+      expect(idHtml).toContain('bento-storefront-editor.png')
       expect(idHtml).toContain('cta-storefront-editor-3d.png')
       expect(idHtml).toContain('href="/help#editor"')
       expect(idHtml).toContain('href="/help#google-maps"')
@@ -131,6 +133,9 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(idHtml).toContain(buildSupportWhatsAppUrl())
       expect(idHtml).toContain(idMarketing.footer.copyright)
       expect(idHtml).not.toMatch(/8 tema|gratis selamanya|mulai gratis/i)
+      const idFooterHtml = idHtml.slice(idHtml.indexOf('<footer'))
+      expect(idFooterHtml).not.toContain('<button')
+      expect(idFooterHtml).not.toContain('<div aria-hidden="true"')
 
       mockRootLocale.mockResolvedValue('en')
       const enHtml = renderToStaticMarkup(

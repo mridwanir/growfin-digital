@@ -118,50 +118,44 @@ describe('Marketing ThemesMarquee', () => {
     }
   })
 
-  it('toggles pause/play state with aria-pressed and pauses marquee on toggle, hover, and focus-within', async () => {
+  it('pauses marquee on hover and focus-within without rendering a pause toggle button', async () => {
     await render(<ThemesMarquee labels={enMarketing.themes} />)
-    await userEvent.hover(page.getByRole('heading', { name: enMarketing.themes.headline }))
+    const heading = page.getByRole('heading', { name: enMarketing.themes.headline })
+    await userEvent.hover(heading)
 
-    const toggleButton = page.getByRole('button', { name: 'Pause themes marquee' })
-    await expect.element(toggleButton).toHaveAttribute('aria-pressed', 'false')
+    const section = document.querySelector('#themes')
+    expect(section?.querySelectorAll('button')).toHaveLength(0)
 
-    const track = document.querySelector('#themes [data-marquee-track]') as HTMLElement | null
-    expect(track).not.toBeNull()
-    expect(track?.className).toContain('animate-marquee')
-    expect(track?.className).toContain('motion-reduce:animate-none')
-    expect(track?.className).toContain('group-hover:paused')
-    expect(track?.className).toContain('group-focus-within:paused')
-    expect(getComputedStyle(track!).animationPlayState).toBe('running')
-    // Click pause toggle
-    await userEvent.click(toggleButton)
-    const playButton = page.getByRole('button', { name: 'Play themes marquee' })
-    await expect.element(playButton).toHaveAttribute('aria-pressed', 'true')
-    expect(getComputedStyle(track!).animationPlayState).toBe('paused')
-
-    // Click play toggle to resume
-    await userEvent.click(playButton)
-    await expect
-      .element(page.getByRole('button', { name: 'Pause themes marquee' }))
-      .toHaveAttribute('aria-pressed', 'false')
-    expect(getComputedStyle(track!).animationPlayState).toBe('running')
+    const track = document.querySelector('#themes [data-marquee-track]')
+    const viewport = document.querySelector('#themes [data-marquee-viewport]')
+    if (!(track instanceof HTMLElement) || !(viewport instanceof HTMLElement)) {
+      throw new TypeError('Expected marquee track and viewport elements to render')
+    }
+    expect(track.className).toContain('animate-marquee')
+    expect(track.className).toContain('motion-reduce:animate-none')
+    expect(track.className).toContain('group-hover:paused')
+    expect(track.className).toContain('group-focus-within:paused')
+    expect(getComputedStyle(track).animationPlayState).toBe('running')
 
     // Focus viewport triggers :focus-within pause
-    const viewport = document.querySelector('#themes [data-marquee-viewport]') as HTMLElement | null
-    expect(viewport).not.toBeNull()
-    expect(viewport?.className).toContain('motion-reduce:overflow-x-auto')
-    expect(viewport?.className).toContain('motion-reduce:snap-x')
-    expect(viewport?.className).toContain('motion-reduce:snap-mandatory')
+    expect(viewport.className).toContain('motion-reduce:overflow-x-auto')
+    expect(viewport.className).toContain('motion-reduce:snap-x')
+    expect(viewport.className).toContain('motion-reduce:snap-mandatory')
 
-    viewport!.focus()
-    expect(getComputedStyle(track!).animationPlayState).toBe('paused')
-    viewport!.blur()
+    viewport.focus()
+    expect(getComputedStyle(track).animationPlayState).toBe('paused')
+    viewport.blur()
+    expect(getComputedStyle(track).animationPlayState).toBe('running')
 
-    // Hover viewport triggers :hover pause
-    await userEvent.hover(viewport!)
-    expect(getComputedStyle(track!).animationPlayState).toBe('paused')
+    // Hovering marquee viewport triggers :hover pause, and moving off resumes
+    await userEvent.hover(viewport)
+    expect(getComputedStyle(track).animationPlayState).toBe('paused')
+
+    await userEvent.hover(heading)
+    expect(getComputedStyle(track).animationPlayState).toBe('running')
   })
 
-  it('renders Indonesian themes copy and localized pause/play toggle', async () => {
+  it('renders Indonesian themes copy with hover-only pause and no toggle button', async () => {
     await render(<ThemesMarquee labels={idMarketing.themes} />)
 
     await expect
@@ -173,11 +167,7 @@ describe('Marketing ThemesMarquee', () => {
       )
       .toBeVisible()
 
-    const toggleButton = page.getByRole('button', { name: idMarketing.themes.pauseLabel })
-    await expect.element(toggleButton).toHaveAttribute('aria-pressed', 'false')
-    await userEvent.click(toggleButton)
-    await expect
-      .element(page.getByRole('button', { name: idMarketing.themes.playLabel }))
-      .toHaveAttribute('aria-pressed', 'true')
+    const section = document.querySelector('#themes')
+    expect(section?.querySelectorAll('button')).toHaveLength(0)
   })
 })

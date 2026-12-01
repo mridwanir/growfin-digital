@@ -79,7 +79,6 @@
       "themes": "Themes",
       "whatsappSupport": "WhatsApp support"
     },
-    "localeLabel": "Select language",
     "pageColumn": "Page",
     "platformColumn": "Platform",
     "tagline": "Storefront builder, live editor, and WhatsApp checkout for Indonesian businesses."
@@ -368,8 +367,6 @@
         "title": "Warm Editorial"
       }
     },
-    "pauseLabel": "Pause themes marquee",
-    "playLabel": "Play themes marquee",
     "regionLabel": "Storefront theme showcase",
     "subhead": "Pick a ready-made layout for your brand and switch anytime without losing your catalog, prices, or domain."
   }

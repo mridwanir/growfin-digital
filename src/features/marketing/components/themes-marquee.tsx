@@ -1,11 +1,5 @@
-'use client'
-
 import { cn } from 'cn'
-import { Pause, Play } from 'lucide-react'
 import Image from 'next/image'
-import { useState } from 'react'
-
-import { Button } from '@/components/ui/button'
 
 export type ThemeItemKey =
   | 'roastCraft'
@@ -26,8 +20,6 @@ export interface ThemeItemLabels {
 export interface ThemesMarqueeLabels {
   headline: string
   items: Record<ThemeItemKey, ThemeItemLabels>
-  pauseLabel: string
-  playLabel: string
   regionLabel: string
   subhead: string
 }
@@ -103,37 +95,17 @@ function ThemeCardList({
 }
 
 export function ThemesMarquee({ labels }: ThemesMarqueeProps) {
-  const [paused, setPaused] = useState(false)
-
   return (
     <section
       className="bg-page border-separator scroll-mt-24 overflow-hidden border-y pt-20 pb-24"
       id="themes"
     >
       <div className="max-w-content desktop:px-24 mx-auto px-4 md:px-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex max-w-[840px] flex-col gap-2">
-            <h2 className="font-heading text-h2 lg:text-h1 text-primary font-bold text-balance">
-              {labels.headline}
-            </h2>
-            <p className="text-body-l text-secondary text-pretty">{labels.subhead}</p>
-          </div>
-
-          <Button
-            aria-pressed={paused}
-            className="shrink-0 self-start sm:self-end"
-            size="sm"
-            type="button"
-            variant="outline"
-            onClick={() => setPaused(prev => !prev)}
-          >
-            {paused ? (
-              <Play aria-hidden="true" data-icon="inline-start" />
-            ) : (
-              <Pause aria-hidden="true" data-icon="inline-start" />
-            )}
-            <span>{paused ? labels.playLabel : labels.pauseLabel}</span>
-          </Button>
+        <div className="flex max-w-[840px] flex-col gap-2">
+          <h2 className="font-heading text-h2 lg:text-h1 text-primary font-bold text-balance">
+            {labels.headline}
+          </h2>
+          <p className="text-body-l text-secondary text-pretty">{labels.subhead}</p>
         </div>
       </div>
 
@@ -158,12 +130,8 @@ export function ThemesMarquee({ labels }: ThemesMarqueeProps) {
           tabIndex={0}
         >
           <div
+            className="animate-marquee group-focus-within:paused group-hover:paused flex w-max motion-reduce:w-auto motion-reduce:animate-none"
             data-marquee-track=""
-            data-paused={paused ? 'true' : 'false'}
-            className={cn(
-              'animate-marquee group-focus-within:paused group-hover:paused flex w-max motion-reduce:w-auto motion-reduce:animate-none',
-              paused && 'paused',
-            )}
           >
             <ThemeCardList labels={labels} />
             <ThemeCardList ariaHidden inert className="motion-reduce:hidden" labels={labels} />

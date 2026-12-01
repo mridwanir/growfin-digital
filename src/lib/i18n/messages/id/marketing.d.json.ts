@@ -82,7 +82,6 @@ declare const messages: {
       themes: 'Tema'
       whatsappSupport: 'Dukungan WhatsApp'
     }
-    localeLabel: 'Pilih bahasa'
     pageColumn: 'Halaman'
     platformColumn: 'Platform'
     tagline: 'Pembuat etalase, editor langsung, dan checkout WhatsApp untuk bisnis lokal di Indonesia.'
@@ -371,8 +370,6 @@ declare const messages: {
         title: 'Warm Editorial'
       }
     }
-    pauseLabel: 'Jeda galeri tema'
-    playLabel: 'Putar galeri tema'
     regionLabel: 'Galeri tema etalase'
     subhead: 'Pilih tata letak siap pakai untuk merek Anda dan ganti kapan saja tanpa kehilangan katalog, harga, atau domain.'
   }

@@ -58,7 +58,6 @@ export function buildFooterLabels(t: LocaleTranslator<'marketing'>): FooterLabel
     contactWhatsApp: t('footer.contactWhatsApp'),
     copyright: t('footer.copyright'),
     legalColumn: t('footer.legalColumn'),
-    localeLabel: t('footer.localeLabel'),
     pageColumn: t('footer.pageColumn'),
     platformColumn: t('footer.platformColumn'),
     tagline: t('footer.tagline'),
@@ -323,8 +322,6 @@ export function buildLandingPageLabels(
 
   const themesLabels: ThemesMarqueeLabels = {
     headline: t('themes.headline'),
-    pauseLabel: t('themes.pauseLabel'),
-    playLabel: t('themes.playLabel'),
     regionLabel: t('themes.regionLabel'),
     subhead: t('themes.subhead'),
     items: {

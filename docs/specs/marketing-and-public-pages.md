@@ -47,7 +47,7 @@ All sections share the design-system breakpoints and container widths from `docs
     - Primary: `"Build and preview free"` (`Button` variant `primary`, size `xl`, trailing `ArrowRight` icon, linking to `/register`, `w-full sm:w-auto`).
     - Secondary: `"Browse themes"` (`Button` variant `outline`, size `xl`, linking to `#themes`, `w-full sm:w-auto`).
   - **Trust line**: `"Build and preview free with up to 7 products. Publish from Rp 299.000."` styled with `text-caption text-secondary tabular-nums`.
-- **Visual**: `next/image` rendering `/images/marketing/mockups/hero-dashboard-preview.png` (`1920x1080`, `priority`, `sizes="(min-width: 1280px) 1320px, 100vw"`, `rounded-lg border border-subtle shadow-floating`).
+- **Visual**: `next/image` rendering `/images/marketing/mockups/hero-dashboard-preview.png` (`1920x1080`, `preload`, `sizes="(min-width: 1280px) 1320px, 100vw"`). The asset already includes the Safari browser frame and soft shadow, so the image renders without an extra CSS border or drop shadow.
 
 ### Section 03: `Merchant Strip` (`17646`)
 
@@ -60,7 +60,7 @@ All sections share the design-system breakpoints and container widths from `docs
 - **Header (`max-w-[720px] flex flex-col gap-3`)**:
   - **Headline (`<h2>`)**: `"Run your storefront and catalog in one place."` (`font-heading text-h2 lg:text-h1 font-bold text-primary text-balance`).
   - **Subhead**: `"Manage your products, storefront design, and WhatsApp checkouts without plugins or spreadsheets."` (`max-w-[620px] text-body-l text-secondary text-pretty`).
-- **Grid (`mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12`)**: Alternates asymmetric spans on `lg+` (`7` + `5` in Row 1, `5` + `7` in Row 2, matching FigCraft `720px` and `504px` card widths). Every card uses `rounded-lg border border-subtle bg-card shadow-raised overflow-hidden flex flex-col pt-7 px-7 lg:h-[460px]`, with card heading (`font-heading text-h3 font-semibold text-primary`), body description (`text-body text-secondary`), and a clipped bottom preview stage with a bottom white fade overlay (`pointer-events-none bg-gradient-to-b from-transparent via-card/85 to-card`).
+- **Grid (`mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12`)**: Alternates asymmetric spans on `lg+` (`7` + `5` in Row 1, `5` + `7` in Row 2, matching FigCraft `720px` and `504px` card widths). Every card uses `rounded-lg border border-subtle bg-card shadow-raised overflow-hidden flex flex-col pt-7 px-7 lg:h-[460px]`, with card heading (`font-heading text-h3 font-semibold text-primary`), body description (`text-body text-secondary`), and a clipped bottom preview stage rendering the mockup image without an outer image border beneath a bottom white fade overlay (`pointer-events-none bg-gradient-to-b from-transparent via-card/85 to-card`).
 
 | Card | Desktop grid span | Title                              | Description copy                                                                                                         | Image asset (`public/images/marketing/mockups/`)                                |
 | :--- | :---------------- | :--------------------------------- | :----------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
@@ -84,10 +84,10 @@ All sections share the design-system breakpoints and container widths from `docs
   6. `Dark Kinetic` (`Bold dark catalog & gear`, `themes/theme-kinetic.png`)
   7. `Pantry List` (`Compact list for daily menus`, `themes/theme-pantry.png`)
   8. `Mono Minimal` (`Clean monochrome wholesale`, `themes/theme-minimal.png`)
-- **Accessibility and motion (`ThemesMarquee` client component)**:
+- **Accessibility and motion (`ThemesMarquee` component)**:
   - Runs a smooth horizontal CSS animation (`animate-marquee`) bounded by left and right `#F7F8FB` (`from-page to-transparent`) edge fades.
   - Duplicates the eight-card track strictly for visual looping with `aria-hidden="true"` and `inert` on the cloned track so assistive technology reads each theme once.
-  - Pauses animation on `:hover`, `:focus-within`, and when toggled by a visible `Button` (`variant="outline"`, `size="sm"`, positioned right-aligned in the section header row with `aria-pressed={paused}` and dynamic label `"Pause themes marquee"` or `"Play themes marquee"`).
+  - Pauses animation on `:hover` and `:focus-within` directly on the marquee viewport without a toggle button.
   - Under `prefers-reduced-motion: reduce` (`motion-reduce:animate-none`), hides the duplicated track and switches the viewport to `overflow-x-auto snap-x snap-mandatory` horizontal scroll so users with reduced-motion preferences browse all eight cards freely.
 
 ### Section 06: `Pricing` (`17649`)
@@ -135,14 +135,13 @@ All sections share the design-system breakpoints and container widths from `docs
 
 ### Section 09: `Footer` (`17652`)
 
-- **Container**: `bg-card border-t border-separator pt-20 pb-0 overflow-hidden`.
+- **Container**: `bg-card border-t border-separator py-20`.
 - **Top row (`flex flex-col gap-12 lg:flex-row lg:justify-between lg:gap-16`)**:
   - **Brand column (`max-w-[320px] flex flex-col gap-4`)**: `Brand/Mark-Colored` + `<MeracikWordmark size="lg" />`, tagline `"Storefront builder, live editor, and WhatsApp checkout for Indonesian businesses."`, contact stack populated from `src/lib/config/support.ts` (`support@meracikweb.id`, `WhatsApp +62 896-3035-2370`, `© 2026 MeracikWeb`).
   - **Three navigation columns (`grid grid-cols-2 sm:grid-cols-3 gap-10 lg:gap-14 text-ui`)**:
     - `Page`: `Features` (`#features`), `Themes` (`#themes`), `Pricing` (`#pricing`), `FAQ` (`#faq`)
     - `Platform`: `Log in` (`/login`), `Create account` (`/register`), `Storefront editor` (`/help#editor` or `/en/help#editor`), `Google Maps import` (`/help#google-maps` or `/en/help#google-maps`), `Help & Docs` (`/help` or `/en/help`)
-    - `Legal & Contact`: `WhatsApp support` (`https://wa.me/6289630352370`), `Email support` (`mailto:support@meracikweb.id`), `Terms of service` (`/terms` or `/en/terms`), `Privacy policy` (`/privacy` or `/en/privacy`), plus `ID | EN` locale switcher
-- **Bottom decorative `Footer Brand Stage`**: Container `mt-10 h-20 sm:h-28 lg:h-[146px] overflow-hidden flex justify-center pt-4` marked `aria-hidden="true"`, rendering `Brand/Mark-Colored` alongside `MeracikWeb` wordmark scaled smoothly via `text-[clamp(3.25rem,11vw,10.125rem)] font-heading font-bold tracking-[-0.045em] leading-[1.05]` so the bottom edge peeks consistently across viewports without horizontal scrollbars.
+    - `Legal & Contact`: `WhatsApp support` (`https://wa.me/6289630352370`), `Email support` (`mailto:support@meracikweb.id`), `Terms of service` (`/terms` or `/en/terms`), `Privacy policy` (`/privacy` or `/en/privacy`)
 
 ---
 
@@ -175,7 +174,7 @@ Keep `docs/design/assets/` as the FigCraft export archive and copy only runtime 
 | Source in `docs/design/assets/`               | Runtime path in `public/images/marketing/`    | Dimensions  | Status                                                            |
 | :-------------------------------------------- | :-------------------------------------------- | :---------- | :---------------------------------------------------------------- |
 | `brand/mark-colored-trimmed.png`              | `brand/mark-colored-trimmed.png`              | `976x599`   | Ready                                                             |
-| `mockups/hero-dashboard-preview.png`          | `mockups/hero-dashboard-preview.png`          | `1920x1080` | Recapture required (reconciled Overview dashboard)                |
+| `mockups/hero-dashboard-preview.png`          | `mockups/hero-dashboard-preview.png`          | `1920x1080` | Ready (reconciled Overview browser mockup)                        |
 | `mockups/bento-storefront-editor.png`         | `mockups/bento-storefront-editor.png`         | `3840x2032` | Ready (optional `Publish` label touch-up)                         |
 | `mockups/bento-google-maps-import.png`        | `mockups/bento-google-maps-import.png`        | `960x1036`  | Ready                                                             |
 | `mockups/bento-product-pricing-inventory.png` | `mockups/bento-product-pricing-inventory.png` | `1032x1508` | Recapture required (3-state `Status` selector)                    |
@@ -224,5 +223,5 @@ Apply these exact adjustments during the final FigCraft reconciliation pass (`do
   - `src/features/marketing/components/help-center.tsx` (add `#editor` and `#google-maps` section IDs and bilingual `next-intl` copy)
   - `src/features/auth/components/onboarding-wizard.tsx` (link localized legal routes `/terms` and `/privacy` or `/en/...` in registration consent)
 - **Tests to update or add**:
-  - `src/features/marketing/components/marketing.spec.tsx` (renders all 9 sections in `'id'` and `'en'`, verifies `PLAN_DEFINITIONS` prices and caps render dynamically, verifies `@base-ui/react/accordion` single-expand keyboard interaction, verifies `ThemesMarquee` pause toggle `aria-pressed` and `aria-hidden` duplicated loop track, verifies `ID | EN` switcher behavior, verifies zero third-party merchant marks or `"8 themes"` claims, and verifies mobile drawer trigger `aria-label`)
+  - `src/features/marketing/components/marketing.spec.tsx` (renders all 9 sections in `'id'` and `'en'`, verifies `PLAN_DEFINITIONS` prices and caps render dynamically, verifies `@base-ui/react/accordion` single-expand keyboard interaction, verifies `ThemesMarquee` `aria-hidden` duplicated loop track, verifies mobile drawer `ID | EN` `LocaleSwitcher` behavior, verifies zero third-party merchant marks or `"8 themes"` claims, and verifies mobile drawer trigger `aria-label`)
   - `tests/integration/marketing/public-routes.spec.ts` (verifies `/`, `/help`, `/terms`, `/privacy` and `/en`, `/en/help`, `/en/terms`, `/en/privacy` render cleanly without auth session cookies and comply with static `cacheComponents` rules)

@@ -63,7 +63,7 @@ export function LegalPageShell({
         </article>
       </main>
 
-      <Footer anchorPrefix="/" labels={footerLabels} locale={locale} />
+      <Footer anchorPrefix="/" labels={footerLabels} />
     </div>
   )
 }

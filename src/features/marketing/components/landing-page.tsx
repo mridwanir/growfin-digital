@@ -56,7 +56,7 @@ export function MarketingLandingPage({
         <FaqSection labels={faqLabels} />
         <FinalCta labels={finalCtaLabels} />
       </main>
-      <Footer labels={footerLabels} locale={locale} />
+      <Footer labels={footerLabels} />
     </div>
   )
 }

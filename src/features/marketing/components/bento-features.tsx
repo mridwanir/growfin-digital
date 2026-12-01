@@ -96,7 +96,7 @@ export function BentoFeatures({ labels }: BentoFeaturesProps) {
                 <div className="relative mt-6 flex-1 overflow-hidden">
                   <Image
                     alt={cardLabels.imageAlt}
-                    className="border-subtle h-auto w-full rounded-t-md border border-b-0 object-cover object-top"
+                    className="h-auto w-full rounded-t-md object-cover object-top"
                     height={card.height}
                     quality={90}
                     sizes={card.sizes}

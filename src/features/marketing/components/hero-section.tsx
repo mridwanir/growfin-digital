@@ -60,7 +60,7 @@ export function HeroSection({ labels }: HeroSectionProps) {
         <Image
           preload
           alt={labels.imageAlt}
-          className="border-subtle shadow-floating h-auto w-full rounded-lg border"
+          className="h-auto w-full"
           height={1080}
           quality={90}
           sizes="(min-width: 1280px) 1320px, 100vw"

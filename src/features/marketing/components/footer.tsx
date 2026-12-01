@@ -1,10 +1,7 @@
-import type { AppLocale } from '@/lib/i18n/locales'
-
 import Image from 'next/image'
 import NextLink from 'next/link'
 
 import { MeracikWordmark } from '@/components/brand'
-import { LocaleSwitcher } from '@/components/ui/locale-switcher'
 import { Link as MarketingLink } from '@/i18n/navigation'
 import {
   buildSupportWhatsAppUrl,
@@ -34,7 +31,6 @@ export interface FooterLabels {
   copyright: string
   legalColumn: string
   links: FooterLinkLabels
-  localeLabel: string
   pageColumn: string
   platformColumn: string
   tagline: string
@@ -43,7 +39,6 @@ export interface FooterLabels {
 export interface FooterProps {
   anchorPrefix?: '' | '/'
   labels: FooterLabels
-  locale: AppLocale
 }
 
 const PAGE_ANCHORS = [
@@ -63,11 +58,11 @@ function formatSupportWhatsAppDisplay(rawNumber: string): string {
 const FOOTER_LINK_CLASS =
   'text-secondary hover:text-primary focus-visible:outline-focus w-fit rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
 
-export function Footer({ anchorPrefix = '', labels, locale }: FooterProps) {
+export function Footer({ anchorPrefix = '', labels }: FooterProps) {
   const formattedWhatsApp = formatSupportWhatsAppDisplay(SUPPORT_WHATSAPP_NUMBER)
 
   return (
-    <footer className="bg-card border-separator overflow-hidden border-t pt-20 pb-0">
+    <footer className="bg-card border-separator border-t py-20">
       <div className="max-w-content desktop:px-24 mx-auto px-4 md:px-8">
         <div className="flex flex-col gap-12 lg:flex-row lg:justify-between lg:gap-16">
           <div className="flex max-w-[320px] flex-col gap-4">
@@ -167,31 +162,8 @@ export function Footer({ anchorPrefix = '', labels, locale }: FooterProps) {
               <MarketingLink className={FOOTER_LINK_CLASS} href="/privacy">
                 {labels.links.privacy}
               </MarketingLink>
-              <div aria-label={labels.localeLabel} className="pt-2">
-                <LocaleSwitcher currentLocale={locale} mode="marketing" />
-              </div>
             </nav>
           </div>
-        </div>
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="mt-10 flex h-20 justify-center overflow-hidden pt-4 sm:h-28 lg:h-[146px]"
-      >
-        <div className="flex items-center gap-3 select-none sm:gap-5">
-          <Image
-            alt=""
-            aria-hidden="true"
-            className="h-[clamp(2.25rem,7.5vw,6.875rem)] w-auto object-contain"
-            height={599}
-            quality={90}
-            src="/images/marketing/brand/mark-colored-trimmed.png"
-            width={976}
-          />
-          <span className="font-heading text-primary text-[clamp(3.25rem,11vw,10.125rem)] leading-[1.05] font-bold tracking-[-0.045em] whitespace-nowrap">
-            Meracik<span className="text-accent-text">Web</span>
-          </span>
         </div>
       </div>
     </footer>

@@ -52,7 +52,7 @@ export function MarketingLandingPage({
         <MerchantStrip labels={merchantStripLabels} />
         <BentoFeatures labels={bentoLabels} />
         <ThemesMarquee labels={themesLabels} />
-        <PricingSection labels={pricingLabels} locale={locale} />
+        <PricingSection labels={pricingLabels} />
         <FaqSection labels={faqLabels} />
         <FinalCta labels={finalCtaLabels} />
       </main>

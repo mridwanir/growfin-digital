@@ -7,8 +7,8 @@
         "title": "Live storefront editor"
       },
       "googleMaps": {
-        "description": "Paste a Google Maps link during onboarding to fill in your store name, address, and opening hours.",
-        "imageAlt": "Google Maps business link import populating store name, address, and opening hours",
+        "description": "Paste a Google Maps link during onboarding to fill in your business name, address, and opening hours.",
+        "imageAlt": "Google Maps business link import populating business name, address, and opening hours",
         "title": "Google Maps import"
       },
       "pricingInventory": {
@@ -95,11 +95,11 @@
         "question": "How does MeracikWeb measure visits and popular products without cookie banners?"
       },
       "customDomain": {
-        "answer": "Growth includes a .com domain for the first year and Scale includes a .com or .id domain for the first year. After submitting your domain in Billing & Settings, DNS provisioning activates within a few hours to 24 hours, with optional annual renewal after year one.",
+        "answer": "Growth includes a .com domain for the first year and Scale includes a .com or .id domain for the first year. After submitting your domain in Plan & Billing, DNS provisioning activates within a few hours to 24 hours, with optional annual renewal after year one.",
         "question": "How do custom .com and .id domains activate and renew?"
       },
       "draftStatus": {
-        "answer": "New storefronts start in Draft Preview so you can inspect your catalog and layout safely. Choose Starter, Growth, or Scale in Billing & Plans, complete your Midtrans payment, and click Publish inside Storefront Editor to go live at your .meracikweb.id link.",
+        "answer": "New storefronts start in Draft Preview so you can inspect your catalog and layout safely. Choose Starter, Growth, or Scale in Plan & Billing, complete your Midtrans payment, and click Publish inside Storefront Editor to go live at your .meracikweb.id link.",
         "question": "Why is my storefront still in Draft instead of live at .meracikweb.id?"
       },
       "whatsappButton": {
@@ -153,12 +153,10 @@
   },
   "legal": {
     "backToHome": "Back to Home",
-    "copyright": "© 2026 MeracikWeb",
     "helpLink": "Help & Docs",
     "lastUpdatedLabel": "Last updated",
     "lastUpdatedValue": "December 2026",
     "privacyLink": "Privacy Policy",
-    "supportLabel": "Support contact",
     "termsLink": "Terms of Service"
   },
   "merchantStrip": {
@@ -230,7 +228,7 @@
           "b5": "No MeracikWeb watermark"
         },
         "cta": "Contact sales",
-        "description": "Tailored architecture and integrations for multi-branch stores with complex workflows."
+        "description": "Tailored architecture and integrations for multi-branch businesses with complex workflows."
       },
       "growth": {
         "bullets": {
@@ -272,7 +270,7 @@
     "intro": "This Privacy Policy explains how MeracikWeb collects, uses, stores, and protects merchant account data and storefront visitor information.",
     "sections": {
       "accountData": {
-        "body": "When you register and manage a store, we collect your email address, Google OAuth identity when you sign in with Google, and your business or tenant profile including store name, address, operating hours, and business WhatsApp number.",
+        "body": "When you register and manage a storefront, we collect your email address, Google OAuth identity when you sign in with Google, and your business or tenant profile including business name, address, operating hours, and business WhatsApp number.",
         "title": "1. Merchant Account and Business Profile Data"
       },
       "catalogStorage": {
@@ -280,11 +278,11 @@
         "title": "3. Catalog Image Storage on S3/R2"
       },
       "dataRightsAndContact": {
-        "body": "Merchants can export their product catalog anytime and request full account or store data export or deletion by contacting support@meracikweb.id.",
+        "body": "Merchants can export their product catalog anytime and request full account or business data export or deletion by contacting support@meracikweb.id.",
         "title": "5. Data Export, Deletion, and Privacy Contact"
       },
       "googleMapsLookup": {
-        "body": "When you paste a Google Maps URL during onboarding, MeracikWeb reads business lookup fields (store name, address, and opening hours) in compliance with Google Places Terms of Service. We do not store or republish Google ratings or user reviews.",
+        "body": "When you paste a Google Maps URL during onboarding, MeracikWeb reads business lookup fields (business name, address, and opening hours) in compliance with Google Places Terms of Service. We do not store or republish Google ratings or user reviews.",
         "title": "2. Google Maps URL Lookup and Google Places Compliance"
       },
       "visitorHashAnalytics": {

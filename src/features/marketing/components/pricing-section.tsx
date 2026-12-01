@@ -1,5 +1,4 @@
 import type { SubscriptionTier } from '@/features/billing'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Check } from 'lucide-react'
 import NextLink from 'next/link'
@@ -34,14 +33,11 @@ export interface PricingSectionLabels {
 
 export interface PricingSectionProps {
   labels: PricingSectionLabels
-  locale: AppLocale
 }
 
 const BULLET_KEYS = ['b1', 'b2', 'b3', 'b4', 'b5'] as const
 
-export function PricingSection({ labels, locale }: PricingSectionProps) {
-  const numberFormatter = new Intl.NumberFormat(locale === 'id' ? 'id-ID' : 'en-US')
-
+export function PricingSection({ labels }: PricingSectionProps) {
   return (
     <section
       aria-labelledby="pricing-heading"
@@ -64,14 +60,7 @@ export function PricingSection({ labels, locale }: PricingSectionProps) {
             const plan = PLAN_DEFINITIONS[tierId]
             const planLabels = labels.plans[tierId]
             const isFeatured = plan.featured
-            const maxProducts = numberFormatter.format(plan.capabilities.maxProducts)
-            const maxCategories = numberFormatter.format(plan.capabilities.maxCategories)
-
-            const resolvedBullets = BULLET_KEYS.map(key =>
-              planLabels.bullets[key]
-                .replaceAll('{maxProducts}', maxProducts)
-                .replaceAll('{maxCategories}', maxCategories),
-            )
+            const resolvedBullets = BULLET_KEYS.map(key => planLabels.bullets[key])
 
             return (
               <article

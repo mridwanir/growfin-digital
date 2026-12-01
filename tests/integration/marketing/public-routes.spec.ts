@@ -1,23 +1,14 @@
 import { NextRequest } from 'next/server'
-import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import HelpPage from '@/app/(marketing)/[locale]/help/page'
 import MarketingLocaleLayout from '@/app/(marketing)/[locale]/layout'
 import MarketingHomePage from '@/app/(marketing)/[locale]/page'
-import PrivacyPage from '@/app/(marketing)/[locale]/privacy/page'
-import TermsPage from '@/app/(marketing)/[locale]/terms/page'
 import { PLAN_DEFINITIONS } from '@/features/billing'
-import { buildMarketingMetadata } from '@/features/marketing'
-import { auth } from '@/lib/auth/server'
-import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
-import { env } from '@/lib/env'
 import enMarketing from '@/lib/i18n/messages/en/marketing.json'
 import idMarketing from '@/lib/i18n/messages/id/marketing.json'
 import proxy from '@/proxy'
-
-import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 
 const mockRootLocale = vi.fn<() => Promise<string | undefined>>(async () => 'id')
 const mockCookies = vi.fn(async () => ({
@@ -90,25 +81,11 @@ vi.mock('next-intl/server', async () => {
   }
 })
 
-async function renderStreamToString(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  let html = ''
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      break
-    }
-    html += decoder.decode(value, { stream: true })
-  }
-  return html
-}
-
 function escapeHtmlText(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll("'", '&#x27;')
 }
 
-describe('Public Marketing Routes, Static RSC, Metadata, and Proxy Integration', () => {
+describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
@@ -116,7 +93,7 @@ describe('Public Marketing Routes, Static RSC, Metadata, and Proxy Integration',
     currentRequestLocale = 'id'
   })
 
-  describe('static marketing pages (/, /en, /terms, /en/terms, /privacy, /en/privacy)', () => {
+  describe('static marketing landing pages (/ and /en)', () => {
     it('renders full 9-section landing page on / and /en without calling cookies() or headers()', async () => {
       mockRootLocale.mockResolvedValue('id')
       const idHtml = renderToStaticMarkup(
@@ -127,6 +104,8 @@ describe('Public Marketing Routes, Static RSC, Metadata, and Proxy Integration',
 
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('id="features"')
+      expect(idHtml).toContain(idMarketing.merchantStrip.caption)
+      expect(idHtml).toContain(escapeHtmlText(idMarketing.bento.cards.googleMaps.description))
       expect(idHtml).toContain('id="themes"')
       expect(idHtml).toContain('id="pricing"')
       expect(idHtml).toContain('id="faq"')
@@ -161,6 +140,8 @@ describe('Public Marketing Routes, Static RSC, Metadata, and Proxy Integration',
       )
 
       expect(enHtml).toContain('lang="en"')
+      expect(enHtml).toContain(enMarketing.merchantStrip.caption)
+      expect(enHtml).toContain(escapeHtmlText(enMarketing.bento.cards.googleMaps.description))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.headline))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.mostPopular))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.enterprisePrice))
@@ -177,111 +158,18 @@ describe('Public Marketing Routes, Static RSC, Metadata, and Proxy Integration',
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
-
-    it('renders unified Footer on /terms, /en/terms, /privacy, and /en/privacy without cookies() or headers()', async () => {
-      mockRootLocale.mockResolvedValue('id')
-      const termsIdHtml = renderToStaticMarkup(
-        await MarketingLocaleLayout({ children: await TermsPage() }),
-      )
-      expect(termsIdHtml).toContain('href="/#features"')
-      expect(termsIdHtml).toContain('href="/#pricing"')
-      expect(termsIdHtml).toContain('href="/help#editor"')
-      expect(termsIdHtml).toContain('href="/help#google-maps"')
-      expect(termsIdHtml).toContain(buildSupportWhatsAppUrl())
-      expect(termsIdHtml).toContain('aria-hidden="true"')
-
-      mockRootLocale.mockResolvedValue('en')
-      const privacyEnHtml = renderToStaticMarkup(
-        await MarketingLocaleLayout({ children: await PrivacyPage() }),
-      )
-      expect(privacyEnHtml).toContain('href="/en#features"')
-      expect(privacyEnHtml).toContain('href="/en#pricing"')
-      expect(privacyEnHtml).toContain('href="/en/help#editor"')
-      expect(privacyEnHtml).toContain('href="/en/help#google-maps"')
-      expect(privacyEnHtml).toContain(buildSupportWhatsAppUrl())
-
-      expect(mockCookies).not.toHaveBeenCalled()
-      expect(mockHeaders).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('/help and /en/help Suspense auth streaming & unified Footer', () => {
-    it('streams /help and /en/help with unified Footer for unauthenticated and authenticated sessions', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
-      mockRootLocale.mockResolvedValue('id')
-      const pageElementId = await HelpPage()
-      expect(mockCookies).not.toHaveBeenCalled()
-      expect(mockHeaders).not.toHaveBeenCalled()
-
-      const idStream = await renderToReadableStream(
-        await MarketingLocaleLayout({ children: pageElementId }),
-      )
-      await idStream.allReady
-      const idHtml = await renderStreamToString(idStream)
-      expect(idHtml).toContain('href="/#features"')
-      expect(idHtml).toContain('href="/help#editor"')
-      expect(idHtml).toContain('href="/help#google-maps"')
-      expect(idHtml).toContain(idMarketing.navbar.login)
-
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession())
-      mockRootLocale.mockResolvedValue('en')
-      const enStream = await renderToReadableStream(
-        await MarketingLocaleLayout({ children: await HelpPage() }),
-      )
-      await enStream.allReady
-      const enHtml = await renderStreamToString(enStream)
-      expect(enHtml).toContain('href="/en#features"')
-      expect(enHtml).toContain('href="/en/help#editor"')
-      expect(enHtml).toContain('href="/dashboard"')
-      expect(enHtml).toContain(enMarketing.help.backToDashboard)
-    })
-  })
-
-  describe('buildMarketingMetadata', () => {
-    it('emits canonical URLs, hreflang alternates, OpenGraph locales, and DEFAULT_BASE_DOMAIN across all routes', () => {
-      const expectedHost = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
-
-      const routes = [
-        { enPath: '/en', idPath: '/', segment: '' as const },
-        { enPath: '/en/help', idPath: '/help', segment: 'help' as const },
-        { enPath: '/en/terms', idPath: '/terms', segment: 'terms' as const },
-        { enPath: '/en/privacy', idPath: '/privacy', segment: 'privacy' as const },
-      ]
-
-      for (const route of routes) {
-        const idMeta = buildMarketingMetadata('id', route.segment)
-        expect(idMeta.metadataBase?.toString()).toBe(`https://${expectedHost}/`)
-        expect(idMeta.alternates?.canonical).toBe(route.idPath)
-        expect(idMeta.alternates?.languages).toEqual({
-          id: route.idPath,
-          en: route.enPath,
-          'x-default': route.idPath,
-        })
-        expect(idMeta.openGraph?.locale).toBe('id_ID')
-        expect(idMeta.openGraph?.alternateLocale).toEqual(['en_US'])
-
-        const enMeta = buildMarketingMetadata('en', route.segment)
-        expect(enMeta.alternates?.canonical).toBe(route.enPath)
-        expect(enMeta.alternates?.languages).toEqual({
-          id: route.idPath,
-          en: route.enPath,
-          'x-default': route.idPath,
-        })
-        expect(enMeta.openGraph?.locale).toBe('en_US')
-        expect(enMeta.openGraph?.alternateLocale).toEqual(['id_ID'])
-      }
-    })
   })
 
   describe('src/proxy.ts public marketing & asset pass-through', () => {
-    it('routes /help, /terms, /privacy to unprefixed id locale, passes /en/* through, and passes /images/marketing/* through', async () => {
-      for (const path of ['/help', '/terms', '/privacy']) {
+    it('routes /, /help, /terms, /privacy to unprefixed id locale, passes /en/* through, and passes /images/marketing/* through', async () => {
+      for (const path of ['/', '/help', '/terms', '/privacy']) {
         const res = await proxy(new NextRequest(`http://localhost:3000${path}`))
         expect(res.status).toBe(200)
         expect(res.headers.get('location')).toBeNull()
-        expect(res.headers.get('x-middleware-rewrite')).toContain(`/id${path}`)
+        expect(res.headers.get('x-middleware-rewrite')).toContain(
+          path === '/' ? '/id' : `/id${path}`,
+        )
       }
-
       for (const path of ['/en', '/en/help', '/en/terms', '/en/privacy']) {
         const res = await proxy(new NextRequest(`http://localhost:3000${path}`))
         expect(res.status).toBe(200)

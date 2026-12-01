@@ -1,15 +1,15 @@
-export interface PrivacySectionItem {
+export interface LegalDocumentSectionItem {
   body: string
   id: string
   title: string
 }
 
-export interface PrivacyContentProps {
+export interface LegalDocumentContentProps {
   intro: string
-  sections: PrivacySectionItem[]
+  sections: LegalDocumentSectionItem[]
 }
 
-export function PrivacyContent({ intro, sections }: PrivacyContentProps) {
+export function LegalDocumentContent({ intro, sections }: LegalDocumentContentProps) {
   return (
     <div className="flex flex-col gap-8">
       <p className="text-primary text-base text-pretty">{intro}</p>

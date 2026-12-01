@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 
 import NextLink from 'next/link'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
@@ -45,6 +45,10 @@ describe('HelpCenter', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockedLocale = 'en'
+  })
+
+  afterEach(async () => {
+    await page.viewport(1280, 720)
   })
 
   it('renders 5 quick-start guide cards, deterministic #editor and #google-maps anchors, and support links', async () => {
@@ -143,11 +147,11 @@ describe('HelpCenter', () => {
       .not.toBeInTheDocument()
   })
 
-  it('renders custom Indonesian auth header slots when provided', async () => {
-    await page.viewport(1280, 720)
+  it('renders custom Indonesian auth slots separately in mobile header and drawer at 375px', async () => {
+    await page.viewport(375, 812)
     mockedLocale = 'id'
 
-    render(
+    await render(
       <HelpCenter
         footerLabels={idFooterLabels}
         labels={idMarketing.help}
@@ -156,7 +160,12 @@ describe('HelpCenter', () => {
         desktopActionsSlot={
           <NextLink href="/dashboard">{idMarketing.help.backToDashboard}</NextLink>
         }
-        mobileActionsSlot={
+        mobileDrawerActionsSlot={
+          <NextLink className="w-full" href="/dashboard">
+            {idMarketing.help.backToDashboard}
+          </NextLink>
+        }
+        mobileHeaderActionSlot={
           <NextLink href="/dashboard">{idMarketing.help.backToDashboard}</NextLink>
         }
       />,
@@ -166,10 +175,24 @@ describe('HelpCenter', () => {
       .element(page.getByRole('heading', { name: idMarketing.help.title, level: 1 }))
       .toBeVisible()
     await expect
-      .element(page.getByRole('link', { name: idMarketing.help.backToDashboard }).first())
-      .toHaveAttribute('href', '/dashboard')
+      .element(page.getByRole('link', { name: idMarketing.help.backToDashboard }))
+      .toBeVisible()
     await expect
       .element(page.getByRole('link', { name: idMarketing.footer.links.terms }))
       .toHaveAttribute('href', '/terms')
+
+    const menuTrigger = page.getByRole('button', { name: idMarketing.navbar.openMenu })
+    await menuTrigger.click()
+
+    const dialog = page.getByRole('dialog')
+    await expect.element(dialog).toBeVisible()
+    await expect
+      .element(dialog.getByRole('link', { name: idMarketing.help.backToDashboard }))
+      .toHaveAttribute('href', '/dashboard')
+
+    await userEvent.keyboard('{Escape}')
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    )
   })
 })

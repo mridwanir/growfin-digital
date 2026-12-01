@@ -214,21 +214,12 @@ describe('/help and /en/help RSC integration', () => {
     const reader = stream.getReader()
     const decoder = new TextDecoder()
     let shellHtml = ''
-    const waitTimeout = <T>(ms: number, fallback: T) => {
-      const { promise, resolve } = Promise.withResolvers<T>()
-      setTimeout(resolve, ms, fallback)
-      return promise
-    }
-
     while (!shellHtml.includes('id="editor"')) {
-      const chunk = await Promise.race([
-        reader.read(),
-        waitTimeout<{ done: boolean; value?: Uint8Array }>(100, { done: true }),
-      ])
-      if (chunk.done || !chunk.value) {
+      const { done, value } = await reader.read()
+      if (done || !value) {
         break
       }
-      shellHtml += decoder.decode(chunk.value, { stream: true })
+      shellHtml += decoder.decode(value, { stream: true })
     }
 
     expect(shellHtml).toContain('id="google-maps"')

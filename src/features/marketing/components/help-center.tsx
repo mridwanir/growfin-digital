@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
+import type { FaqItem } from './faq-accordion'
 import type { FooterLabels } from './footer'
-import type { HelpFaqItem } from './help-faq-accordion'
 import type { NavbarLabels } from './navbar'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -21,8 +21,8 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
 
+import { FaqAccordion } from './faq-accordion'
 import { Footer } from './footer'
-import { HelpFaqAccordion } from './help-faq-accordion'
 import { Navbar } from './navbar'
 
 export interface HelpGuideLabel {
@@ -69,7 +69,8 @@ export interface HelpCenterProps {
   footerLabels: FooterLabels
   labels: HelpCenterLabels
   locale: AppLocale
-  mobileActionsSlot?: ReactNode
+  mobileDrawerActionsSlot?: ReactNode
+  mobileHeaderActionSlot?: ReactNode
   navbarLabels: NavbarLabels
 }
 
@@ -111,10 +112,11 @@ export function HelpCenter({
   footerLabels,
   labels,
   locale,
-  mobileActionsSlot,
+  mobileDrawerActionsSlot,
+  mobileHeaderActionSlot,
   navbarLabels,
 }: HelpCenterProps) {
-  const faqItems: readonly HelpFaqItem[] = [
+  const faqItems: readonly FaqItem[] = [
     {
       id: 'help-faq-1',
       answer: labels.faqs.draftStatus.answer,
@@ -146,7 +148,8 @@ export function HelpCenter({
         desktopActionsSlot={desktopActionsSlot}
         labels={navbarLabels}
         locale={locale}
-        mobileActionsSlot={mobileActionsSlot}
+        mobileDrawerActionsSlot={mobileDrawerActionsSlot}
+        mobileHeaderActionSlot={mobileHeaderActionSlot}
       />
 
       <main className="flex-1" id="main-content">
@@ -223,7 +226,11 @@ export function HelpCenter({
               <p className="text-body-l text-secondary text-pretty">{labels.faqSubhead}</p>
             </div>
             <div className="lg:col-span-7">
-              <HelpFaqAccordion items={faqItems} />
+              <FaqAccordion
+                defaultOpenId="help-faq-1"
+                itemClassName="border-subtle bg-card rounded-lg border px-6 py-1 last:border-b"
+                items={faqItems}
+              />
             </div>
           </div>
         </section>

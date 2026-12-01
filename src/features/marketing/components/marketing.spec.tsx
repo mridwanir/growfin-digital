@@ -6,9 +6,11 @@ import { page, userEvent } from 'vitest/browser'
 
 import { PLAN_DEFINITIONS } from '@/features/billing'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
 import enMarketing from '@/lib/i18n/messages/en/marketing.json'
 import idMarketing from '@/lib/i18n/messages/id/marketing.json'
 
+import { buildLandingPageLabels } from '../labels'
 import { MarketingLandingPage } from './landing-page'
 
 import '@/styles/globals.css'
@@ -43,22 +45,9 @@ vi.mock('next/navigation', () => ({
 
 function renderLandingPage(locale: 'en' | 'id') {
   mockedLocale = locale
-  const catalog = locale === 'en' ? enMarketing : idMarketing
+  const t = createLocaleTranslator(locale, 'marketing')
 
-  return render(
-    <MarketingLandingPage
-      bentoLabels={catalog.bento}
-      faqLabels={catalog.faq}
-      finalCtaLabels={catalog.finalCta}
-      footerLabels={catalog.footer}
-      heroLabels={catalog.hero}
-      locale={locale}
-      merchantStripLabels={catalog.merchantStrip}
-      navbarLabels={catalog.navbar}
-      pricingLabels={catalog.pricing}
-      themesLabels={catalog.themes}
-    />,
-  )
+  return render(<MarketingLandingPage {...buildLandingPageLabels(t, locale)} locale={locale} />)
 }
 
 describe('MarketingLandingPage (9-section bilingual landing)', () => {

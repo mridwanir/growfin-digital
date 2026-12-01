@@ -27,13 +27,13 @@ export {
   type HelpFaqLabel,
   type HelpGuideLabel,
 } from './components/help-center'
-export {
-  HelpFaqAccordion,
-  type HelpFaqAccordionProps,
-  type HelpFaqItem,
-} from './components/help-faq-accordion'
 export { type HeroLabels, HeroSection, type HeroSectionProps } from './components/hero-section'
 export { MarketingLandingPage, type MarketingLandingPageProps } from './components/landing-page'
+export {
+  LegalDocumentContent,
+  type LegalDocumentContentProps,
+  type LegalDocumentSectionItem,
+} from './components/legal-document-content'
 export {
   LegalPageShell,
   type LegalPageShellProps,
@@ -53,21 +53,19 @@ export {
   type PricingSectionProps,
 } from './components/pricing-section'
 export {
-  PrivacyContent,
-  type PrivacyContentProps,
-  type PrivacySectionItem,
-} from './components/privacy-content'
-export {
-  TermsContent,
-  type TermsContentProps,
-  type TermsSectionItem,
-} from './components/terms-content'
-export {
   type ThemeItemKey,
   type ThemeItemLabels,
   ThemesMarquee,
   type ThemesMarqueeLabels,
   type ThemesMarqueeProps,
 } from './components/themes-marquee'
-export { buildFooterLabels } from './footer-labels'
+export {
+  buildFooterLabels,
+  buildHelpPageLabels,
+  buildLandingPageLabels,
+  buildLegalLabels,
+  buildNavbarLabels,
+  buildPrivacySections,
+  buildTermsSections,
+} from './labels'
 export { buildMarketingMetadata, type MarketingRouteSegment } from './metadata'

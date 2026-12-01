@@ -95,7 +95,7 @@
         "question": "Bagaimana MeracikWeb mengukur kunjungan dan produk populer tanpa banner cookie?"
       },
       "customDomain": {
-        "answer": "Paket Growth mencakup domain .com untuk tahun pertama dan paket Scale mencakup domain .com atau .id untuk tahun pertama. Setelah mengajukan domain di Pengaturan Tagihan, propagasi DNS aktif dalam beberapa jam hingga maksimal 24 jam dengan opsi perpanjangan tahunan setelah tahun pertama.",
+        "answer": "Paket Growth mencakup domain .com untuk tahun pertama dan paket Scale mencakup domain .com atau .id untuk tahun pertama. Setelah mengajukan domain di Paket & Tagihan, propagasi DNS aktif dalam beberapa jam hingga maksimal 24 jam dengan opsi perpanjangan tahunan setelah tahun pertama.",
         "question": "Bagaimana cara aktivasi dan perpanjangan domain kustom .com dan .id?"
       },
       "draftStatus": {
@@ -153,12 +153,10 @@
   },
   "legal": {
     "backToHome": "Kembali ke Beranda",
-    "copyright": "© 2026 MeracikWeb",
     "helpLink": "Bantuan & Dokumentasi",
     "lastUpdatedLabel": "Terakhir diperbarui",
     "lastUpdatedValue": "Desember 2026",
     "privacyLink": "Kebijakan Privasi",
-    "supportLabel": "Kontak dukungan",
     "termsLink": "Syarat & Ketentuan"
   },
   "merchantStrip": {

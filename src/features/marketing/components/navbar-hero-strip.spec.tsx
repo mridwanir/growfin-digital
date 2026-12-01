@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 
+import NextLink from 'next/link'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -7,8 +8,6 @@ import { page, userEvent } from 'vitest/browser'
 import enMarketing from '@/lib/i18n/messages/en/marketing.json'
 import idMarketing from '@/lib/i18n/messages/id/marketing.json'
 
-import { HeroSection } from './hero-section'
-import { MerchantStrip } from './merchant-strip'
 import { Navbar } from './navbar'
 
 import '@/styles/globals.css'
@@ -141,98 +140,32 @@ describe('Marketing Navbar', () => {
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
   })
-})
 
-describe('Marketing HeroSection', () => {
-  it('renders bilingual hero copy, CTAs, dynamic 7-product and Rp 299.000 trust line, and preview image', async () => {
-    render(<HeroSection labels={enMarketing.hero} />)
+  it('renders separate mobileHeaderActionSlot and mobileDrawerActionsSlot at 375px viewport', async () => {
+    await page.viewport(375, 812)
 
-    const heading = page.getByRole('heading', {
-      name: 'Launch your online storefront in minutes.',
-      level: 1,
-    })
-    await expect.element(heading).toBeVisible()
+    await render(
+      <Navbar
+        labels={enMarketing.navbar}
+        locale="en"
+        mobileHeaderActionSlot={<NextLink href="/dashboard">Back to Dashboard</NextLink>}
+        mobileDrawerActionsSlot={
+          <NextLink className="w-full" href="/dashboard">
+            Back to Dashboard
+          </NextLink>
+        }
+      />,
+    )
 
-    await expect.element(page.getByText(enMarketing.hero.subhead)).toBeVisible()
+    await expect.element(page.getByRole('link', { name: 'Back to Dashboard' })).toBeVisible()
 
+    const menuTrigger = page.getByRole('button', { name: enMarketing.navbar.openMenu })
+    await menuTrigger.click()
+
+    const dialog = page.getByRole('dialog')
+    await expect.element(dialog).toBeVisible()
     await expect
-      .element(page.getByRole('link', { name: 'Build and preview free' }))
-      .toHaveAttribute('href', '/register')
-    await expect
-      .element(page.getByRole('link', { name: 'Browse themes' }))
-      .toHaveAttribute('href', '#themes')
-
-    await expect
-      .element(
-        page.getByText('Build and preview free with up to 7 products. Publish from Rp 299.000.'),
-      )
-      .toBeVisible()
-
-    const heroImage = page.getByRole('img', { name: enMarketing.hero.imageAlt })
-    await expect.element(heroImage).toBeVisible()
-    await expect
-      .element(heroImage)
-      .toHaveAttribute('src', '/images/marketing/mockups/hero-dashboard-preview.png')
-  })
-
-  it('renders Indonesian hero copy with dynamic draft cap and starter price', async () => {
-    render(<HeroSection labels={idMarketing.hero} />)
-
-    await expect
-      .element(
-        page.getByRole('heading', {
-          name: 'Luncurkan etalase online bisnis Anda dalam hitungan menit.',
-          level: 1,
-        }),
-      )
-      .toBeVisible()
-    await expect
-      .element(
-        page.getByText('Buat dan pratinjau gratis hingga 7 produk. Publikasikan mulai Rp 299.000.'),
-      )
-      .toBeVisible()
-  })
-})
-
-describe('Marketing MerchantStrip', () => {
-  it('renders Indonesian caption and all 5 canonical business type badges without third-party trademarks', async () => {
-    render(<MerchantStrip labels={idMarketing.merchantStrip} />)
-
-    await expect
-      .element(page.getByText('Dirancang untuk bisnis lokal di seluruh Indonesia'))
-      .toBeVisible()
-
-    for (const label of [
-      'Makanan & Minuman',
-      'Kecantikan & Kebugaran',
-      'Jasa & Layanan',
-      'Perhotelan & Venue',
-      'Ritel & Toko',
-    ]) {
-      await expect.element(page.getByText(label)).toBeVisible()
-    }
-
-    const textContent = document.body.textContent ?? ''
-    for (const retiredBrand of ['Kopi Kenangan', 'Janji Jiwa', 'J.CO', 'Erigo', '1,200+']) {
-      expect(textContent).not.toContain(retiredBrand)
-    }
-  })
-
-  it('renders English caption and all 5 canonical business type badges', async () => {
-    render(<MerchantStrip labels={enMarketing.merchantStrip} />)
-
-    await expect
-      .element(page.getByText('Built for local businesses across Indonesia'))
-      .toBeVisible()
-
-    for (const label of [
-      'Food & Beverage',
-      'Beauty & Wellness',
-      'Services',
-      'Hospitality',
-      'Retail',
-    ]) {
-      await expect.element(page.getByText(label)).toBeVisible()
-    }
+      .element(dialog.getByRole('link', { name: 'Back to Dashboard' }))
+      .toHaveAttribute('href', '/dashboard')
   })
 })

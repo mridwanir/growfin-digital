@@ -45,7 +45,8 @@ export interface NavbarProps {
   desktopActionsSlot?: ReactNode
   labels: NavbarLabels
   locale: AppLocale
-  mobileActionsSlot?: ReactNode
+  mobileDrawerActionsSlot?: ReactNode
+  mobileHeaderActionSlot?: ReactNode
 }
 
 const SECTION_ANCHORS = [
@@ -60,7 +61,8 @@ export function Navbar({
   desktopActionsSlot,
   labels,
   locale,
-  mobileActionsSlot,
+  mobileDrawerActionsSlot,
+  mobileHeaderActionSlot,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -146,7 +148,7 @@ export function Navbar({
         </div>
 
         <div className="flex items-center gap-2 md:hidden">
-          {mobileActionsSlot ?? (
+          {mobileHeaderActionSlot ?? (
             <NextLink
               className={buttonVariants({ size: 'sm', variant: 'primary' })}
               href="/register"
@@ -191,7 +193,7 @@ export function Navbar({
                 </div>
               </SheetBody>
               <SheetFooter>
-                {mobileActionsSlot ?? (
+                {mobileDrawerActionsSlot ?? (
                   <>
                     <NextLink
                       href="/login"

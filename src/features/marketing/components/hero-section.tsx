@@ -3,7 +3,6 @@ import Image from 'next/image'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
-import { DRAFT_PREVIEW_CAPABILITIES, PLAN_DEFINITIONS } from '@/features/billing'
 
 export interface HeroLabels {
   headline: string
@@ -19,10 +18,6 @@ export interface HeroSectionProps {
 }
 
 export function HeroSection({ labels }: HeroSectionProps) {
-  const resolvedTrustLine = labels.trustLine
-    .replaceAll('{maxProducts}', String(DRAFT_PREVIEW_CAPABILITIES.maxProducts))
-    .replaceAll('{starterPrice}', PLAN_DEFINITIONS.starter.priceDisplay)
-
   return (
     <section className="bg-page desktop:px-24 px-4 pt-16 pb-7 md:px-8">
       <div className="mx-auto flex max-w-[860px] flex-col items-center gap-5 text-center">
@@ -55,7 +50,7 @@ export function HeroSection({ labels }: HeroSectionProps) {
             {labels.secondaryCta}
           </a>
         </div>
-        <p className="text-caption text-secondary tabular-nums">{resolvedTrustLine}</p>
+        <p className="text-caption text-secondary tabular-nums">{labels.trustLine}</p>
       </div>
 
       <div className="mx-auto mt-12 w-full max-w-[1320px]">

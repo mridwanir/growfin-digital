@@ -6,6 +6,65 @@
     "tagline": "AI storefront builder and WhatsApp ordering platform built for Indonesian businesses.",
     "termsLink": "Terms of Service"
   },
+  "help": {
+    "backToDashboard": "Back to Dashboard",
+    "emailCta": "Email support",
+    "faqHeading": "Troubleshooting FAQ",
+    "faqSubhead": "Common setup questions and quick fixes for your storefront.",
+    "faqs": {
+      "analyticsPrivacy": {
+        "answer": "MeracikWeb uses daily-rotating anonymous visitor hashes and behavioral events (page views, product clicks, tray additions, checkout starts, and WhatsApp dispatches) with zero advertising cookies or cross-site tracking.",
+        "question": "How does MeracikWeb measure visits and popular products without cookie banners?"
+      },
+      "customDomain": {
+        "answer": "Growth includes a .com domain for the first year and Scale includes a .com or .id domain for the first year. After submitting your domain in Billing & Settings, DNS provisioning activates within a few hours to 24 hours, with optional annual renewal after year one.",
+        "question": "How do custom .com and .id domains activate and renew?"
+      },
+      "draftStatus": {
+        "answer": "New storefronts start in Draft Preview so you can inspect your catalog and layout safely. Choose Starter, Growth, or Scale in Billing & Plans, complete your Midtrans payment, and click Publish inside Storefront Editor to go live at your .meracikweb.id link.",
+        "question": "Why is my storefront still in Draft instead of live at .meracikweb.id?"
+      },
+      "whatsappButton": {
+        "answer": "Your storefront requires a valid Indonesian WhatsApp number starting with +62 or 08 in Business Settings. Open Settings -> General, save a valid WhatsApp number, and ensure at least one active product or checkout intent is configured.",
+        "question": "Why is the WhatsApp button hidden or disabled on my storefront?"
+      }
+    },
+    "guides": {
+      "billing": {
+        "ctaLabel": "View plans & billing",
+        "description": "Compare Draft Preview, Starter, Growth, Scale, and Enterprise, upgrade via difference-based billing, and claim .com or .id domains.",
+        "title": "Plans, Midtrans billing & custom domains"
+      },
+      "editor": {
+        "ctaLabel": "Open editor",
+        "description": "Customize Header, Sections, and Footer blocks, preview your Draft storefront, and publish live to your domain.",
+        "title": "Storefront Editor & Roast Craft blocks"
+      },
+      "googleMaps": {
+        "ctaLabel": "Open onboarding",
+        "description": "Import your business name, address, operating hours, and Business Type from a Google Maps link, then set your Transaction Intent.",
+        "title": "Google Maps import & business details"
+      },
+      "products": {
+        "ctaLabel": "Manage products",
+        "description": "Add catalog items, SKU codes, low-stock alerts, compare-at pricing, and +Rp variant price modifiers.",
+        "title": "Products, categories & +Rp variants"
+      },
+      "whatsapp": {
+        "ctaLabel": "Configure WhatsApp",
+        "description": "Configure how Direct order, Appointment & booking, Inquiry & custom quote, and Reservation route to your +62 WhatsApp number.",
+        "title": "WhatsApp Order Summary checkout"
+      }
+    },
+    "guidesHeading": "Quick-start guides",
+    "guidesSubhead": "Jump straight to the setup workflow or dashboard tool you need.",
+    "subtitle": "Step-by-step setup guides, troubleshooting answers, and direct MeracikWeb support.",
+    "supportHeading": "Need direct help?",
+    "supportSubhead": "Reach the MeracikWeb team on WhatsApp or email for onboarding assistance, domain checks, or billing questions.",
+    "title": "Help & Documentation",
+    "whatsappCta": "Chat on WhatsApp",
+    "whatsappMessage": "Halo MeracikWeb, I need help with my storefront."
+  },
   "hero": {
     "headline": "Launch your online storefront in minutes.",
     "imageAlt": "MeracikWeb dashboard preview showing storefront overview, product catalog, and order analytics",

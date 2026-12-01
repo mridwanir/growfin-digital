@@ -6,6 +6,65 @@
     "tagline": "Platform pembuatan website etalase UMKM Indonesia dengan AI dan pemesanan WhatsApp.",
     "termsLink": "Syarat & Ketentuan"
   },
+  "help": {
+    "backToDashboard": "Kembali ke Dashboard",
+    "emailCta": "Email dukungan",
+    "faqHeading": "Pertanyaan & Pemecahan Masalah",
+    "faqSubhead": "Jawaban cepat untuk pertanyaan dan kendala yang paling sering ditemui.",
+    "faqs": {
+      "analyticsPrivacy": {
+        "answer": "MeracikWeb menggunakan hash pengunjung anonim yang berotasi setiap hari dan mencatat peristiwa perilaku (kunjungan halaman, klik produk, tambah keranjang, mulai checkout, dan pengiriman WhatsApp) tanpa cookie iklan maupun pelacakan lintas situs.",
+        "question": "Bagaimana MeracikWeb mengukur kunjungan dan produk populer tanpa banner cookie?"
+      },
+      "customDomain": {
+        "answer": "Paket Growth mencakup domain .com untuk tahun pertama dan paket Scale mencakup domain .com atau .id untuk tahun pertama. Setelah mengajukan domain di Pengaturan Tagihan, propagasi DNS aktif dalam beberapa jam hingga maksimal 24 jam dengan opsi perpanjangan tahunan setelah tahun pertama.",
+        "question": "Bagaimana cara aktivasi dan perpanjangan domain kustom .com dan .id?"
+      },
+      "draftStatus": {
+        "answer": "Setiap etalase baru dimulai dalam mode Draft Preview agar Anda bisa memeriksa katalog dan tampilan dengan aman. Pilih paket Starter, Growth, atau Scale di menu Paket & Tagihan, selesaikan pembayaran Midtrans, lalu klik Publikasikan di Editor Etalase untuk menayangkan tautan .meracikweb.id Anda.",
+        "question": "Mengapa etalase saya masih berstatus Draft dan belum tayang di .meracikweb.id?"
+      },
+      "whatsappButton": {
+        "answer": "Etalase memerlukan nomor WhatsApp Indonesia yang valid berawalan +62 atau 08 di Pengaturan Bisnis. Buka Pengaturan -> Umum, simpan nomor WhatsApp aktif Anda, dan pastikan setidaknya satu produk aktif sudah tersedia.",
+        "question": "Mengapa tombol WhatsApp tersembunyi atau nonaktif di etalase saya?"
+      }
+    },
+    "guides": {
+      "billing": {
+        "ctaLabel": "Lihat paket & tagihan",
+        "description": "Bandingkan Draft Preview, Starter, Growth, Scale, dan Enterprise, upgrade dengan selisih harga, dan klaim domain .com atau .id.",
+        "title": "Paket, pembayaran Midtrans & domain kustom"
+      },
+      "editor": {
+        "ctaLabel": "Buka editor",
+        "description": "Sesuaikan blok Header, Sections, dan Footer, pratinjau etalase Draft, lalu publikasikan ke domain Anda.",
+        "title": "Editor Etalase & blok Roast Craft"
+      },
+      "googleMaps": {
+        "ctaLabel": "Buka onboarding",
+        "description": "Impor nama usaha, alamat, jam operasional, dan Jenis Usaha dari tautan Google Maps, lalu tentukan Jenis Transaksi Anda.",
+        "title": "Impor Google Maps & detail usaha"
+      },
+      "products": {
+        "ctaLabel": "Kelola produk",
+        "description": "Tambahkan item katalog, kode SKU, pengingat stok, harga coret, dan pengubah harga varian +Rp.",
+        "title": "Produk, kategori & varian +Rp"
+      },
+      "whatsapp": {
+        "ctaLabel": "Atur WhatsApp",
+        "description": "Atur bagaimana Pesan Langsung, Janji & Booking, Pertanyaan & Penawaran, serta Reservasi dikirim ke nomor WhatsApp +62 Anda.",
+        "title": "Checkout Ringkasan Pesanan WhatsApp"
+      }
+    },
+    "guidesHeading": "Panduan cepat",
+    "guidesSubhead": "Buka langsung alur pengaturan atau alat dashboard yang Anda butuhkan.",
+    "subtitle": "Panduan pengaturan langkah demi langkah, jawaban kendala umum, dan dukungan langsung MeracikWeb.",
+    "supportHeading": "Butuh bantuan langsung?",
+    "supportSubhead": "Hubungi tim MeracikWeb lewat WhatsApp atau email untuk bantuan onboarding, pengecekan domain, atau pertanyaan tagihan.",
+    "title": "Bantuan & Dokumentasi",
+    "whatsappCta": "Chat di WhatsApp",
+    "whatsappMessage": "Halo MeracikWeb, saya membutuhkan bantuan terkait etalase saya."
+  },
   "hero": {
     "headline": "Luncurkan etalase online bisnis Anda dalam hitungan menit.",
     "imageAlt": "Pratinjau dasbor MeracikWeb yang menampilkan ringkasan etalase, katalog produk, dan analitik pesanan",

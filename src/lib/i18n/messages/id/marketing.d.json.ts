@@ -2,25 +2,187 @@
 // See: https://next-intl.dev/docs/workflows/typescript#messages-arguments
 
 declare const messages: {
+  bento: {
+    cards: {
+      editor: {
+        description: 'Ubah bagian halaman, warna, dan urutan produk dengan pratinjau instan sebelum dipublikasikan.'
+        imageAlt: 'Pratinjau editor etalase langsung MeracikWeb dengan pengaturan bagian dan pratinjau instan'
+        title: 'Editor etalase langsung'
+      }
+      googleMaps: {
+        description: 'Tempel tautan Google Maps saat onboarding untuk mengisi nama toko, alamat, dan jam buka otomatis.'
+        imageAlt: 'Impor tautan bisnis Google Maps yang mengisi nama toko, alamat, dan jam buka'
+        title: 'Impor dari Google Maps'
+      }
+      pricingInventory: {
+        description: 'Atur harga, harga coret diskon, pengubah harga variasi, dan status stok untuk setiap produk.'
+        imageAlt: 'Pengaturan harga produk, harga coret diskon, variasi, dan status ketersediaan stok'
+        title: 'Harga, variasi, dan stok'
+      }
+      whatsappAnalytics: {
+        description: 'Kirim ringkasan pesanan WhatsApp terstruktur untuk order, booking, tanya layanan, dan reservasi dengan analitik funnel langsung.'
+        imageAlt: 'Ringkasan pesanan WhatsApp terstruktur bersama analitik funnel etalase langsung'
+        title: 'Checkout WhatsApp dan analitik'
+      }
+    }
+    headline: 'Kelola etalase dan katalog dalam satu tempat.'
+    subhead: 'Atur produk, tampilan etalase, dan checkout WhatsApp tanpa plugin tambahan atau spreadsheet.'
+  }
+  faq: {
+    cta: 'Lihat harga'
+    headline: 'Pertanyaan yang sering diajukan'
+    items: {
+      'faq-1': {
+        answer: 'Tempelkan tautan Google Maps Anda saat onboarding dan MeracikWeb otomatis mengambil nama usaha, alamat, jam operasional, serta rekomendasi jenis bisnis. Anda bisa meninjau katalog awal dalam hitungan menit dan memublikasikannya setelah memilih paket.'
+        question: 'Seberapa cepat saya dapat meluncurkan etalase dari Google Maps?'
+      }
+      'faq-2': {
+        answer: 'Pengunjung memilih produk ke daftar pilihan dan mengirim ringkasan pesanan terstruktur langsung ke nomor WhatsApp bisnis Anda. MeracikWeb mengenakan nol komisi transaksi atas pesanan pelanggan.'
+        question: 'Apakah pelanggan checkout lewat WhatsApp atau dikenakan komisi?'
+      }
+      'faq-3': {
+        answer: 'Anda dapat membuat dan meninjau draf katalog gratis sebelum publikasi. Starter aktif di .meracikweb.id hingga 20 produk, Growth menambah domain .com 1 tahun, label CTA kustom, penghapusan watermark, dan 100 produk, Scale menambah domain .com atau .id serta 300 produk dengan onboarding prioritas, dan Enterprise mendukung integrasi kustom hingga 1.000 produk.'
+        question: 'Apa perbedaan antara Starter, Growth, Scale, dan Enterprise?'
+      }
+      'faq-4': {
+        answer: 'Ya. Produk, harga, variasi harga, dan domain Anda terpisah dari tata letak tema, sehingga mengganti tema di Storefront Editor tetap menjaga seluruh data katalog utuh. Versi 1 hadir dengan tema Roast Craft aktif dan tema pilihan lainnya menyusul ke dalam editor.'
+        question: 'Bisakah saya mengganti tema etalase setelah dipublikasikan?'
+      }
+      'faq-5': {
+        answer: 'Ya. Paket seumur hidup menjaga etalase .meracikweb.id Anda tetap online tanpa biaya platform berulang, domain yang termasuk pada Growth dan Scale berlaku untuk tahun pertama dengan opsi perpanjangan tahunan berikutnya, dan Anda dapat mengekspor katalog ke CSV kapan saja.'
+        question: 'Apakah saya memiliki domain .com atau .id serta data katalog saya?'
+      }
+    }
+    subhead: 'Temukan jawaban jelas tentang pengaturan, harga, tema etalase, dan pesanan WhatsApp.'
+  }
+  finalCta: {
+    headline: 'Buka etalase online Anda hari ini.'
+    imageAlt: 'Tampilan 3D editor etalase MeracikWeb untuk menyesuaikan tema dan produk'
+    primaryCta: 'Buat dan pratinjau gratis'
+    secondaryCta: 'Lihat harga'
+    subhead: 'Buat akun terlebih dahulu, lalu sesuaikan etalase dan impor produk dari Google Maps dalam hitungan menit.'
+  }
   footer: {
-    copyright: '© {year} MeracikWeb. Seluruh hak cipta dilindungi.'
+    contactEmail: 'Email'
+    contactWhatsApp: 'WhatsApp'
+    copyright: '© 2026 MeracikWeb'
+    legalColumn: 'Legal & Kontak'
+    links: {
+      editor: 'Editor etalase'
+      emailSupport: 'Dukungan Email'
+      faq: 'FAQ'
+      features: 'Fitur'
+      googleMaps: 'Impor Google Maps'
+      help: 'Bantuan & Dokumentasi'
+      login: 'Masuk'
+      pricing: 'Harga'
+      privacy: 'Kebijakan Privasi'
+      register: 'Buat akun'
+      terms: 'Syarat & Ketentuan'
+      themes: 'Tema'
+      whatsappSupport: 'Dukungan WhatsApp'
+    }
+    pageColumn: 'Halaman'
+    platformColumn: 'Platform'
+    tagline: 'Pembuat etalase, editor langsung, dan checkout WhatsApp untuk bisnis lokal di Indonesia.'
+  }
+  help: {
+    backToDashboard: 'Kembali ke Dashboard'
+    emailCta: 'Email dukungan'
+    faqHeading: 'Pertanyaan & Pemecahan Masalah'
+    faqSubhead: 'Jawaban cepat untuk pertanyaan dan kendala yang paling sering ditemui.'
+    faqs: {
+      analyticsPrivacy: {
+        answer: 'MeracikWeb menggunakan hash pengunjung anonim yang berotasi setiap hari dan mencatat peristiwa perilaku (kunjungan halaman, klik produk, tambah keranjang, mulai checkout, dan pengiriman WhatsApp) tanpa cookie iklan maupun pelacakan lintas situs.'
+        question: 'Bagaimana MeracikWeb mengukur kunjungan dan produk populer tanpa banner cookie?'
+      }
+      customDomain: {
+        answer: 'Paket Growth mencakup domain .com untuk tahun pertama dan paket Scale mencakup domain .com atau .id untuk tahun pertama. Setelah mengajukan domain di Paket & Tagihan, propagasi DNS aktif dalam beberapa jam hingga maksimal 24 jam dengan opsi perpanjangan tahunan setelah tahun pertama.'
+        question: 'Bagaimana cara aktivasi dan perpanjangan domain kustom .com dan .id?'
+      }
+      draftStatus: {
+        answer: 'Setiap etalase baru dimulai dalam mode Draft Preview agar Anda bisa memeriksa katalog dan tampilan dengan aman. Pilih paket Starter, Growth, atau Scale di menu Paket & Tagihan, selesaikan pembayaran Midtrans, lalu klik Publikasikan di Editor Etalase untuk menayangkan tautan .meracikweb.id Anda.'
+        question: 'Mengapa etalase saya masih berstatus Draft dan belum tayang di .meracikweb.id?'
+      }
+      whatsappButton: {
+        answer: 'Etalase memerlukan nomor WhatsApp Indonesia yang valid berawalan +62 atau 08 di Pengaturan Bisnis. Buka Pengaturan -> Umum, simpan nomor WhatsApp aktif Anda, dan pastikan setidaknya satu produk aktif sudah tersedia.'
+        question: 'Mengapa tombol WhatsApp tersembunyi atau nonaktif di etalase saya?'
+      }
+    }
+    guides: {
+      billing: {
+        ctaLabel: 'Lihat paket & tagihan'
+        description: 'Bandingkan Draft Preview, Starter, Growth, Scale, dan Enterprise, upgrade dengan selisih harga, dan klaim domain .com atau .id.'
+        title: 'Paket, pembayaran Midtrans & domain kustom'
+      }
+      editor: {
+        ctaLabel: 'Buka editor'
+        description: 'Sesuaikan blok Header, Sections, dan Footer, pratinjau etalase Draft, lalu publikasikan ke domain Anda.'
+        title: 'Editor Etalase & blok Roast Craft'
+      }
+      googleMaps: {
+        ctaLabel: 'Buka onboarding'
+        description: 'Impor nama usaha, alamat, jam operasional, dan Jenis Usaha dari tautan Google Maps, lalu tentukan Jenis Transaksi Anda.'
+        title: 'Impor Google Maps & detail usaha'
+      }
+      products: {
+        ctaLabel: 'Kelola produk'
+        description: 'Tambahkan item katalog, kode SKU, pengingat stok, harga coret, dan pengubah harga varian +Rp.'
+        title: 'Produk, kategori & varian +Rp'
+      }
+      whatsapp: {
+        ctaLabel: 'Atur WhatsApp'
+        description: 'Atur bagaimana Pesan Langsung, Janji & Booking, Pertanyaan & Penawaran, serta Reservasi dikirim ke nomor WhatsApp +62 Anda.'
+        title: 'Checkout Ringkasan Pesanan WhatsApp'
+      }
+    }
+    guidesHeading: 'Panduan cepat'
+    guidesSubhead: 'Buka langsung alur pengaturan atau alat dashboard yang Anda butuhkan.'
+    subtitle: 'Panduan pengaturan langkah demi langkah, jawaban kendala umum, dan dukungan langsung MeracikWeb.'
+    supportHeading: 'Butuh bantuan langsung?'
+    supportSubhead: 'Hubungi tim MeracikWeb lewat WhatsApp atau email untuk bantuan onboarding, pengecekan domain, atau pertanyaan tagihan.'
+    title: 'Bantuan & Dokumentasi'
+    whatsappCta: 'Chat di WhatsApp'
+    whatsappMessage: 'Halo MeracikWeb, saya membutuhkan bantuan terkait etalase saya.'
+  }
+  hero: {
+    headline: 'Luncurkan etalase online bisnis Anda dalam hitungan menit.'
+    imageAlt: 'Pratinjau dasbor MeracikWeb yang menampilkan ringkasan etalase, katalog produk, dan analitik pesanan'
+    primaryCta: 'Buat dan pratinjau gratis'
+    secondaryCta: 'Lihat tema'
+    subhead: 'Impor detail usaha dari Google Maps, pilih tema, dan terima pesanan WhatsApp tanpa komisi.'
+    trustLine: 'Buat dan pratinjau gratis hingga {maxProducts} produk. Publikasikan mulai {starterPrice}.'
+  }
+  legal: {
+    backToHome: 'Kembali ke Beranda'
     helpLink: 'Bantuan & Dokumentasi'
+    lastUpdatedLabel: 'Terakhir diperbarui'
+    lastUpdatedValue: 'Desember 2026'
     privacyLink: 'Kebijakan Privasi'
-    tagline: 'Platform pembuatan website etalase UMKM Indonesia dengan AI dan pemesanan WhatsApp.'
     termsLink: 'Syarat & Ketentuan'
   }
-  home: {
-    ctaPrimary: 'Mulai Sekarang'
-    ctaSecondary: 'Pelajari Fitur'
-    subtitle: 'Platform SaaS & Generator Website AI untuk UMKM Indonesia. Buat etalase digital siap terima pesanan WhatsApp dalam hitungan menit.'
-    title: 'MeracikWeb — Website UMKM & Katalog WhatsApp Siap Pakai'
+  merchantStrip: {
+    businessTypes: {
+      beauty_wellness: 'Kecantikan & Kebugaran'
+      fnb: 'Makanan & Minuman'
+      hospitality: 'Perhotelan & Venue'
+      retail: 'Ritel & Toko'
+      services: 'Jasa & Layanan'
+    }
+    caption: 'Dirancang untuk bisnis lokal di seluruh Indonesia'
   }
   navbar: {
+    closeMenu: 'Tutup menu navigasi'
+    faq: 'FAQ'
     features: 'Fitur'
-    help: 'Bantuan'
+    help: 'Bantuan & Dokumentasi'
     login: 'Masuk'
+    menuDescription: 'Jelajahi fitur, tema, harga, dan panduan MeracikWeb.'
+    menuTitle: 'Navigasi'
+    openMenu: 'Buka menu navigasi'
     pricing: 'Harga'
-    register: 'Daftar Gratis'
+    register: 'Daftar gratis'
+    skipToContent: 'Lewati ke konten utama'
     themes: 'Tema'
   }
   notFound: {
@@ -36,7 +198,7 @@ declare const messages: {
       title: 'Bantuan & Dokumentasi | MeracikWeb'
     }
     home: {
-      description: 'Buat website etalase UMKM dengan katalog produk, variasi harga, dan pemesanan langsung ke WhatsApp. Mulai gratis di MeracikWeb.'
+      description: 'Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket seumur hidup untuk publikasi di MeracikWeb.'
       title: 'MeracikWeb — Platform Website & Katalog WhatsApp UMKM'
     }
     privacy: {
@@ -51,6 +213,165 @@ declare const messages: {
       subtitle: 'Ketentuan layanan penggunaan platform MeracikWeb bagi merchant dan pengunjung.'
       title: 'Syarat & Ketentuan | MeracikWeb'
     }
+  }
+  pricing: {
+    enterprisePrice: 'Hubungi Kami'
+    enterpriseWhatsAppMessage: 'Halo MeracikWeb, saya ingin berkonsultasi mengenai paket Enterprise untuk bisnis kami.'
+    headline: 'Harga sederhana untuk setiap tahap bisnis.'
+    lifetimeSuffix: '/selamanya'
+    mostPopular: 'Paling Populer'
+    plans: {
+      enterprise: {
+        bullets: {
+          b1: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
+          b2: 'Onboarding multi-cabang dan alur kerja khusus'
+          b3: 'Integrasi perangkat lunak dan API kustom'
+          b4: 'Dukungan teknis khusus'
+          b5: 'Tanpa watermark MeracikWeb'
+        }
+        cta: 'Hubungi penjualan'
+        description: 'Arsitektur dan integrasi khusus untuk bisnis multi-cabang dengan alur kerja kompleks.'
+      }
+      growth: {
+        bullets: {
+          b1: 'Gratis domain .com selama 1 tahun'
+          b2: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
+          b3: 'Label tombol CTA kustom'
+          b4: 'Tanpa watermark MeracikWeb'
+          b5: 'Semua fitur Starter termasuk'
+        }
+        cta: 'Pilih Growth'
+        description: 'Tampil lebih profesional dengan domain .com milik Anda, katalog lebih besar, dan branding khusus.'
+      }
+      scale: {
+        bullets: {
+          b1: 'Gratis domain .com atau .id selama 1 tahun'
+          b2: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
+          b3: 'Label tombol CTA kustom'
+          b4: 'Tanpa watermark MeracikWeb'
+          b5: 'Onboarding dan pengaturan prioritas'
+        }
+        cta: 'Pilih Scale'
+        description: 'Kembangkan katalog bervolume tinggi dengan domain .com atau .id serta pengaturan prioritas.'
+      }
+      starter: {
+        bullets: {
+          b1: '1 etalase di .meracikweb.id'
+          b2: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
+          b3: 'Editor etalase langsung dan tema pilihan'
+          b4: 'Checkout ringkasan pesanan WhatsApp'
+          b5: 'Nol komisi transaksi'
+        }
+        cta: 'Pilih Starter'
+        description: 'Luncurkan katalog aktif dan terima pesanan WhatsApp melalui tautan .meracikweb.id.'
+      }
+    }
+    subhead: 'Buat dan pratinjau draf katalog Anda secara gratis, lalu pilih paket seumur hidup untuk publikasi.'
+  }
+  privacy: {
+    intro: 'Kebijakan Privasi ini menjelaskan bagaimana MeracikWeb mengumpulkan, menggunakan, menyimpan, dan melindungi data merchant serta informasi pengunjung etalase.'
+    sections: {
+      accountData: {
+        body: 'Saat Anda mendaftar dan mengelola toko, kami mengumpulkan alamat email, identitas Google OAuth jika Anda masuk dengan Google, serta profil bisnis atau tenant termasuk nama usaha, alamat, jam operasional, dan nomor WhatsApp bisnis.'
+        title: '1. Data Akun Merchant dan Profil Bisnis'
+      }
+      catalogStorage: {
+        body: 'Gambar produk, aset merek, dan media etalase yang Anda unggah disimpan pada penyimpanan objek S3/R2 semata-mata untuk menampilkan etalase online dan pratinjau editor Anda.'
+        title: '3. Penyimpanan Gambar Katalog di S3/R2'
+      }
+      dataRightsAndContact: {
+        body: 'Merchant dapat mengekspor data katalog kapan saja dan mengajukan permintaan ekspor atau penghapusan data akun maupun toko dengan menghubungi support@meracikweb.id.'
+        title: '5. Ekspor Data, Penghapusan, dan Kontak Privasi'
+      }
+      googleMapsLookup: {
+        body: 'Saat Anda menempelkan tautan Google Maps selama onboarding, MeracikWeb hanya mengambil kolom informasi usaha (nama usaha, alamat, dan jam buka) sesuai Ketentuan Layanan Google Places. Kami tidak menyimpan atau memublikasikan ulang rating maupun ulasan Google.'
+        title: '2. Pencarian URL Google Maps dan Kepatuhan Google Places'
+      }
+      visitorHashAnalytics: {
+        body: 'Analitik kunjungan etalase dan alur checkout WhatsApp menggunakan pengenal Visitor Hash harian yang berotasi setiap hari dan bersifat non-reversible tanpa cookie periklanan atau pelacakan lintas situs.'
+        title: '4. Analitik Visitor Hash Harian Tanpa Cookie Iklan'
+      }
+    }
+  }
+  terms: {
+    intro: 'Syarat dan Ketentuan ini mengatur penggunaan platform MeracikWeb oleh pemilik usaha (merchant) yang membuat dan mengelola etalase online.'
+    sections: {
+      domainsAndRenewals: {
+        body: 'Paket berbayar yang dipublikasikan mencakup hosting subdomain .meracikweb.id seumur hidup tanpa biaya langganan platform berulang untuk tingkat paket aktif. Domain kustom .com atau .id yang termasuk dalam paket Growth atau Scale mencakup masa registrasi 1 tahun pertama, dan biaya perpanjangan tahunan berlaku setelah tahun pertama agar domain kustom tetap aktif.'
+        title: '4. Hosting Subdomain dan Perpanjangan Domain Kustom'
+      }
+      governingLaw: {
+        body: 'Syarat dan Ketentuan ini diatur oleh hukum Republik Indonesia, dan setiap sengketa tunduk pada yurisdiksi pengadilan di Indonesia. Untuk pertanyaan terkait penagihan, domain, atau ketentuan layanan, hubungi support@meracikweb.id.'
+        title: '7. Hukum yang Berlaku dan Kontak Dukungan'
+      }
+      merchantResponsibility: {
+        body: 'Merchant bertanggung jawab penuh atas legalitas produk, keakuratan harga, ketersediaan stok, serta pemenuhan pesanan pelanggan secara langsung melalui WhatsApp. MeracikWeb bertindak sebagai penyedia perangkat lunak etalase dan tidak menjadi perantara pembayaran, pengiriman, maupun sengketa antara merchant dan pelanggan.'
+        title: '2. Tanggung Jawab Merchant dan Pemenuhan Pesanan WhatsApp'
+      }
+      midtransBilling: {
+        body: 'Pembelian paket publikasi diproses satu kali melalui verifikasi pembayaran Midtrans. Setelah Midtrans mengonfirmasi penyelesaian pembayaran dan paket berbayar aktif, pembayaran bersifat tidak dapat dikembalikan (non-refundable) kecuali diwajibkan oleh hukum perlindungan konsumen Indonesia yang berlaku.'
+        title: '5. Penagihan Midtrans dan Kebijakan Non-Refundable'
+      }
+      platformScope: {
+        body: 'MeracikWeb menyediakan layanan hosting etalase online dan Storefront Editor agar merchant dapat menyusun draf katalog, meninjau tampilan, dan memublikasikan etalase bisnis. Merchant dapat membuat dan meninjau draf katalog secara gratis sebelum memilih paket berbayar untuk publikasi.'
+        title: '1. Ruang Lingkup Platform MeracikWeb'
+      }
+      suspensionRules: {
+        body: 'MeracikWeb berhak menangguhkan atau menghentikan etalase yang menjual barang terlarang atau ilegal, melanggar hak kekayaan intelektual, menyebarkan penipuan atau spam, maupun menyalahgunakan infrastruktur platform.'
+        title: '6. Aturan Penangguhan dan Penyalahgunaan'
+      }
+      zeroCommission: {
+        body: 'MeracikWeb tidak mengenakan komisi transaksi (nol komisi) atas pesanan pelanggan yang dikirim melalui alur checkout WhatsApp etalase Anda. Seluruh nilai transaksi pelanggan menjadi hak penuh merchant.'
+        title: '3. Nol Komisi Transaksi Platform'
+      }
+    }
+  }
+  themes: {
+    headline: 'Tema etalase untuk setiap jenis katalog.'
+    items: {
+      botanicalBrew: {
+        description: 'Katalog produk botani & artisan yang segar'
+        imageAlt: 'Pratinjau tema etalase Botanical Brew'
+        title: 'Botanical Brew'
+      }
+      brightRetail: {
+        description: 'Tampilan kontras tinggi untuk kudapan & minuman'
+        imageAlt: 'Pratinjau tema etalase Bright Retail'
+        title: 'Bright Retail'
+      }
+      darkKinetic: {
+        description: 'Katalog gelap tegas untuk perlengkapan & gaya aktif'
+        imageAlt: 'Pratinjau tema etalase Dark Kinetic'
+        title: 'Dark Kinetic'
+      }
+      galleryGrid: {
+        description: 'Grid visual untuk karya cetak & kerajinan'
+        imageAlt: 'Pratinjau tema etalase Gallery Grid'
+        title: 'Gallery Grid'
+      }
+      monoMinimal: {
+        description: 'Gaya monokrom bersih untuk katalog grosir'
+        imageAlt: 'Pratinjau tema etalase Mono Minimal'
+        title: 'Mono Minimal'
+      }
+      pantryList: {
+        description: 'Daftar ringkas untuk menu harian'
+        imageAlt: 'Pratinjau tema etalase Pantry List'
+        title: 'Pantry List'
+      }
+      roastCraft: {
+        description: 'Katalog kopi & roastery bergaya editorial gelap'
+        imageAlt: 'Pratinjau tema etalase Roast Craft'
+        title: 'Roast Craft'
+      }
+      warmEditorial: {
+        description: 'Tata letak lookbook & cerita studio'
+        imageAlt: 'Pratinjau tema etalase Warm Editorial'
+        title: 'Warm Editorial'
+      }
+    }
+    regionLabel: 'Galeri tema etalase'
+    subhead: 'Pilih tata letak siap pakai untuk merek Anda dan ganti kapan saja tanpa kehilangan katalog, harga, atau domain.'
   }
 }
 export default messages

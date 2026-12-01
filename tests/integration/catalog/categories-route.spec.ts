@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import ProductCategoriesPage from '@/app/(dashboard)/dashboard/products/categories/page'
+import ProductCategoriesPage from '@/app/(dashboard)/(workspace)/dashboard/products/categories/page'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'

@@ -80,6 +80,7 @@ export interface ProductCatalogRootProps {
   onSelect?: (product: ProductWithVariants) => void
   allCategoryLabel?: string
   className?: string
+  tenantSlug?: string
   children: ReactNode | ((context: ProductCatalogContextValue) => ReactNode)
 }
 

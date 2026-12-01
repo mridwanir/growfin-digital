@@ -198,4 +198,56 @@ describe('Checkout funnel analytics integration', () => {
     const visitorHashes = new Set(rows.map(r => r.visitorHash))
     expect(visitorHashes.size).toBe(1)
   })
+  it('tracks full five-event funnel (page_view, product_click, cart_add, checkout_start, checkout_complete)', async () => {
+    await db.delete(analyticsEvents).where(eq(analyticsEvents.organizationId, tenantId))
+
+    const productId = crypto.randomUUID()
+    const categoryId = crypto.randomUUID()
+    const headers = {
+      'content-type': 'application/json',
+      'user-agent': 'Mozilla/5.0 FiveEventFunnel/1.0',
+      'x-forwarded-for': '203.0.113.120',
+    }
+
+    const payloads = [
+      { event: 'page_view', slug: storeSlug },
+      { event: 'product_click', metadata: { categoryId, productId }, slug: storeSlug },
+      { event: 'cart_add', metadata: { categoryId, productId, quantity: 2 }, slug: storeSlug },
+      { event: 'checkout_start', slug: storeSlug },
+      {
+        event: 'checkout_complete',
+        slug: storeSlug,
+        metadata: {
+          fulfillmentMode: 'PICKUP',
+          itemCount: 2,
+          items: [{ productId, quantity: 2 }],
+          transactionIntent: 'direct_order',
+        },
+      },
+    ]
+
+    for (const payload of payloads) {
+      const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify(payload),
+        headers,
+        method: 'POST',
+      })
+      const res = await trackHandler(req)
+      expect(res.status).toBe(204)
+    }
+
+    const rows = await db
+      .select()
+      .from(analyticsEvents)
+      .where(eq(analyticsEvents.organizationId, tenantId))
+
+    expect(rows.map(r => r.event)).toEqual([
+      'page_view',
+      'product_click',
+      'cart_add',
+      'checkout_start',
+      'checkout_complete',
+    ])
+    expect(new Set(rows.map(r => r.visitorHash)).size).toBe(1)
+  })
 })

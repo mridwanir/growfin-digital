@@ -356,4 +356,89 @@ describe('ProductCatalog Compound Components Browser Mode Tests', () => {
       await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
     })
   })
+  describe('analytics tracking with tenantSlug and preview suppression', () => {
+    it('emits both product_click and cart_add on direct add, and product_click on customize select', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        render(
+          <ProductCatalog.Root
+            categories={mockFnbCategories}
+            products={fnbProducts}
+            tenantSlug="kopi-senja"
+          >
+            <ProductCatalog.Grid />
+          </ProductCatalog.Root>,
+        )
+
+        await page.getByRole('button', { name: /Tambah: Donat Cokelat/i }).click()
+
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        expect(JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)).toEqual({
+          event: 'product_click',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockSimpleProduct.categoryId,
+            productId: mockSimpleProduct.id,
+          },
+        })
+        expect(JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)).toEqual({
+          event: 'cart_add',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockSimpleProduct.categoryId,
+            productId: mockSimpleProduct.id,
+            quantity: 1,
+          },
+        })
+
+        await page.getByRole('button', { name: /Pilih Opsi: Kopi Susu Gula Aren/i }).click()
+
+        expect(fetchSpy).toHaveBeenCalledTimes(3)
+        expect(JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)).toEqual({
+          event: 'product_click',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockFnbProduct.categoryId,
+            productId: mockFnbProduct.id,
+          },
+        })
+      } finally {
+        window.history.pushState({}, '', originalPath)
+        fetchSpy.mockRestore()
+      }
+    })
+
+    it('suppresses analytics fetches on /preview/* paths even when tenantSlug is provided', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/preview/kopi-senja')
+
+      try {
+        render(
+          <ProductCatalog.Root
+            categories={mockFnbCategories}
+            products={fnbProducts}
+            tenantSlug="kopi-senja"
+          >
+            <ProductCatalog.Grid />
+          </ProductCatalog.Root>,
+        )
+
+        await page.getByRole('button', { name: /Tambah: Donat Cokelat/i }).click()
+        await page.getByRole('button', { name: /Pilih Opsi: Kopi Susu Gula Aren/i }).click()
+
+        expect(fetchSpy).not.toHaveBeenCalled()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+        fetchSpy.mockRestore()
+      }
+    })
+  })
 })

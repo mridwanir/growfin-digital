@@ -231,6 +231,78 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
       .where(eq(analyticsEvents.organizationId, tenantId))
     expect(rows).toHaveLength(0)
   })
+  it('rejects customer PII fields (customerName, address, tableNumber) with 400 and fieldErrors', async () => {
+    const productId = crypto.randomUUID()
+    for (const piiField of [
+      { customerName: 'Budi Santoso' },
+      { address: 'Jl. Sudirman No. 10' },
+      { tableNumber: 'A12' },
+    ]) {
+      const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+        method: 'POST',
+        body: JSON.stringify({
+          event: 'checkout_complete',
+          slug: testSlug,
+          metadata: {
+            fulfillmentMode: 'DINE_IN',
+            itemCount: 1,
+            items: [{ productId, quantity: 1 }],
+            transactionIntent: 'direct_order',
+            ...piiField,
+          },
+        }),
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': '10.0.0.8',
+        },
+      })
+      const res = await trackHandler(req)
+      expect(res.status).toBe(400)
+      const data = await res.json()
+      expect(data.error).toBeDefined()
+      expect(data.fieldErrors).toBeDefined()
+    }
+
+    const rows = await db
+      .select()
+      .from(analyticsEvents)
+      .where(eq(analyticsEvents.organizationId, tenantId))
+    expect(rows).toHaveLength(0)
+  })
+
+  it('resolves tenant by customDomain as well as canonical slug', async () => {
+    const customDomain = `custom-${crypto.randomUUID().slice(0, 8)}.example.com`
+    const domainFixture = await createTestTenant({
+      name: 'Custom Domain Analytics Store',
+      customDomain,
+    })
+
+    try {
+      const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+        method: 'POST',
+        body: JSON.stringify({
+          event: 'page_view',
+          slug: customDomain,
+        }),
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': '10.0.0.9',
+        },
+      })
+
+      const res = await trackHandler(req)
+      expect(res.status).toBe(204)
+
+      const rows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, domainFixture.tenantId))
+      expect(rows).toHaveLength(1)
+      expect(rows[0]?.event).toBe('page_view')
+    } finally {
+      await domainFixture.cleanup()
+    }
+  })
 
   it('stores validated event_data for product_click, cart_add, and checkout_complete events', async () => {
     const productId = crypto.randomUUID()

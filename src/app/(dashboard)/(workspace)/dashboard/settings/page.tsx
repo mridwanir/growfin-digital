@@ -1,7 +1,6 @@
 import type { SerializedSubscriptionPayment, TenantSettingsData } from '@/features/dashboard'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
@@ -16,19 +15,20 @@ import {
 import { getTenantSettings } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator, getMessagesForLocale } from '@/lib/i18n/messages'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 interface TenantSettingsPageProps {
   searchParams?: Promise<{ tab?: string }>
 }
 
 export default async function TenantSettingsPage(props?: TenantSettingsPageProps) {
-  const [{ currentTenant: tenant, session }, rawLocale, resolvedSearchParams] = await Promise.all([
-    requireActiveTenantContext(),
-    getLocale(),
-    props?.searchParams,
-  ])
+  const [{ currentTenant: tenant, session }, platformLocale, resolvedSearchParams] =
+    await Promise.all([
+      requireActiveTenantContext(),
+      getPlatformRequestLocale(),
+      props?.searchParams,
+    ])
 
   const [fullSettings, catalogCounts, payments] = await Promise.all([
     getTenantSettings(tenant.id, session.user.id),
@@ -40,7 +40,6 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
     redirect('/dashboard')
   }
 
-  const platformLocale = resolveSupportedLocale(rawLocale)
   const messages = getMessagesForLocale(platformLocale)
   const t = createLocaleTranslator(platformLocale, 'dashboard')
   const initialTab = resolveSettingsTab(resolvedSearchParams?.tab)

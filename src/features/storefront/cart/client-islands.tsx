@@ -2,7 +2,7 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
-import type { BusinessType, Tenant } from '@/db/schema/auth'
+import type { BusinessType, Tenant, TransactionIntent } from '@/db/schema/auth'
 import type { ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -29,7 +29,9 @@ export interface StorefrontClientIslandsProps {
         businessType?: BusinessType | null
         category?: string | null
         phone?: string | null
+        slug?: string
         themeConfig?: ThemeConfig | Record<string, unknown> | null
+        transactionIntent?: TransactionIntent | null
       }
   chrome?: Pick<StorefrontChromeLabels, 'cart' | 'customization' | 'mobileCartBar'> &
     Partial<Pick<StorefrontChromeLabels, 'validation' | 'whatsapp'>>
@@ -106,6 +108,8 @@ function StorefrontClientIslandsContent({ chrome, locale, tenant }: StorefrontCl
           name: tenant.name,
           fulfillmentModes,
           phone: tenant.phone,
+          slug: tenant.slug,
+          transactionIntent: tenant.transactionIntent,
           waNumber,
         }}
       />
@@ -113,6 +117,7 @@ function StorefrontClientIslandsContent({ chrome, locale, tenant }: StorefrontCl
         labels={chrome?.customization}
         open={Boolean(customizingProduct)}
         product={customizingProduct}
+        tenantSlug={tenant.slug}
         onOpenChange={open => {
           if (!open) {
             setCustomizingProduct(null)

@@ -1,7 +1,13 @@
 import { NextRequest } from 'next/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import { computeVisitorHash, parseAcquisition } from './server'
+import {
+  computePeriodDeltaPercent,
+  computeVisitorHash,
+  getJakartaWindowBounds,
+  normalizeAcquisitionChannel,
+  parseAcquisition,
+} from './server'
 
 vi.mock('server-only', () => ({}))
 
@@ -61,6 +67,175 @@ describe('Analytics feature slice - server unit logic', () => {
     it('returns null if there are no UTM params and no external referrer', () => {
       const req = new NextRequest('http://localhost:3000/api/analytics/track')
       expect(parseAcquisition(req, 'page_view')).toBeNull()
+    })
+  })
+
+  describe('normalizeAcquisitionChannel', () => {
+    it('maps null or empty acquisition metadata to Direct & Bookmarks', () => {
+      expect(normalizeAcquisitionChannel(null)).toEqual({
+        channelKey: 'direct',
+        isCanonicalGroup: true,
+        label: 'Direct & Bookmarks',
+      })
+      expect(normalizeAcquisitionChannel({})).toEqual({
+        channelKey: 'direct',
+        isCanonicalGroup: true,
+        label: 'Direct & Bookmarks',
+      })
+      expect(normalizeAcquisitionChannel({ referrer: '   ', source: '' })).toEqual({
+        channelKey: 'direct',
+        isCanonicalGroup: true,
+        label: 'Direct & Bookmarks',
+      })
+    })
+
+    it('prioritizes UTM campaign over source and referrer', () => {
+      expect(
+        normalizeAcquisitionChannel({
+          campaign: 'ramadan_promo',
+          source: 'instagram',
+        }),
+      ).toEqual({
+        channelKey: 'utm',
+        isCanonicalGroup: true,
+        label: 'UTM Campaigns',
+      })
+    })
+
+    it('groups WhatsApp, social, and organic channels accurately', () => {
+      expect(normalizeAcquisitionChannel({ referrer: 'https://wa.me/628123' })).toEqual({
+        channelKey: 'whatsapp',
+        isCanonicalGroup: true,
+        label: 'WhatsApp & Referral',
+      })
+      expect(normalizeAcquisitionChannel({ source: 'l.whatsapp.com' })).toEqual({
+        channelKey: 'whatsapp',
+        isCanonicalGroup: true,
+        label: 'WhatsApp & Referral',
+      })
+
+      for (const socialSource of [
+        'instagram',
+        'l.instagram.com',
+        'tiktok',
+        'facebook.com',
+        'fb',
+        'threads.net',
+        'twitter.com',
+        'x.com',
+        't.co',
+        'youtube.com',
+        'youtu.be',
+        'linkedin',
+      ]) {
+        expect(normalizeAcquisitionChannel({ source: socialSource })).toEqual({
+          channelKey: 'social',
+          isCanonicalGroup: true,
+          label: 'Social Media',
+        })
+      }
+
+      for (const organicSource of [
+        'google',
+        'google.co.id',
+        'bing.com',
+        'duckduckgo',
+        'search.yahoo.com',
+        'yandex.com',
+      ]) {
+        expect(normalizeAcquisitionChannel({ source: organicSource })).toEqual({
+          channelKey: 'organic',
+          isCanonicalGroup: true,
+          label: 'Organic Search',
+        })
+      }
+    })
+
+    it('normalizes custom hostnames without false substring matches', () => {
+      expect(
+        normalizeAcquisitionChannel({
+          referrer: 'https://www.kopiblog.id/artikel/best-roast',
+        }),
+      ).toEqual({
+        channelKey: 'kopiblog.id',
+        isCanonicalGroup: false,
+        label: 'kopiblog.id',
+      })
+
+      expect(normalizeAcquisitionChannel({ source: 'box.com' })).toEqual({
+        channelKey: 'box.com',
+        isCanonicalGroup: false,
+        label: 'box.com',
+      })
+
+      expect(normalizeAcquisitionChannel({ source: 'myfbshop.com' })).toEqual({
+        channelKey: 'myfbshop.com',
+        isCanonicalGroup: false,
+        label: 'myfbshop.com',
+      })
+    })
+  })
+
+  describe('computePeriodDeltaPercent', () => {
+    it('returns null when prior period has zero count', () => {
+      expect(computePeriodDeltaPercent(0, 0)).toBeNull()
+      expect(computePeriodDeltaPercent(12, 0)).toBeNull()
+    })
+
+    it('computes signed percentage change rounded to one decimal place', () => {
+      expect(computePeriodDeltaPercent(15, 10)).toBe(50)
+      expect(computePeriodDeltaPercent(5, 10)).toBe(-50)
+      expect(computePeriodDeltaPercent(10, 10)).toBe(0)
+      expect(computePeriodDeltaPercent(2, 3)).toBe(-33.3)
+    })
+  })
+
+  describe('getJakartaWindowBounds', () => {
+    it('shifts calendar day boundaries at 17:00 UTC (00:00 WIB)', () => {
+      const beforeWibMidnight = new Date('2026-11-30T16:59:00.000Z')
+      const beforeBounds = getJakartaWindowBounds('today', beforeWibMidnight)
+
+      expect(beforeBounds.currentStart.toISOString()).toBe('2026-11-29T17:00:00.000Z')
+      expect(beforeBounds.currentEnd.toISOString()).toBe('2026-11-30T16:59:00.000Z')
+      expect(beforeBounds.previousStart.toISOString()).toBe('2026-11-28T17:00:00.000Z')
+      expect(beforeBounds.previousEnd.toISOString()).toBe('2026-11-29T17:00:00.000Z')
+      expect(beforeBounds.bucketKeys).toHaveLength(24)
+      expect(beforeBounds.bucketKeys[0]).toBe('00:00')
+      expect(beforeBounds.bucketKeys[23]).toBe('23:00')
+
+      const afterWibMidnight = new Date('2026-11-30T17:01:00.000Z')
+      const afterBounds = getJakartaWindowBounds('today', afterWibMidnight)
+
+      expect(afterBounds.currentStart.toISOString()).toBe('2026-11-30T17:00:00.000Z')
+      expect(afterBounds.currentEnd.toISOString()).toBe('2026-11-30T17:01:00.000Z')
+      expect(afterBounds.previousStart.toISOString()).toBe('2026-11-29T17:00:00.000Z')
+      expect(afterBounds.previousEnd.toISOString()).toBe('2026-11-30T17:00:00.000Z')
+    })
+
+    it('computes 7d and 30d rolling WIB windows and zero-fill bucket keys', () => {
+      const now = new Date('2026-11-30T17:01:00.000Z') // 2026-12-01 00:01 WIB
+
+      const sevenDayBounds = getJakartaWindowBounds('7d', now)
+      expect(sevenDayBounds.currentStart.toISOString()).toBe('2026-11-24T17:00:00.000Z')
+      expect(sevenDayBounds.previousStart.toISOString()).toBe('2026-11-17T17:00:00.000Z')
+      expect(sevenDayBounds.previousEnd.toISOString()).toBe('2026-11-24T17:00:00.000Z')
+      expect(sevenDayBounds.bucketKeys).toEqual([
+        '2026-11-25',
+        '2026-11-26',
+        '2026-11-27',
+        '2026-11-28',
+        '2026-11-29',
+        '2026-11-30',
+        '2026-12-01',
+      ])
+
+      const thirtyDayBounds = getJakartaWindowBounds('30d', now)
+      expect(thirtyDayBounds.currentStart.toISOString()).toBe('2026-11-01T17:00:00.000Z')
+      expect(thirtyDayBounds.previousStart.toISOString()).toBe('2026-10-02T17:00:00.000Z')
+      expect(thirtyDayBounds.previousEnd.toISOString()).toBe('2026-11-01T17:00:00.000Z')
+      expect(thirtyDayBounds.bucketKeys).toHaveLength(30)
+      expect(thirtyDayBounds.bucketKeys[0]).toBe('2026-11-02')
+      expect(thirtyDayBounds.bucketKeys[29]).toBe('2026-12-01')
     })
   })
 })

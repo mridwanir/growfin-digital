@@ -155,7 +155,40 @@ describe('Dashboard Navigation Integration Seam', () => {
       },
     })
 
+    const [singleCategory] = await db
+      .insert(categories)
+      .values({
+        name: 'Minuman Kopi',
+        organizationId: singleTenantFixture.tenantId,
+        slug: 'minuman-kopi',
+      })
+      .returning()
+    const [singleProduct] = await db
+      .insert(products)
+      .values({
+        name: 'Es Kopi Awan',
+        basePrice: 25000,
+        categoryId: singleCategory.id,
+        organizationId: singleTenantFixture.tenantId,
+        sortOrder: 0,
+      })
+      .returning()
+
     await db.insert(analyticsEvents).values([
+      {
+        acquisition: { source: 'instagram' },
+        createdAt: new Date(),
+        event: 'page_view',
+        organizationId: singleTenantFixture.tenantId,
+        visitorHash: 'hash-single-1',
+      },
+      {
+        createdAt: new Date(),
+        event: 'product_click',
+        eventData: { categoryId: singleCategory.id, productId: singleProduct.id },
+        organizationId: singleTenantFixture.tenantId,
+        visitorHash: 'hash-single-1',
+      },
       {
         createdAt: new Date(),
         event: 'checkout_start',
@@ -168,24 +201,13 @@ describe('Dashboard Navigation Integration Seam', () => {
         event: 'checkout_complete',
         organizationId: singleTenantFixture.tenantId,
         visitorHash: 'hash-single-1',
+        eventData: {
+          itemCount: 2,
+          items: [{ productId: singleProduct.id, quantity: 2 }],
+          transactionIntent: 'direct_order',
+        },
       },
     ])
-
-    const [singleCategory] = await db
-      .insert(categories)
-      .values({
-        name: 'Minuman Kopi',
-        organizationId: singleTenantFixture.tenantId,
-        slug: 'minuman-kopi',
-      })
-      .returning()
-    await db.insert(products).values({
-      name: 'Es Kopi Awan',
-      basePrice: 25000,
-      categoryId: singleCategory.id,
-      organizationId: singleTenantFixture.tenantId,
-      sortOrder: 0,
-    })
 
     multiTenantFixture1 = await createTestTenant({
       name: 'Batik Semar Solo',
@@ -383,11 +405,12 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('Beranda')
       expect(html).toContain('Ringkasan')
       expect(html).toContain('30 hari terakhir')
+      expect(html).toContain('Ekspor CSV')
       expect(html).toContain(singleTenantFixture.tenant.name)
-      expect(html).toContain(singleTenantFixture.slug)
+      expect(html).toContain('https://kopitokodjawa.com')
       expect(html).toContain('Bandung')
       expect(html).toContain('081234567890')
-      expect(html).toContain('kopitokodjawa.com')
+      expect(html).toContain('Siap (+62)')
       expect(html).toContain('Aktif')
       expect(html).toContain('Growth')
       expect(html).toContain('Tayangan Etalase')
@@ -397,6 +420,16 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('1 mulai checkout')
       expect(html).toContain('Tingkat Konversi')
       expect(html).toContain('100%')
+      expect(html).toContain('Aktivitas Etalase')
+      expect(html).toContain('Minat Kategori')
+      expect(html).toContain('Minuman Kopi')
+      expect(html).toContain('Sumber Kunjungan')
+      expect(html).toContain('Media Sosial')
+      expect(html).toContain('Corong Checkout')
+      expect(html).toContain('Profil &amp; Kesiapan Etalase')
+      expect(html).toContain('Produk Paling Populer')
+      expect(html).toContain('Es Kopi Awan')
+      expect(html).toContain('Rp 25.000')
       expect(html).not.toContain('Total Revenue')
       expect(html).not.toContain('Average Order Value')
       expect(html).not.toContain('Items Sold')
@@ -529,7 +562,7 @@ describe('Dashboard Navigation Integration Seam', () => {
 
       const html = renderToStaticMarkup(element)
       expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain(multiTenantFixture1.slug)
+      expect(html).toContain('https://batiksemar.id')
       expect(html).toContain('Surakarta')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)
     })
@@ -739,6 +772,25 @@ describe('Dashboard Navigation Integration Seam', () => {
       )
 
       expect(markup).toContain('href="https://kopi-senja.meracikweb.id"')
+    })
+
+    it('renders WhatsApp readiness warning alert linking to /dashboard/settings?tab=general when phone is missing or invalid', () => {
+      const markup = renderToStaticMarkup(
+        React.createElement(DashboardOverview, {
+          baseDomain: 'meracikweb.id',
+          locale: 'en',
+          tenant: {
+            id: 'tenant-missing-wa',
+            name: 'Kopi Senja',
+            phone: null,
+            slug: 'kopi-senja',
+            status: 'published',
+          },
+        }),
+      )
+
+      expect(markup).toContain('WhatsApp mobile number missing or invalid')
+      expect(markup).toContain('href="/dashboard/settings?tab=general"')
     })
   })
 

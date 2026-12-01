@@ -69,11 +69,20 @@ declare const messages: {
   }
   overview: {
     actions: {
+      exportCsv: 'Ekspor CSV'
       openStorefront: 'Buka Etalase'
       previewDraft: 'Pratinjau Draf'
       products: 'Katalog Produk'
       settings: 'Pengaturan'
       storefrontEditor: 'Editor Etalase'
+    }
+    activity: {
+      chartAriaLabel: 'Grafik aktivitas tayangan etalase dan pengiriman WhatsApp'
+      description: 'Tayangan etalase dan pengiriman WhatsApp sepanjang rentang aktif'
+      dispatchesLabel: 'Pengiriman WhatsApp'
+      empty: 'Belum ada aktivitas etalase tercatat pada rentang ini.'
+      title: 'Aktivitas Etalase'
+      viewsLabel: 'Tayangan Etalase'
     }
     breadcrumbHome: 'Beranda'
     breadcrumbLabel: 'Navigasi breadcrumb'
@@ -86,6 +95,55 @@ declare const messages: {
       success: 'Katalog awal berhasil dibuat! Memuat ulang dashboard...'
       title: 'Katalog awal belum tersedia'
     }
+    categoryInterest: {
+      chartAriaLabel: 'Grafik donat minat kategori'
+      clicksCount: '{count} klik'
+      description: 'Porsi klik produk berdasarkan kategori produk'
+      emptyDescription: 'Bagikan tautan etalase Anda agar pengunjung mulai menelusuri kategori produk.'
+      emptyTitle: 'Belum ada klik kategori'
+      other: 'Lainnya'
+      title: 'Minat Kategori'
+      totalClicksLabel: 'Total Klik'
+      uncategorized: 'Tanpa Kategori'
+    }
+    csv: {
+      headers: {
+        basePrice: 'Harga Dasar (IDR)'
+        bucket: 'Waktu (WIB)'
+        category: 'Kategori'
+        channel: 'Kanal Akuisisi'
+        clicks: 'Klik'
+        delta: 'Perubahan'
+        dispatches: 'Pengiriman WhatsApp'
+        metric: 'Metrik'
+        priorValue: 'Periode Sebelumnya'
+        productName: 'Produk'
+        share: 'Porsi (%)'
+        value: 'Nilai'
+        views: 'Tayangan Etalase'
+        visits: 'Kunjungan'
+        whatsapp: 'WhatsApp'
+      }
+      meta: {
+        generatedAt: 'Dibuat pada (WIB)'
+        range: 'Rentang'
+        tenant: 'Bisnis'
+      }
+      metrics: {
+        checkoutStarts: 'Mulai Checkout'
+        conversionRate: 'Tingkat Konversi (%)'
+        storefrontViews: 'Tayangan Etalase'
+        uniqueDailyVisits: 'Kunjungan Unik Harian'
+        whatsappDispatches: 'Pengiriman WhatsApp'
+      }
+      reportTitle: 'Laporan Ringkasan Analitik Etalase'
+      sections: {
+        activity: 'Aktivitas Etalase'
+        popularProducts: 'Produk Paling Populer'
+        summary: 'Ringkasan KPI'
+        traffic: 'Sumber Kunjungan'
+      }
+    }
     draftBanner: {
       description: 'Etalase Anda sedang dalam Pratinjau Draf dan belum dapat diakses pengunjung. Tinjau desain dan katalog Anda, lalu pilih paket untuk mempublikasikan {domain} secara langsung.'
       steps: {
@@ -94,6 +152,18 @@ declare const messages: {
         reviewProducts: 'Tinjau Produk'
       }
       title: 'Etalase dalam Pratinjau Draf'
+    }
+    funnel: {
+      description: 'Konversi langkah demi langkah dari kunjungan hingga pengiriman WhatsApp'
+      dropLabel: '-{drop}% turun'
+      steps: {
+        checkout_starts: 'Mulai Checkout'
+        product_clicks: 'Klik Produk'
+        storefront_views: 'Tayangan Etalase'
+        tray_additions: 'Tambah ke Keranjang'
+        whatsapp_dispatches: 'Pengiriman WhatsApp'
+      }
+      title: 'Corong Checkout'
     }
     greetingFallback: 'Selamat datang kembali!'
     greetingNamed: 'Halo, {name}!'
@@ -111,17 +181,42 @@ declare const messages: {
       whatsappDispatches: 'Pengiriman WhatsApp'
       whatsappDispatchesStarts: '{count} mulai checkout'
     }
+    popularProducts: {
+      allProducts: 'Semua produk'
+      columns: {
+        clicks: 'KLIK'
+        price: 'HARGA'
+        product: 'PRODUK'
+        whatsapp: 'WHATSAPP'
+      }
+      description: 'Produk dengan klik dan pengiriman WhatsApp tertinggi pada rentang aktif'
+      emptyDescription: 'Bagikan tautan etalase {url} untuk melihat produk mana yang paling banyak dilihat dan dipesan.'
+      emptyTitle: 'Belum ada aktivitas produk'
+      title: 'Produk Paling Populer'
+      uncategorized: 'Tanpa kategori'
+    }
     profile: {
       address: 'Alamat'
+      businessType: 'Jenis Usaha'
       category: 'Kategori'
       city: 'Kota'
       customDomain: 'Domain Kustom'
       description: 'Informasi ringkas usaha dan alamat etalase'
       editInSettings: 'Ubah di Pengaturan'
       name: 'Nama Bisnis'
+      notSet: 'Belum diatur'
       phone: 'Telepon / WhatsApp'
+      readinessDescription: 'Konfigurasi bisnis, tautan etalase, dan status penerimaan pesanan WhatsApp'
+      readinessTitle: 'Profil & Kesiapan Etalase'
       slug: 'Slug Domain'
+      storefrontUrl: 'URL Etalase'
       title: 'Profil Etalase'
+      transactionIntent: 'Tujuan Transaksi'
+      whatsapp: 'WhatsApp'
+      whatsappFixLink: 'Atur WhatsApp di Pengaturan'
+      whatsappMissingDescription: 'Tambahkan nomor HP Indonesia (+62) yang valid agar pengunjung dapat mengirim pesanan via WhatsApp.'
+      whatsappMissingTitle: 'Nomor WhatsApp belum valid atau belum diatur'
+      whatsappReady: 'Siap (+62)'
     }
     range: {
       label: 'Rentang waktu'
@@ -133,10 +228,22 @@ declare const messages: {
     }
     subtitle: 'Pantau kunjungan etalase, aktivitas funnel, dan performa pengiriman WhatsApp.'
     traffic: {
+      acquisitionHeading: 'Akuisisi'
+      channels: {
+        direct: 'Langsung & Bookmark'
+        organic: 'Pencarian Organik'
+        social: 'Media Sosial'
+        utm: 'Kampanye UTM'
+        whatsapp: 'WhatsApp & Rujukan'
+      }
       description: 'Kanal akuisisi kunjungan untuk rentang aktif'
       empty: 'Belum ada sumber kunjungan tercatat pada rentang ini.'
       manageProducts: 'Kelola Produk'
+      stackedBarAriaLabel: 'Distribusi sumber kunjungan'
       title: 'Sumber Kunjungan'
+      topDriver: 'Pendorong utama: {channel} ({delta})'
+      topDriverNoBaseline: 'Pendorong utama: {channel}'
+      totalVisitsLabel: 'Total Kunjungan'
       visitsCount: '{count} kunjungan'
     }
   }

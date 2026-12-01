@@ -66,11 +66,20 @@
   },
   "overview": {
     "actions": {
+      "exportCsv": "Export CSV",
       "openStorefront": "Open Storefront",
       "previewDraft": "Preview Draft",
       "products": "Products",
       "settings": "Settings",
       "storefrontEditor": "Storefront Editor"
+    },
+    "activity": {
+      "chartAriaLabel": "Storefront views and WhatsApp dispatches activity chart",
+      "description": "Storefront views and WhatsApp dispatches across the active range",
+      "dispatchesLabel": "WhatsApp Dispatches",
+      "empty": "No storefront activity recorded in this range.",
+      "title": "Storefront Activity",
+      "viewsLabel": "Storefront Views"
     },
     "breadcrumbHome": "Home",
     "breadcrumbLabel": "Breadcrumb",
@@ -83,6 +92,55 @@
       "success": "Starter catalog generated! Refreshing dashboard...",
       "title": "Starter catalog is empty"
     },
+    "categoryInterest": {
+      "chartAriaLabel": "Category interest donut chart",
+      "clicksCount": "{count} clicks",
+      "description": "Share of product clicks by product category",
+      "emptyDescription": "Share your storefront URL so visitors begin browsing your product categories.",
+      "emptyTitle": "No category clicks yet",
+      "other": "Other",
+      "title": "Category Interest",
+      "totalClicksLabel": "Total Clicks",
+      "uncategorized": "Uncategorized"
+    },
+    "csv": {
+      "headers": {
+        "basePrice": "Base Price (IDR)",
+        "bucket": "Bucket (WIB)",
+        "category": "Category",
+        "channel": "Acquisition Channel",
+        "clicks": "Clicks",
+        "delta": "Change",
+        "dispatches": "WhatsApp Dispatches",
+        "metric": "Metric",
+        "priorValue": "Prior Period",
+        "productName": "Product",
+        "share": "Share (%)",
+        "value": "Value",
+        "views": "Storefront Views",
+        "visits": "Visits",
+        "whatsapp": "WhatsApp"
+      },
+      "meta": {
+        "generatedAt": "Generated at (WIB)",
+        "range": "Range",
+        "tenant": "Tenant"
+      },
+      "metrics": {
+        "checkoutStarts": "Checkout Starts",
+        "conversionRate": "Conversion Rate (%)",
+        "storefrontViews": "Storefront Views",
+        "uniqueDailyVisits": "Unique Daily Visits",
+        "whatsappDispatches": "WhatsApp Dispatches"
+      },
+      "reportTitle": "Storefront Analytics Overview Report",
+      "sections": {
+        "activity": "Storefront Activity",
+        "popularProducts": "Most Popular Products",
+        "summary": "Summary KPIs",
+        "traffic": "Traffic Sources"
+      }
+    },
     "draftBanner": {
       "description": "Your storefront is in Draft Preview and not yet visible to visitors. Review your design and catalog, then choose a plan to publish {domain} live.",
       "steps": {
@@ -91,6 +149,18 @@
         "reviewProducts": "Review Products"
       },
       "title": "Storefront in Draft Preview"
+    },
+    "funnel": {
+      "description": "Step-by-step progression from storefront view to WhatsApp dispatch",
+      "dropLabel": "-{drop}% drop",
+      "steps": {
+        "checkout_starts": "Checkout Starts",
+        "product_clicks": "Product Clicks",
+        "storefront_views": "Storefront Views",
+        "tray_additions": "Tray Additions",
+        "whatsapp_dispatches": "WhatsApp Dispatches"
+      },
+      "title": "Checkout Funnel"
     },
     "greetingFallback": "Welcome back!",
     "greetingNamed": "Hello, {name}!",
@@ -108,17 +178,42 @@
       "whatsappDispatches": "WhatsApp Dispatches",
       "whatsappDispatchesStarts": "{count} checkout starts"
     },
+    "popularProducts": {
+      "allProducts": "All products",
+      "columns": {
+        "clicks": "CLICKS",
+        "price": "PRICE",
+        "product": "PRODUCT",
+        "whatsapp": "WHATSAPP"
+      },
+      "description": "Top clicked and WhatsApp-dispatched products for the active range",
+      "emptyDescription": "Share your storefront URL {url} to see which products get the most clicks and WhatsApp dispatches.",
+      "emptyTitle": "No product activity yet",
+      "title": "Most Popular Products",
+      "uncategorized": "Uncategorized"
+    },
     "profile": {
       "address": "Address",
+      "businessType": "Business Type",
       "category": "Category",
       "city": "City",
       "customDomain": "Custom Domain",
       "description": "Business summary and storefront address",
       "editInSettings": "Edit in Settings",
       "name": "Business Name",
+      "notSet": "Not set",
       "phone": "Phone / WhatsApp",
+      "readinessDescription": "Business configuration, storefront link, and WhatsApp order readiness",
+      "readinessTitle": "Storefront Profile & Readiness",
       "slug": "Domain Slug",
-      "title": "Storefront Profile"
+      "storefrontUrl": "Storefront URL",
+      "title": "Storefront Profile",
+      "transactionIntent": "Transaction Intent",
+      "whatsapp": "WhatsApp",
+      "whatsappFixLink": "Configure WhatsApp in Settings",
+      "whatsappMissingDescription": "Add a valid Indonesian mobile number (+62) so visitors can dispatch orders via WhatsApp.",
+      "whatsappMissingTitle": "WhatsApp mobile number missing or invalid",
+      "whatsappReady": "Ready (+62)"
     },
     "range": {
       "label": "Date range",
@@ -130,10 +225,22 @@
     },
     "subtitle": "Monitor storefront visits, funnel activity, and WhatsApp dispatch performance.",
     "traffic": {
+      "acquisitionHeading": "Acquisition",
+      "channels": {
+        "direct": "Direct & Bookmarks",
+        "organic": "Organic Search",
+        "social": "Social Media",
+        "utm": "UTM Campaigns",
+        "whatsapp": "WhatsApp & Referral"
+      },
       "description": "Visitor acquisition channels for the active range",
       "empty": "No traffic sources recorded in this range.",
       "manageProducts": "Manage Products",
+      "stackedBarAriaLabel": "Traffic source distribution bar",
       "title": "Traffic Sources",
+      "topDriver": "Top driver: {channel} ({delta})",
+      "topDriverNoBaseline": "Top driver: {channel}",
+      "totalVisitsLabel": "Total Visits",
       "visitsCount": "{count} visits"
     }
   },

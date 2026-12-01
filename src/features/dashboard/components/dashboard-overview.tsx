@@ -1,23 +1,28 @@
 import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { ChevronRightIcon, ExternalLink, Package, Palette, Settings } from 'lucide-react'
+import { ChevronRightIcon, ExternalLink, Palette } from 'lucide-react'
 import Link from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { createEmptyAnalyticsMetrics, resolveAnalyticsRange } from '@/features/analytics'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
-import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { CatalogRetryBanner } from './catalog-retry-banner'
+import { ActivityChart } from './overview/activity-chart'
+import { CategoryInterestCard } from './overview/category-interest-card'
+import { CheckoutFunnelCard } from './overview/checkout-funnel-card'
 import { DraftLaunchBanner } from './overview/draft-launch-banner'
+import { ExportCsvButton } from './overview/export-csv-button'
 import { OverviewKpiCards } from './overview/kpi-cards'
 import { OverviewRangeSelect } from './overview/overview-range-select'
+import { PopularProductsCard } from './overview/popular-products-card'
+import { StorefrontProfileCard } from './overview/storefront-profile-card'
+import { TrafficSourcesCard } from './overview/traffic-sources-card'
 import { TenantStatusBadge, TenantTierBadge } from './tenant-badges'
 
 export interface DashboardOverviewTenant {
@@ -41,6 +46,7 @@ export interface DashboardOverviewProps {
   baseDomain?: string
   locale?: AppLocale
   metrics?: TenantAnalyticsMetrics | null
+  onExportDownload?: (csvContent: string, filename: string) => void
   productCount?: number
   range?: AnalyticsRange
   tenant: DashboardOverviewTenant
@@ -51,6 +57,7 @@ export function DashboardOverview({
   baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN,
   locale,
   metrics,
+  onExportDownload,
   productCount,
   range,
   tenant,
@@ -58,7 +65,6 @@ export function DashboardOverview({
 }: DashboardOverviewProps) {
   const resolvedLocale = resolveSupportedLocale(locale)
   const t = createLocaleTranslator(resolvedLocale, 'dashboard')
-  const formatter = createLocaleFormatter(resolvedLocale)
   const resolvedRange = resolveAnalyticsRange(range ?? metrics?.range)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const analytics = metrics ?? createEmptyAnalyticsMetrics(resolvedRange)
@@ -70,8 +76,10 @@ export function DashboardOverview({
       : t('overview.greetingFallback')
 
   const isPublished = tenant.status === 'published'
-  const host = tenant.customDomain?.trim() || `${tenant.slug}.${baseDomain}`
-  const storefrontHref = isPublished ? `https://${host}` : `/preview/${tenant.slug}`
+  const activeCustomDomain = !entitlements.isDomainExpired ? tenant.customDomain?.trim() : null
+  const host = activeCustomDomain || `${tenant.slug}.${baseDomain}`
+  const publicStorefrontUrl = `https://${host}`
+  const storefrontHref = isPublished ? publicStorefrontUrl : `/preview/${tenant.slug}`
   const showDraftLaunchBanner = tenant.status === 'draft' || tenant.packageTier == null
 
   return (
@@ -108,6 +116,14 @@ export function DashboardOverview({
 
         <div className="flex flex-wrap items-center gap-2">
           <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
+          <ExportCsvButton
+            locale={resolvedLocale}
+            metrics={analytics}
+            range={resolvedRange}
+            tenantName={tenant.name}
+            tenantSlug={tenant.slug}
+            onExportDownload={onExportDownload}
+          />
           <Link
             className={buttonVariants({ size: 'sm', variant: 'outline' })}
             href="/dashboard/editor"
@@ -137,107 +153,38 @@ export function DashboardOverview({
 
       <OverviewKpiCards kpis={analytics.kpis} locale={resolvedLocale} />
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <CardTitle className="text-base font-semibold">
-                {t('overview.profile.title')}
-              </CardTitle>
-              <CardDescription>{t('overview.profile.description')}</CardDescription>
-            </div>
-            <Link
-              className={buttonVariants({ size: 'sm', variant: 'outline' })}
-              href="/dashboard/settings"
-            >
-              <Settings aria-hidden="true" className="size-3.5" />
-              {t('overview.profile.editInSettings')}
-            </Link>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            <div className="border-separator flex items-center justify-between border-b pb-2">
-              <span className="text-secondary">{t('overview.profile.name')}</span>
-              <span className="text-primary font-medium">{tenant.name}</span>
-            </div>
-            {tenant.category && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">{t('overview.profile.category')}</span>
-                <span className="text-primary font-medium">{tenant.category}</span>
-              </div>
-            )}
-            <div className="border-separator flex items-center justify-between border-b pb-2">
-              <span className="text-secondary">{t('overview.profile.slug')}</span>
-              <span className="text-primary font-mono text-xs">{tenant.slug}</span>
-            </div>
-            {tenant.customDomain && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">{t('overview.profile.customDomain')}</span>
-                <span className="text-accent-text font-mono text-xs">{tenant.customDomain}</span>
-              </div>
-            )}
-            {tenant.city && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">{t('overview.profile.city')}</span>
-                <span className="text-primary">{tenant.city}</span>
-              </div>
-            )}
-            {tenant.phone && (
-              <div className="border-separator flex items-center justify-between border-b pb-2">
-                <span className="text-secondary">{t('overview.profile.phone')}</span>
-                <span className="text-primary tabular-nums">{tenant.phone}</span>
-              </div>
-            )}
-            {tenant.address && (
-              <div className="flex items-center justify-between">
-                <span className="text-secondary">{t('overview.profile.address')}</span>
-                <span className="text-primary max-w-[200px] truncate text-right">
-                  {tenant.address}
-                </span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <ActivityChart
+            activitySeries={analytics.activitySeries}
+            locale={resolvedLocale}
+            range={resolvedRange}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <CategoryInterestCard
+            categoryInterest={analytics.categoryInterest}
+            locale={resolvedLocale}
+          />
+        </div>
+      </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-3">
-            <div className="flex flex-col gap-1">
-              <CardTitle className="text-base font-semibold">
-                {t('overview.traffic.title')}
-              </CardTitle>
-              <CardDescription>{t('overview.traffic.description')}</CardDescription>
-            </div>
-            <Link
-              className={buttonVariants({ size: 'sm', variant: 'outline' })}
-              href="/dashboard/products"
-            >
-              <Package aria-hidden="true" className="size-3.5" />
-              {t('overview.traffic.manageProducts')}
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {analytics.trafficSources.items.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                {analytics.trafficSources.items.slice(0, 5).map(source => (
-                  <div
-                    key={source.channelKey}
-                    className="border-separator flex items-center justify-between border-b pb-2 text-sm last:border-0 last:pb-0"
-                  >
-                    <span className="text-primary font-medium">{source.label}</span>
-                    <span className="text-secondary font-mono text-xs tabular-nums">
-                      {t('overview.traffic.visitsCount', {
-                        count: formatter.number(source.visits),
-                      })}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-secondary flex flex-col items-center justify-center py-6 text-center text-sm">
-                <p>{t('overview.traffic.empty')}</p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <TrafficSourcesCard locale={resolvedLocale} trafficSources={analytics.trafficSources} />
+        <CheckoutFunnelCard checkoutFunnel={analytics.checkoutFunnel} locale={resolvedLocale} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <StorefrontProfileCard baseDomain={baseDomain} locale={resolvedLocale} tenant={tenant} />
+        </div>
+        <div className="lg:col-span-7">
+          <PopularProductsCard
+            locale={resolvedLocale}
+            popularProducts={analytics.popularProducts}
+            storefrontUrl={publicStorefrontUrl}
+          />
+        </div>
       </div>
     </div>
   )

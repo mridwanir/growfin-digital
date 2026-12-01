@@ -5,16 +5,24 @@ function getSlugFromPathname(pathname: string): string | null {
   return match ? match[1] : null
 }
 
-export function trackEvent(event: AnalyticsEvent, metadata?: Record<string, unknown>): void {
+export function trackEvent(
+  event: AnalyticsEvent,
+  metadata?: Record<string, unknown>,
+  tenantSlug?: string,
+): void {
   if (typeof window === 'undefined' || !window.location) {
     return
   }
 
-  const slug = getSlugFromPathname(window.location.pathname || '')
-  if (!slug) {
+  const pathname = window.location.pathname || ''
+  if (pathname.startsWith('/preview/')) {
     return
   }
 
+  const slug = tenantSlug?.trim() || getSlugFromPathname(pathname)
+  if (!slug) {
+    return
+  }
   let endpoint = '/api/analytics/track'
 
   if (event === 'page_view' && window.location.search) {

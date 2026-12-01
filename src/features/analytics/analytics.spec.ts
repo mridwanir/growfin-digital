@@ -123,4 +123,106 @@ describe('Analytics client utilities (trackEvent)', () => {
       trackEvent('checkout_complete')
     }).not.toThrow()
   })
+  it('uses explicit tenantSlug on root paths (subdomains and custom domains)', () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    globalThis.fetch = fetchMock
+    customGlobal.window = {
+      location: {
+        pathname: '/',
+        search: '',
+      },
+    }
+
+    trackEvent('page_view', undefined, 'kopi-senja')
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      event: 'page_view',
+      metadata: undefined,
+      slug: 'kopi-senja',
+    })
+  })
+
+  it('falls back to /site/<slug> pathname when explicit tenantSlug is omitted or blank', () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    globalThis.fetch = fetchMock
+    customGlobal.window = {
+      location: {
+        pathname: '/site/fallback-store',
+        search: '',
+      },
+    }
+
+    trackEvent('checkout_start', undefined, '   ')
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).slug).toBe('fallback-store')
+  })
+
+  it('suppresses tracking on /preview/* paths even when explicit tenantSlug is provided', () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    globalThis.fetch = fetchMock
+    customGlobal.window = {
+      location: {
+        pathname: '/preview/kopi-senja',
+        search: '?utm_source=editor',
+      },
+    }
+
+    trackEvent('page_view', undefined, 'kopi-senja')
+    trackEvent('product_click', { categoryId: null, productId: 'prod-1' }, 'kopi-senja')
+    trackEvent('cart_add', { categoryId: null, productId: 'prod-1', quantity: 1 }, 'kopi-senja')
+    trackEvent('checkout_start', undefined, 'kopi-senja')
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('sends product_click, cart_add, and checkout_complete payloads with explicit tenantSlug', () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    globalThis.fetch = fetchMock
+    customGlobal.window = {
+      location: {
+        pathname: '/',
+        search: '',
+      },
+    }
+
+    const productId = '11111111-1111-4111-8111-111111111111'
+    const categoryId = '22222222-2222-4222-8222-222222222222'
+
+    trackEvent('product_click', { categoryId, productId }, 'kopi-senja')
+    trackEvent('cart_add', { categoryId: null, productId, quantity: 2 }, 'kopi-senja')
+    trackEvent(
+      'checkout_complete',
+      {
+        fulfillmentMode: 'TAKEAWAY',
+        itemCount: 2,
+        items: [{ productId, quantity: 2 }],
+        transactionIntent: 'appointment_booking',
+      },
+      'kopi-senja',
+    )
+
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      event: 'product_click',
+      metadata: { categoryId, productId },
+      slug: 'kopi-senja',
+    })
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      event: 'cart_add',
+      metadata: { categoryId: null, productId, quantity: 2 },
+      slug: 'kopi-senja',
+    })
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({
+      event: 'checkout_complete',
+      slug: 'kopi-senja',
+      metadata: {
+        fulfillmentMode: 'TAKEAWAY',
+        itemCount: 2,
+        items: [{ productId, quantity: 2 }],
+        transactionIntent: 'appointment_booking',
+      },
+    })
+  })
 })

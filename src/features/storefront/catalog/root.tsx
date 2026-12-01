@@ -9,6 +9,8 @@ import type { Category } from '@/db/schema/catalog'
 
 import { useCallback, useMemo, useState } from 'react'
 
+import { trackEvent } from '@/features/analytics'
+
 import { useOptionalCartActions } from '../cart'
 import { ProductCatalogContext } from './context'
 
@@ -58,6 +60,7 @@ export function ProductCatalogRoot({
   onSelect: explicitOnSelect,
   allCategoryLabel = 'Semua',
   className,
+  tenantSlug,
   children,
 }: ProductCatalogRootProps) {
   const [internalCategory, setInternalCategory] = useState<string>(defaultCategory)
@@ -69,6 +72,23 @@ export function ProductCatalogRoot({
 
   const defaultOnAddToCart = useCallback(
     (product: ProductWithVariants) => {
+      trackEvent(
+        'product_click',
+        {
+          categoryId: product.categoryId ?? null,
+          productId: product.id,
+        },
+        tenantSlug,
+      )
+      trackEvent(
+        'cart_add',
+        {
+          categoryId: product.categoryId ?? null,
+          productId: product.id,
+          quantity: 1,
+        },
+        tenantSlug,
+      )
       if (cartActions) {
         cartActions.addItem({
           name: product.name,
@@ -80,14 +100,25 @@ export function ProductCatalogRoot({
         window.dispatchEvent(new CustomEvent('growfin:add-to-cart', { detail: product }))
       }
     },
-    [cartActions],
+    [cartActions, tenantSlug],
   )
 
-  const defaultOnSelect = useCallback((product: ProductWithVariants) => {
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('growfin:select-product', { detail: product }))
-    }
-  }, [])
+  const defaultOnSelect = useCallback(
+    (product: ProductWithVariants) => {
+      trackEvent(
+        'product_click',
+        {
+          categoryId: product.categoryId ?? null,
+          productId: product.id,
+        },
+        tenantSlug,
+      )
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('growfin:select-product', { detail: product }))
+      }
+    },
+    [tenantSlug],
+  )
 
   const onAddToCart = explicitOnAddToCart ?? defaultOnAddToCart
   const onSelect = explicitOnSelect ?? defaultOnSelect

@@ -43,6 +43,33 @@ export async function getCachedStorefrontLocaleBySlug(slugOrDomain: string): Pro
 
   return resolveTenantLocale(tenant)
 }
+export interface StorefrontBootstrap {
+  defaultLocale: AppLocale
+  slug: string
+}
+
+export async function getCachedStorefrontBootstrapBySlug(
+  slugOrDomain: string,
+): Promise<StorefrontBootstrap> {
+  'use cache'
+  cacheLife('minutes')
+  cacheTag(`storefront-${slugOrDomain}`)
+
+  if (slugOrDomain === '__placeholder__') {
+    return { defaultLocale: DEFAULT_LOCALE, slug: '__placeholder__' }
+  }
+
+  const [tenant] = await db
+    .select({ defaultLocale: tenants.defaultLocale, slug: tenants.slug })
+    .from(tenants)
+    .where(or(eq(tenants.slug, slugOrDomain), eq(tenants.customDomain, slugOrDomain)))
+    .limit(1)
+
+  return {
+    defaultLocale: resolveTenantLocale(tenant),
+    slug: tenant?.slug ?? slugOrDomain,
+  }
+}
 
 /**
  * Loads complete relational tenant data (tenant, categories, products, variants, options) by slug

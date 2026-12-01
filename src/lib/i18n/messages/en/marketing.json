@@ -1,4 +1,30 @@
 {
+  "bento": {
+    "cards": {
+      "editor": {
+        "description": "Edit sections, colors, and product order with an instant preview before you publish.",
+        "imageAlt": "MeracikWeb live storefront editor showing section controls and instant storefront preview",
+        "title": "Live storefront editor"
+      },
+      "googleMaps": {
+        "description": "Paste a Google Maps link during onboarding to fill in your store name, address, and opening hours.",
+        "imageAlt": "Google Maps business link import populating store name, address, and opening hours",
+        "title": "Google Maps import"
+      },
+      "pricingInventory": {
+        "description": "Set prices, compare-at discounts, variant modifiers, and stock alerts for every product.",
+        "imageAlt": "Product pricing, compare-at discount, variant modifiers, and inventory status editor",
+        "title": "Pricing, variants, and inventory"
+      },
+      "whatsappAnalytics": {
+        "description": "Send structured WhatsApp order summaries for orders, bookings, inquiries, and reservations with live funnel analytics.",
+        "imageAlt": "Structured WhatsApp order summary checkout paired with live storefront funnel analytics",
+        "title": "WhatsApp checkouts and analytics"
+      }
+    },
+    "headline": "Run your storefront and catalog in one place.",
+    "subhead": "Manage your products, storefront design, and WhatsApp checkouts without plugins or spreadsheets."
+  },
   "footer": {
     "copyright": "© {year} MeracikWeb. All rights reserved.",
     "helpLink": "Help & Docs",
@@ -134,5 +160,54 @@
         "title": "3. Zero Platform Transaction Commission"
       }
     }
+  },
+  "themes": {
+    "headline": "A storefront theme for every kind of catalog.",
+    "items": {
+      "botanicalBrew": {
+        "description": "Fresh botanical & artisan catalog",
+        "imageAlt": "Botanical Brew storefront theme preview",
+        "title": "Botanical Brew"
+      },
+      "brightRetail": {
+        "description": "High-contrast treats & drinks",
+        "imageAlt": "Bright Retail storefront theme preview",
+        "title": "Bright Retail"
+      },
+      "darkKinetic": {
+        "description": "Bold dark catalog & gear",
+        "imageAlt": "Dark Kinetic storefront theme preview",
+        "title": "Dark Kinetic"
+      },
+      "galleryGrid": {
+        "description": "Image-first print & craft grid",
+        "imageAlt": "Gallery Grid storefront theme preview",
+        "title": "Gallery Grid"
+      },
+      "monoMinimal": {
+        "description": "Clean monochrome wholesale",
+        "imageAlt": "Mono Minimal storefront theme preview",
+        "title": "Mono Minimal"
+      },
+      "pantryList": {
+        "description": "Compact list for daily menus",
+        "imageAlt": "Pantry List storefront theme preview",
+        "title": "Pantry List"
+      },
+      "roastCraft": {
+        "description": "Dark editorial coffee & roastery",
+        "imageAlt": "Roast Craft storefront theme preview",
+        "title": "Roast Craft"
+      },
+      "warmEditorial": {
+        "description": "Lookbook & studio storytelling",
+        "imageAlt": "Warm Editorial storefront theme preview",
+        "title": "Warm Editorial"
+      }
+    },
+    "pauseLabel": "Pause themes marquee",
+    "playLabel": "Play themes marquee",
+    "regionLabel": "Storefront theme showcase",
+    "subhead": "Pick a ready-made layout for your brand and switch anytime without losing your catalog, prices, or domain."
   }
 }

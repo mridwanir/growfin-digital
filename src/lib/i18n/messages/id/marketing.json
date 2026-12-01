@@ -1,4 +1,30 @@
 {
+  "bento": {
+    "cards": {
+      "editor": {
+        "description": "Ubah bagian halaman, warna, dan urutan produk dengan pratinjau instan sebelum dipublikasikan.",
+        "imageAlt": "Pratinjau editor etalase langsung MeracikWeb dengan pengaturan bagian dan pratinjau instan",
+        "title": "Editor etalase langsung"
+      },
+      "googleMaps": {
+        "description": "Tempel tautan Google Maps saat onboarding untuk mengisi nama toko, alamat, dan jam buka otomatis.",
+        "imageAlt": "Impor tautan bisnis Google Maps yang mengisi nama toko, alamat, dan jam buka",
+        "title": "Impor dari Google Maps"
+      },
+      "pricingInventory": {
+        "description": "Atur harga, harga coret diskon, pengubah harga variasi, dan status stok untuk setiap produk.",
+        "imageAlt": "Pengaturan harga produk, harga coret diskon, variasi, dan status ketersediaan stok",
+        "title": "Harga, variasi, dan stok"
+      },
+      "whatsappAnalytics": {
+        "description": "Kirim ringkasan pesanan WhatsApp terstruktur untuk order, booking, tanya layanan, dan reservasi dengan analitik funnel langsung.",
+        "imageAlt": "Ringkasan pesanan WhatsApp terstruktur bersama analitik funnel etalase langsung",
+        "title": "Checkout WhatsApp dan analitik"
+      }
+    },
+    "headline": "Kelola etalase dan katalog dalam satu tempat.",
+    "subhead": "Atur produk, tampilan etalase, dan checkout WhatsApp tanpa plugin tambahan atau spreadsheet."
+  },
   "footer": {
     "copyright": "© {year} MeracikWeb. Seluruh hak cipta dilindungi.",
     "helpLink": "Bantuan & Dokumentasi",
@@ -66,5 +92,54 @@
       "subtitle": "Ketentuan layanan penggunaan platform MeracikWeb bagi merchant dan pengunjung.",
       "title": "Syarat & Ketentuan | MeracikWeb"
     }
+  },
+  "themes": {
+    "headline": "Tema etalase untuk setiap jenis katalog.",
+    "items": {
+      "botanicalBrew": {
+        "description": "Katalog produk botani & artisan yang segar",
+        "imageAlt": "Pratinjau tema etalase Botanical Brew",
+        "title": "Botanical Brew"
+      },
+      "brightRetail": {
+        "description": "Tampilan kontras tinggi untuk kudapan & minuman",
+        "imageAlt": "Pratinjau tema etalase Bright Retail",
+        "title": "Bright Retail"
+      },
+      "darkKinetic": {
+        "description": "Katalog gelap tegas untuk perlengkapan & gaya aktif",
+        "imageAlt": "Pratinjau tema etalase Dark Kinetic",
+        "title": "Dark Kinetic"
+      },
+      "galleryGrid": {
+        "description": "Grid visual untuk karya cetak & kerajinan",
+        "imageAlt": "Pratinjau tema etalase Gallery Grid",
+        "title": "Gallery Grid"
+      },
+      "monoMinimal": {
+        "description": "Gaya monokrom bersih untuk katalog grosir",
+        "imageAlt": "Pratinjau tema etalase Mono Minimal",
+        "title": "Mono Minimal"
+      },
+      "pantryList": {
+        "description": "Daftar ringkas untuk menu harian",
+        "imageAlt": "Pratinjau tema etalase Pantry List",
+        "title": "Pantry List"
+      },
+      "roastCraft": {
+        "description": "Katalog kopi & roastery bergaya editorial gelap",
+        "imageAlt": "Pratinjau tema etalase Roast Craft",
+        "title": "Roast Craft"
+      },
+      "warmEditorial": {
+        "description": "Tata letak lookbook & cerita studio",
+        "imageAlt": "Pratinjau tema etalase Warm Editorial",
+        "title": "Warm Editorial"
+      }
+    },
+    "pauseLabel": "Jeda galeri tema",
+    "playLabel": "Putar galeri tema",
+    "regionLabel": "Galeri tema etalase",
+    "subhead": "Pilih tata letak siap pakai untuk merek Anda dan ganti kapan saja tanpa kehilangan katalog, harga, atau domain."
   }
 }

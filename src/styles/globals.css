@@ -282,6 +282,7 @@
 
   /* Animations */
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+  --animate-marquee: marquee 42s linear infinite;
 
   @keyframes caret-blink {
     0%,
@@ -292,6 +293,15 @@
     20%,
     50% {
       opacity: 0;
+    }
+  }
+
+  @keyframes marquee {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(-50%);
     }
   }
 }

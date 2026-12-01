@@ -1,9 +1,24 @@
 export { type HeroLabels, HeroSection, type HeroSectionProps } from './components/hero-section'
 export { MarketingLandingPage, type MarketingLandingPageProps } from './components/landing-page'
 export {
+  LegalPageShell,
+  type LegalPageShellProps,
+  type LegalShellLabels,
+} from './components/legal-page-shell'
+export {
   MerchantStrip,
   type MerchantStripLabels,
   type MerchantStripProps,
 } from './components/merchant-strip'
 export { Navbar, type NavbarLabels, type NavbarProps } from './components/navbar'
+export {
+  PrivacyContent,
+  type PrivacyContentProps,
+  type PrivacySectionItem,
+} from './components/privacy-content'
+export {
+  TermsContent,
+  type TermsContentProps,
+  type TermsSectionItem,
+} from './components/terms-content'
 export { buildMarketingMetadata, type MarketingRouteSegment } from './metadata'

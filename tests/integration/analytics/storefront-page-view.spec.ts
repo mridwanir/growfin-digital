@@ -2,13 +2,20 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import crypto from 'node:crypto'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { POST as trackHandler } from '@/app/api/analytics/track/route'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
+import { getCachedStorefrontBootstrapBySlug } from '@/features/storefront/server'
 
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+
+vi.mock('next/cache', () => ({
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+}))
 
 describe('Storefront Page View tracking integration', () => {
   let fixture: TestTenantFixture
@@ -65,5 +72,23 @@ describe('Storefront Page View tracking integration', () => {
     })
     expect(typeof pageViewEvent?.visitorHash).toBe('string')
     expect(pageViewEvent?.visitorHash.length).toBe(64)
+  })
+  it('resolves canonical slug and defaultLocale from getCachedStorefrontBootstrapBySlug on custom domains', async () => {
+    const customDomain = `custom-${crypto.randomUUID().slice(0, 8)}.example.com`
+    const domainFixture = await createTestTenant({
+      name: 'Custom Domain Layout Store',
+      customDomain,
+      defaultLocale: 'en',
+    })
+
+    try {
+      const bootstrap = await getCachedStorefrontBootstrapBySlug(customDomain)
+      expect(bootstrap).toEqual({
+        defaultLocale: 'en',
+        slug: domainFixture.slug,
+      })
+    } finally {
+      await domainFixture.cleanup()
+    }
   })
 })

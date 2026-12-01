@@ -8,10 +8,11 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import DashboardLayout from '@/app/(dashboard)/dashboard/layout'
-import DashboardPage from '@/app/(dashboard)/dashboard/page'
-import TenantProductsPage from '@/app/(dashboard)/dashboard/products/page'
-import TenantSettingsPage from '@/app/(dashboard)/dashboard/settings/page'
+import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
+import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
+import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
+import DashboardLayout from '@/app/(dashboard)/(workspace)/layout'
+import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
 import { POST as storageDeleteRoute } from '@/app/api/storage/delete/route'
 import { POST as storageUploadRoute } from '@/app/api/storage/upload/route'
 import { db } from '@/db'
@@ -26,7 +27,11 @@ import {
   updateProductAction,
   updateProductCategoryAction,
 } from '@/features/catalog/server'
-import { getTenantBySlug, updateTenantSettingsAction } from '@/features/dashboard/server'
+import {
+  DashboardGuard,
+  getTenantBySlug,
+  updateTenantSettingsAction,
+} from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 
 import {
@@ -448,8 +453,32 @@ describe('Route Protection & Authorization Seam', () => {
       expect(html).toContain('Welcome Merchant Store')
       expect(html).toContain('id="dashboard-child"')
       expect(html).toContain('href="#main-content"')
-      expect(html).toContain('Skip to main content')
+      expect(html).toContain('Langsung ke konten utama')
       expect(html).toContain('id="main-content"')
+      expect(html).toContain('data-slot="sidebar"')
+    })
+
+    it('protects /dashboard/editor with DashboardGuard and renders full viewport without sidebar chrome', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+
+      await expect(
+        DashboardGuard({
+          children: React.createElement('div', null, 'Editor Child'),
+        }),
+      ).rejects.toThrow('NEXT_REDIRECT:/login')
+      expect(redirect).toHaveBeenCalledWith('/login')
+
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ userId: ownerUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ userId: ownerUserId }))
+
+      const guarded = await DashboardGuard({
+        children: await StorefrontEditorPage(),
+      })
+      const html = renderToStaticMarkup(guarded)
+      expect(html).toContain('h-dvh')
+      expect(html).toContain(ownerFixture.slug)
+      expect(html).not.toContain('data-slot="sidebar"')
     })
   })
 
@@ -712,7 +741,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(html).toContain(singleTenantFixture.slug)
         expect(html).toContain('Bandung')
         expect(html).toContain('081234567890')
-        expect(html).toContain('instagram')
+        expect(html).toContain('Media Sosial')
         expect(html).toContain('href="/dashboard/products"')
         expect(html).toContain('href="/dashboard/settings"')
         expect(html).toContain('href="/dashboard/editor"')

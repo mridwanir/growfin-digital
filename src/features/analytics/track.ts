@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server'
 
 import type { AnalyticsEventData } from '@/db/schema/analytics'
 
-import { eq } from 'drizzle-orm'
+import { eq, or } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 
 import { db } from '@/db'
@@ -67,9 +67,8 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
   const [tenant] = await db
     .select({ id: tenants.id })
     .from(tenants)
-    .where(eq(tenants.slug, slug))
+    .where(or(eq(tenants.slug, slug), eq(tenants.customDomain, slug)))
     .limit(1)
-
   if (!tenant) {
     return NextResponse.json({ error: 'Tenant not found' }, { status: 400 })
   }

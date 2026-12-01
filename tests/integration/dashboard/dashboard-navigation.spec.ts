@@ -2,23 +2,29 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type * as DropdownMenuModule from '@/components/ui/dropdown-menu'
 
 import { inArray } from 'drizzle-orm'
+import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import CampaignsPage from '@/app/(dashboard)/(workspace)/dashboard/campaigns/page'
+import CustomersPage from '@/app/(dashboard)/(workspace)/dashboard/customers/page'
+import DiscountsPage from '@/app/(dashboard)/(workspace)/dashboard/discounts/page'
+import OrdersPage from '@/app/(dashboard)/(workspace)/dashboard/orders/page'
+import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
+import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
+import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
+import DashboardLayout from '@/app/(dashboard)/(workspace)/layout'
 import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
-import DashboardLayout from '@/app/(dashboard)/dashboard/layout'
-import DashboardPage from '@/app/(dashboard)/dashboard/page'
-import TenantProductsPage from '@/app/(dashboard)/dashboard/products/page'
-import TenantSettingsPage from '@/app/(dashboard)/dashboard/settings/page'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { userInNeonAuth } from '@/db/schema/auth'
+import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import { DashboardGuard, getDashboardOverviewData } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
@@ -93,34 +99,30 @@ describe('Dashboard Navigation Integration Seam', () => {
   let unauthorizedTenantFixture: TestTenantFixture
 
   beforeAll(async () => {
-    await db.insert(userInNeonAuth).values([
+    await db.insert(user).values([
       {
         id: singleUserId,
         name: 'Single Store Merchant',
         email: `single-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
       {
         id: multiUserId,
         name: 'Multi Store Merchant',
         email: `multi-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
       {
         id: zeroUserId,
         name: 'Zero Store Merchant',
         email: `zero-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
       {
         id: unauthorizedUserId,
         name: 'Unauthorized Merchant',
         email: `unauthorized-merchant-${Date.now()}@growfin.test`,
         emailVerified: true,
-        role: 'merchant',
       },
     ])
 
@@ -147,7 +149,40 @@ describe('Dashboard Navigation Integration Seam', () => {
       },
     })
 
+    const [singleCategory] = await db
+      .insert(categories)
+      .values({
+        name: 'Minuman Kopi',
+        organizationId: singleTenantFixture.tenantId,
+        slug: 'minuman-kopi',
+      })
+      .returning()
+    const [singleProduct] = await db
+      .insert(products)
+      .values({
+        name: 'Es Kopi Awan',
+        basePrice: 25000,
+        categoryId: singleCategory.id,
+        organizationId: singleTenantFixture.tenantId,
+        sortOrder: 0,
+      })
+      .returning()
+
     await db.insert(analyticsEvents).values([
+      {
+        acquisition: { source: 'instagram' },
+        createdAt: new Date(),
+        event: 'page_view',
+        organizationId: singleTenantFixture.tenantId,
+        visitorHash: 'hash-single-1',
+      },
+      {
+        createdAt: new Date(),
+        event: 'product_click',
+        eventData: { categoryId: singleCategory.id, productId: singleProduct.id },
+        organizationId: singleTenantFixture.tenantId,
+        visitorHash: 'hash-single-1',
+      },
       {
         createdAt: new Date(),
         event: 'checkout_start',
@@ -160,24 +195,13 @@ describe('Dashboard Navigation Integration Seam', () => {
         event: 'checkout_complete',
         organizationId: singleTenantFixture.tenantId,
         visitorHash: 'hash-single-1',
+        eventData: {
+          itemCount: 2,
+          items: [{ productId: singleProduct.id, quantity: 2 }],
+          transactionIntent: 'direct_order',
+        },
       },
     ])
-
-    const [singleCategory] = await db
-      .insert(categories)
-      .values({
-        name: 'Minuman Kopi',
-        organizationId: singleTenantFixture.tenantId,
-        slug: 'minuman-kopi',
-      })
-      .returning()
-    await db.insert(products).values({
-      name: 'Es Kopi Awan',
-      basePrice: 25000,
-      categoryId: singleCategory.id,
-      organizationId: singleTenantFixture.tenantId,
-      sortOrder: 0,
-    })
 
     multiTenantFixture1 = await createTestTenant({
       name: 'Batik Semar Solo',
@@ -246,10 +270,8 @@ describe('Dashboard Navigation Integration Seam', () => {
     await multiTenantFixture2?.cleanup()
     await unauthorizedTenantFixture?.cleanup()
     await db
-      .delete(userInNeonAuth)
-      .where(
-        inArray(userInNeonAuth.id, [singleUserId, multiUserId, zeroUserId, unauthorizedUserId]),
-      )
+      .delete(user)
+      .where(inArray(user.id, [singleUserId, multiUserId, zeroUserId, unauthorizedUserId]))
   })
 
   describe('unauthenticated caller access protection across all dashboard routes', () => {
@@ -363,9 +385,9 @@ describe('Dashboard Navigation Integration Seam', () => {
   })
 
   describe('flat session-scoped routes and active store context resolution', () => {
-    it('renders single-tenant overview page at /dashboard with flat action links', async () => {
+    it('renders single-tenant overview page at /dashboard with ?range=30d default, greeting, badges, behavioral KPIs, and customDomain Open Storefront link', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+        createMerchantSession({ name: 'Single Store Merchant', userId: singleUserId }),
       )
 
       const element = await DashboardPage()
@@ -373,32 +395,81 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
+      expect(html).toContain('Halo, Single Store Merchant!')
+      expect(html).toContain('Beranda')
+      expect(html).toContain('Ringkasan')
+      expect(html).toContain('30 hari terakhir')
+      expect(html).toContain('Ekspor CSV')
       expect(html).toContain(singleTenantFixture.tenant.name)
-      expect(html).toContain(singleTenantFixture.slug)
+      expect(html).toContain('https://kopitokodjawa.com')
       expect(html).toContain('Bandung')
       expect(html).toContain('081234567890')
-      expect(html).toContain('kopitokodjawa.com')
-      expect(html).toContain('Aktif')
-      expect(html).toContain('Growth')
+      expect(html).toContain('Siap (+62)')
+      expect(html).not.toContain('Growth')
+      expect(html).toContain('Tayangan Etalase')
+      expect(html).toContain('Visitor Hash')
+      expect(html).toContain('Pengiriman WhatsApp')
+      expect(html).toContain('1 mulai checkout')
+      expect(html).toContain('Tingkat Konversi')
       expect(html).toContain('100%')
+      expect(html).toContain('Aktivitas Etalase')
+      expect(html).toContain('Minat Kategori')
+      expect(html).toContain('Minuman Kopi')
+      expect(html).toContain('Sumber Kunjungan')
+      expect(html).toContain('Media Sosial')
+      expect(html).toContain('Corong Checkout')
+      expect(html).toContain('Profil &amp; Kesiapan Etalase')
+      expect(html).toContain('Produk Paling Populer')
+      expect(html).toContain('Es Kopi Awan')
+      expect(html).toContain('Rp 25.000')
+      expect(html).not.toContain('Total Revenue')
+      expect(html).not.toContain('Average Order Value')
+      expect(html).not.toContain('Items Sold')
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
-      expect(html).toContain('href="/dashboard/editor"')
+      expect(html).not.toContain('href="/dashboard/editor"')
       expect(html).not.toContain(`/dashboard/${singleTenantFixture.slug}`)
-      expect(html).toContain(`https://${singleTenantFixture.slug}.${env.NEXT_PUBLIC_BASE_DOMAIN}`)
+      expect(html).toContain('href="https://kopitokodjawa.com"')
+      expect(html).not.toContain('/dashboard/settings?tab=billing')
+    })
+
+    it('supports ?range= searchParams and returns strictly JSON-serializable overview DTOs without Date instances', async () => {
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+
+      const overviewDto = await getDashboardOverviewData('7d')
+      expect(overviewDto.range).toBe('7d')
+      expect(overviewDto.userName).toBe('Test Merchant')
+      expect(overviewDto.tenant.id).toBe(singleTenantFixture.tenantId)
+      expect(overviewDto.tenant.siteActiveUntil).toBeNull()
+      expect(overviewDto.tenant.domainActiveUntil).toBeNull()
+      expect('createdAt' in overviewDto.tenant).toBe(false)
+      expect('updatedAt' in overviewDto.tenant).toBe(false)
+      expect(overviewDto.metrics.kpis.whatsappDispatches).toBe(1)
+
+      const element = await DashboardPage({
+        searchParams: Promise.resolve({ range: 'today' }),
+      })
+      const html = renderToStaticMarkup(element)
+      expect(html).toContain('Hari ini')
     })
 
     it('renders storefront editor at flat route /dashboard/editor for active store', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
-      )
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
 
-      const element = await StorefrontEditorPage()
+      const element = await DashboardGuard({
+        children: await StorefrontEditorPage(),
+      })
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
       expect(html).toContain(singleTenantFixture.slug)
+      expect(html).toContain('h-dvh')
+      expect(html).not.toContain('data-slot="sidebar"')
     })
 
     it('renders catalog page at flat route /dashboard/products for active store', async () => {
@@ -456,6 +527,9 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain(multiTenantFixture2.slug)
       expect(html).toContain('Surabaya')
       expect(html).toContain('081345678901')
+      expect(html).toContain(`href="/preview/${multiTenantFixture2.slug}"`)
+      expect(html).toContain(`${multiTenantFixture2.slug}.${env.NEXT_PUBLIC_BASE_DOMAIN}`)
+      expect(html).toContain('href="/dashboard/settings?tab=billing"')
       expect(html).not.toContain(multiTenantFixture1.tenant.name)
     })
 
@@ -480,7 +554,7 @@ describe('Dashboard Navigation Integration Seam', () => {
 
       const html = renderToStaticMarkup(element)
       expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain(multiTenantFixture1.slug)
+      expect(html).toContain('https://batiksemar.id')
       expect(html).toContain('Surakarta')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)
     })
@@ -550,33 +624,72 @@ describe('Dashboard Navigation Integration Seam', () => {
       const html = renderToStaticMarkup(element)
 
       expect(html).toContain('data-slot="sidebar"')
+      expect(html).toContain('--sidebar-width:15rem')
       expect(html).toContain('data-slot="sidebar-trigger"')
-      expect(html).toContain('data-slot="separator"')
+      expect(html).toContain('md:hidden')
+      expect(html).toContain('h-14')
+      expect(html).not.toContain('h-16')
       expect(html).toContain('data-slot="sidebar-inset"')
       expect(html).toContain(singleTenantFixture.tenant.name)
-      expect(html).toContain('Overview')
-      expect(html).toContain('Storefront Editor')
-      expect(html).toContain('Products')
-      expect(html).toContain('Settings')
+      expect(html).toContain('kopitokodjawa.com')
+      expect(html).not.toContain('Aktif')
+      expect(html).toContain('RUANG KERJA')
+      expect(html).toContain('ETALASE')
+      expect(html).toContain('Ringkasan')
+      expect(html).toContain('Pesanan')
+      expect(html).toContain('Produk')
+      expect(html).toContain('Pelanggan')
+      expect(html).toContain('Editor Etalase')
+      expect(html).toContain('Kampanye')
+      expect(html).toContain('Diskon')
+      expect(html).toContain('Pengaturan')
+      expect(html).toContain('Bantuan &amp; Dokumentasi')
+      expect(html).toContain('href="/help"')
       expect(html).toContain('href="#main-content"')
-      expect(html).toContain('Skip to main content')
+      expect(html).toContain('Langsung ke konten utama')
       expect(html).toContain('id="main-content"')
       expect(html).toContain('id="custom-view-content"')
       expect(html).toContain('Custom Tenant Dashboard View')
     })
 
-    it('renders NavMain with flat URLs', () => {
+    it('renders NavMain with flat URLs, Soon badges, zero numeric badge on Products, and locale-aware Help & Docs', () => {
       currentPathname = '/dashboard/editor'
 
-      const html = renderToStaticMarkup(
-        React.createElement(SidebarProvider, null, React.createElement(NavMain, null)),
+      const idHtml = renderToStaticMarkup(
+        React.createElement(
+          SidebarProvider,
+          null,
+          React.createElement(NavMain, { currentLocale: 'id' }),
+        ),
       )
 
-      expect(html).toContain('href="/dashboard"')
-      expect(html).toContain('href="/dashboard/editor"')
-      expect(html).toContain('href="/dashboard/products"')
-      expect(html).toContain('href="/dashboard/settings"')
-      expect(html).not.toContain('/dashboard/[tenantSlug]')
+      expect(idHtml).toContain('href="/dashboard"')
+      expect(idHtml).toContain('href="/dashboard/orders"')
+      expect(idHtml).toContain('href="/dashboard/products"')
+      expect(idHtml).toContain('href="/dashboard/customers"')
+      expect(idHtml).toContain('href="/dashboard/editor"')
+      expect(idHtml).toContain('href="/dashboard/campaigns"')
+      expect(idHtml).toContain('href="/dashboard/discounts"')
+      expect(idHtml).toContain('href="/dashboard/settings"')
+      expect(idHtml).toContain('href="/help"')
+      expect(idHtml).toContain('target="_blank"')
+      expect(idHtml).toContain('rel="noopener noreferrer"')
+      expect(idHtml).toContain('membuka di tab baru')
+      expect(idHtml).toContain('Segera')
+      expect(idHtml).not.toContain('/dashboard/[tenantSlug]')
+
+      const enHtml = renderToStaticMarkup(
+        React.createElement(
+          SidebarProvider,
+          null,
+          React.createElement(NavMain, { currentLocale: 'en' }),
+        ),
+      )
+      expect(enHtml).toContain('WORKSPACE')
+      expect(enHtml).toContain('STOREFRONT')
+      expect(enHtml).toContain('href="/en/help"')
+      expect(enHtml).toContain('opens in a new tab')
+      expect(enHtml).toContain('Soon')
     })
 
     it('renders tenant header displaying active store identity without multi-tenant scaffolding', () => {
@@ -591,7 +704,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       )
 
       expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain('Paket Starter')
+      expect(html).toContain('batiksemar.id')
+      expect(html).not.toContain('Aktif')
       expect(html).not.toContain('Buat Toko Baru')
       expect(html).not.toContain('data-[state=open]')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)
@@ -650,6 +764,118 @@ describe('Dashboard Navigation Integration Seam', () => {
       )
 
       expect(markup).toContain('href="https://kopi-senja.meracikweb.id"')
+    })
+
+    it('renders WhatsApp readiness warning alert linking to /dashboard/settings?tab=general when phone is missing or invalid', () => {
+      const markup = renderToStaticMarkup(
+        React.createElement(DashboardOverview, {
+          baseDomain: 'meracikweb.id',
+          locale: 'en',
+          tenant: {
+            id: 'tenant-missing-wa',
+            name: 'Kopi Senja',
+            phone: null,
+            slug: 'kopi-senja',
+            status: 'published',
+          },
+        }),
+      )
+
+      expect(markup).toContain('WhatsApp mobile number missing or invalid')
+      expect(markup).toContain('href="/dashboard/settings?tab=general"')
+    })
+  })
+
+  describe('comingSoonWorkspace routes (/orders, /customers, /campaigns, /discounts)', () => {
+    it('renders the consolidated Coming Soon workspace in Indonesian (id) across all 4 routes with zero DB queries, fake rows, or feature-specific copy', async () => {
+      for (const routePage of [OrdersPage, CustomersPage, CampaignsPage, DiscountsPage]) {
+        const element = await routePage()
+        const html = renderToStaticMarkup(element)
+
+        expect(html).toContain('Beranda')
+        expect(html).toContain('Segera Hadir')
+        expect(html).toContain('Fitur ini akan segera hadir')
+        expect(html).toContain(
+          'Fitur ini sedang dipersiapkan untuk versi berikutnya. Gunakan katalog produk dan pemesanan WhatsApp untuk operasional harian.',
+        )
+        expect(html).toContain('Kembali ke Ringkasan')
+        expect(html).toContain('href="/dashboard"')
+        expect(html).toContain('<h1')
+        expect(html).not.toContain('<table')
+        expect(html).not.toContain('<form')
+        expect(html).not.toContain('<input')
+        expect(html).not.toMatch(/\sdisabled[=>\s]/)
+        expect(html).not.toContain('aria-disabled="true"')
+        expect(html).not.toContain('space-y-')
+        expect(html).not.toContain('dark:')
+      }
+    })
+
+    it('renders the consolidated Coming Soon workspace in English (en) across all 4 routes matching the design', async () => {
+      const mockedGetLocale = vi.mocked(getLocale)
+
+      for (const routePage of [OrdersPage, CustomersPage, CampaignsPage, DiscountsPage]) {
+        mockedGetLocale.mockResolvedValueOnce('en')
+        const html = renderToStaticMarkup(await routePage())
+
+        expect(html).toContain('Home')
+        expect(html).toContain('Coming Soon')
+        expect(html).toContain('This feature is coming soon')
+        expect(html).toContain(
+          'This workspace is planned for an upcoming release. Use your product catalog and WhatsApp ordering for daily operations.',
+        )
+        expect(html).toContain('Back to Overview')
+        expect(html).toContain('href="/dashboard"')
+      }
+    })
+
+    it('persists NEXT_LOCALE cookie switching (id <-> en) across soft navigation even when getLocale returns id', async () => {
+      const mockedGetLocale = vi.mocked(getLocale)
+      mockedGetLocale.mockResolvedValue('id')
+
+      // Switch cookie to English while getLocale() remains stale 'id'
+      mockCookieStore.get.mockImplementation((name: string) =>
+        name === 'NEXT_LOCALE' ? { name, value: 'en' } : undefined,
+      )
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+
+      const enLayoutHtml = renderToStaticMarkup(
+        await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
+      )
+      expect(enLayoutHtml).toContain('WORKSPACE')
+      expect(enLayoutHtml).toContain('Skip to main content')
+
+      const enOverviewHtml = renderToStaticMarkup(await DashboardPage())
+      expect(enOverviewHtml).toContain('Hello, Sari!')
+      expect(enOverviewHtml).toContain('Storefront Views')
+
+      const enOrdersHtml = renderToStaticMarkup(await OrdersPage())
+      expect(enOrdersHtml).toContain('This feature is coming soon')
+      expect(enOrdersHtml).toContain('Back to Overview')
+
+      // Switch cookie back to Indonesian
+      mockCookieStore.get.mockImplementation((name: string) =>
+        name === 'NEXT_LOCALE' ? { name, value: 'id' } : undefined,
+      )
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+
+      const idLayoutHtml = renderToStaticMarkup(
+        await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
+      )
+      expect(idLayoutHtml).toContain('RUANG KERJA')
+      expect(idLayoutHtml).toContain('Langsung ke konten utama')
+
+      const idOverviewHtml = renderToStaticMarkup(await DashboardPage())
+      expect(idOverviewHtml).toContain('Halo, Sari!')
+      expect(idOverviewHtml).toContain('Tayangan Etalase')
+
+      const idOrdersHtml = renderToStaticMarkup(await OrdersPage())
+      expect(idOrdersHtml).toContain('Fitur ini akan segera hadir')
+      expect(idOrdersHtml).toContain('Kembali ke Ringkasan')
     })
   })
 })

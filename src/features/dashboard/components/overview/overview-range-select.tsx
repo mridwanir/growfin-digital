@@ -49,7 +49,11 @@ export function OverviewRangeSelect({ locale, range }: OverviewRangeSelectProps)
       items={rangeLabels}
       onValueChange={handleValueChange}
     >
-      <SelectTrigger aria-label={t('overview.range.label')} className="min-w-40" size="sm">
+      <SelectTrigger
+        aria-label={t('overview.range.label')}
+        className="h-10 min-w-36 px-3 text-xs font-medium"
+        size="sm"
+      >
         <Calendar aria-hidden="true" className="text-secondary size-3.5" />
         <SelectValue />
       </SelectTrigger>

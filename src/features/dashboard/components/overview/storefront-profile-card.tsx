@@ -2,13 +2,12 @@ import type { DashboardOverviewTenant } from '../dashboard-overview'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { AlertTriangle, CheckCircle2, Settings } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react'
 import Link from 'next/link'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { isIndonesianMobileNumber } from '@/features/storefront'
@@ -71,22 +70,38 @@ export function StorefrontProfileCard({
     : null
 
   const isWhatsAppValid = isIndonesianMobileNumber(tenant.phone)
+  const profileRows = [
+    { key: 'name', label: t('overview.profile.name'), value: tenant.name },
+    {
+      key: 'businessType',
+      label: t('overview.profile.businessType'),
+      value: combinedBusinessDisplay || t('overview.profile.notSet'),
+    },
+    {
+      key: 'storefrontUrl',
+      label: t('overview.profile.storefrontUrl'),
+      value: resolvedStorefrontUrl,
+    },
+    {
+      key: 'transactionIntent',
+      label: t('overview.profile.transactionIntent'),
+      value: intentLabel ?? t('overview.profile.notSet'),
+    },
+  ]
+  const cityValue = tenant.city?.trim() || t('overview.profile.notSet')
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle className="text-base font-semibold">
-            {t('overview.profile.readinessTitle')}
-          </CardTitle>
-          <CardDescription>{t('overview.profile.readinessDescription')}</CardDescription>
-        </div>
+    <Card className="h-full [--card-spacing:--spacing(6)]">
+      <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <CardTitle className="font-heading text-h3 text-primary font-semibold">
+          {t('overview.profile.readinessTitle')}
+        </CardTitle>
         <Link
-          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+          className="text-accent-text hover:text-accent-text-active focus-visible:outline-focus inline-flex shrink-0 items-center gap-1 rounded-xs text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           href="/dashboard/settings"
         >
-          <Settings aria-hidden="true" className="size-3.5" />
           {t('overview.profile.editInSettings')}
+          <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
       </CardHeader>
 
@@ -112,52 +127,42 @@ export function StorefrontProfileCard({
         )}
 
         <dl className="flex flex-col gap-3 text-sm">
-          <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">
-            <dt className="text-secondary shrink-0">{t('overview.profile.name')}</dt>
-            <dd className="text-primary truncate font-medium">{tenant.name}</dd>
-          </div>
+          {profileRows.map(row => (
+            <div
+              key={row.key}
+              className="bg-page border-subtle flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5"
+            >
+              <dt className="text-secondary shrink-0 font-medium">{row.label}</dt>
+              <dd className="text-primary truncate text-right font-semibold">{row.value}</dd>
+            </div>
+          ))}
 
-          <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">
-            <dt className="text-secondary shrink-0">{t('overview.profile.businessType')}</dt>
-            <dd className="text-primary truncate text-right font-medium">
-              {combinedBusinessDisplay || t('overview.profile.notSet')}
-            </dd>
-          </div>
-
-          <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">
-            <dt className="text-secondary shrink-0">{t('overview.profile.storefrontUrl')}</dt>
-            <dd className="text-accent-text truncate font-mono text-xs">{resolvedStorefrontUrl}</dd>
-          </div>
-
-          <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">
-            <dt className="text-secondary shrink-0">{t('overview.profile.transactionIntent')}</dt>
-            <dd className="text-primary truncate font-medium">
-              {intentLabel ?? t('overview.profile.notSet')}
-            </dd>
-          </div>
-
-          <div className="border-separator flex items-center justify-between gap-3 border-b pb-2">
-            <dt className="text-secondary shrink-0">{t('overview.profile.whatsapp')}</dt>
-            <dd className="flex items-center gap-2">
+          <div className="bg-page border-subtle flex flex-wrap items-center justify-between gap-2 rounded-md border px-3.5 py-2.5">
+            <dt className="text-secondary shrink-0 font-medium">
+              {t('overview.profile.whatsapp')}
+            </dt>
+            <dd className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
               {tenant.phone?.trim() && (
-                <span className="text-primary tabular-nums">{tenant.phone.trim()}</span>
+                <span className="text-primary font-semibold tabular-nums">
+                  {tenant.phone.trim()}
+                </span>
               )}
               {isWhatsAppValid ? (
-                <Badge tone="success">
+                <Badge size="sm" tone="success">
                   <CheckCircle2 aria-hidden="true" className="size-3" />
                   {t('overview.profile.whatsappReady')}
                 </Badge>
               ) : (
-                <Badge tone="warning">{t('overview.profile.notSet')}</Badge>
+                <Badge size="sm" tone="warning">
+                  {t('overview.profile.notSet')}
+                </Badge>
               )}
             </dd>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-secondary shrink-0">{t('overview.profile.city')}</dt>
-            <dd className="text-primary truncate">
-              {tenant.city?.trim() || t('overview.profile.notSet')}
-            </dd>
+          <div className="bg-page border-subtle flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5">
+            <dt className="text-secondary shrink-0 font-medium">{t('overview.profile.city')}</dt>
+            <dd className="text-primary truncate font-semibold">{cityValue}</dd>
           </div>
         </dl>
       </CardContent>

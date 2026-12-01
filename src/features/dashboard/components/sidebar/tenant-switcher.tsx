@@ -2,7 +2,7 @@
 
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { ChevronsUpDown, ExternalLink, Settings, Store } from 'lucide-react'
+import { ChevronDown, ExternalLink, Settings, Store } from 'lucide-react'
 import Link from 'next/link'
 
 import { Badge } from '@/components/ui/badge'
@@ -64,25 +64,22 @@ export function TenantSwitcher({
           <PopoverTrigger
             render={
               <SidebarMenuButton
-                className="data-popup-open:bg-card h-auto py-2"
+                className="bg-card border-subtle hover:bg-card-hover data-popup-open:bg-card shadow-raised h-auto min-h-[68px] gap-2 rounded-md border px-2.5 py-2 group-data-[collapsible=icon]:min-h-0 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none"
                 size="lg"
                 tooltip={currentTenant.name}
               />
             }
           >
-            <div className="bg-accent-solid text-on-accent flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg">
+            <div className="bg-accent-solid text-on-accent flex aspect-square size-8 shrink-0 items-center justify-center rounded-[4px]">
               <Store className="size-4" />
             </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-              <div className="flex items-center gap-1.5">
-                <span className="text-primary truncate font-semibold">{currentTenant.name}</span>
-                <Badge size="sm" tone="neutral">
-                  {statusLabel}
-                </Badge>
-              </div>
+            <div className="flex min-w-0 flex-1 flex-col text-left leading-tight group-data-[collapsible=icon]:hidden">
+              <span className="text-primary truncate text-sm font-semibold">
+                {currentTenant.name}
+              </span>
               <span className="text-secondary truncate text-xs">{host}</span>
             </div>
-            <ChevronsUpDown className="text-secondary ml-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden" />
+            <ChevronDown className="text-secondary ml-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden" />
           </PopoverTrigger>
           <PopoverContent align="start" className="w-72 gap-3 p-3" side="bottom" sideOffset={6}>
             <div className="flex flex-col gap-1">

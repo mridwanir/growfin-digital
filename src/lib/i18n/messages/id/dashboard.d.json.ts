@@ -7,48 +7,8 @@ declare const messages: {
     badge: 'Segera Hadir'
     breadcrumbHome: 'Beranda'
     breadcrumbLabel: 'Navigasi breadcrumb'
-    currentWorkflowTitle: 'Cara kerja Versi 1 saat ini'
     description: 'Fitur ini sedang dipersiapkan untuk versi berikutnya. Gunakan katalog produk dan pemesanan WhatsApp untuk operasional harian.'
-    plannedTitle: 'Direncanakan di Versi 2'
-    title: '{feature} akan segera hadir'
-    version2Badge: 'Segera di Versi 2'
-    workspaces: {
-      campaigns: {
-        description: 'Bagikan URL etalase dengan parameter UTM (?utm_source=...&utm_medium=...&utm_campaign=...) dan pantau klik kampanye di Sumber Trafik Ringkasan.'
-        planned1: 'Halaman kampanye musiman dan penjadwalan pengumuman'
-        planned2: 'Laporan atribusi kampanye UTM'
-        planned3: 'Pemicu siaran untuk pembeli berulang'
-        primaryCta: 'Edit Pengumuman Etalase'
-        secondaryCta: 'Kembali ke Ringkasan'
-        title: 'Kampanye'
-      }
-      customers: {
-        description: 'Versi 1 menghubungkan pengunjung langsung ke bisnis Anda melalui WhatsApp tanpa menyimpan profil pelanggan pribadi. Pantau volume kunjungan harian dan mulai checkout di Ringkasan.'
-        planned1: 'Direktori pelanggan dengan riwayat kunjungan ulang dan belanja'
-        planned2: 'Tag merchant (VIP, Repeat) dan metrik nilai seumur hidup'
-        planned3: 'Ekspor CSV direktori pelanggan'
-        primaryCta: 'Lihat Ringkasan'
-        title: 'Pelanggan'
-      }
-      discounts: {
-        description: 'Tampilkan harga promo hari ini menggunakan Harga coret pada setiap produk untuk menampilkan harga asli yang dicoret dan lencana persentase diskon.'
-        planned1: 'Kode promo dan voucher keranjang persentase atau nominal tetap'
-        planned2: 'Jadwal flash sale per kategori'
-        planned3: 'Minimum belanja dan batas penggunaan promo'
-        primaryCta: 'Kelola Katalog Produk'
-        secondaryCta: 'Kembali ke Ringkasan'
-        title: 'Diskon'
-      }
-      orders: {
-        description: 'Versi 1 mengirimkan setiap pilihan pengunjung langsung ke WhatsApp Anda sebagai Ringkasan Pesanan terstruktur. Atur nomor WhatsApp dan Niat Transaksi Anda di Pengaturan Bisnis.'
-        planned1: 'Antrean pesanan persisten (Pending, Processing, Shipped, Completed)'
-        planned2: 'Halaman detail pelanggan dan item pesanan'
-        planned3: 'Ekspor CSV dan pembaruan pelacakan kurir'
-        primaryCta: 'Buka Pengaturan Bisnis'
-        secondaryCta: 'Lihat Funnel'
-        title: 'Pesanan'
-      }
-    }
+    title: 'Fitur ini akan segera hadir'
   }
   errors: {
     createCategoryFailed: 'Gagal membuat kategori'
@@ -74,11 +34,9 @@ declare const messages: {
       previewDraft: 'Pratinjau Draf'
       products: 'Katalog Produk'
       settings: 'Pengaturan'
-      storefrontEditor: 'Editor Etalase'
     }
     activity: {
       chartAriaLabel: 'Grafik aktivitas tayangan etalase dan pengiriman WhatsApp'
-      description: 'Tayangan etalase dan pengiriman WhatsApp sepanjang rentang aktif'
       dispatchesLabel: 'Pengiriman WhatsApp'
       empty: 'Belum ada aktivitas etalase tercatat pada rentang ini.'
       title: 'Aktivitas Etalase'
@@ -98,7 +56,6 @@ declare const messages: {
     categoryInterest: {
       chartAriaLabel: 'Grafik donat minat kategori'
       clicksCount: '{count} klik'
-      description: 'Porsi klik produk berdasarkan kategori produk'
       emptyDescription: 'Bagikan tautan etalase Anda agar pengunjung mulai menelusuri kategori produk.'
       emptyTitle: 'Belum ada klik kategori'
       other: 'Lainnya'
@@ -154,8 +111,9 @@ declare const messages: {
       title: 'Etalase dalam Pratinjau Draf'
     }
     funnel: {
-      description: 'Konversi langkah demi langkah dari kunjungan hingga pengiriman WhatsApp'
+      baseline: 'Dasar'
       dropLabel: '-{drop}% turun'
+      noDelta: '—'
       steps: {
         checkout_starts: 'Mulai Checkout'
         product_clicks: 'Klik Produk'
@@ -169,15 +127,19 @@ declare const messages: {
     greetingNamed: 'Halo, {name}!'
     kpis: {
       conversionRate: 'Tingkat Konversi'
-      conversionRateHint: 'Rasio pengiriman WhatsApp terhadap kunjungan unik'
-      deltaVsPrior: '{delta} vs periode sebelumnya'
-      noPriorBaseline: 'Belum ada data pembanding sebelumnya'
+      conversionRateContext: 'kunjungan ke WhatsApp'
+      conversionRatePts: '{delta} poin'
+      noDelta: '—'
+      noPriorBaseline: 'Belum ada pembanding'
       storefrontViews: 'Tayangan Etalase'
-      storefrontViewsHint: 'Total kunjungan halaman etalase'
       uniqueDailyVisits: 'Kunjungan Unik Harian'
       uniqueDailyVisitsInfoLabel: 'Info Visitor Hash Kunjungan Unik Harian'
-      uniqueDailyVisitsNote: 'Berdasarkan Visitor Hash harian yang berotasi'
       uniqueDailyVisitsTooltip: 'Dihitung menggunakan Visitor Hash harian yang berotasi setiap hari untuk menjaga privasi tanpa pelacakan lintas hari.'
+      vsPriorRange: {
+        '30d': 'vs 30 hari lalu'
+        '7d': 'vs 7 hari lalu'
+        today: 'vs kemarin'
+      }
       whatsappDispatches: 'Pengiriman WhatsApp'
       whatsappDispatchesStarts: '{count} mulai checkout'
     }
@@ -189,7 +151,6 @@ declare const messages: {
         product: 'PRODUK'
         whatsapp: 'WHATSAPP'
       }
-      description: 'Produk dengan klik dan pengiriman WhatsApp tertinggi pada rentang aktif'
       emptyDescription: 'Bagikan tautan etalase {url} untuk melihat produk mana yang paling banyak dilihat dan dipesan.'
       emptyTitle: 'Belum ada aktivitas produk'
       title: 'Produk Paling Populer'
@@ -206,7 +167,6 @@ declare const messages: {
       name: 'Nama Bisnis'
       notSet: 'Belum diatur'
       phone: 'Telepon / WhatsApp'
-      readinessDescription: 'Konfigurasi bisnis, tautan etalase, dan status penerimaan pesanan WhatsApp'
       readinessTitle: 'Profil & Kesiapan Etalase'
       slug: 'Slug Domain'
       storefrontUrl: 'URL Etalase'
@@ -228,7 +188,6 @@ declare const messages: {
     }
     subtitle: 'Pantau kunjungan etalase, aktivitas funnel, dan performa pengiriman WhatsApp.'
     traffic: {
-      acquisitionHeading: 'Akuisisi'
       channels: {
         direct: 'Langsung & Bookmark'
         organic: 'Pencarian Organik'
@@ -236,14 +195,18 @@ declare const messages: {
         utm: 'Kampanye UTM'
         whatsapp: 'WhatsApp & Rujukan'
       }
-      description: 'Kanal akuisisi kunjungan untuk rentang aktif'
       empty: 'Belum ada sumber kunjungan tercatat pada rentang ini.'
       manageProducts: 'Kelola Produk'
       stackedBarAriaLabel: 'Distribusi sumber kunjungan'
       title: 'Sumber Kunjungan'
-      topDriver: 'Pendorong utama: {channel} ({delta})'
-      topDriverNoBaseline: 'Pendorong utama: {channel}'
-      totalVisitsLabel: 'Total Kunjungan'
+      topDriverDeltaVsPrior: {
+        '30d': '{delta} vs 30h lalu'
+        '7d': '{delta} vs 7h lalu'
+        today: '{delta} vs kemarin'
+      }
+      topDriverLabel: 'Pendorong utama'
+      topDriverNoBaseline: 'Belum ada pembanding'
+      topDriverSummary: '{channel} ({share}%)'
       visitsCount: '{count} kunjungan'
     }
   }

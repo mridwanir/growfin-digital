@@ -77,26 +77,29 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
     await expect.element(helpLink).toHaveAttribute('target', '_blank')
     await expect.element(helpLink).toHaveAttribute('rel', 'noopener noreferrer')
 
-    // Products has active pill state and zero numeric badge
+    // Products is marked active and carries no badge
     await expect.element(productsLink).toHaveAttribute('aria-current', 'page')
-    await expect.element(productsLink).toHaveAttribute('data-active', '')
-    expect(productsLink.element().querySelector('[data-slot="badge"]')).toBeNull()
     expect(productsLink.element().textContent?.trim()).toBe('Products')
     expect(overviewLink.element().hasAttribute('aria-current')).toBe(false)
 
-    // Coming-soon links carry neutral Soon badges
+    // Coming-soon links display Soon pill labels
     for (const soonLink of [ordersLink, customersLink, campaignsLink, discountsLink]) {
-      const badge = soonLink.element().querySelector('[data-slot="badge"]')
-      expect(badge).not.toBeNull()
-      expect(badge?.textContent).toBe('Soon')
+      expect(soonLink.element().textContent).toContain('Soon')
     }
+  })
 
-    // Active item has 3px left bar and card pill styling
-    expect(productsLink.element().className).toContain('data-active:bg-card')
-    expect(productsLink.element().className).toContain('data-active:border-accent-border')
-    expect(productsLink.element().className).toContain('data-active:shadow-raised')
-    const activeBar = productsLink.element().querySelector('.bg-accent-solid')
-    expect(activeBar).not.toBeNull()
+  it('marks active coming-soon route with aria-current=page while keeping Soon indicator', async () => {
+    currentPathname = '/dashboard/orders'
+
+    await render(
+      <SidebarProvider>
+        <NavMain currentLocale="en" />
+      </SidebarProvider>,
+    )
+
+    const ordersLink = page.getByRole('link', { name: /Orders/i })
+    await expect.element(ordersLink).toHaveAttribute('aria-current', 'page')
+    expect(ordersLink.element().textContent).toContain('Soon')
   })
 
   it('localizes sidebar groups, labels, Soon badges, and /help link in Indonesian (id)', async () => {

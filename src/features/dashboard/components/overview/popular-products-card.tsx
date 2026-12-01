@@ -1,12 +1,11 @@
 import type { PopularProductItem } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { Package } from 'lucide-react'
+import { ArrowRight, Package } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 
-import { buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { createLocaleFormatter, formatCurrency } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
@@ -28,19 +27,17 @@ export function PopularProductsCard({
   const formatter = createLocaleFormatter(resolvedLocale)
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <CardTitle className="text-base font-semibold">
-            {t('overview.popularProducts.title')}
-          </CardTitle>
-          <CardDescription>{t('overview.popularProducts.description')}</CardDescription>
-        </div>
+    <Card className="h-full [--card-spacing:--spacing(6)]">
+      <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <CardTitle className="font-heading text-h3 text-primary font-semibold">
+          {t('overview.popularProducts.title')}
+        </CardTitle>
         <Link
-          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+          className="text-accent-text hover:text-accent-text-active focus-visible:outline-focus inline-flex shrink-0 items-center gap-1 rounded-xs text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           href="/dashboard/products"
         >
           {t('overview.popularProducts.allProducts')}
+          <ArrowRight aria-hidden="true" className="size-3.5" />
         </Link>
       </CardHeader>
 

@@ -4,7 +4,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { Activity } from 'lucide-react'
 import { useId } from 'react'
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
@@ -58,10 +58,11 @@ export function ActivityChart({ activitySeries, locale, range }: ActivityChartPr
 
   if (activitySeries.length === 0) {
     return (
-      <Card>
+      <Card className="[--card-spacing:--spacing(6)]">
         <CardHeader>
-          <CardTitle className="text-base font-semibold">{t('overview.activity.title')}</CardTitle>
-          <CardDescription>{t('overview.activity.description')}</CardDescription>
+          <CardTitle className="font-heading text-h3 text-primary font-semibold">
+            {t('overview.activity.title')}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Empty className="border-subtle border py-10">
@@ -127,29 +128,30 @@ export function ActivityChart({ activitySeries, locale, range }: ActivityChartPr
   const xTickIndices = selectAxisTickIndices(activitySeries.length, range)
 
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <CardTitle className="text-base font-semibold">{t('overview.activity.title')}</CardTitle>
-          <CardDescription>{t('overview.activity.description')}</CardDescription>
-        </div>
+    <Card className="[--card-spacing:--spacing(6)]">
+      <CardHeader className="flex flex-col gap-2">
+        <CardTitle className="font-heading text-h3 text-primary font-semibold">
+          {t('overview.activity.title')}
+        </CardTitle>
 
         <div className="flex flex-wrap items-center gap-4 text-xs">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="inline-block h-0.5 w-4 rounded-full"
+              className="inline-block h-[3px] w-3 rounded-full"
               style={{ backgroundColor: 'var(--color-chart-1)' }}
             />
-            <span className="text-body font-medium">{t('overview.activity.viewsLabel')}</span>
+            <span className="text-secondary font-medium">{t('overview.activity.viewsLabel')}</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
               className="inline-block h-0 w-4 border-t-2 border-dashed"
               style={{ borderColor: 'var(--color-chart-3)' }}
             />
-            <span className="text-body font-medium">{t('overview.activity.dispatchesLabel')}</span>
+            <span className="text-secondary font-medium">
+              {t('overview.activity.dispatchesLabel')}
+            </span>
           </div>
         </div>
       </CardHeader>

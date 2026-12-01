@@ -9,9 +9,9 @@ import {
   BookOpen,
   LayoutGrid,
   Package,
-  Palette,
   ShoppingBag,
   SlidersHorizontal,
+  Sparkles,
   Tag,
   Users,
   Zap,
@@ -82,7 +82,7 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
 
   const storefrontItems: NavItem[] = [
     {
-      icon: Palette,
+      icon: Sparkles,
       isActive: isRouteActive(pathname, '/dashboard/editor'),
       title: t('sidebar.storefrontEditor'),
       url: '/dashboard/editor',
@@ -103,16 +103,21 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
     },
   ]
 
-  const settingsActive = isRouteActive(pathname, '/dashboard/settings')
-  const settingsLabel = t('sidebar.settings')
+  const settingsItems: NavItem[] = [
+    {
+      icon: SlidersHorizontal,
+      isActive: isRouteActive(pathname, '/dashboard/settings'),
+      title: t('sidebar.settings'),
+      url: '/dashboard/settings',
+    },
+  ]
   const helpLabel = t('sidebar.helpDocs')
   const helpHref = resolvedLocale === 'en' ? '/en/help' : '/help'
   const soonLabel = t('sidebar.soonBadge')
   const opensInNewTabLabel = t('sidebar.opensInNewTab')
 
   const activeButtonClasses =
-    'relative border border-transparent data-active:bg-card data-active:border-accent-border data-active:text-primary data-active:font-semibold data-active:shadow-raised data-active:hover:bg-card'
-
+    'h-10 gap-3 rounded-md border border-transparent px-3 text-sm font-medium text-primary group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&_svg]:size-[18px] data-active:bg-accent-subtle data-active:border-accent-solid data-active:text-accent-text data-active:font-semibold data-active:hover:bg-accent-subtle data-active:hover:text-accent-text'
   const renderInternalItems = (items: NavItem[]) =>
     items.map(item => (
       <SidebarMenuItem key={item.url}>
@@ -126,16 +131,16 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
           {item.isActive && (
             <span
               aria-hidden="true"
-              className="bg-accent-solid absolute inset-y-1 left-0 w-[3px] rounded-r-full group-data-[collapsible=icon]:hidden"
+              className="bg-accent-solid h-[18px] w-[3px] shrink-0 rounded-full group-data-[collapsible=icon]:hidden"
             />
           )}
-          <item.icon className={cn('size-4', item.isActive && 'text-accent-solid')} />
+          <item.icon className={cn('shrink-0', item.isActive && 'text-accent-text')} />
           <span className="flex-1 truncate">{item.title}</span>
           {item.isSoon && (
             <Badge
-              className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden"
+              className="ml-auto shrink-0 font-semibold group-data-[collapsible=icon]:hidden"
               size="sm"
-              tone="neutral"
+              tone={item.isActive ? 'accent' : 'neutral'}
             >
               {soonLabel}
             </Badge>
@@ -158,30 +163,14 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
 
       <SidebarGroup className="mt-auto">
         <SidebarMenu>
+          {renderInternalItems(settingsItems)}
           <SidebarMenuItem>
             <SidebarMenuButton
-              aria-current={settingsActive ? 'page' : undefined}
-              className={activeButtonClasses}
-              isActive={settingsActive}
-              render={<Link href="/dashboard/settings" />}
-              tooltip={settingsLabel}
-            >
-              {settingsActive && (
-                <span
-                  aria-hidden="true"
-                  className="bg-accent-solid absolute inset-y-1 left-0 w-[3px] rounded-r-full group-data-[collapsible=icon]:hidden"
-                />
-              )}
-              <SlidersHorizontal className={cn('size-4', settingsActive && 'text-accent-solid')} />
-              <span className="flex-1 truncate">{settingsLabel}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
+              className="text-primary h-10 gap-3 rounded-md px-3 text-sm font-medium group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&_svg]:size-[18px]"
               render={<a href={helpHref} rel="noopener noreferrer" target="_blank" />}
               tooltip={helpLabel}
             >
-              <BookOpen className="size-4" />
+              <BookOpen className="shrink-0" />
               <span className="flex-1 truncate">{helpLabel}</span>
               <span className="sr-only">, {opensInNewTabLabel}</span>
             </SidebarMenuButton>

@@ -4,48 +4,8 @@
     "badge": "Coming Soon",
     "breadcrumbHome": "Home",
     "breadcrumbLabel": "Breadcrumb",
-    "currentWorkflowTitle": "How Version 1 handles this today",
     "description": "This workspace is planned for an upcoming release. Use your product catalog and WhatsApp ordering for daily operations.",
-    "plannedTitle": "Planned in Version 2",
-    "title": "{feature} is coming soon",
-    "version2Badge": "Coming in Version 2",
-    "workspaces": {
-      "campaigns": {
-        "description": "Share storefront URLs tagged with UTM parameters (?utm_source=...&utm_medium=...&utm_campaign=...) and measure campaign clicks inside Overview Traffic Sources.",
-        "planned1": "Seasonal campaign pages and announcement scheduling",
-        "planned2": "UTM campaign attribution reports",
-        "planned3": "Repeat-buyer broadcast triggers",
-        "primaryCta": "Edit Storefront Announcement",
-        "secondaryCta": "Back to Overview",
-        "title": "Campaigns"
-      },
-      "customers": {
-        "description": "Version 1 connects visitors directly to your business over WhatsApp without storing personal customer profiles. Monitor daily visit volume and checkout starts in Overview.",
-        "planned1": "Customer directory with repeat visit and spend history",
-        "planned2": "Merchant tags (VIP, Repeat) and lifetime metrics",
-        "planned3": "Customer directory CSV export",
-        "primaryCta": "View Overview",
-        "title": "Customers"
-      },
-      "discounts": {
-        "description": "Highlight promotional prices today using Compare-at price on individual products to display crossed-out original prices and percentage-off badges.",
-        "planned1": "Promo codes and percentage or fixed cart vouchers",
-        "planned2": "Category-wide flash sale schedules",
-        "planned3": "Minimum spend and usage limits",
-        "primaryCta": "Manage Product Catalog",
-        "secondaryCta": "Back to Overview",
-        "title": "Discounts"
-      },
-      "orders": {
-        "description": "Version 1 dispatches every visitor selection straight to your WhatsApp as a structured Order Summary. Configure your WhatsApp number and Transaction Intent in Business Settings.",
-        "planned1": "Persistent order queue (Pending, Processing, Shipped, Completed)",
-        "planned2": "Customer and line-item detail pages",
-        "planned3": "CSV export and courier tracking updates",
-        "primaryCta": "Open Business Settings",
-        "secondaryCta": "View Funnel",
-        "title": "Orders"
-      }
-    }
+    "title": "This feature is coming soon"
   },
   "errors": {
     "createCategoryFailed": "Failed to create category",
@@ -70,12 +30,10 @@
       "openStorefront": "Open Storefront",
       "previewDraft": "Preview Draft",
       "products": "Products",
-      "settings": "Settings",
-      "storefrontEditor": "Storefront Editor"
+      "settings": "Settings"
     },
     "activity": {
       "chartAriaLabel": "Storefront views and WhatsApp dispatches activity chart",
-      "description": "Storefront views and WhatsApp dispatches across the active range",
       "dispatchesLabel": "WhatsApp Dispatches",
       "empty": "No storefront activity recorded in this range.",
       "title": "Storefront Activity",
@@ -95,7 +53,6 @@
     "categoryInterest": {
       "chartAriaLabel": "Category interest donut chart",
       "clicksCount": "{count} clicks",
-      "description": "Share of product clicks by product category",
       "emptyDescription": "Share your storefront URL so visitors begin browsing your product categories.",
       "emptyTitle": "No category clicks yet",
       "other": "Other",
@@ -151,8 +108,9 @@
       "title": "Storefront in Draft Preview"
     },
     "funnel": {
-      "description": "Step-by-step progression from storefront view to WhatsApp dispatch",
+      "baseline": "Baseline",
       "dropLabel": "-{drop}% drop",
+      "noDelta": "—",
       "steps": {
         "checkout_starts": "Checkout Starts",
         "product_clicks": "Product Clicks",
@@ -166,15 +124,19 @@
     "greetingNamed": "Hello, {name}!",
     "kpis": {
       "conversionRate": "Conversion Rate",
-      "conversionRateHint": "Visit-to-WhatsApp dispatch rate",
-      "deltaVsPrior": "{delta} vs prior period",
-      "noPriorBaseline": "No prior period baseline",
+      "conversionRateContext": "visit-to-WhatsApp",
+      "conversionRatePts": "{delta} pts",
+      "noDelta": "—",
+      "noPriorBaseline": "No prior baseline",
       "storefrontViews": "Storefront Views",
-      "storefrontViewsHint": "Total storefront page views",
       "uniqueDailyVisits": "Unique Daily Visits",
       "uniqueDailyVisitsInfoLabel": "Unique Daily Visits Visitor Hash info",
-      "uniqueDailyVisitsNote": "Based on daily-rotating Visitor Hash",
       "uniqueDailyVisitsTooltip": "Counted using a daily-rotating Visitor Hash for privacy without persistent cross-day tracking.",
+      "vsPriorRange": {
+        "30d": "vs prior 30 days",
+        "7d": "vs prior 7 days",
+        "today": "vs yesterday"
+      },
       "whatsappDispatches": "WhatsApp Dispatches",
       "whatsappDispatchesStarts": "{count} checkout starts"
     },
@@ -186,7 +148,6 @@
         "product": "PRODUCT",
         "whatsapp": "WHATSAPP"
       },
-      "description": "Top clicked and WhatsApp-dispatched products for the active range",
       "emptyDescription": "Share your storefront URL {url} to see which products get the most clicks and WhatsApp dispatches.",
       "emptyTitle": "No product activity yet",
       "title": "Most Popular Products",
@@ -203,7 +164,6 @@
       "name": "Business Name",
       "notSet": "Not set",
       "phone": "Phone / WhatsApp",
-      "readinessDescription": "Business configuration, storefront link, and WhatsApp order readiness",
       "readinessTitle": "Storefront Profile & Readiness",
       "slug": "Domain Slug",
       "storefrontUrl": "Storefront URL",
@@ -225,7 +185,6 @@
     },
     "subtitle": "Monitor storefront visits, funnel activity, and WhatsApp dispatch performance.",
     "traffic": {
-      "acquisitionHeading": "Acquisition",
       "channels": {
         "direct": "Direct & Bookmarks",
         "organic": "Organic Search",
@@ -233,14 +192,18 @@
         "utm": "UTM Campaigns",
         "whatsapp": "WhatsApp & Referral"
       },
-      "description": "Visitor acquisition channels for the active range",
       "empty": "No traffic sources recorded in this range.",
       "manageProducts": "Manage Products",
       "stackedBarAriaLabel": "Traffic source distribution bar",
       "title": "Traffic Sources",
-      "topDriver": "Top driver: {channel} ({delta})",
-      "topDriverNoBaseline": "Top driver: {channel}",
-      "totalVisitsLabel": "Total Visits",
+      "topDriverDeltaVsPrior": {
+        "30d": "{delta} vs prior 30d",
+        "7d": "{delta} vs prior 7d",
+        "today": "{delta} vs yesterday"
+      },
+      "topDriverLabel": "Top driver",
+      "topDriverNoBaseline": "No prior baseline",
+      "topDriverSummary": "{channel} ({share}%)",
       "visitsCount": "{count} visits"
     }
   },

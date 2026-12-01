@@ -170,7 +170,7 @@ describe('DashboardOverview browser mode component', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders localized greeting fallback vs userName, badges, and Preview Draft vs Open Storefront links', async () => {
+  it('renders localized greeting fallback vs userName without heading badges or Storefront Editor header action, and shows Preview Draft vs Open Storefront links', async () => {
     const draftScreen = await render(
       <DashboardOverview
         baseDomain="meracikweb.id"
@@ -189,12 +189,10 @@ describe('DashboardOverview browser mode component', () => {
       />,
     )
 
-    await expect.element(page.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome back!')
-    await expect.element(page.getByText('Draft').first()).toBeVisible()
-    await expect
-      .element(page.getByRole('link', { name: 'Storefront Editor' }))
-      .toHaveAttribute('href', '/dashboard/editor')
-
+    const heading = page.getByRole('heading', { level: 1 })
+    await expect.element(heading).toHaveTextContent('Welcome back!')
+    expect(page.getByText('Draft', { exact: true }).query()).toBeNull()
+    expect(page.getByRole('link', { name: 'Storefront Editor' }).query()).toBeNull()
     const previewLink = page.getByRole('link', { name: 'Preview Draft' })
     await expect.element(previewLink).toHaveAttribute('href', '/preview/kopi-senja')
 
@@ -222,8 +220,8 @@ describe('DashboardOverview browser mode component', () => {
     await expect
       .element(page.getByRole('heading', { level: 1 }))
       .toHaveTextContent('Hello, Sari Lestari!')
-    await expect.element(page.getByText('Live')).toBeVisible()
-    await expect.element(page.getByText('Growth')).toBeVisible()
+    expect(page.getByText('Growth').query()).toBeNull()
+    expect(page.getByRole('link', { name: 'Storefront Editor' }).query()).toBeNull()
 
     const customOpenLink = page.getByRole('link', { name: 'Open Storefront' })
     await expect.element(customOpenLink).toHaveAttribute('href', 'https://kopisenja.id')
@@ -368,7 +366,7 @@ describe('DashboardOverview browser mode component', () => {
     expect(page.getByRole('link', { name: 'Choose Plan & Publish' }).query()).toBeNull()
   })
 
-  it('renders 4 behavioral KPI cards with Visitor Hash note, interactive tooltip, tabular-nums, period deltas, and zero revenue placeholders', async () => {
+  it('renders 4 behavioral KPI cards with icon tiles, Bricolage values, range-aware deltas, pts conversion delta, and zero revenue placeholders', async () => {
     await render(
       <DashboardOverview
         baseDomain="meracikweb.id"
@@ -389,12 +387,12 @@ describe('DashboardOverview browser mode component', () => {
 
     await expect.element(page.getByText('Storefront Views').first()).toBeVisible()
     await expect.element(page.getByText('1,240')).toBeVisible()
-    await expect.element(page.getByText('+18.4% vs prior period')).toBeVisible()
+    await expect.element(page.getByText('+18.4%')).toBeVisible()
+    await expect.element(page.getByText('vs prior 30 days').first()).toBeVisible()
 
     await expect.element(page.getByText('Unique Daily Visits')).toBeVisible()
     await expect.element(page.getByText('64')).toBeVisible()
-    await expect.element(page.getByText('-5.9% vs prior period')).toBeVisible()
-    await expect.element(page.getByText(/daily-rotating Visitor Hash/i)).toBeVisible()
+    await expect.element(page.getByText('-5.9%')).toBeVisible()
 
     const infoButton = page.getByRole('button', { name: /Visitor Hash/i })
     await expect.element(infoButton).toBeVisible()
@@ -403,15 +401,16 @@ describe('DashboardOverview browser mode component', () => {
     await expect
       .element(page.getByText(/Counted using a daily-rotating Visitor Hash/i))
       .toBeVisible()
+
     await expect.element(page.getByText('WhatsApp Dispatches').first()).toBeVisible()
     await expect.element(page.getByText('14 checkout starts')).toBeVisible()
-    await expect.element(page.getByText('+33.3% vs prior period')).toBeVisible()
+    await expect.element(page.getByText('+33.3%')).toBeVisible()
 
     await expect.element(page.getByText('Conversion Rate')).toBeVisible()
     const conversionValue = page.getByText('12.5%')
     await expect.element(conversionValue).toBeVisible()
-    expect(conversionValue.element().className).toContain('tabular-nums')
-    await expect.element(page.getByText('+2.5% vs prior period')).toBeVisible()
+    await expect.element(page.getByText('+2.5 pts')).toBeVisible()
+    await expect.element(page.getByText('visit-to-WhatsApp')).toBeVisible()
 
     const bodyText = document.body.textContent ?? ''
     expect(bodyText).not.toContain('Total Revenue')
@@ -420,7 +419,7 @@ describe('DashboardOverview browser mode component', () => {
     expect(bodyText).not.toMatch(/Rp\s*\d/)
   })
 
-  it('renders Storefront Activity dual-series chart, Category Interest donut, Traffic Sources bar, and 5-step Checkout Funnel cleanly', async () => {
+  it('renders Storefront Activity, Category Interest, Traffic Sources, and 5-column Checkout Funnel without card subtitles', async () => {
     await render(
       <DashboardOverview
         baseDomain="meracikweb.id"
@@ -459,25 +458,30 @@ describe('DashboardOverview browser mode component', () => {
       .element(page.getByRole('img', { name: 'Category interest donut chart' }))
       .toBeVisible()
     await expect.element(page.getByText('Total Clicks')).toBeVisible()
-    await expect.element(page.getByText('50', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('50', { exact: true }).first()).toBeVisible()
     await expect.element(page.getByText('Uncategorized', { exact: true }).first()).toBeVisible()
     await expect.element(page.getByText('Other', { exact: true })).toBeVisible()
 
-    // Traffic Sources
+    // Traffic Sources (Design: header "{total} visits", no "Acquisition" eyebrow, bottom Top driver footer)
     await expect.element(page.getByText('Traffic Sources')).toBeVisible()
+    await expect.element(page.getByText('200 visits')).toBeVisible()
     await expect
       .element(page.getByRole('img', { name: 'Traffic source distribution bar' }))
       .toBeVisible()
     await expect.element(page.getByText('Direct & Bookmarks')).toBeVisible()
     await expect.element(page.getByText('Social Media')).toBeVisible()
     await expect.element(page.getByText('promo.partner.id')).toBeVisible()
-    await expect.element(page.getByText('Top driver: Direct & Bookmarks (+25%)')).toBeVisible()
+    await expect.element(page.getByText('Top driver')).toBeVisible()
+    await expect.element(page.getByText('Direct & Bookmarks (50%)')).toBeVisible()
+    await expect.element(page.getByText('+25% vs prior 7d')).toBeVisible()
+    expect(page.getByText('Acquisition', { exact: true }).query()).toBeNull()
 
-    // Checkout Funnel
+    // Checkout Funnel (5 vertical columns with Baseline on stage 1 and -X% drop on stages 2-5)
     await expect.element(page.getByText('Checkout Funnel')).toBeVisible()
     await expect.element(page.getByText('Product Clicks')).toBeVisible()
     await expect.element(page.getByText('Tray Additions')).toBeVisible()
     await expect.element(page.getByText('Checkout Starts')).toBeVisible()
+    await expect.element(page.getByText('Baseline')).toBeVisible()
     await expect.element(page.getByText('-60% drop').first()).toBeVisible()
   })
 
@@ -597,9 +601,9 @@ describe('DashboardOverview browser mode component', () => {
     await expect.element(page.getByText('Direct order')).toBeVisible()
     await expect.element(page.getByText('Ready (+62)')).toBeVisible()
     await expect.element(page.getByText('Bandung')).toBeVisible()
-    await expect
-      .element(page.getByRole('link', { name: 'Edit in Settings' }))
-      .toHaveAttribute('href', '/dashboard/settings')
+    const editSettingsLink = page.getByRole('link', { name: 'Edit in Settings' })
+    await expect.element(editSettingsLink).toHaveAttribute('href', '/dashboard/settings')
+    expect(page.getByRole('button', { name: 'Edit in Settings' }).query()).toBeNull()
     expect(page.getByText('WhatsApp mobile number missing or invalid').query()).toBeNull()
 
     await validRender.unmount()
@@ -629,7 +633,7 @@ describe('DashboardOverview browser mode component', () => {
       .toHaveAttribute('href', '/dashboard/settings?tab=general')
   })
 
-  it('renders Most Popular Products table with thumbnail, fallback icon, IDR basePrice, clicks, WhatsApp counts, and All products link', async () => {
+  it('renders Most Popular Products table with thumbnail, fallback icon, IDR basePrice, clicks, WhatsApp counts, and All products accent link', async () => {
     await render(
       <DashboardOverview
         baseDomain="meracikweb.id"
@@ -650,14 +654,13 @@ describe('DashboardOverview browser mode component', () => {
     )
 
     await expect.element(page.getByText('Most Popular Products')).toBeVisible()
-    await expect
-      .element(page.getByRole('link', { name: 'All products' }))
-      .toHaveAttribute('href', '/dashboard/products')
+    const allProductsLink = page.getByRole('link', { name: 'All products' })
+    await expect.element(allProductsLink).toHaveAttribute('href', '/dashboard/products')
+    expect(page.getByRole('button', { name: 'All products' }).query()).toBeNull()
     await expect.element(page.getByRole('columnheader', { name: 'PRODUCT' })).toBeVisible()
     await expect.element(page.getByRole('columnheader', { name: 'PRICE' })).toBeVisible()
     await expect.element(page.getByRole('columnheader', { name: 'CLICKS' })).toBeVisible()
     await expect.element(page.getByRole('columnheader', { name: 'WHATSAPP' })).toBeVisible()
-
     const thumbnail = page.getByRole('img', { name: '=Es Kopi Awan' })
     await expect.element(thumbnail).toBeVisible()
     await expect.element(page.getByText('Rp 28.000')).toBeVisible()

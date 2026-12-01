@@ -7,7 +7,7 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import {
   formatActivityBucketLabel,
-  formatSignedPercentDelta,
+  formatSignedDelta,
   resolveTrafficChannelLabel,
 } from './formatters'
 
@@ -83,19 +83,19 @@ export function serializeOverviewReportToCsv(
       t('overview.csv.metrics.storefrontViews'),
       metrics.kpis.storefrontViews,
       metrics.kpis.storefrontViewsPrevious,
-      formatSignedPercentDelta(metrics.kpis.storefrontViewsDeltaPercent, formatDeltaValue),
+      formatSignedDelta(metrics.kpis.storefrontViewsDeltaPercent, formatDeltaValue),
     ]),
     encodeCsvRow([
       t('overview.csv.metrics.uniqueDailyVisits'),
       metrics.kpis.uniqueDailyVisits,
       metrics.kpis.uniqueDailyVisitsPrevious,
-      formatSignedPercentDelta(metrics.kpis.uniqueDailyVisitsDeltaPercent, formatDeltaValue),
+      formatSignedDelta(metrics.kpis.uniqueDailyVisitsDeltaPercent, formatDeltaValue),
     ]),
     encodeCsvRow([
       t('overview.csv.metrics.whatsappDispatches'),
       metrics.kpis.whatsappDispatches,
       metrics.kpis.whatsappDispatchesPrevious,
-      formatSignedPercentDelta(metrics.kpis.whatsappDispatchesDeltaPercent, formatDeltaValue),
+      formatSignedDelta(metrics.kpis.whatsappDispatchesDeltaPercent, formatDeltaValue),
     ]),
     encodeCsvRow([
       t('overview.csv.metrics.checkoutStarts'),
@@ -107,7 +107,7 @@ export function serializeOverviewReportToCsv(
       t('overview.csv.metrics.conversionRate'),
       `${formatter.number(metrics.kpis.conversionRate, { maximumFractionDigits: 2 })}%`,
       `${formatter.number(metrics.kpis.conversionRatePrevious, { maximumFractionDigits: 2 })}%`,
-      formatSignedPercentDelta(conversionDeltaValue, formatDeltaValue),
+      formatSignedDelta(conversionDeltaValue, formatDeltaValue),
     ]),
     '',
     encodeCsvRow([t('overview.csv.sections.activity')]),
@@ -138,7 +138,7 @@ export function serializeOverviewReportToCsv(
         source.visits,
         `${formatter.number(source.sharePercent, { maximumFractionDigits: 1 })}%`,
         source.previousVisits,
-        formatSignedPercentDelta(source.deltaPercent, formatDeltaValue),
+        formatSignedDelta(source.deltaPercent, formatDeltaValue),
       ]),
     ),
     '',

@@ -76,7 +76,7 @@ export function ExportCsvButton({
     })
   }
   return (
-    <Button size="sm" type="button" variant="outline" onClick={handleExport}>
+    <Button size="md" type="button" variant="outline" onClick={handleExport}>
       <Download aria-hidden="true" className="size-4" />
       {t('overview.actions.exportCsv')}
     </Button>

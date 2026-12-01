@@ -39,13 +39,15 @@ export function DashboardSidebar({
 
   return (
     <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader className="gap-2">
+      <SidebarHeader className="gap-4 px-3 pt-4 pb-2">
         <Link
-          className="focus-visible:outline-focus flex items-center gap-2 rounded-md px-2 py-1.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-focus flex items-center gap-3 rounded-md px-1 py-0.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 focus-visible:outline-2 focus-visible:outline-offset-2"
           href="/dashboard"
         >
-          <BrandMark className="h-4 w-auto shrink-0" />
-          <MeracikWordmark className="group-data-[collapsible=icon]:hidden" size="sm" />
+          <span className="border-subtle bg-card shadow-raised flex size-[34px] shrink-0 items-center justify-center rounded-sm border p-1">
+            <BrandMark className="h-4 w-auto shrink-0" />
+          </span>
+          <MeracikWordmark className="group-data-[collapsible=icon]:hidden" size="md" />
         </Link>
         <TenantSwitcher
           baseDomain={baseDomain}

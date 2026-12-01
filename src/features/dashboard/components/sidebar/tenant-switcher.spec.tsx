@@ -54,11 +54,16 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     const trigger = page.getByRole('button', { name: /Kopi Senja/i })
     await expect.element(trigger).toBeVisible()
     await expect.element(page.getByText('kopi-senja.meracikweb.id')).toBeVisible()
-    await expect.element(page.getByText('Draft')).toBeVisible()
+    expect(trigger.element().className).toContain('bg-card')
+    expect(trigger.element().className).toContain('border-subtle')
+    expect(trigger.element().querySelector('[data-slot="badge"]')).toBeNull()
+    expect(trigger.element().querySelector('svg.lucide-chevron-down')).not.toBeNull()
+    expect(trigger.element().querySelector('svg.lucide-chevrons-up-down')).toBeNull()
 
     await userEvent.click(trigger)
 
     await expect.element(page.getByText('Active Business')).toBeVisible()
+    await expect.element(page.getByText('Draft')).toBeVisible()
     await expect.element(page.getByText('Subscription Tier')).toBeVisible()
     await expect.element(page.getByText('Starter')).toBeVisible()
     await expect.element(page.getByText('https://kopi-senja.meracikweb.id')).toBeVisible()
@@ -93,10 +98,11 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
 
     const trigger = page.getByRole('button', { name: /Kopi Senja Custom/i })
     await expect.element(page.getByText('kopisenja.id')).toBeVisible()
-    await expect.element(page.getByText('Live')).toBeVisible()
+    expect(page.getByText('Live').query()).toBeNull()
 
     await userEvent.click(trigger)
 
+    await expect.element(page.getByText('Live')).toBeVisible()
     await expect.element(page.getByText('Growth')).toBeVisible()
     await expect.element(page.getByText('https://kopisenja.id')).toBeVisible()
 
@@ -128,9 +134,10 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     const trigger = page.getByRole('button', { name: /Kopi Senja Expired Domain/i })
     await expect.element(page.getByText('kopi-senja.meracikweb.id')).toBeVisible()
     expect(page.getByText('kopisenja.id').query()).toBeNull()
-    await expect.element(page.getByText('Live')).toBeVisible()
+    expect(page.getByText('Live').query()).toBeNull()
 
     await userEvent.click(trigger)
+    await expect.element(page.getByText('Live')).toBeVisible()
     await expect.element(page.getByText('https://kopi-senja.meracikweb.id')).toBeVisible()
     const openLink = page.getByRole('link', { name: 'Open Storefront' })
     await expect.element(openLink).toHaveAttribute('href', 'https://kopi-senja.meracikweb.id')
@@ -157,9 +164,10 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     )
 
     const trigger = page.getByRole('button', { name: /Kopi Senja Expired Plan/i })
-    await expect.element(page.getByText('Expired')).toBeVisible()
+    expect(page.getByText('Expired').query()).toBeNull()
 
     await userEvent.click(trigger)
+    await expect.element(page.getByText('Expired')).toBeVisible()
     const previewLink = page.getByRole('link', { name: 'Preview Draft' })
     await expect.element(previewLink).toHaveAttribute('href', '/preview/kopi-senja')
     expect(page.getByRole('link', { name: 'Open Storefront' }).query()).toBeNull()
@@ -181,9 +189,11 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
       </SidebarProvider>,
     )
 
-    await expect.element(page.getByText('Draf')).toBeVisible()
-    await userEvent.click(page.getByRole('button', { name: /Batik Nusantara/i }))
+    const trigger = page.getByRole('button', { name: /Batik Nusantara/i })
+    expect(page.getByText('Draf').query()).toBeNull()
+    await userEvent.click(trigger)
 
+    await expect.element(page.getByText('Draf')).toBeVisible()
     await expect.element(page.getByText('Bisnis Aktif')).toBeVisible()
     await expect.element(page.getByText('Paket Langganan')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Pengaturan Bisnis' })).toBeVisible()

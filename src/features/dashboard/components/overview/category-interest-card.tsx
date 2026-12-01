@@ -3,7 +3,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { PieChart } from 'lucide-react'
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
@@ -22,10 +22,9 @@ const CHART_COLORS = [
   'var(--color-chart-5)',
   'var(--color-chart-6)',
 ] as const
-
-const DONUT_SIZE = 148
+const DONUT_SIZE = 140
 const DONUT_CENTER = DONUT_SIZE / 2
-const DONUT_RADIUS = 52
+const DONUT_RADIUS = 50
 const DONUT_STROKE_WIDTH = 18
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS
 
@@ -64,12 +63,11 @@ export function CategoryInterestCard({ categoryInterest, locale }: CategoryInter
       : []
 
   return (
-    <Card>
+    <Card className="h-full [--card-spacing:--spacing(6)]">
       <CardHeader>
-        <CardTitle className="text-base font-semibold">
+        <CardTitle className="font-heading text-h3 text-primary font-semibold">
           {t('overview.categoryInterest.title')}
         </CardTitle>
-        <CardDescription>{t('overview.categoryInterest.description')}</CardDescription>
       </CardHeader>
 
       <CardContent>
@@ -88,7 +86,7 @@ export function CategoryInterestCard({ categoryInterest, locale }: CategoryInter
             <div className="relative flex shrink-0 items-center justify-center">
               <svg
                 aria-label={t('overview.categoryInterest.chartAriaLabel')}
-                className="size-37"
+                className="size-[140px]"
                 role="img"
                 viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
               >
@@ -125,27 +123,27 @@ export function CategoryInterestCard({ categoryInterest, locale }: CategoryInter
               </div>
             </div>
 
-            <ul className="flex w-full min-w-0 flex-1 flex-col gap-2.5">
+            <ul className="flex w-full min-w-0 flex-1 flex-col gap-3">
               {segments.map(segment => (
-                <li key={segment.key} className="flex items-center justify-between gap-3 text-sm">
+                <li key={segment.key} className="flex items-center justify-between gap-2 text-sm">
                   <div className="flex min-w-0 items-center gap-2">
                     <span
                       aria-hidden="true"
-                      className="size-2.5 shrink-0 rounded-full"
+                      className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: segment.color }}
                     />
-                    <span className="text-primary truncate font-medium">{segment.label}</span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-primary truncate font-medium">{segment.label}</span>
+                      <span className="text-secondary text-xs tabular-nums">
+                        {t('overview.categoryInterest.clicksCount', {
+                          count: formatter.number(segment.item.clicks),
+                        })}
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-secondary flex shrink-0 items-center gap-2 text-xs tabular-nums">
-                    <span>
-                      {t('overview.categoryInterest.clicksCount', {
-                        count: formatter.number(segment.item.clicks),
-                      })}
-                    </span>
-                    <span className="text-primary font-semibold">
-                      {formatter.number(segment.item.sharePercent, { maximumFractionDigits: 1 })}%
-                    </span>
-                  </div>
+                  <span className="text-primary shrink-0 text-sm font-semibold tabular-nums">
+                    {formatter.number(segment.item.sharePercent, { maximumFractionDigits: 1 })}%
+                  </span>
                 </li>
               ))}
             </ul>

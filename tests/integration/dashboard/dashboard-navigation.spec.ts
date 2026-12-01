@@ -405,10 +405,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('Bandung')
       expect(html).toContain('081234567890')
       expect(html).toContain('Siap (+62)')
-      expect(html).toContain('Aktif')
-      expect(html).toContain('Growth')
+      expect(html).not.toContain('Growth')
       expect(html).toContain('Tayangan Etalase')
-      expect(html).toContain('Kunjungan Unik Harian')
       expect(html).toContain('Visitor Hash')
       expect(html).toContain('Pengiriman WhatsApp')
       expect(html).toContain('1 mulai checkout')
@@ -429,7 +427,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).not.toContain('Items Sold')
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
-      expect(html).toContain('href="/dashboard/editor"')
+      expect(html).not.toContain('href="/dashboard/editor"')
       expect(html).not.toContain(`/dashboard/${singleTenantFixture.slug}`)
       expect(html).toContain('href="https://kopitokodjawa.com"')
       expect(html).not.toContain('/dashboard/settings?tab=billing')
@@ -634,7 +632,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).toContain('data-slot="sidebar-inset"')
       expect(html).toContain(singleTenantFixture.tenant.name)
       expect(html).toContain('kopitokodjawa.com')
-      expect(html).toContain('Aktif')
+      expect(html).not.toContain('Aktif')
       expect(html).toContain('RUANG KERJA')
       expect(html).toContain('ETALASE')
       expect(html).toContain('Ringkasan')
@@ -707,7 +705,7 @@ describe('Dashboard Navigation Integration Seam', () => {
 
       expect(html).toContain(multiTenantFixture1.tenant.name)
       expect(html).toContain('batiksemar.id')
-      expect(html).toContain('Aktif')
+      expect(html).not.toContain('Aktif')
       expect(html).not.toContain('Buat Toko Baru')
       expect(html).not.toContain('data-[state=open]')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)
@@ -789,66 +787,20 @@ describe('Dashboard Navigation Integration Seam', () => {
   })
 
   describe('comingSoonWorkspace routes (/orders, /customers, /campaigns, /discounts)', () => {
-    it('renders all 4 coming-soon routes in Indonesian (id) with zero DB queries, fake rows, or disabled forms', async () => {
-      const cases = [
-        {
-          expectedLinks: ['href="/dashboard/settings?tab=general"', 'href="/dashboard"'],
-          page: OrdersPage,
-          expectedText: [
-            'Beranda',
-            'Pesanan',
-            'Segera di Versi 2',
-            'Lihat Funnel',
-            'Direncanakan di Versi 2',
-          ],
-        },
-        {
-          expectedLinks: ['href="/dashboard"'],
-          page: CustomersPage,
-          expectedText: [
-            'Beranda',
-            'Pelanggan',
-            'Segera di Versi 2',
-            'Lihat Ringkasan',
-            'Direncanakan di Versi 2',
-          ],
-        },
-        {
-          expectedLinks: ['href="/dashboard/editor"', 'href="/dashboard"'],
-          page: CampaignsPage,
-          expectedText: [
-            'Beranda',
-            'Kampanye',
-            'Segera di Versi 2',
-            'Edit Pengumuman Etalase',
-            'Direncanakan di Versi 2',
-          ],
-        },
-        {
-          expectedLinks: ['href="/dashboard/products"', 'href="/dashboard"'],
-          page: DiscountsPage,
-          expectedText: [
-            'Beranda',
-            'Diskon',
-            'Segera di Versi 2',
-            'Kelola Katalog Produk',
-            'Direncanakan di Versi 2',
-          ],
-        },
-      ]
-
-      for (const testCase of cases) {
-        const element = await testCase.page()
+    it('renders the consolidated Coming Soon workspace in Indonesian (id) across all 4 routes with zero DB queries, fake rows, or feature-specific copy', async () => {
+      for (const routePage of [OrdersPage, CustomersPage, CampaignsPage, DiscountsPage]) {
+        const element = await routePage()
         const html = renderToStaticMarkup(element)
 
-        for (const text of testCase.expectedText) {
-          expect(html).toContain(text)
-        }
-        for (const href of testCase.expectedLinks) {
-          expect(html).toContain(href)
-        }
+        expect(html).toContain('Beranda')
+        expect(html).toContain('Segera Hadir')
+        expect(html).toContain('Fitur ini akan segera hadir')
+        expect(html).toContain(
+          'Fitur ini sedang dipersiapkan untuk versi berikutnya. Gunakan katalog produk dan pemesanan WhatsApp untuk operasional harian.',
+        )
+        expect(html).toContain('Kembali ke Ringkasan')
+        expect(html).toContain('href="/dashboard"')
         expect(html).toContain('<h1')
-        expect((html.match(/<li/g) ?? []).length).toBe(3)
         expect(html).not.toContain('<table')
         expect(html).not.toContain('<form')
         expect(html).not.toContain('<input')
@@ -859,42 +811,22 @@ describe('Dashboard Navigation Integration Seam', () => {
       }
     })
 
-    it('renders all 4 coming-soon routes in English (en) with Version 1 CTAs and 3 planned bullets', async () => {
+    it('renders the consolidated Coming Soon workspace in English (en) across all 4 routes matching the design', async () => {
       const mockedGetLocale = vi.mocked(getLocale)
 
-      mockedGetLocale.mockResolvedValueOnce('en')
-      const ordersHtml = renderToStaticMarkup(await OrdersPage())
-      expect(ordersHtml).toContain('Home')
-      expect(ordersHtml).toContain('Orders')
-      expect(ordersHtml).toContain('Coming in Version 2')
-      expect(ordersHtml).toContain('Planned in Version 2')
-      expect(ordersHtml).toContain('href="/dashboard/settings?tab=general"')
-      expect(ordersHtml).toContain('View Funnel')
-      expect(ordersHtml).toContain('href="/dashboard"')
-      expect((ordersHtml.match(/<li/g) ?? []).length).toBe(3)
+      for (const routePage of [OrdersPage, CustomersPage, CampaignsPage, DiscountsPage]) {
+        mockedGetLocale.mockResolvedValueOnce('en')
+        const html = renderToStaticMarkup(await routePage())
 
-      mockedGetLocale.mockResolvedValueOnce('en')
-      const customersHtml = renderToStaticMarkup(await CustomersPage())
-      expect(customersHtml).toContain('Customers')
-      expect(customersHtml).toContain('Coming in Version 2')
-      expect(customersHtml).toContain('href="/dashboard"')
-      expect((customersHtml.match(/<li/g) ?? []).length).toBe(3)
-
-      mockedGetLocale.mockResolvedValueOnce('en')
-      const campaignsHtml = renderToStaticMarkup(await CampaignsPage())
-      expect(campaignsHtml).toContain('Campaigns')
-      expect(campaignsHtml).toContain('Edit Storefront Announcement')
-      expect(campaignsHtml).toContain('href="/dashboard/editor"')
-      expect(campaignsHtml).toContain('href="/dashboard"')
-      expect((campaignsHtml.match(/<li/g) ?? []).length).toBe(3)
-
-      mockedGetLocale.mockResolvedValueOnce('en')
-      const discountsHtml = renderToStaticMarkup(await DiscountsPage())
-      expect(discountsHtml).toContain('Discounts')
-      expect(discountsHtml).toContain('Coming in Version 2')
-      expect(discountsHtml).toContain('href="/dashboard/products"')
-      expect(discountsHtml).toContain('href="/dashboard"')
-      expect((discountsHtml.match(/<li/g) ?? []).length).toBe(3)
+        expect(html).toContain('Home')
+        expect(html).toContain('Coming Soon')
+        expect(html).toContain('This feature is coming soon')
+        expect(html).toContain(
+          'This workspace is planned for an upcoming release. Use your product catalog and WhatsApp ordering for daily operations.',
+        )
+        expect(html).toContain('Back to Overview')
+        expect(html).toContain('href="/dashboard"')
+      }
     })
 
     it('persists NEXT_LOCALE cookie switching (id <-> en) across soft navigation even when getLocale returns id', async () => {
@@ -920,8 +852,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(enOverviewHtml).toContain('Storefront Views')
 
       const enOrdersHtml = renderToStaticMarkup(await OrdersPage())
-      expect(enOrdersHtml).toContain('Coming in Version 2')
-      expect(enOrdersHtml).toContain('Orders')
+      expect(enOrdersHtml).toContain('This feature is coming soon')
+      expect(enOrdersHtml).toContain('Back to Overview')
 
       // Switch cookie back to Indonesian
       mockCookieStore.get.mockImplementation((name: string) =>
@@ -942,8 +874,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(idOverviewHtml).toContain('Tayangan Etalase')
 
       const idOrdersHtml = renderToStaticMarkup(await OrdersPage())
-      expect(idOrdersHtml).toContain('Segera di Versi 2')
-      expect(idOrdersHtml).toContain('Pesanan')
+      expect(idOrdersHtml).toContain('Fitur ini akan segera hadir')
+      expect(idOrdersHtml).toContain('Kembali ke Ringkasan')
     })
   })
 })

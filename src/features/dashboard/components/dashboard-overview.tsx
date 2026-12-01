@@ -1,7 +1,7 @@
 import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { ChevronRightIcon, ExternalLink, Palette } from 'lucide-react'
+import { ChevronRightIcon, ExternalLink, Home } from 'lucide-react'
 import Link from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
@@ -23,10 +23,8 @@ import { OverviewRangeSelect } from './overview/overview-range-select'
 import { PopularProductsCard } from './overview/popular-products-card'
 import { StorefrontProfileCard } from './overview/storefront-profile-card'
 import { TrafficSourcesCard } from './overview/traffic-sources-card'
-import { TenantStatusBadge, TenantTierBadge } from './tenant-badges'
 
 export interface DashboardOverviewTenant {
-  address?: string | null
   businessType?: string | null
   category?: string | null
   city?: string | null
@@ -82,37 +80,31 @@ export function DashboardOverview({
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-1.5">
           <nav
             aria-label={t('overview.breadcrumbLabel')}
             className="text-secondary flex items-center gap-1.5 text-xs font-medium"
           >
             <Link
-              className="hover:text-primary focus-visible:outline-focus rounded-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              aria-label={t('overview.breadcrumbHome')}
+              className="hover:text-primary focus-visible:outline-focus inline-flex items-center rounded-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
               href="/dashboard"
             >
-              {t('overview.breadcrumbHome')}
+              <Home aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{t('overview.breadcrumbHome')}</span>
             </Link>
             <ChevronRightIcon aria-hidden="true" className="size-3.5" />
             <span className="text-primary">{t('overview.breadcrumbOverview')}</span>
           </nav>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-heading text-primary text-2xl font-bold tracking-tight text-balance">
-              {greeting}
-            </h1>
-            <TenantStatusBadge
-              isPlanExpired={entitlements.isPlanExpired}
-              locale={resolvedLocale}
-              status={tenant.status}
-            />
-            <TenantTierBadge locale={resolvedLocale} tier={tenant.packageTier} />
-          </div>
+          <h1 className="font-heading text-h2 text-primary font-semibold tracking-tight text-balance">
+            {greeting}
+          </h1>
           <p className="text-secondary text-sm">{t('overview.subtitle')}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
           <ExportCsvButton
             locale={resolvedLocale}
@@ -122,22 +114,15 @@ export function DashboardOverview({
             tenantSlug={tenant.slug}
           />
           <Link
-            className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            href="/dashboard/editor"
-          >
-            <Palette aria-hidden="true" className="size-4" />
-            {t('overview.actions.storefrontEditor')}
-          </Link>
-          <Link
-            className={buttonVariants({ size: 'sm', variant: 'primary' })}
+            className={buttonVariants({ size: 'md', variant: 'primary' })}
             href={storefrontHref}
             rel="noopener noreferrer"
             target="_blank"
           >
-            <ExternalLink aria-hidden="true" className="size-4" />
             {isPublished
               ? t('overview.actions.openStorefront')
               : t('overview.actions.previewDraft')}
+            <ExternalLink aria-hidden="true" className="size-4" />
           </Link>
         </div>
       </header>
@@ -148,7 +133,7 @@ export function DashboardOverview({
 
       {productCount === 0 && <CatalogRetryBanner />}
 
-      <OverviewKpiCards kpis={analytics.kpis} locale={resolvedLocale} />
+      <OverviewKpiCards kpis={analytics.kpis} locale={resolvedLocale} range={resolvedRange} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">
@@ -166,20 +151,28 @@ export function DashboardOverview({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <TrafficSourcesCard locale={resolvedLocale} trafficSources={analytics.trafficSources} />
-        <CheckoutFunnelCard checkoutFunnel={analytics.checkoutFunnel} locale={resolvedLocale} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-4">
+          <TrafficSourcesCard
+            locale={resolvedLocale}
+            range={resolvedRange}
+            trafficSources={analytics.trafficSources}
+          />
+        </div>
+        <div className="lg:col-span-8">
+          <CheckoutFunnelCard checkoutFunnel={analytics.checkoutFunnel} locale={resolvedLocale} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="lg:col-span-6">
           <StorefrontProfileCard
             locale={resolvedLocale}
             storefrontUrl={publicStorefrontUrl}
             tenant={tenant}
           />
         </div>
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-6">
           <PopularProductsCard
             locale={resolvedLocale}
             popularProducts={analytics.popularProducts}

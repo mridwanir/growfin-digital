@@ -57,19 +57,27 @@ export function resolveTrafficChannelLabel(
   }
 }
 
-export function formatSignedPercentDelta(
+export function formatSignedDelta(
   delta: number | null,
   formatAbsolute: (value: number) => string,
+  unit = '%',
 ): string | null {
   if (delta === null || !Number.isFinite(delta)) {
     return null
   }
   const absFormatted = formatAbsolute(Math.abs(delta))
   if (delta > 0) {
-    return `+${absFormatted}%`
+    return `+${absFormatted}${unit}`
   }
   if (delta < 0) {
-    return `-${absFormatted}%`
+    return `-${absFormatted}${unit}`
   }
-  return `${absFormatted}%`
+  return `${absFormatted}${unit}`
+}
+
+export function resolveDeltaTone(delta: number | null): string {
+  if (delta === null || delta === 0) {
+    return 'text-secondary'
+  }
+  return delta > 0 ? 'text-success-text' : 'text-danger-text'
 }

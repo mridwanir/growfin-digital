@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import TenantSettingsPage from '@/app/(dashboard)/dashboard/settings/page'
+import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'

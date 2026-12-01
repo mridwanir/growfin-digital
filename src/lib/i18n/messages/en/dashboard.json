@@ -219,19 +219,26 @@
     }
   },
   "shell": {
+    "openNavMenu": "Open navigation menu",
     "skipToContent": "Skip to main content"
   },
   "sidebar": {
+    "activeBusiness": "Active Business",
+    "businessSettings": "Business Settings",
     "campaigns": "Campaigns",
     "customers": "Customers",
     "discounts": "Discounts",
     "helpDocs": "Help & Docs",
+    "openStorefront": "Open Storefront",
     "orders": "Orders",
     "overview": "Overview",
+    "previewDraft": "Preview Draft",
     "products": "Products",
     "settings": "Settings",
     "signOut": "Sign out",
     "soonBadge": "Soon",
+    "storefrontUrl": "Storefront",
+    "subscriptionTier": "Subscription Tier",
     "storefrontEditor": "Storefront Editor",
     "switchTenant": "Switch Tenant"
   }

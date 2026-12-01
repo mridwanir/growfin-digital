@@ -8,17 +8,23 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
+import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
+import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
+import DashboardLayout from '@/app/(dashboard)/(workspace)/layout'
 import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
-import DashboardLayout from '@/app/(dashboard)/dashboard/layout'
-import DashboardPage from '@/app/(dashboard)/dashboard/page'
-import TenantProductsPage from '@/app/(dashboard)/dashboard/products/page'
-import TenantSettingsPage from '@/app/(dashboard)/dashboard/settings/page'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
 import { userInNeonAuth } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
-import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import {
+  DashboardGuard,
+  DashboardOverview,
+  DashboardSidebar,
+  NavMain,
+  TenantSwitcher,
+} from '@/features/dashboard'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
@@ -389,16 +395,20 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('renders storefront editor at flat route /dashboard/editor for active store', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
-      )
+      vi.spyOn(auth, 'getSession')
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
 
-      const element = await StorefrontEditorPage()
+      const element = await DashboardGuard({
+        children: await StorefrontEditorPage(),
+      })
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
       expect(html).toContain(singleTenantFixture.slug)
+      expect(html).toContain('h-dvh')
+      expect(html).not.toContain('data-slot="sidebar"')
     })
 
     it('renders catalog page at flat route /dashboard/products for active store', async () => {
@@ -550,16 +560,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       const html = renderToStaticMarkup(element)
 
       expect(html).toContain('data-slot="sidebar"')
+      expect(html).toContain('--sidebar-width:15rem')
       expect(html).toContain('data-slot="sidebar-trigger"')
-      expect(html).toContain('data-slot="separator"')
+      expect(html).toContain('md:hidden')
+      expect(html).toContain('h-14')
+      expect(html).not.toContain('h-16')
       expect(html).toContain('data-slot="sidebar-inset"')
       expect(html).toContain(singleTenantFixture.tenant.name)
+      expect(html).toContain('kopitokodjawa.com')
+      expect(html).toContain('Aktif')
       expect(html).toContain('Overview')
       expect(html).toContain('Storefront Editor')
       expect(html).toContain('Products')
       expect(html).toContain('Settings')
       expect(html).toContain('href="#main-content"')
-      expect(html).toContain('Skip to main content')
+      expect(html).toContain('Langsung ke konten utama')
       expect(html).toContain('id="main-content"')
       expect(html).toContain('id="custom-view-content"')
       expect(html).toContain('Custom Tenant Dashboard View')
@@ -591,7 +606,8 @@ describe('Dashboard Navigation Integration Seam', () => {
       )
 
       expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain('Paket Starter')
+      expect(html).toContain('batiksemar.id')
+      expect(html).toContain('Aktif')
       expect(html).not.toContain('Buat Toko Baru')
       expect(html).not.toContain('data-[state=open]')
       expect(html).not.toContain(multiTenantFixture2.tenant.name)

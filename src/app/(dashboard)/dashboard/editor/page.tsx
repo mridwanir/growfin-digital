@@ -16,7 +16,7 @@ export default async function StorefrontEditorPage() {
   const platformLocale = resolveSupportedLocale(rawLocale)
 
   return (
-    <div className="-m-4 flex h-[calc(100vh-4rem)] flex-col overflow-hidden md:-m-6">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <StorefrontEditor.Root
         className="flex h-full flex-col"
         initialConfig={serializeRecord(config)}

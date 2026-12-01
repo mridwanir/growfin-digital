@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation'
 import React from 'react'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DashboardGuard } from '@/app/(dashboard)/dashboard/layout'
 import { POST as authRouteHandler } from '@/app/api/auth/[...all]/route'
 import { POST as generateHandler } from '@/app/api/generate/route'
 import { db } from '@/db'
@@ -12,6 +11,7 @@ import { member, organization, session as sessionTable, user } from '@/db/schema
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { createStoreOnboardingAction } from '@/features/auth/actions'
+import { DashboardGuard } from '@/features/dashboard'
 import {
   buildDefaultStorefrontConfigs,
   OPENAI_RESPONSES_API_URL,

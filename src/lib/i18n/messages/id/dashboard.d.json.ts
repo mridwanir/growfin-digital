@@ -222,19 +222,26 @@ declare const messages: {
     }
   }
   shell: {
+    openNavMenu: 'Buka menu navigasi'
     skipToContent: 'Langsung ke konten utama'
   }
   sidebar: {
+    activeBusiness: 'Bisnis Aktif'
+    businessSettings: 'Pengaturan Bisnis'
     campaigns: 'Kampanye'
     customers: 'Pelanggan'
     discounts: 'Diskon'
     helpDocs: 'Bantuan & Dokumentasi'
+    openStorefront: 'Buka Etalase'
     orders: 'Pesanan'
     overview: 'Ringkasan'
+    previewDraft: 'Pratinjau Draf'
     products: 'Produk'
     settings: 'Pengaturan'
     signOut: 'Keluar'
     soonBadge: 'Segera'
+    storefrontUrl: 'Etalase'
+    subscriptionTier: 'Paket Langganan'
     storefrontEditor: 'Editor Etalase'
     switchTenant: 'Pindah Bisnis'
   }

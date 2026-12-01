@@ -3,6 +3,7 @@ import Image from 'next/image'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export interface FinalCtaLabels {
   headline: string
@@ -34,23 +35,20 @@ export function FinalCta({ labels }: FinalCtaProps) {
           <div className="flex flex-col gap-3 sm:flex-row">
             <NextLink
               href="/register"
-              className={buttonVariants({
-                className: 'bg-card text-accent-text hover:bg-card-hover',
-                size: 'xl',
-                variant: 'ghost',
-              })}
+              className={cn(
+                buttonVariants({ size: 'xl', variant: null }),
+                'bg-card text-accent-text hover:bg-card-hover',
+              )}
             >
               {labels.primaryCta}
               <ArrowRight aria-hidden="true" data-icon="inline-end" />
             </NextLink>
             <a
               href="#pricing"
-              className={buttonVariants({
-                size: 'xl',
-                variant: 'ghost',
-                className:
-                  'bg-accent-solid-hover text-on-accent border-accent-border hover:bg-accent-text-active border',
-              })}
+              className={cn(
+                buttonVariants({ size: 'xl', variant: null }),
+                'bg-accent-solid-hover text-on-accent border-accent-border hover:bg-accent-text-active border',
+              )}
             >
               {labels.secondaryCta}
             </a>

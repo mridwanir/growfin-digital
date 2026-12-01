@@ -2,6 +2,7 @@ import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { getSession } from '@/features/auth/server'
+import { cn } from '@/lib/utils'
 
 import 'server-only'
 
@@ -24,7 +25,14 @@ export function HelpAuthActionsFallback({
 }: HelpAuthActionsFallbackProps) {
   if (variant === 'mobile-header') {
     return (
-      <NextLink className={buttonVariants({ size: 'sm', variant: 'primary' })} href="/register">
+      <NextLink
+        href="/register"
+        className={buttonVariants({
+          className: 'max-w-[132px] truncate px-2.5 text-xs sm:max-w-none sm:px-3 sm:text-ui',
+          size: 'sm',
+          variant: 'primary',
+        })}
+      >
         {registerLabel}
       </NextLink>
     )
@@ -34,7 +42,7 @@ export function HelpAuthActionsFallback({
     return (
       <>
         <NextLink
-          className={buttonVariants({ className: 'w-full', size: 'lg', variant: 'outline' })}
+          className={cn(buttonVariants({ className: 'w-full', size: 'lg', variant: 'outline' }))}
           href="/login"
         >
           {loginLabel}
@@ -72,7 +80,14 @@ export async function HelpAuthActions({
   if (sessionResult.data?.user) {
     if (variant === 'mobile-header') {
       return (
-        <NextLink className={buttonVariants({ size: 'sm', variant: 'primary' })} href="/dashboard">
+        <NextLink
+          href="/dashboard"
+          className={buttonVariants({
+            className: 'max-w-[132px] truncate px-2.5 text-xs sm:max-w-none sm:px-3 sm:text-ui',
+            size: 'sm',
+            variant: 'primary',
+          })}
+        >
           {backToDashboardLabel}
         </NextLink>
       )

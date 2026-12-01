@@ -142,6 +142,16 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
       'img[src="/images/marketing/mockups/cta-storefront-editor-3d.png"]',
     )
     expect(finalCtaImage).not.toBeNull()
+    const scalePlanLink = pricingSection?.querySelector('a[href="/register?plan=scale"]')
+    const finalCtaSection = document.querySelector('#final-cta-heading')?.closest('section')
+    const finalPrimaryLink = finalCtaSection?.querySelector('a[href="/register"]')
+    const finalSecondaryLink = finalCtaSection?.querySelector('a[href="#pricing"]')
+    if (!scalePlanLink || !finalPrimaryLink || !finalSecondaryLink) {
+      throw new Error('Expected featured Scale and Final CTA buttons to render')
+    }
+    expect(window.getComputedStyle(scalePlanLink).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    expect(window.getComputedStyle(finalPrimaryLink).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+    expect(window.getComputedStyle(finalSecondaryLink).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
 
     // 09 Footer links & decorative aria-hidden brand stage
     const footer = document.querySelector('footer')
@@ -207,7 +217,15 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
       .toHaveAttribute('href', '/help')
     await userEvent.keyboard('{Escape}')
 
-    // Mobile zero horizontal overflow
+    // Mobile zero horizontal overflow & unclipped navbar menu trigger
+    const navElement = document.querySelector('header nav')
+    if (!navElement) {
+      throw new Error('Expected header nav element to be rendered')
+    }
+    const navRect = navElement.getBoundingClientRect()
+    const menuRect = menuTrigger.element().getBoundingClientRect()
+    expect(navRect.right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    expect(menuRect.right).toBeLessThanOrEqual(navRect.right)
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
       document.documentElement.clientWidth,
     )

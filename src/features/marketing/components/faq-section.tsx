@@ -3,6 +3,7 @@ import type { FaqItem } from './faq-accordion'
 import { ArrowRight } from 'lucide-react'
 
 import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 import { FaqAccordion } from './faq-accordion'
 
@@ -48,7 +49,7 @@ export function FaqSection({ labels }: FaqSectionProps) {
             {labels.headline}
           </h2>
           <p className="text-body-l text-secondary text-pretty">{labels.subhead}</p>
-          <a className={buttonVariants({ size: 'lg', variant: 'outline' })} href="#pricing">
+          <a className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))} href="#pricing">
             {labels.cta}
             <ArrowRight aria-hidden="true" data-icon="inline-end" />
           </a>

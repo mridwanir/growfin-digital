@@ -6,6 +6,7 @@ import NextLink from 'next/link'
 import { buttonVariants } from '@/components/ui/button'
 import { PLAN_DEFINITIONS, SUBSCRIPTION_TIERS } from '@/features/billing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
+import { cn } from '@/lib/utils'
 
 export interface PricingPlanBullets {
   b1: string
@@ -158,16 +159,17 @@ export function PricingSection({ labels }: PricingSectionProps) {
                     href={`/register?plan=${plan.id}`}
                     className={
                       isFeatured
-                        ? buttonVariants({
-                            className: 'bg-card text-accent-text hover:bg-card-hover mt-8 w-full',
-                            size: 'lg',
-                            variant: 'ghost',
-                          })
-                        : buttonVariants({
-                            className: 'mt-8 w-full',
-                            size: 'lg',
-                            variant: 'outline',
-                          })
+                        ? cn(
+                            buttonVariants({ size: 'lg', variant: null }),
+                            'bg-card text-accent-text hover:bg-card-hover mt-8 w-full',
+                          )
+                        : cn(
+                            buttonVariants({
+                              className: 'mt-8 w-full',
+                              size: 'lg',
+                              variant: 'outline',
+                            }),
+                          )
                     }
                   >
                     {planLabels.cta}
@@ -177,11 +179,13 @@ export function PricingSection({ labels }: PricingSectionProps) {
                     href={buildSupportWhatsAppUrl(labels.enterpriseWhatsAppMessage)}
                     rel="noopener noreferrer"
                     target="_blank"
-                    className={buttonVariants({
-                      className: 'mt-8 w-full',
-                      size: 'lg',
-                      variant: 'outline',
-                    })}
+                    className={cn(
+                      buttonVariants({
+                        className: 'mt-8 w-full',
+                        size: 'lg',
+                        variant: 'outline',
+                      }),
+                    )}
                   >
                     {planLabels.cta}
                   </a>

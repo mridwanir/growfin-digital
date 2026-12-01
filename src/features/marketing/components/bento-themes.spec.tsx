@@ -120,6 +120,7 @@ describe('Marketing ThemesMarquee', () => {
 
   it('toggles pause/play state with aria-pressed and pauses marquee on toggle, hover, and focus-within', async () => {
     await render(<ThemesMarquee labels={enMarketing.themes} />)
+    await userEvent.hover(page.getByRole('heading', { name: enMarketing.themes.headline }))
 
     const toggleButton = page.getByRole('button', { name: 'Pause themes marquee' })
     await expect.element(toggleButton).toHaveAttribute('aria-pressed', 'false')
@@ -131,7 +132,6 @@ describe('Marketing ThemesMarquee', () => {
     expect(track?.className).toContain('group-hover:paused')
     expect(track?.className).toContain('group-focus-within:paused')
     expect(getComputedStyle(track!).animationPlayState).toBe('running')
-
     // Click pause toggle
     await userEvent.click(toggleButton)
     const playButton = page.getByRole('button', { name: 'Play themes marquee' })

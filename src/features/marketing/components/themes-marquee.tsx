@@ -82,6 +82,7 @@ function ThemeCardList({
                 alt={ariaHidden ? '' : itemLabels.imageAlt}
                 className="block h-auto w-full"
                 height={854}
+                loading="eager"
                 quality={90}
                 sizes="(min-width: 640px) 360px, 300px"
                 src={theme.src}

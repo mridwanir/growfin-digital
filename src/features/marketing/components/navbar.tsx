@@ -24,6 +24,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { Link as MarketingLink } from '@/i18n/navigation'
+import { cn } from '@/lib/utils'
 
 export interface NavbarLabels {
   closeMenu: string
@@ -93,7 +94,7 @@ export function Navbar({
   }
 
   return (
-    <header className="desktop:px-24 sticky top-4 z-40 px-4 pt-5 pb-4 md:px-8">
+    <header className="desktop:px-24 sticky top-0 z-40 px-3 py-4 sm:px-4 md:px-8">
       <a
         className="focus-visible:outline-focus bg-card text-primary shadow-floating sr-only rounded-md px-3 py-2 text-sm font-medium focus:not-sr-only focus:mb-2 focus:inline-flex"
         href="#main-content"
@@ -103,21 +104,21 @@ export function Navbar({
 
       <nav
         aria-label={labels.menuTitle}
-        className="max-w-content border-subtle bg-card shadow-raised mx-auto flex h-[62px] items-center justify-between rounded-lg border px-5 pr-2"
+        className="max-w-content border-subtle bg-card shadow-raised mx-auto flex h-[62px] items-center justify-between gap-2 rounded-lg border pr-2 pl-3.5 sm:pl-5"
       >
         <MarketingLink
-          className="focus-visible:outline-focus flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="focus-visible:outline-focus flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-2.5"
           href="/"
         >
           <Image
             alt=""
             aria-hidden="true"
-            className="h-7 w-[42px] object-contain"
+            className="h-6 w-9 object-contain sm:h-7 sm:w-[42px]"
             height={599}
             src="/images/marketing/brand/mark-colored-trimmed.png"
             width={976}
           />
-          <MeracikWordmark size="lg" />
+          <MeracikWordmark className="text-lg sm:text-2xl" size="lg" />
         </MarketingLink>
 
         <div className="text-ui text-primary hidden items-center gap-8 font-medium md:flex">
@@ -147,11 +148,15 @@ export function Navbar({
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:hidden">
           {mobileHeaderActionSlot ?? (
             <NextLink
-              className={buttonVariants({ size: 'sm', variant: 'primary' })}
               href="/register"
+              className={buttonVariants({
+                className: 'px-2.5 text-xs sm:px-3 sm:text-ui',
+                size: 'sm',
+                variant: 'primary',
+              })}
             >
               {labels.register}
             </NextLink>
@@ -198,11 +203,13 @@ export function Navbar({
                     <NextLink
                       href="/login"
                       onClick={() => setMobileMenuOpen(false)}
-                      className={buttonVariants({
-                        className: 'w-full',
-                        size: 'lg',
-                        variant: 'outline',
-                      })}
+                      className={cn(
+                        buttonVariants({
+                          className: 'w-full',
+                          size: 'lg',
+                          variant: 'outline',
+                        }),
+                      )}
                     >
                       {labels.login}
                     </NextLink>

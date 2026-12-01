@@ -20,6 +20,7 @@ import NextLink from 'next/link'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
+import { cn } from '@/lib/utils'
 
 import { FaqAccordion } from './faq-accordion'
 import { Footer } from './footer'
@@ -198,7 +199,7 @@ export function HelpCenter({
                   </CardContent>
                   <CardFooter className="bg-transparent">
                     <NextLink
-                      className={buttonVariants({ size: 'md', variant: 'outline' })}
+                      className={cn(buttonVariants({ size: 'md', variant: 'outline' }))}
                       href={guide.href}
                     >
                       {copy.ctaLabel}
@@ -265,7 +266,7 @@ export function HelpCenter({
                 {labels.whatsappCta}
               </a>
               <a
-                className={buttonVariants({ size: 'lg', variant: 'outline' })}
+                className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}
                 href={`mailto:${SUPPORT_EMAIL}`}
               >
                 <MailIcon aria-hidden="true" data-icon="inline-start" />

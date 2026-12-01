@@ -3,6 +3,7 @@ import Image from 'next/image'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 export interface HeroLabels {
   headline: string
@@ -41,11 +42,13 @@ export function HeroSection({ labels }: HeroSectionProps) {
           </NextLink>
           <a
             href="#themes"
-            className={buttonVariants({
-              className: 'w-full sm:w-auto',
-              size: 'xl',
-              variant: 'outline',
-            })}
+            className={cn(
+              buttonVariants({
+                className: 'w-full sm:w-auto',
+                size: 'xl',
+                variant: 'outline',
+              }),
+            )}
           >
             {labels.secondaryCta}
           </a>

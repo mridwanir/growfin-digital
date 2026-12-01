@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 
+import { unstable_rethrow } from 'next/navigation'
 import { NextResponse } from 'next/server'
 
 import { getSession, isOrganizationSlugTaken } from '@/features/auth/server'
@@ -42,6 +43,7 @@ export async function GET(request: NextRequest) {
       slug,
     })
   } catch (error) {
+    unstable_rethrow(error)
     console.error('Slug availability check error:', error)
     return NextResponse.json({ error: 'Failed to check slug availability' }, { status: 500 })
   }

@@ -14,6 +14,16 @@
     "subhead": "Impor detail usaha dari Google Maps, pilih tema, dan terima pesanan WhatsApp tanpa komisi.",
     "trustLine": "Buat dan pratinjau gratis hingga {maxProducts} produk. Publikasikan mulai {starterPrice}."
   },
+  "legal": {
+    "backToHome": "Kembali ke Beranda",
+    "copyright": "© 2026 MeracikWeb",
+    "helpLink": "Bantuan & Dokumentasi",
+    "lastUpdatedLabel": "Terakhir diperbarui",
+    "lastUpdatedValue": "Desember 2026",
+    "privacyLink": "Kebijakan Privasi",
+    "supportLabel": "Kontak dukungan",
+    "termsLink": "Syarat & Ketentuan"
+  },
   "merchantStrip": {
     "businessTypes": {
       "beauty_wellness": "Kecantikan & Kebugaran",
@@ -65,6 +75,64 @@
       "heading": "Syarat & Ketentuan",
       "subtitle": "Ketentuan layanan penggunaan platform MeracikWeb bagi merchant dan pengunjung.",
       "title": "Syarat & Ketentuan | MeracikWeb"
+    }
+  },
+  "privacy": {
+    "intro": "Kebijakan Privasi ini menjelaskan bagaimana MeracikWeb mengumpulkan, menggunakan, menyimpan, dan melindungi data merchant serta informasi pengunjung etalase.",
+    "sections": {
+      "accountData": {
+        "body": "Saat Anda mendaftar dan mengelola toko, kami mengumpulkan alamat email, identitas Google OAuth jika Anda masuk dengan Google, serta profil bisnis atau tenant termasuk nama usaha, alamat, jam operasional, dan nomor WhatsApp bisnis.",
+        "title": "1. Data Akun Merchant dan Profil Bisnis"
+      },
+      "catalogStorage": {
+        "body": "Gambar produk, aset merek, dan media etalase yang Anda unggah disimpan pada penyimpanan objek S3/R2 semata-mata untuk menampilkan etalase online dan pratinjau editor Anda.",
+        "title": "3. Penyimpanan Gambar Katalog di S3/R2"
+      },
+      "dataRightsAndContact": {
+        "body": "Merchant dapat mengekspor data katalog kapan saja dan mengajukan permintaan ekspor atau penghapusan data akun maupun toko dengan menghubungi support@meracikweb.id.",
+        "title": "5. Ekspor Data, Penghapusan, dan Kontak Privasi"
+      },
+      "googleMapsLookup": {
+        "body": "Saat Anda menempelkan tautan Google Maps selama onboarding, MeracikWeb hanya mengambil kolom informasi usaha (nama usaha, alamat, dan jam buka) sesuai Ketentuan Layanan Google Places. Kami tidak menyimpan atau memublikasikan ulang rating maupun ulasan Google.",
+        "title": "2. Pencarian URL Google Maps dan Kepatuhan Google Places"
+      },
+      "visitorHashAnalytics": {
+        "body": "Analitik kunjungan etalase dan alur checkout WhatsApp menggunakan pengenal Visitor Hash harian yang berotasi setiap hari dan bersifat non-reversible tanpa cookie periklanan atau pelacakan lintas situs.",
+        "title": "4. Analitik Visitor Hash Harian Tanpa Cookie Iklan"
+      }
+    }
+  },
+  "terms": {
+    "intro": "Syarat dan Ketentuan ini mengatur penggunaan platform MeracikWeb oleh pemilik usaha (merchant) yang membuat dan mengelola etalase online.",
+    "sections": {
+      "domainsAndRenewals": {
+        "body": "Paket berbayar yang dipublikasikan mencakup hosting subdomain .meracikweb.id seumur hidup tanpa biaya langganan platform berulang untuk tingkat paket aktif. Domain kustom .com atau .id yang termasuk dalam paket Growth atau Scale mencakup masa registrasi 1 tahun pertama, dan biaya perpanjangan tahunan berlaku setelah tahun pertama agar domain kustom tetap aktif.",
+        "title": "4. Hosting Subdomain dan Perpanjangan Domain Kustom"
+      },
+      "governingLaw": {
+        "body": "Syarat dan Ketentuan ini diatur oleh hukum Republik Indonesia, dan setiap sengketa tunduk pada yurisdiksi pengadilan di Indonesia. Untuk pertanyaan terkait penagihan, domain, atau ketentuan layanan, hubungi support@meracikweb.id.",
+        "title": "7. Hukum yang Berlaku dan Kontak Dukungan"
+      },
+      "merchantResponsibility": {
+        "body": "Merchant bertanggung jawab penuh atas legalitas produk, keakuratan harga, ketersediaan stok, serta pemenuhan pesanan pelanggan secara langsung melalui WhatsApp. MeracikWeb bertindak sebagai penyedia perangkat lunak etalase dan tidak menjadi perantara pembayaran, pengiriman, maupun sengketa antara merchant dan pelanggan.",
+        "title": "2. Tanggung Jawab Merchant dan Pemenuhan Pesanan WhatsApp"
+      },
+      "midtransBilling": {
+        "body": "Pembelian paket publikasi diproses satu kali melalui verifikasi pembayaran Midtrans. Setelah Midtrans mengonfirmasi penyelesaian pembayaran dan paket berbayar aktif, pembayaran bersifat tidak dapat dikembalikan (non-refundable) kecuali diwajibkan oleh hukum perlindungan konsumen Indonesia yang berlaku.",
+        "title": "5. Penagihan Midtrans dan Kebijakan Non-Refundable"
+      },
+      "platformScope": {
+        "body": "MeracikWeb menyediakan layanan hosting etalase online dan Storefront Editor agar merchant dapat menyusun draf katalog, meninjau tampilan, dan memublikasikan etalase bisnis. Merchant dapat membuat dan meninjau draf katalog secara gratis sebelum memilih paket berbayar untuk publikasi.",
+        "title": "1. Ruang Lingkup Platform MeracikWeb"
+      },
+      "suspensionRules": {
+        "body": "MeracikWeb berhak menangguhkan atau menghentikan etalase yang menjual barang terlarang atau ilegal, melanggar hak kekayaan intelektual, menyebarkan penipuan atau spam, maupun menyalahgunakan infrastruktur platform.",
+        "title": "6. Aturan Penangguhan dan Penyalahgunaan"
+      },
+      "zeroCommission": {
+        "body": "MeracikWeb tidak mengenakan komisi transaksi (nol komisi) atas pesanan pelanggan yang dikirim melalui alur checkout WhatsApp etalase Anda. Seluruh nilai transaksi pelanggan menjadi hak penuh merchant.",
+        "title": "3. Nol Komisi Transaksi Platform"
+      }
     }
   }
 }

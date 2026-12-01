@@ -26,6 +26,29 @@ export const googlePlaceTypesSchema = z.object({
   types: z.array(z.string().trim().min(1)),
 })
 
+export const dailyScheduleSchema = z.object({
+  close: z.string().trim(),
+  closed: z.boolean().optional(),
+  day: z.string().trim().min(1).optional(),
+  isOpen: z.boolean().optional(),
+  open: z.string().trim(),
+})
+
+export const operatingHoursSchema = z.object({
+  closeTime: z.string().trim().optional(),
+  friday: dailyScheduleSchema.optional(),
+  isOpen: z.boolean().optional(),
+  monday: dailyScheduleSchema.optional(),
+  openTime: z.string().trim().optional(),
+  raw: z.string().trim().optional(),
+  saturday: dailyScheduleSchema.optional(),
+  schedules: z.array(dailyScheduleSchema).optional(),
+  sunday: dailyScheduleSchema.optional(),
+  thursday: dailyScheduleSchema.optional(),
+  tuesday: dailyScheduleSchema.optional(),
+  wednesday: dailyScheduleSchema.optional(),
+})
+
 export const createStoreOnboardingSchema = z.object({
   name: z.string().trim().min(1).max(100),
   address: z.string().trim().max(500).nullable().optional(),
@@ -35,7 +58,7 @@ export const createStoreOnboardingSchema = z.object({
   googlePlaceId: z.string().trim().max(255).nullable().optional(),
   googlePlaceTypes: googlePlaceTypesSchema.nullable().optional(),
   locale: z.enum(SUPPORTED_LOCALES).optional(),
-  operatingHours: z.record(z.string(), z.unknown()).nullable().optional(),
+  operatingHours: operatingHoursSchema.nullable().optional(),
   slug: z.string().trim().min(1).max(50).regex(TENANT_SLUG_REGEX),
   transactionIntent: z.enum(TRANSACTION_INTENT_VALUES).optional(),
   googleMapsUrl: z

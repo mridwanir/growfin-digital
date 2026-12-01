@@ -96,14 +96,6 @@ export function validateGeneratedSeedForIntent(
     .safeParse(input)
 }
 
-export const generateInputSchema = z.object({
-  name: z.string().trim().min(1, { message: 'Business name is required' }),
-  googleMapsUrl: z.url().optional(),
-  mapsUrl: z.url().optional(),
-})
-
-export type GenerateInput = z.infer<typeof generateInputSchema>
-
 export const generateRequestSchema = z.object({
   contentLanguage: z.enum(SUPPORTED_LOCALES).optional(),
   replaceEmptyOnly: z.boolean().optional().default(true),

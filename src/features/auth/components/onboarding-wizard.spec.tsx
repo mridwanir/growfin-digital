@@ -509,19 +509,23 @@ describe('OnboardingWizard browser mode component', () => {
     }
     await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
 
-    // Filtering by a group pill hides Other
+    // Filtering by a group pill hides Other when search is empty
     await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
     expect(page.getByRole('option', { name: 'Other', exact: true }).query()).toBeNull()
 
-    // Selecting All reveals Other at bottom again
+    // Typing "oth" under a filtered tab reveals Other at the bottom
+    const searchInput = page.getByLabelText('Search business types')
+    await userEvent.fill(searchInput, 'oth')
+    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
+
+    // Selecting All with empty search reveals Other at bottom again
+    await userEvent.clear(searchInput)
     await page.getByRole('button', { name: 'All', exact: true }).click()
     await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
 
     // Typing "other" reveals Other
-    const searchInput = page.getByLabelText('Search business types')
     await userEvent.fill(searchInput, 'other')
     await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
-
     // Search for Salon and select Hair Salon & Barbershop -> auto-selects appointment_booking
     await userEvent.fill(searchInput, 'Hair Salon')
     await page.getByRole('option', { name: 'Hair Salon & Barbershop' }).click()
@@ -756,5 +760,45 @@ describe('OnboardingWizard browser mode component', () => {
         transactionIntent: 'direct_order',
       }),
     )
+  })
+
+  it('avoids premature landline errors while typing 6 -> 62 -> 628... and flags 0215551234 as landline', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kedai-kopi-maju' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kedai Kopi Maju')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+
+    const phoneInput = page.getByLabelText('Phone number')
+
+    // Typing "6" -> "62" -> "628123456789" must not trigger a premature landline error
+    await userEvent.fill(phoneInput, '6')
+    expect(page.getByText(/Landlines are not supported/i).query()).toBeNull()
+
+    await userEvent.fill(phoneInput, '62')
+    expect(page.getByText(/Landlines are not supported/i).query()).toBeNull()
+
+    await userEvent.fill(phoneInput, '628123456789')
+    expect(page.getByText(/Landlines are not supported/i).query()).toBeNull()
+    await expect.element(phoneInput).toHaveValue('8123456789')
+
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phone: '628123456789',
+      }),
+    )
+
+    // Typing a landline number flags landline inline
+    await userEvent.fill(phoneInput, '0215551234')
+    await expect.element(phoneInput).toHaveValue('215551234')
+    await expect.element(page.getByText(/Landlines are not supported/i)).toBeVisible()
   })
 })

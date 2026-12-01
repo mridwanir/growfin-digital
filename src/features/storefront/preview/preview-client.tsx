@@ -97,7 +97,7 @@ export function StorefrontPreviewClient({
     ('themeConfig' in tenant
       ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
       : undefined)
-  const LayoutComponent = getStorefrontLayout(layoutId, tenant.businessType)
+  const LayoutComponent = getStorefrontLayout(layoutId)
 
   const normalizedTenant = {
     ...tenant,

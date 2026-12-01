@@ -145,6 +145,33 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(failure.fieldErrors?.phone).toBeDefined()
     })
 
+    it('rejects malformed operatingHours payloads structurally with fieldErrors.operatingHours', async () => {
+      const invalidSlug = `invalid-hours-${Date.now()}`
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ userId: createdUserId || 'test-user-id' }),
+      )
+
+      const result = await createStoreOnboardingAction({
+        name: 'Toko Jam Aneh',
+        category: 'Coffee Shop & Roastery',
+        phone: '081234567890',
+        slug: invalidSlug,
+        operatingHours: {
+          schedules: [{ close: '22:00', day: 'monday', open: 800 }],
+        },
+      })
+
+      expect(result.success).toBe(false)
+      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
+      expect(failure.fieldErrors?.operatingHours).toBeDefined()
+
+      const inserted = await db
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.slug, invalidSlug))
+      expect(inserted).toHaveLength(0)
+    })
+
     it('validates slug uniqueness when slug is already taken', async () => {
       const existingSlug = `unique-test-${Date.now()}`
       const existingFixture = await createTestTenant({

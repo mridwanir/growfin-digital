@@ -104,7 +104,6 @@ export default async function SitePage({ params }: SitePageProps) {
             ('themeConfig' in tenant
               ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
               : undefined),
-          tenant.businessType,
         ),
         { categories, chrome, config, locale: tenantLocale, products, tenant },
         <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />,

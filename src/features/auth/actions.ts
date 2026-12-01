@@ -39,6 +39,7 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
 import { createStoreOnboardingSchema, ONBOARDING_FIELD_MESSAGES } from './schemas'
+import { isOrganizationSlugTaken } from './server'
 
 import 'server-only'
 
@@ -149,13 +150,7 @@ export async function createStoreOnboardingAction(
   }
 
   // 3. Validate slug uniqueness before calling OpenAI
-  const [existingOrg] = await db
-    .select({ id: organization.id })
-    .from(organization)
-    .where(eq(organization.slug, normalizedSlug))
-    .limit(1)
-
-  if (existingOrg) {
+  if (await isOrganizationSlugTaken(normalizedSlug)) {
     const slugTakenError = t('onboarding.errors.slugTaken')
     return {
       error: slugTakenError,
@@ -204,7 +199,7 @@ export async function createStoreOnboardingAction(
           googleMapsUrl: normalizedGoogleMapsUrl,
           googlePlaceId: normalizedGooglePlaceId,
           googlePlaceTypes: googlePlaceTypes ?? null,
-          operatingHours: (operatingHours as OperatingHours | null | undefined) ?? {},
+          operatingHours: operatingHours ?? {},
           packageTier: null,
           phone: normalizedPhone,
           siteActiveUntil: null,

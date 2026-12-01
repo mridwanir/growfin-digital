@@ -1,10 +1,8 @@
 import type { NextRequest } from 'next/server'
 
-import { eq } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
 
-import { db } from '@/db'
-import { getSession, tenants } from '@/features/auth/server'
+import { getSession, isOrganizationSlugTaken } from '@/features/auth/server'
 import { slugAvailabilityQuerySchema } from '@/features/generator'
 import { isReservedSlug } from '@/lib/config/routing'
 
@@ -36,15 +34,11 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const [existing] = await db
-      .select({ id: tenants.id })
-      .from(tenants)
-      .where(eq(tenants.slug, slug))
-      .limit(1)
+    const isTaken = await isOrganizationSlugTaken(slug)
 
     return NextResponse.json({
-      available: !existing,
-      reason: existing ? 'taken' : null,
+      available: !isTaken,
+      reason: isTaken ? 'taken' : null,
       slug,
     })
   } catch (error) {

@@ -10,7 +10,6 @@ import {
   ENTERPRISE_PLACE_FIELD_MASK,
   generateCategorySlug,
   generatedSeedSchema,
-  generateInputSchema,
   generateRequestSchema,
   generateTenantSlug,
   lookupGoogleMapsBusiness,
@@ -102,24 +101,6 @@ describe('Generator feature slice - domain unit logic', () => {
     it('creates slug from category name or fallback to index', () => {
       expect(generateCategorySlug('Makanan Ringan', 0)).toBe('makanan-ringan')
       expect(generateCategorySlug('!!!', 2)).toBe('category-3')
-    })
-  })
-
-  describe('generateInputSchema', () => {
-    it('validates required business name and optional Maps URL', () => {
-      const data = generateInputSchema.parse({
-        name: 'Warung Bu Sri',
-        mapsUrl: 'https://maps.google.com/test',
-      })
-      expect(data.name).toBe('Warung Bu Sri')
-      expect(data.mapsUrl).toBe('https://maps.google.com/test')
-    })
-
-    it('rejects whitespace-only name', () => {
-      const invalid = generateInputSchema.safeParse({
-        name: '   ',
-      })
-      expect(invalid.success).toBe(false)
     })
   })
 

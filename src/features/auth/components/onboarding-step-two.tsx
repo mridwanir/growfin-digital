@@ -629,7 +629,12 @@ export function OnboardingStepTwo({
     isSlugFormatValid,
     slugLookupResult,
   )
-  const isLandlineInline = phoneDigits.length > 0 && !phoneDigits.startsWith('8')
+  const isInProgressCountryPrefix = phoneDigits === '6' || phoneDigits === '62'
+  const isLandlineInline =
+    phoneDigits.length > 0 &&
+    !isInProgressCountryPrefix &&
+    !phoneDigits.startsWith('8') &&
+    !phoneDigits.startsWith('628')
   const effectivePhoneErrors = isLandlineInline
     ? [t('onboarding.step2.phoneLandlinePrompt')]
     : fieldErrors.phone

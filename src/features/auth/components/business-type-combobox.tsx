@@ -151,7 +151,7 @@ export function BusinessTypeCombobox({
       'lainnya'.includes(query)
 
     const isExplicitOtherQuery =
-      query.length >= 4 && ('other'.includes(query) || 'lainnya'.includes(query))
+      query.length > 0 && ('other'.includes(query) || 'lainnya'.includes(query))
 
     const shouldShowOther = (activeFilter === 'all' || isExplicitOtherQuery) && matchesOtherQuery
 
@@ -262,7 +262,7 @@ export function BusinessTypeCombobox({
             aria-activedescendant={activeOption?.id}
             aria-controls={listboxId}
             aria-label={t('onboarding.step2.categorySearchLabel')}
-            className="h-9 border-0 p-1 text-sm shadow-none focus-visible:outline-none"
+            className="h-11 border-0 px-2 py-1 text-base shadow-none"
             placeholder={t('onboarding.step2.categorySearchPlaceholder')}
             type="text"
             value={searchQuery}

@@ -10,6 +10,7 @@ import {
   buildCartItemHash,
   buildOrderSummary,
   calculateItemSubtotal,
+  ClassicLayout,
   createCartStore,
   formatCurrency,
   FulfillmentSchema,
@@ -218,7 +219,7 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
 
     for (const theme of fnbThemes) {
       it(`renders FnB theme variant "${theme}" without crashing`, () => {
-        const LayoutComponent = getStorefrontLayout(theme, 'fnb')
+        const LayoutComponent = getStorefrontLayout(theme)
         const markup = renderToStaticMarkup(
           React.createElement(
             StorefrontCartProvider,
@@ -250,7 +251,7 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
 
     for (const theme of retailThemes) {
       it(`renders Retail theme variant "${theme}" without crashing`, () => {
-        const LayoutComponent = getStorefrontLayout(theme, 'retail')
+        const LayoutComponent = getStorefrontLayout(theme)
         const markup = renderToStaticMarkup(
           React.createElement(
             StorefrontCartProvider,
@@ -268,6 +269,14 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
         expect(markup).toContain('data-slot="storefront-layout-shell"')
       })
     }
+  })
+
+  describe('layout registry resolution', () => {
+    it('resolves roast-craft and unknown layoutIds to ClassicLayout without businessType coupling', () => {
+      expect(getStorefrontLayout('roast-craft')).toBe(ClassicLayout)
+      expect(getStorefrontLayout('unknown-layout-id')).toBe(ClassicLayout)
+      expect(getStorefrontLayout(null)).toBe(ClassicLayout)
+    })
   })
 
   describe('headless WhatsApp order generation & fulfillment validation', () => {

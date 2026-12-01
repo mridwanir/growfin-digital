@@ -60,6 +60,11 @@ export interface OperatingHours {
   [key: string]: unknown
 }
 
+export interface GooglePlaceTypesPayload {
+  primaryType?: string
+  types: string[]
+}
+
 export const neonAuth = pgSchema('neon_auth')
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
@@ -106,6 +111,8 @@ export const organization = pgTable('organization', {
   defaultLocale: text('default_locale').$type<AppLocale>().default('id').notNull(),
   domainActiveUntil: timestamp('domain_active_until', { mode: 'date', withTimezone: true }),
   googleMapsUrl: text('google_maps_url'),
+  googlePlaceId: text('google_place_id'),
+  googlePlaceTypes: jsonb('google_place_types').$type<GooglePlaceTypesPayload | null>(),
   logo: text('logo'),
   metadata: text('metadata'),
   operatingHours: jsonb('operating_hours').$type<OperatingHours>().default({}),

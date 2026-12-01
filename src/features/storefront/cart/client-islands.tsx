@@ -2,7 +2,7 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
-import type { Tenant } from '@/db/schema/auth'
+import type { BusinessType, Tenant } from '@/db/schema/auth'
 import type { ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -26,6 +26,7 @@ export interface StorefrontClientIslandsProps {
         name: string
         [key: string]: unknown
         brandingContent?: Record<string, unknown> | null
+        businessType?: BusinessType | null
         category?: string | null
         phone?: string | null
         themeConfig?: ThemeConfig | Record<string, unknown> | null
@@ -87,7 +88,10 @@ function StorefrontClientIslandsContent({ chrome, locale, tenant }: StorefrontCl
     tenant && typeof tenant === 'object' && 'themeConfig' in tenant
       ? (tenant.themeConfig as ThemeConfig | Record<string, unknown> | null | undefined)
       : undefined
-  const fulfillmentModes = resolveFulfillmentModes(tenant.category, themeConfig)
+  const fulfillmentModes = resolveFulfillmentModes(
+    { businessType: tenant.businessType, category: tenant.category },
+    themeConfig,
+  )
   return (
     <>
       <MobileCartBar labels={chrome?.mobileCartBar} onOpenCart={() => setIsCartOpen(true)} />

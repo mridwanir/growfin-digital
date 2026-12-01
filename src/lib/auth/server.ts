@@ -123,8 +123,6 @@ const baseAuth = betterAuth({
   trustedOrigins: buildTrustedOrigins(),
   advanced: {
     crossSubDomainCookies: cookieDomain ? { domain: cookieDomain, enabled: true } : undefined,
-    // Disabled until #80/#82 add businessType, googlePlaceId, googlePlaceTypes, and transactionIntent columns to src/db/schema/auth.ts.
-    database: { validateSchema: false },
     defaultCookieAttributes: cookieDomain ? { domain: cookieDomain } : undefined,
   },
   database: drizzleAdapter(db, {

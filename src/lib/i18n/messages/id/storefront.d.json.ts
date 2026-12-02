@@ -2,6 +2,9 @@
 // See: https://next-intl.dev/docs/workflows/typescript#messages-arguments
 
 declare const messages: {
+  announcementBar: {
+    dismissLabel: 'Tutup pengumuman'
+  }
   cart: {
     checkoutButton: 'Pesan via WhatsApp'
     closeButtonLabel: 'Tutup keranjang belanja'
@@ -61,6 +64,10 @@ declare const messages: {
     supportCta: 'Bantuan Layanan (WhatsApp)'
     supportWhatsAppGreeting: 'Halo MeracikWeb, saya ingin bertanya tentang perpanjangan website {businessName}'
   }
+  featuredCategories: {
+    browseLabel: 'Jelajahi'
+    defaultTitle: 'Kategori Pilihan'
+  }
   footer: {
     contactTitle: 'Alamat & Kontak'
     copyright: '© {year} {name}. Seluruh hak cipta dilindungi.'
@@ -82,6 +89,13 @@ declare const messages: {
     defaultDescription: 'Suasana dan dokumentasi terbaik dari tempat kami.'
     defaultTitle: 'Galeri Foto'
     photoAlt: 'Foto galeri {index}'
+  }
+  headerNav: {
+    closed: 'Sedang Tutup'
+    openMenuLabel: 'Buka menu navigasi'
+    openNow: 'Buka Sekarang'
+    searchPlaceholder: 'Cari produk...'
+    trayLabel: 'Keranjang'
   }
   hero: {
     closed: 'Sedang Tutup'
@@ -120,36 +134,21 @@ declare const messages: {
     weeklyScheduleTitle: 'Jadwal Mingguan'
   }
   reviews: {
-    badge: 'Testimoni & Pengalaman'
+    badge: 'Testimoni Pelanggan'
     defaultCustomerName: 'Pelanggan'
-    defaultReviews: [
-      {
-        authorName: 'Budi Santoso'
-        rating: 5
-        text: 'Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan. Sangat direkomendasikan untuk siapa pun yang mencari kualitas terbaik!'
-        time: '1 minggu lalu'
-      },
-      {
-        authorName: 'Siti Rahmawati'
-        rating: 5
-        text: 'Tempatnya nyaman, suasananya asik, dan pesanan saya disiapkan dengan sangat cepat dan rapi. Pasti akan order lagi di sini.'
-        time: '2 minggu lalu'
-      },
-      {
-        authorName: 'Dimas Wicaksono'
-        rating: 5
-        text: 'Pengalaman belanja yang praktis langsung lewat WhatsApp. Barangnya sesuai ekspektasi dan respon dari admin sangat cepat.'
-        time: '1 bulan lalu'
-      },
-    ]
-    defaultDescription: 'Lihat kepuasan dan testimoni nyata dari para pelanggan setia kami.'
+    defaultDescription: 'Lihat cerita dan testimoni nyata dari para pelanggan setia kami.'
     defaultTitle: 'Ulasan Pelanggan'
-    googleMapsLink: 'Ulasan Google Maps'
+    emptyMessage: 'Belum ada testimoni pelanggan.'
+    googleMapsLink: 'Lihat di Google Maps'
   }
   seo: {
     defaultDescription: 'Website resmi {name}. Temukan informasi, produk, promo, dan layanan terbaik kami di sini.'
     jsonLdDescription: 'Website resmi {name}'
     titleSuffix: 'Website Resmi'
+  }
+  story: {
+    defaultEyebrow: 'Cerita Kami'
+    defaultTitle: 'Tentang Kami'
   }
   validation: {
     addressMinLength: 'Alamat pengiriman lengkap wajib diisi'
@@ -181,6 +180,10 @@ declare const messages: {
     tableNumberLabel: '- No. Meja: {tableNumber}'
     totalLabel: '*Total: {total}*'
     variantsLabel: 'Variasi: {variants}'
+  }
+  whatsappButton: {
+    defaultGreeting: 'Halo {name}, saya ingin bertanya lebih lanjut.'
+    defaultLabel: 'Chat WhatsApp'
   }
 }
 export default messages

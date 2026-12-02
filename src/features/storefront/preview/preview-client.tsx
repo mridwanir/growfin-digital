@@ -16,6 +16,7 @@ import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/
 import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
 import { RoastCraftRenderer } from '../engine'
 import { MeracikWatermark } from '../sections/watermark'
+import { serializeRecord } from '../utils/serialization'
 import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 export interface StorefrontPreviewClientProps {
@@ -92,29 +93,11 @@ export function StorefrontPreviewClient({
     }
   }, [])
 
-  const normalizedTenant = {
-    ...tenant,
-    createdAt:
-      tenant.createdAt instanceof Date ? tenant.createdAt : new Date(tenant.createdAt ?? 0),
-    domainActiveUntil:
-      tenant.domainActiveUntil instanceof Date
-        ? tenant.domainActiveUntil
-        : tenant.domainActiveUntil
-          ? new Date(tenant.domainActiveUntil)
-          : null,
-    siteActiveUntil:
-      tenant.siteActiveUntil instanceof Date
-        ? tenant.siteActiveUntil
-        : tenant.siteActiveUntil
-          ? new Date(tenant.siteActiveUntil)
-          : null,
-    updatedAt:
-      tenant.updatedAt instanceof Date ? tenant.updatedAt : new Date(tenant.updatedAt ?? 0),
-  } as Tenant
+  const serializedTenant = serializeRecord(tenant)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   return (
-    <StorefrontCartProvider tenantId={tenant.id}>
+    <StorefrontCartProvider tenantId={serializedTenant.id}>
       {!isInIframe && (
         <aside
           aria-label="Editor canvas preview notice"
@@ -130,9 +113,9 @@ export function StorefrontPreviewClient({
         config={config}
         locale={locale}
         products={products as ProductWithVariants[]}
-        tenant={normalizedTenant}
+        tenant={serializedTenant}
       >
-        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={normalizedTenant} />
+        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={serializedTenant} />
         {!entitlements.capabilities.removeBranding && (
           <MeracikWatermark labels={chrome?.watermark} />
         )}

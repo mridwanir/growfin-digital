@@ -1,5 +1,32 @@
 import idStorefront from '@/lib/i18n/messages/id/storefront.json'
 
+export interface StorefrontAnnouncementBarLabels {
+  dismissLabel: string
+}
+
+export interface StorefrontHeaderNavLabels {
+  closed: string
+  openMenuLabel: string
+  openNow: string
+  searchPlaceholder: string
+  trayLabel: string
+}
+
+export interface StorefrontFeaturedCategoriesLabels {
+  browseLabel: string
+  defaultTitle: string
+}
+
+export interface StorefrontStoryLabels {
+  defaultEyebrow: string
+  defaultTitle: string
+}
+
+export interface StorefrontWhatsAppButtonLabels {
+  defaultGreeting: string
+  defaultLabel: string
+}
+
 export interface StorefrontHeroLabels {
   closed: string
   defaultTitle: string
@@ -29,19 +56,12 @@ export interface StorefrontGalleryLabels {
   photoAlt: string
 }
 
-export interface StorefrontDefaultReview {
-  readonly authorName: string
-  readonly rating: number
-  readonly text: string
-  readonly time: string
-}
-
 export interface StorefrontReviewsLabels {
   badge: string
   defaultCustomerName: string
   defaultDescription: string
   defaultTitle: string
-  defaultReviews: readonly StorefrontDefaultReview[]
+  emptyMessage: string
   googleMapsLink: string
 }
 
@@ -169,19 +189,24 @@ export interface StorefrontWhatsAppLabels {
 }
 
 export interface StorefrontChromeLabels {
+  announcementBar: StorefrontAnnouncementBarLabels
   cart: StorefrontCartLabels
   catalog: StorefrontCatalogLabels
   customization: StorefrontCustomizationLabels
   expired: StorefrontExpiredLabels
+  featuredCategories: StorefrontFeaturedCategoriesLabels
   footer: StorefrontFooterLabels
   gallery: StorefrontGalleryLabels
+  headerNav: StorefrontHeaderNavLabels
   hero: StorefrontHeroLabels
   mobileCartBar: StorefrontMobileCartBarLabels
   operatingHours: StorefrontOperatingHoursLabels
   reviews: StorefrontReviewsLabels
+  story: StorefrontStoryLabels
   validation: StorefrontValidationLabels
   watermark: StorefrontWatermarkLabels
   whatsapp: StorefrontWhatsAppLabels
+  whatsappButton: StorefrontWhatsAppButtonLabels
 }
 
 export function formatChromeTemplate(
@@ -194,12 +219,15 @@ export function formatChromeTemplate(
 }
 
 export interface StorefrontCatalogMessages {
+  readonly announcementBar: StorefrontAnnouncementBarLabels
   readonly cart: StorefrontCartLabels
   readonly catalog: StorefrontCatalogLabels
   readonly customization: StorefrontCustomizationLabels
   readonly expired: StorefrontExpiredLabels
+  readonly featuredCategories: StorefrontFeaturedCategoriesLabels
   readonly footer: StorefrontFooterLabels
   readonly gallery: StorefrontGalleryLabels
+  readonly headerNav: StorefrontHeaderNavLabels
   readonly hero: StorefrontHeroLabels
   readonly mobileCartBar: StorefrontMobileCartBarLabels
   readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'weekdays'> & {
@@ -214,23 +242,31 @@ export interface StorefrontCatalogMessages {
     }
   }
   readonly reviews: StorefrontReviewsLabels
+  readonly story: StorefrontStoryLabels
   readonly validation: StorefrontValidationLabels
   readonly watermark: StorefrontWatermarkLabels
   readonly whatsapp: StorefrontWhatsAppLabels
+  readonly whatsappButton: StorefrontWhatsAppButtonLabels
 }
 
 export function mapStorefrontMessagesToChromeLabels(
   storefront: StorefrontCatalogMessages,
 ): StorefrontChromeLabels {
   return {
+    announcementBar: { ...storefront.announcementBar },
     catalog: { ...storefront.catalog },
     customization: { ...storefront.customization },
     expired: { ...storefront.expired },
+    featuredCategories: { ...storefront.featuredCategories },
     gallery: { ...storefront.gallery },
+    headerNav: { ...storefront.headerNav },
     hero: { ...storefront.hero },
     mobileCartBar: { ...storefront.mobileCartBar },
+    reviews: { ...storefront.reviews },
+    story: { ...storefront.story },
     validation: { ...storefront.validation },
     watermark: { ...storefront.watermark },
+    whatsappButton: { ...storefront.whatsappButton },
     cart: {
       ...storefront.cart,
       modes: { ...storefront.cart.modes },
@@ -251,10 +287,6 @@ export function mapStorefrontMessagesToChromeLabels(
         storefront.operatingHours.weekdays.sunday,
       ],
     },
-    reviews: {
-      ...storefront.reviews,
-      defaultReviews: storefront.reviews.defaultReviews.map(review => ({ ...review })),
-    },
     whatsapp: {
       ...storefront.whatsapp,
       modes: { ...storefront.whatsapp.modes },
@@ -264,6 +296,12 @@ export function mapStorefrontMessagesToChromeLabels(
 
 export const DEFAULT_CHROME_LABELS: StorefrontChromeLabels =
   mapStorefrontMessagesToChromeLabels(idStorefront)
+export const DEFAULT_ANNOUNCEMENT_BAR_LABELS: StorefrontAnnouncementBarLabels =
+  DEFAULT_CHROME_LABELS.announcementBar
+export const DEFAULT_HEADER_NAV_LABELS: StorefrontHeaderNavLabels = DEFAULT_CHROME_LABELS.headerNav
+export const DEFAULT_STORY_LABELS: StorefrontStoryLabels = DEFAULT_CHROME_LABELS.story
+export const DEFAULT_WHATSAPP_BUTTON_LABELS: StorefrontWhatsAppButtonLabels =
+  DEFAULT_CHROME_LABELS.whatsappButton
 export const DEFAULT_HERO_LABELS: StorefrontHeroLabels = DEFAULT_CHROME_LABELS.hero
 export const DEFAULT_CATALOG_LABELS: StorefrontCatalogLabels = DEFAULT_CHROME_LABELS.catalog
 export const DEFAULT_GALLERY_LABELS: StorefrontGalleryLabels = DEFAULT_CHROME_LABELS.gallery

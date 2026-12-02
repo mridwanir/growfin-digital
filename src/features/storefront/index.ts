@@ -1,22 +1,27 @@
+export * from './blocks'
 export * from './cart'
 export * from './catalog'
 export * from './constants'
 export * from './engine'
 export type {
+  StorefrontAnnouncementBarLabels,
   StorefrontCartLabels,
   StorefrontCatalogLabels,
   StorefrontChromeLabels,
   StorefrontCustomizationLabels,
-  StorefrontDefaultReview,
   StorefrontExpiredLabels,
+  StorefrontFeaturedCategoriesLabels,
   StorefrontFooterLabels,
   StorefrontGalleryLabels,
+  StorefrontHeaderNavLabels,
   StorefrontHeroLabels,
   StorefrontMobileCartBarLabels,
   StorefrontOperatingHoursLabels,
   StorefrontReviewsLabels,
+  StorefrontStoryLabels,
   StorefrontValidationLabels,
   StorefrontWatermarkLabels,
+  StorefrontWhatsAppButtonLabels,
   StorefrontWhatsAppLabels,
 } from './i18n'
 export { formatChromeTemplate } from './i18n'

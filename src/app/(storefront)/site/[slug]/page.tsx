@@ -10,6 +10,7 @@ import {
   formatChromeTemplate,
   MeracikWatermark,
   RoastCraftRenderer,
+  serializeRecord,
   StorefrontCartProvider,
   StorefrontClientIslands,
 } from '@/features/storefront'
@@ -91,21 +92,26 @@ export default async function SitePage({ params }: SitePageProps) {
   }
 
   const jsonLd = buildLocalBusinessJsonLd(tenant, config, { locale: tenantLocale })
+  const serializedTenant = serializeRecord(tenant)
+  const serializedConfig = serializeRecord(config)
+  const serializedCategories = serializeRecord(categories)
+  const serializedProducts = serializeRecord(products)
+
   return (
-    <StorefrontCartProvider tenantId={tenant.id}>
+    <StorefrontCartProvider tenantId={serializedTenant.id}>
       <script
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         type="application/ld+json"
       />
       <RoastCraftRenderer
-        categories={categories}
+        categories={serializedCategories}
         chrome={chrome}
-        config={config}
+        config={serializedConfig}
         locale={tenantLocale}
-        products={products}
-        tenant={tenant}
+        products={serializedProducts}
+        tenant={serializedTenant}
       >
-        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />
+        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={serializedTenant} />
         {!entitlements.capabilities.removeBranding && (
           <MeracikWatermark labels={chrome.watermark} />
         )}

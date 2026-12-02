@@ -2,16 +2,26 @@ import type { ReactNode } from 'react'
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
-import type { StorefrontBlock, StorefrontRegion } from '../types'
+import type {
+  AnnouncementBarContent,
+  HeaderNavContent,
+  HeroBlockContent,
+  OperatingHoursBlockContent,
+  ReviewsBlockContent,
+  SerializedTenant,
+  StorefrontBlock,
+  StorefrontBlockType,
+  StorefrontFooterContent,
+  StorefrontRegion,
+  StoryContent,
+  WhatsAppButtonContent,
+} from '../types'
+import type { Serializable } from '../utils/serialization'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type {
   CatalogSectionContent,
-  FooterSectionContent,
   GallerySectionContent,
-  HeroSectionContent,
-  OperatingHoursSectionContent,
-  ReviewsSectionContent,
   StorefrontConfig,
   StorefrontSection,
 } from '@/db/schema/storefront'
@@ -19,15 +29,26 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 
+import {
+  AnnouncementBarBlock,
+  HeaderNavBlock,
+  HeroBlock,
+  OperatingHoursBlock,
+  ReviewsBlock,
+  StorefrontFooterBlock,
+  StoryBlock,
+  WhatsAppButtonBlock,
+} from '../blocks'
 import { ProductCatalog } from '../catalog'
 import { DEFAULT_CATALOG_LABELS } from '../i18n'
-import { Footer, Gallery, Hero, OperatingHours, Reviews } from '../sections'
+import { Gallery } from '../sections'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { getThemeManifest } from '../theme/manifest'
+import { serializeRecord } from '../utils/serialization'
 
 export interface RoastCraftRendererProps {
-  tenant: Tenant
-  config?: StorefrontConfig
+  tenant: Tenant | SerializedTenant
+  config?: StorefrontConfig | Serializable<StorefrontConfig>
   categories?: Category[]
   products?: ProductWithVariants[]
   chrome?: Partial<StorefrontChromeLabels>
@@ -39,26 +60,49 @@ export interface RoastCraftRendererProps {
 
 type RenderableEntry = StorefrontBlock | StorefrontSection
 
-const REGION_WEIGHT: Record<StorefrontRegion, number> = {
-  footer: 2,
-  header: 0,
-  sections: 1,
-}
-
 function hasRegion(entry: RenderableEntry): entry is StorefrontBlock {
   return 'region' in entry && typeof entry.region === 'string'
 }
 
-function sortEntries(entries: RenderableEntry[]): RenderableEntry[] {
-  return [...entries].sort((a, b) => {
-    if (hasRegion(a) && hasRegion(b)) {
-      const regionDiff = REGION_WEIGHT[a.region] - REGION_WEIGHT[b.region]
-      if (regionDiff !== 0) {
-        return regionDiff
-      }
-    }
-    return a.sortOrder - b.sortOrder
-  })
+function resolveEntryRegion(entry: RenderableEntry): StorefrontRegion {
+  if (hasRegion(entry)) {
+    return entry.region
+  }
+  switch (entry.type as string) {
+    case 'announcement_bar':
+    case 'header_nav':
+      return 'header'
+    case 'footer':
+    case 'storefront_footer':
+    case 'whatsapp_button':
+      return 'footer'
+    default:
+      return 'sections'
+  }
+}
+
+function sortRegionEntries(
+  entries: RenderableEntry[],
+  region: StorefrontRegion,
+): RenderableEntry[] {
+  return entries
+    .filter(entry => resolveEntryRegion(entry) === region)
+    .toSorted((a, b) => a.sortOrder - b.sortOrder)
+}
+
+function toTypedBlock<T>(
+  entry: RenderableEntry,
+  region: StorefrontRegion,
+  type: StorefrontBlockType,
+): StorefrontBlock<T> {
+  return {
+    id: entry.id,
+    type,
+    content: (entry.content ?? {}) as T,
+    isVisible: entry.isVisible,
+    region,
+    sortOrder: entry.sortOrder,
+  }
 }
 
 export function RoastCraftRenderer({
@@ -75,6 +119,7 @@ export function RoastCraftRenderer({
   const resolvedFontFamily = config?.theme?.fontFamily || 'font-sans'
   const resolvedThemeColor = config?.theme?.themeColor || manifest.defaultTokens.accent
   const catalogLabels = { ...DEFAULT_CATALOG_LABELS, ...chrome?.catalog }
+  const serializedTenant = serializeRecord(tenant)
 
   const renderCatalogBlock = (id: string, content?: Record<string, unknown>) => {
     const catalogContent = content as CatalogSectionContent | undefined
@@ -136,13 +181,43 @@ export function RoastCraftRenderer({
     }
 
     switch (entry.type) {
+      case 'announcement_bar':
+        return (
+          <AnnouncementBarBlock
+            key={entry.id}
+            block={toTypedBlock<AnnouncementBarContent>(entry, 'header', 'announcement_bar')}
+            labels={chrome?.announcementBar}
+          />
+        )
+
+      case 'header_nav':
+        return (
+          <HeaderNavBlock
+            key={entry.id}
+            block={toTypedBlock<HeaderNavContent>(entry, 'header', 'header_nav')}
+            labels={chrome?.headerNav}
+            navigationLabels={chrome?.footer?.navigation}
+            tenant={serializedTenant}
+          />
+        )
+
       case 'hero':
         return (
-          <Hero
+          <HeroBlock
             key={entry.id}
-            content={entry.content as HeroSectionContent}
+            block={toTypedBlock<HeroBlockContent>(entry, 'sections', 'hero')}
             labels={chrome?.hero}
-            tenant={tenant}
+            tenant={serializedTenant}
+          />
+        )
+
+      case 'story':
+        return (
+          <StoryBlock
+            key={entry.id}
+            block={toTypedBlock<StoryContent>(entry, 'sections', 'story')}
+            labels={chrome?.story}
+            tenant={serializedTenant}
           />
         )
 
@@ -157,51 +232,54 @@ export function RoastCraftRenderer({
             key={entry.id}
             content={galleryContent}
             labels={chrome?.gallery}
-            tenant={tenant}
+            tenant={tenant as Tenant}
             variant={galleryContent?.variant || 'grid'}
           />
         )
       }
 
-      case 'reviews': {
-        const reviewsContent = entry.content as ReviewsSectionContent
+      case 'reviews':
         return (
-          <Reviews
+          <ReviewsBlock
             key={entry.id}
-            content={reviewsContent}
+            block={toTypedBlock<ReviewsBlockContent>(entry, 'sections', 'reviews')}
             labels={chrome?.reviews}
-            tenant={tenant}
-            variant={reviewsContent?.variant || 'grid'}
+            tenant={serializedTenant}
           />
         )
-      }
 
       case 'operating_hours':
         return (
-          <OperatingHours
+          <OperatingHoursBlock
             key={entry.id}
-            content={entry.content as OperatingHoursSectionContent}
+            block={toTypedBlock<OperatingHoursBlockContent>(entry, 'sections', 'operating_hours')}
             labels={chrome?.operatingHours}
-            tenant={tenant}
+            tenant={serializedTenant}
           />
         )
 
       case 'footer':
       case 'storefront_footer':
         return (
-          <Footer
+          <StorefrontFooterBlock
             key={entry.id}
-            content={entry.content as FooterSectionContent}
+            block={toTypedBlock<StorefrontFooterContent>(entry, 'footer', 'storefront_footer')}
             labels={chrome?.footer}
-            tenant={tenant}
+            tenant={serializedTenant}
           />
         )
 
-      case 'announcement_bar':
-      case 'header_nav':
-      case 'featured_categories':
-      case 'story':
       case 'whatsapp_button':
+        return (
+          <WhatsAppButtonBlock
+            key={entry.id}
+            block={toTypedBlock<WhatsAppButtonContent>(entry, 'footer', 'whatsapp_button')}
+            labels={chrome?.whatsappButton}
+            tenant={serializedTenant}
+          />
+        )
+
+      case 'featured_categories':
         return null
 
       default:
@@ -210,8 +288,12 @@ export function RoastCraftRenderer({
   }
 
   const rawEntries: RenderableEntry[] =
-    config?.sections && config.sections.length > 0 ? config.sections : manifest.defaultBlocks
-  const sortedEntries = sortEntries(rawEntries)
+    config?.sections && config.sections.length > 0
+      ? (config.sections as RenderableEntry[])
+      : manifest.defaultBlocks
+  const headerEntries = sortRegionEntries(rawEntries, 'header')
+  const sectionEntries = sortRegionEntries(rawEntries, 'sections')
+  const footerEntries = sortRegionEntries(rawEntries, 'footer')
 
   return (
     <DynamicThemeProvider
@@ -222,11 +304,13 @@ export function RoastCraftRenderer({
         data-slot="storefront-layout-shell"
         data-theme={manifest.id}
         className={cn(
-          'bg-page text-body relative flex min-h-screen flex-col overflow-x-hidden antialiased',
+          'relative flex min-h-screen flex-col overflow-x-hidden bg-(--rc-ivory,#FBF8F3) text-(--rc-espresso,#110D0A) antialiased',
           containerClassName,
         )}
       >
-        <main className="flex-1">{sortedEntries.map(renderEntry)}</main>
+        {headerEntries.map(renderEntry)}
+        <main className="flex-1">{sectionEntries.map(renderEntry)}</main>
+        {footerEntries.map(renderEntry)}
         {children}
       </div>
     </DynamicThemeProvider>

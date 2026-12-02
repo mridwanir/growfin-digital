@@ -1,9 +1,12 @@
 import type * as NextNavigationModule from 'next/navigation'
 
 import type { GeneratedWebsiteData } from '@/features/generator/server'
+import type { StorefrontBlock } from '@/features/storefront'
 
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -14,8 +17,9 @@ import SitePage, {
 import { db } from '@/db'
 import { member, organization as tenants, user } from '@/db/schema/auth'
 import { products } from '@/db/schema/catalog'
+import { storefrontConfigs } from '@/db/schema/storefront'
 import { persistGeneratedWebsite } from '@/features/generator/server'
-import { getStorefrontDataBySlug } from '@/features/storefront/server'
+import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
@@ -434,10 +438,11 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Product Catalog')
       expect(markup).toContain('Search products...')
       expect(markup).toContain('Choose Options')
+      expect(markup).toContain('About Us')
       expect(markup).toContain('Customer Reviews')
-      expect(markup).toContain('Google Maps Reviews')
-      expect(markup).toContain('Friendly service and outstanding product quality.')
-      expect(markup).toContain('1 week ago')
+      expect(markup).toContain('View on Google Maps')
+      expect(markup).not.toContain('Budi Santoso')
+      expect(markup).not.toContain('Friendly service and outstanding product quality.')
       expect(markup).toContain('Photo Gallery')
       expect(markup).toContain('Operating Hours &amp; Location')
       expect(markup).toContain('Monday')
@@ -476,9 +481,13 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idMarkup).toContain('Katalog Produk')
       expect(idMarkup).toContain('Cari produk...')
       expect(idMarkup).toContain('Pilih Opsi')
+      expect(idMarkup).toContain('Tentang Kami')
       expect(idMarkup).toContain('Ulasan Pelanggan')
-      expect(idMarkup).toContain('Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan.')
-      expect(idMarkup).toContain('1 minggu lalu')
+      expect(idMarkup).toContain('Lihat di Google Maps')
+      expect(idMarkup).not.toContain('Budi Santoso')
+      expect(idMarkup).not.toContain(
+        'Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan.',
+      )
       expect(idMarkup).toContain('Galeri Foto')
       expect(idMarkup).toContain('Jam Operasional &amp; Lokasi')
       expect(idMarkup).toContain('Senin')
@@ -573,6 +582,190 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idMarkup).toContain('Katalog Produk')
       expect(idMarkup).toContain('Lihat Produk &amp; Menu')
       expect(idMarkup).toContain('Buat Web Gratis')
+    })
+
+    it('exposes bilingual Storefront Chrome slices for all Roast Craft blocks without defaultReviews', () => {
+      const enChrome = getStorefrontChromeLabels('en')
+      const idChrome = getStorefrontChromeLabels('id')
+
+      expect(enChrome.announcementBar.dismissLabel).toBe('Dismiss announcement')
+      expect(idChrome.announcementBar.dismissLabel).toBe('Tutup pengumuman')
+      expect(enChrome.headerNav.trayLabel).toBe('Cart')
+      expect(idChrome.headerNav.trayLabel).toBe('Keranjang')
+      expect(enChrome.story.defaultTitle).toBe('About Us')
+      expect(idChrome.story.defaultTitle).toBe('Tentang Kami')
+      expect(enChrome.featuredCategories.defaultTitle).toBe('Featured Categories')
+      expect(idChrome.featuredCategories.defaultTitle).toBe('Kategori Pilihan')
+      expect(enChrome.whatsappButton.defaultLabel).toBe('Chat on WhatsApp')
+      expect(idChrome.whatsappButton.defaultLabel).toBe('Chat WhatsApp')
+      expect('defaultReviews' in enChrome.reviews).toBe(false)
+      expect('defaultReviews' in idChrome.reviews).toBe(false)
+    })
+
+    it('ships zero "use client" directives across all 8 Roast Craft shell block files', () => {
+      const blocksDir = path.resolve(process.cwd(), 'src/features/storefront/blocks')
+      const pureBlockFiles = [
+        'announcement-bar.tsx',
+        'header-nav.tsx',
+        'hero.tsx',
+        'story.tsx',
+        'operating-hours.tsx',
+        'reviews.tsx',
+        'storefront-footer.tsx',
+        'whatsapp-button.tsx',
+      ]
+
+      for (const file of pureBlockFiles) {
+        const source = fs.readFileSync(path.join(blocksDir, file), 'utf8')
+        expect(source).not.toMatch(/^\s*['"]use client['"]/m)
+      }
+    })
+
+    it('renders merchant-authored testimonials with zero Google star ratings and omits googleMapsUrl links when absent', async () => {
+      const persisted = await persistGeneratedWebsite({
+        ...mockWebsiteData,
+        business: {
+          ...mockWebsiteData.business,
+          defaultLocale: 'en',
+          googleMapsUrl: undefined,
+          phone: '0215551234',
+        },
+      })
+      createdTenantIds.push(persisted.tenant.id)
+
+      const customBlocks: StorefrontBlock[] = [
+        {
+          id: 'blk-announcement',
+          type: 'announcement_bar',
+          content: { linkHref: '#catalog', linkLabel: 'Explore', text: 'Fresh roast today' },
+          isVisible: true,
+          region: 'header',
+          sortOrder: 1,
+        },
+        {
+          id: 'blk-header',
+          type: 'header_nav',
+          content: { showSearch: true, showTray: true },
+          isVisible: true,
+          region: 'header',
+          sortOrder: 2,
+        },
+        {
+          id: 'blk-hero',
+          type: 'hero',
+          content: { showOperationalBadge: true, title: 'Artisan Roast' },
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 1,
+        },
+        {
+          id: 'blk-story',
+          type: 'story',
+          content: { body: 'Slow roasted in small batches.' },
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 2,
+        },
+        {
+          id: 'blk-hours',
+          type: 'operating_hours',
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 3,
+          content: {
+            isOpen: false,
+            schedules: [{ close: '20:00', day: 'monday', open: '08:00' }],
+          },
+        },
+        {
+          id: 'blk-reviews',
+          type: 'reviews',
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 4,
+          content: {
+            testimonials: [
+              {
+                authorName: 'Rina Kusuma',
+                quote: 'Consistent pour-over every morning.',
+                roleOrSource: 'Regular Guest',
+              },
+            ],
+          },
+        },
+        {
+          id: 'blk-footer',
+          type: 'storefront_footer',
+          content: { tagline: 'Bandung Coffee' },
+          isVisible: true,
+          region: 'footer',
+          sortOrder: 1,
+        },
+        {
+          id: 'blk-wa',
+          type: 'whatsapp_button',
+          content: {},
+          isVisible: true,
+          region: 'footer',
+          sortOrder: 2,
+        },
+      ]
+
+      await db
+        .update(tenants)
+        .set({ googleMapsUrl: null, packageTier: 'growth', status: 'published' })
+        .where(eq(tenants.id, persisted.tenant.id))
+      await db
+        .update(storefrontConfigs)
+        .set({ sections: customBlocks })
+        .where(
+          and(
+            eq(storefrontConfigs.organizationId, persisted.tenant.id),
+            eq(storefrontConfigs.status, 'published'),
+          ),
+        )
+
+      const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
+      const markup = renderToStaticMarkup(element)
+
+      expect(markup).toContain('Fresh roast today')
+      expect(markup).toContain('Browse Products &amp; Menu')
+      expect(markup).toContain('Slow roasted in small batches.')
+      expect(markup).toContain('Monday')
+      expect(markup).toContain('Closed')
+      expect(markup).toContain('Consistent pour-over every morning.')
+      expect(markup).toContain('Rina Kusuma')
+      expect(markup).toContain('Regular Guest')
+      expect(markup).not.toContain('lucide-star')
+      expect(markup).not.toContain('4.9 rating')
+      expect(markup).not.toContain('https://maps.google.com')
+      expect(markup).not.toContain('View on Google Maps')
+      expect(markup).not.toContain('data-slot="whatsapp-button"')
+      expect(markup).not.toContain('https://wa.me/')
+      expect(markup).not.toContain('Create Free Site')
+    })
+
+    it('renders floating whatsapp_button when tenant has a valid 628 mobile number', async () => {
+      const persisted = await persistGeneratedWebsite({
+        ...mockWebsiteData,
+        business: {
+          ...mockWebsiteData.business,
+          defaultLocale: 'id',
+          phone: '081234567890',
+        },
+      })
+      createdTenantIds.push(persisted.tenant.id)
+      await db
+        .update(tenants)
+        .set({ packageTier: 'starter', status: 'published' })
+        .where(eq(tenants.id, persisted.tenant.id))
+
+      const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
+      const markup = renderToStaticMarkup(element)
+
+      expect(markup).toContain('data-slot="whatsapp-button"')
+      expect(markup).toContain('https://wa.me/6281234567890')
+      expect(markup).toContain('Chat WhatsApp')
     })
   })
 })

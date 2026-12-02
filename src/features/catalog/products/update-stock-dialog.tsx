@@ -22,6 +22,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup } from '@/components/ui/radio-group'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { updateStockAction } from '../actions'
 
@@ -122,12 +123,7 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
       })
 
       if (result.data === undefined) {
-        setServerError(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
-            t('errors.updateStockFailed'),
-        )
+        setServerError(getActionErrorMessage(result, t('errors.updateStockFailed')))
         return
       }
 

@@ -4,7 +4,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Button, Column, Link, Row, Section, Text } from 'react-email'
 
-import { isSubscriptionTier } from '@/features/billing/plans'
+import { isSubscriptionTier } from '@/features/billing'
 import { buildSupportWhatsAppUrl, SUPPORT_CONFIG } from '@/lib/config/support'
 import { sanitizeEmailHref } from '@/lib/email/sanitize'
 import { createLocaleFormatter, formatCurrency } from '@/lib/i18n/format'

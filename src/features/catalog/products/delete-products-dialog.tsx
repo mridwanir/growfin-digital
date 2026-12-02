@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
 
@@ -71,10 +72,10 @@ export function DeleteProductsDialog({
 
       if (result.data === undefined) {
         setErrorMessage(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
+          getActionErrorMessage(
+            result,
             tCatalog(isSingle ? 'errors.deleteProductFailed' : 'errors.bulkDeleteProductsFailed'),
+          ),
         )
         return
       }

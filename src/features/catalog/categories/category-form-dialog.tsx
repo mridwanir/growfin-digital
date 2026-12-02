@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createProductCategoryAction, updateProductCategoryAction } from '../actions'
 import { CATEGORY_SLUG_REGEX, slugifyCategoryName } from '../schemas'
@@ -38,21 +39,6 @@ interface CategoryFormBodyProps {
   onClose: () => void
   onSaved: (saved: CatalogCategory) => void
   sortOrder?: number
-}
-
-function extractValidationFieldErrors(
-  fieldErrors: Record<string, string[] | undefined> | undefined,
-): Record<string, string[]> {
-  const result: Record<string, string[]> = {}
-  if (!fieldErrors) {
-    return result
-  }
-  for (const [key, messages] of Object.entries(fieldErrors)) {
-    if (messages && messages.length > 0) {
-      result[key] = messages
-    }
-  }
-  return result
 }
 
 function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: CategoryFormBodyProps) {
@@ -145,16 +131,18 @@ function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: Categ
           : await createProductCategoryAction(payload)
 
       if (result.data === undefined) {
-        const nextFieldErrors = extractValidationFieldErrors(result.validationErrors?.fieldErrors)
+        const nextFieldErrors = getActionFieldErrors(result)
         setFieldErrors(nextFieldErrors)
         const hasVisibleFieldError = Boolean(
           nextFieldErrors.name?.length || nextFieldErrors.slug?.length,
         )
-        const firstFieldError = Object.values(nextFieldErrors).flat()[0]
+        const hasTopLevelError = Boolean(
+          result.serverError || result.validationErrors?.formErrors?.find(Boolean),
+        )
         setFormError(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            (hasVisibleFieldError ? null : (firstFieldError ?? t('saveFailedFallback'))),
+          hasTopLevelError || !hasVisibleFieldError
+            ? getActionErrorMessage(result, t('saveFailedFallback'))
+            : null,
         )
         focusFirstInvalidField(nextFieldErrors)
         return

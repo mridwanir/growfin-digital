@@ -26,6 +26,7 @@ import {
   normalizeStorefrontBlocks,
   STOREFRONT_REGIONS,
 } from '@/features/storefront'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import {
   discardStorefrontDraftAction,
@@ -36,25 +37,6 @@ import { StorefrontEditorContext } from './context'
 import { useEditorTranslator } from './editor-i18n'
 import { createHistory, pushHistory, redoHistory, undoHistory } from './history'
 
-function extractSafeActionError(
-  result: {
-    serverError?: string
-    validationErrors?: { fieldErrors?: Record<string, string[] | undefined>; formErrors?: string[] }
-  },
-  fallback: string,
-): string {
-  if (result.serverError) {
-    return result.serverError
-  }
-  const formError = result.validationErrors?.formErrors?.[0]
-  if (formError) {
-    return formError
-  }
-  const fieldError = Object.values(result.validationErrors?.fieldErrors ?? {})
-    .flat()
-    .find(Boolean)
-  return fieldError ?? fallback
-}
 export interface StorefrontEditorRootProps {
   categories?: Category[]
   children: ReactNode
@@ -633,7 +615,7 @@ export function StorefrontEditorRoot({
       try {
         const res = await discardStorefrontDraftAction()
         if (res.data === undefined) {
-          setDiscardError(extractSafeActionError(res, t('errors.discardDraftFailed')))
+          setDiscardError(getActionErrorMessage(res, t('errors.discardDraftFailed')))
           return
         }
 
@@ -688,7 +670,7 @@ export function StorefrontEditorRoot({
         })
         if (saveRes.data === undefined) {
           setSaveStatus('error')
-          setPublishError(extractSafeActionError(saveRes, t('errors.saveBeforePublishFailed')))
+          setPublishError(getActionErrorMessage(saveRes, t('errors.saveBeforePublishFailed')))
           return
         }
         setSaveStatus('saved')
@@ -697,7 +679,7 @@ export function StorefrontEditorRoot({
           dispatch({ type: 'MARK_PUBLISHED' })
           setPublishNotification(t('toolbar.publishSuccess'))
         } else {
-          setPublishError(extractSafeActionError(res, t('errors.publishDraftFailed')))
+          setPublishError(getActionErrorMessage(res, t('errors.publishDraftFailed')))
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : t('errors.publishDraftFailed')

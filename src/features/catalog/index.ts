@@ -67,6 +67,6 @@ export {
   variantOptionSchema,
   variantSchema,
 } from './schemas'
-export { serializeCategory, serializeProduct } from './serializers'
-export type { CategorySerializationInput, ProductSerializationInput } from './serializers'
+export { toCatalogCategory, toCatalogProduct } from './serializers'
+export type { CatalogCategoryInput, CatalogProductInput } from './serializers'
 export type * from './types'

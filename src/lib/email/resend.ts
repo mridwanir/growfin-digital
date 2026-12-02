@@ -7,6 +7,8 @@ import { env } from '@/lib/env'
 
 import { sanitizeEmailHref, sanitizeEmailSubject } from './sanitize'
 
+import 'server-only'
+
 export { sanitizeEmailHref, sanitizeEmailSubject }
 
 export const resend = new Resend(env.RESEND_API_KEY || 're_mock_test_key')

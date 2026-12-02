@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { normalizeWeeklySchedules } from '@/lib/config/operating-hours'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
 
@@ -58,15 +59,8 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
         },
       })
 
-      if (res.validationErrors) {
-        const firstFormError = res.validationErrors.formErrors[0]
-        const firstFieldError = Object.values(res.validationErrors.fieldErrors).flat()[0]
-        onSaveError(firstFormError ?? firstFieldError ?? t('errors.saveFailed'))
-        return
-      }
-
-      if (res.serverError || !res.data) {
-        onSaveError(res.serverError || t('errors.saveFailed'))
+      if (res.data === undefined) {
+        onSaveError(getActionErrorMessage(res, t('errors.saveFailed')))
         return
       }
 

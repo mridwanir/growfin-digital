@@ -32,6 +32,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { reorderProductCategoriesAction } from '../actions'
 import { CategoryFormDialog } from './category-form-dialog'
@@ -119,12 +120,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
         orderedIds: nextOrdered.map(item => item.id),
       })
       if (result.data === undefined) {
-        setReorderError(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            result.validationErrors?.fieldErrors?.orderedIds?.[0] ??
-            t('reorderErrorFallback'),
-        )
+        setReorderError(getActionErrorMessage(result, t('reorderErrorFallback')))
         setStatusAnnouncement('')
         return
       }

@@ -26,7 +26,7 @@ const ORGANIZATION_RESTRICTED_PATHS = [
   },
 ]
 
-const EMAIL_RESTRICTED_PATHS = [
+const EMAIL_PACKAGE_RESTRICTED_PATHS = [
   {
     name: 'resend',
     message: 'Transactional email delivery is isolated to Node-only modules under src/lib/email/.',
@@ -42,11 +42,44 @@ const EMAIL_RESTRICTED_PATHS = [
   },
 ]
 
-const EMAIL_RESTRICTED_PATTERNS = [
+const EMAIL_PACKAGE_RESTRICTED_PATTERNS = [
   {
     group: ['@react-email/*'],
     message: '@react-email/* imports are isolated to src/emails/ and src/lib/email/.',
   },
+]
+
+const EMAIL_MODULE_RESTRICTED_PATHS = [
+  {
+    name: '@/lib/email/render',
+    message:
+      'Email rendering is isolated to Node-only email modules, invoice delivery, and Route Handlers.',
+  },
+  {
+    name: '@/lib/email/auth',
+    message:
+      'Auth email delivery is isolated to src/lib/auth/server.ts, Node-only email modules, and Route Handlers.',
+  },
+  {
+    name: '@/lib/email/resend',
+    message:
+      'Resend delivery wrapper is isolated to Node-only email modules, invoice delivery, and Route Handlers.',
+  },
+]
+
+const EMAIL_MODULE_RESTRICTED_PATTERNS = [
+  {
+    group: ['@/emails/*'],
+    message:
+      'React Email templates in src/emails/ are isolated to Node-only email modules, invoice delivery, and Route Handlers.',
+  },
+]
+
+const EMAIL_RESTRICTED_PATHS = [...EMAIL_PACKAGE_RESTRICTED_PATHS, ...EMAIL_MODULE_RESTRICTED_PATHS]
+
+const EMAIL_RESTRICTED_PATTERNS = [
+  ...EMAIL_PACKAGE_RESTRICTED_PATTERNS,
+  ...EMAIL_MODULE_RESTRICTED_PATTERNS,
 ]
 
 const SAFE_ACTION_RESTRICTED_PATHS = [
@@ -116,6 +149,8 @@ export default ashtrathLint(
           '**/src/features/auth/**/*.{ts,tsx}',
           '**/src/lib/email/**/*.{ts,tsx}',
           '**/src/emails/**/*.{ts,tsx}',
+          '**/src/features/billing/invoice.ts',
+          '**/src/app/api/**/*.{ts,tsx}',
           '**/src/lib/safe-action.ts',
           '**/src/features/*/index.ts',
           '**/src/components/ui/**/*.{ts,tsx}',
@@ -136,7 +171,7 @@ export default ashtrathLint(
         },
       },
       {
-        excludeFiles: ['**/src/**/*.spec.{ts,tsx}'],
+        excludeFiles: ['**/src/lib/auth/server.ts', '**/src/**/*.spec.{ts,tsx}'],
         files: [
           '**/src/db/**/*.{ts,tsx}',
           '**/src/lib/auth/**/*.{ts,tsx}',
@@ -148,6 +183,35 @@ export default ashtrathLint(
             {
               paths: [...EMAIL_RESTRICTED_PATHS, ...SAFE_ACTION_RESTRICTED_PATHS],
               patterns: EMAIL_RESTRICTED_PATTERNS,
+            },
+          ],
+        },
+      },
+      {
+        files: ['**/src/lib/auth/server.ts'],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              paths: [...EMAIL_PACKAGE_RESTRICTED_PATHS, ...SAFE_ACTION_RESTRICTED_PATHS],
+              patterns: EMAIL_PACKAGE_RESTRICTED_PATTERNS,
+            },
+          ],
+        },
+      },
+      {
+        excludeFiles: ['**/src/**/*.spec.{ts,tsx}'],
+        files: ['**/src/features/billing/invoice.ts', '**/src/app/api/**/*.{ts,tsx}'],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              patterns: EMAIL_PACKAGE_RESTRICTED_PATTERNS,
+              paths: [
+                ...ORGANIZATION_RESTRICTED_PATHS,
+                ...EMAIL_PACKAGE_RESTRICTED_PATHS,
+                ...SAFE_ACTION_RESTRICTED_PATHS,
+              ],
             },
           ],
         },

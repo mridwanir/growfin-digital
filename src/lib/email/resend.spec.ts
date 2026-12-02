@@ -8,6 +8,8 @@ import {
   sendTransactionalEmail,
 } from './resend'
 
+vi.mock('server-only', () => ({}))
+
 describe('Email security guards and Resend delivery wrapper', () => {
   afterEach(() => {
     vi.restoreAllMocks()

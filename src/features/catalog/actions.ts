@@ -44,7 +44,7 @@ import {
   updateProductSchema,
   updateStockSchema,
 } from './schemas'
-import { serializeCategory } from './serializers'
+import { toCatalogCategory } from './serializers'
 import {
   collectRemovedProductStorageKeys,
   deleteProductStorageKeysBestEffort,
@@ -232,7 +232,7 @@ export const createProductCategoryAction = tenantActionClient
 
     revalidateCatalogPaths(ctx.tenant)
 
-    return serializeCategory(created, 0)
+    return toCatalogCategory(created, 0)
   })
 
 export const updateProductCategoryAction = tenantActionClient
@@ -299,7 +299,7 @@ export const updateProductCategoryAction = tenantActionClient
 
     revalidateCatalogPaths(ctx.tenant)
 
-    return serializeCategory(updated, productCountRow?.value ?? 0)
+    return toCatalogCategory(updated, productCountRow?.value ?? 0)
   })
 
 export const reorderProductCategoriesAction = tenantActionClient

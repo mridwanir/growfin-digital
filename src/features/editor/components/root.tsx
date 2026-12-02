@@ -11,8 +11,6 @@ import type {
   MeracikPreviewSelectBlockMessage,
   MeracikPreviewUpdateMessage,
   MeracikPreviewUpdatePayload,
-  Serializable,
-  SerializedCategory,
   StorefrontBlock,
   StorefrontBlockType,
   StorefrontRegion,
@@ -26,7 +24,6 @@ import {
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
   normalizeStorefrontBlocks,
-  serializeRecord,
   STOREFRONT_REGIONS,
 } from '@/features/storefront'
 
@@ -39,14 +36,14 @@ import { StorefrontEditorContext } from './context'
 import { createHistory, pushHistory, redoHistory, undoHistory } from './history'
 
 export interface StorefrontEditorRootProps {
-  categories?: (Category | SerializedCategory)[]
+  categories?: Category[]
   children: ReactNode
   className?: string
-  initialConfig: StorefrontConfig | Serializable<StorefrontConfig>
+  initialConfig: StorefrontConfig
   initialHasDraftChanges?: boolean
   locale?: AppLocale
   onDraftChange?: (draft: StorefrontConfig) => void
-  tenant: Tenant | Serializable<Tenant>
+  tenant: Tenant
 }
 
 interface EditorDraftState {
@@ -311,14 +308,11 @@ export function StorefrontEditorRoot({
 
   const [draftState, dispatch] = useReducer(editorDraftReducer, undefined, () => ({
     hasUnpublishedEdits: Boolean(initialHasDraftChanges),
+    updatedAt: initialConfig.updatedAt,
     history: createHistory({
       sections: normalizedInitialSections,
       theme: initialConfig.theme ?? {},
     }),
-    updatedAt:
-      initialConfig.updatedAt instanceof Date
-        ? initialConfig.updatedAt
-        : new Date(initialConfig.updatedAt ?? 0),
   }))
 
   const draft: StorefrontConfig = useMemo(
@@ -338,34 +332,6 @@ export function StorefrontEditorRoot({
       initialConfig.organizationId,
       initialConfig.status,
     ],
-  )
-
-  const normalizedTenant = useMemo(
-    () =>
-      ({
-        ...tenant,
-        createdAt:
-          tenant.createdAt instanceof Date ? tenant.createdAt : new Date(tenant.createdAt ?? 0),
-        domainActiveUntil:
-          tenant.domainActiveUntil instanceof Date
-            ? tenant.domainActiveUntil
-            : tenant.domainActiveUntil
-              ? new Date(tenant.domainActiveUntil)
-              : null,
-        siteActiveUntil:
-          tenant.siteActiveUntil instanceof Date
-            ? tenant.siteActiveUntil
-            : tenant.siteActiveUntil
-              ? new Date(tenant.siteActiveUntil)
-              : null,
-        updatedAt:
-          tenant.updatedAt instanceof Date ? tenant.updatedAt : new Date(tenant.updatedAt ?? 0),
-      }) as Tenant,
-    [tenant],
-  )
-  const serializedCategories = useMemo(
-    () => serializeRecord(categories) as SerializedCategory[],
-    [categories],
   )
 
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(() => {
@@ -652,10 +618,7 @@ export function StorefrontEditorRoot({
 
         const restoredSections = normalizeStorefrontBlocks(res.data.sections)
         const restoredTheme = res.data.theme ?? {}
-        const restoredUpdatedAt =
-          res.data.updatedAt instanceof Date
-            ? res.data.updatedAt
-            : new Date(res.data.updatedAt ?? Date.now())
+        const restoredUpdatedAt = res.data.updatedAt
 
         skipNextAutosaveRef.current = true
         dispatch({
@@ -724,7 +687,7 @@ export function StorefrontEditorRoot({
 
   const canUndo = draftState.history.past.length > 0
   const canRedo = draftState.history.future.length > 0
-  const hasDraftChanges = normalizedTenant.status === 'draft' || draftState.hasUnpublishedEdits
+  const hasDraftChanges = tenant.status === 'draft' || draftState.hasUnpublishedEdits
 
   const contextValue: StorefrontEditorContextValue = useMemo(
     () => ({
@@ -732,7 +695,7 @@ export function StorefrontEditorRoot({
       addBlock,
       canRedo,
       canUndo,
-      categories: serializedCategories,
+      categories,
       deleteBlock,
       discardDraft,
       discardError,
@@ -760,7 +723,7 @@ export function StorefrontEditorRoot({
       setSaveStatus,
       setSelectedBlockId: setSelectedSectionId,
       setSelectedSectionId,
-      tenant: normalizedTenant,
+      tenant,
       theme: draftState.history.present.theme,
       toggleSectionVisibility,
       undo,
@@ -786,7 +749,7 @@ export function StorefrontEditorRoot({
       isPublishing,
       locale,
       moveSection,
-      normalizedTenant,
+      tenant,
       publishDraft,
       publishError,
       publishNotification,
@@ -794,7 +757,7 @@ export function StorefrontEditorRoot({
       reorderSections,
       saveStatus,
       effectiveSelectedSectionId,
-      serializedCategories,
+      categories,
       toggleSectionVisibility,
       undo,
       updateSectionContent,

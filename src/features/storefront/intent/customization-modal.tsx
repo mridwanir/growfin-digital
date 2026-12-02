@@ -2,7 +2,6 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontCustomizationLabels } from '../i18n'
-import type { SerializedProduct } from '../types'
 
 import { cn } from 'cn'
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
@@ -37,7 +36,7 @@ export interface StorefrontIntentCustomizationModalProps {
   labels?: Partial<StorefrontCustomizationLabels>
   onOpenChange?: (open: boolean) => void
   open?: boolean
-  product?: SerializedProduct | ProductWithVariants | null
+  product?: ProductWithVariants | null
   tenantSlug?: string
 }
 
@@ -47,7 +46,7 @@ interface CustomizationModalContentProps {
   initialQuantity?: number
   initialVariants?: Record<string, string>
   onClose: () => void
-  product: SerializedProduct | ProductWithVariants
+  product: ProductWithVariants
   resolvedLabels: StorefrontCustomizationLabels
   tenantSlug?: string
 }

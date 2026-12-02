@@ -1,10 +1,6 @@
 import type { StorefrontFooterLabels } from '../i18n'
-import type {
-  HeaderNavLink,
-  SerializedTenant,
-  StorefrontBlock,
-  StorefrontFooterContent,
-} from '../types'
+import type { HeaderNavLink, StorefrontBlock, StorefrontFooterContent } from '../types'
+import type { Tenant } from '@/db/schema/auth'
 import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
@@ -42,7 +38,7 @@ const CURRENT_YEAR = new Date().getFullYear()
 
 export interface StorefrontFooterBlockProps {
   block: StorefrontBlock<StorefrontFooterContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontFooterLabels>
   className?: string
 }

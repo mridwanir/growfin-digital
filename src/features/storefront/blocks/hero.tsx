@@ -1,7 +1,7 @@
 /* oxlint-disable next/no-img-element -- Dynamic storefront hero images require raw img elements for CDN URLs */
 import type { StorefrontHeroLabels } from '../i18n'
-import type { HeroBlockContent, SerializedTenant, StorefrontBlock } from '../types'
-import type { OperatingHours } from '@/db/schema/auth'
+import type { HeroBlockContent, StorefrontBlock } from '../types'
+import type { OperatingHours, Tenant } from '@/db/schema/auth'
 import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
@@ -12,7 +12,7 @@ import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface HeroBlockProps {
   block: StorefrontBlock<HeroBlockContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontHeroLabels>
   className?: string
 }

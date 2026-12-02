@@ -1,7 +1,7 @@
 /* oxlint-disable next/no-img-element -- Dynamic storefront logos require raw img elements for CDN URLs */
 import type { StorefrontFooterLabels, StorefrontHeaderNavLabels } from '../i18n'
-import type { HeaderNavContent, HeaderNavLink, SerializedTenant, StorefrontBlock } from '../types'
-import type { OperatingHours } from '@/db/schema/auth'
+import type { HeaderNavContent, HeaderNavLink, StorefrontBlock } from '../types'
+import type { OperatingHours, Tenant } from '@/db/schema/auth'
 import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
@@ -13,7 +13,7 @@ import { HeaderNavSearchTrigger } from './header-nav-triggers'
 
 export interface HeaderNavBlockProps {
   block: StorefrontBlock<HeaderNavContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontHeaderNavLabels>
   navigationLabels?: Partial<StorefrontFooterLabels['navigation']>
   className?: string

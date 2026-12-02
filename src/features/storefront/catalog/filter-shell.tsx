@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react'
 
 import type { StorefrontCatalogLabels, StorefrontChromeLabels } from '../i18n'
-import type { SerializedCategory } from '../types'
 import type { ProductCatalogContextValue } from './types'
 import type { Category } from '@/db/schema/catalog'
 
@@ -26,7 +25,7 @@ export interface CatalogSearchEventDetail {
 }
 
 export interface CatalogFilterShellProps {
-  categories: SerializedCategory[]
+  categories: Category[]
   labels?: Partial<StorefrontCatalogLabels> | Partial<StorefrontChromeLabels['catalog']>
   showCategoryBar?: boolean
   showSearch?: boolean
@@ -40,7 +39,7 @@ export interface CatalogFilterShellProps {
 
 function resolveCategoryMatchTarget(
   activeCategory: string,
-  categories: SerializedCategory[],
+  categories: Category[],
   allCategoryLabel: string,
   scopeCategoryId?: string | null,
 ): string | null {

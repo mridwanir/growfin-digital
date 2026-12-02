@@ -121,9 +121,9 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
             id: 'tenant-expired-domain',
             name: 'Kopi Senja Expired Domain',
             customDomain: 'kopisenja.id',
-            domainActiveUntil: '2020-01-01T00:00:00.000Z',
+            domainActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
             packageTier: 'growth',
-            siteActiveUntil: '2099-01-01T00:00:00.000Z',
+            siteActiveUntil: new Date('2099-01-01T00:00:00.000Z'),
             slug: 'kopi-senja',
             status: 'published',
           }}
@@ -153,9 +153,9 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
             id: 'tenant-expired-plan',
             name: 'Kopi Senja Expired Plan',
             customDomain: 'kopisenja.id',
-            domainActiveUntil: '2099-01-01T00:00:00.000Z',
+            domainActiveUntil: new Date('2099-01-01T00:00:00.000Z'),
             packageTier: 'growth',
-            siteActiveUntil: '2020-01-01T00:00:00.000Z',
+            siteActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
             slug: 'kopi-senja',
             status: 'published',
           }}

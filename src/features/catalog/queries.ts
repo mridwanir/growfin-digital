@@ -1,4 +1,4 @@
-import type { CatalogCounts, SerializedCategory, SerializedProduct } from './types'
+import type { CatalogCategory, CatalogCounts, CatalogProduct } from './types'
 
 import { and, count, eq, isNotNull } from 'drizzle-orm'
 import { z } from 'zod'
@@ -50,7 +50,7 @@ export async function getTenantCatalogCounts(tenantId: string): Promise<CatalogC
 export async function getTenantCategories(
   tenantId: string,
   userId: string,
-): Promise<SerializedCategory[] | null> {
+): Promise<CatalogCategory[] | null> {
   const isMember = await isTenantMember(tenantId, userId)
   if (!isMember) {
     return null
@@ -90,7 +90,7 @@ export async function getTenantCategories(
 export async function getTenantProducts(
   tenantId: string,
   userId: string,
-): Promise<SerializedProduct[] | null> {
+): Promise<CatalogProduct[] | null> {
   const isMember = await isTenantMember(tenantId, userId)
   if (!isMember) {
     return null
@@ -121,7 +121,7 @@ export async function getProductById(
   tenantId: string,
   userId: string,
   productId: string,
-): Promise<SerializedProduct | null> {
+): Promise<CatalogProduct | null> {
   if (!uuidSchema.safeParse(productId).success) {
     return null
   }

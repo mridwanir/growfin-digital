@@ -490,7 +490,8 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
       }
       expect(first.data.sku).toBe('ESP-001')
       expect(first.data.categoryName).toBe('Kategori Default')
-      expect(typeof first.data.createdAt).toBe('string')
+      expect(first.data.createdAt).toBeInstanceOf(Date)
+      expect(first.data.updatedAt).toBeInstanceOf(Date)
       expect('organizationId' in first.data).toBe(false)
 
       // Case-insensitive collision in English
@@ -1010,10 +1011,7 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
     expect(prods).not.toBeNull()
     expect(
       prods?.every(
-        p =>
-          !('organizationId' in p) &&
-          typeof p.createdAt === 'string' &&
-          typeof p.updatedAt === 'string',
+        p => !('organizationId' in p) && p.createdAt instanceof Date && p.updatedAt instanceof Date,
       ),
     ).toBe(true)
 

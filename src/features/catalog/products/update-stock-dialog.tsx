@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedProduct, StockAdjustmentMode } from '../types'
+import type { CatalogProduct, StockAdjustmentMode } from '../types'
 
 import { AlertCircleIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -28,7 +28,7 @@ export interface UpdateStockDialogProps {
   onOpenChange: (open: boolean) => void
   onUpdated?: () => void
   open: boolean
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 const MAX_BULK_PREVIEW_ITEMS = 5
@@ -61,7 +61,7 @@ function computeNextStock(
 interface UpdateStockDialogFormProps {
   onOpenChange: (open: boolean) => void
   onUpdated?: () => void
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStockDialogFormProps) {
@@ -84,7 +84,7 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
 
   const parsedQuantity = parseNonNegativeInteger(quantityText)
 
-  const formatPreviewLine = (product: SerializedProduct) => {
+  const formatPreviewLine = (product: CatalogProduct) => {
     const effectiveQty = parsedQuantity ?? 0
     const nextStock = computeNextStock(product.stock, mode, effectiveQty)
     const formattedAfter = formatter.number(nextStock)

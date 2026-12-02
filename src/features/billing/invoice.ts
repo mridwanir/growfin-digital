@@ -24,13 +24,9 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;')
 }
 
-function resolvePaidAtDate(dateValue?: Date | string): Date {
-  if (dateValue instanceof Date) {
-    return Number.isNaN(dateValue.getTime()) ? new Date() : dateValue
-  }
-  if (typeof dateValue === 'string') {
-    const parsed = new Date(dateValue)
-    return Number.isNaN(parsed.getTime()) ? new Date() : parsed
+function resolvePaidAtDate(dateValue?: Date): Date {
+  if (dateValue && !Number.isNaN(dateValue.getTime())) {
+    return dateValue
   }
   return new Date()
 }

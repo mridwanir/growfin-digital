@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory } from '../types'
+import type { CatalogCategory } from '../types'
 
 import { AlertCircle, AlertTriangle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -21,14 +21,14 @@ import {
 import { deleteProductCategoryAction } from '../actions'
 
 export interface DeleteCategoryDialogProps {
-  category: SerializedCategory | null
+  category: CatalogCategory | null
   onDeleted: (categoryId: string) => void
   onOpenChange: (open: boolean) => void
   open: boolean
 }
 
 interface DeleteCategoryBodyProps {
-  category: SerializedCategory | null
+  category: CatalogCategory | null
   onClose: () => void
   onDeleted: (categoryId: string) => void
 }

@@ -29,12 +29,12 @@ export interface DashboardOverviewTenant {
   category?: string | null
   city?: string | null
   customDomain?: string | null
-  domainActiveUntil?: Date | string | null
+  domainActiveUntil?: Date | null
   id: string
   name: string
   packageTier?: string | null
   phone?: string | null
-  siteActiveUntil?: Date | string | null
+  siteActiveUntil?: Date | null
   slug: string
   status?: string | null
   transactionIntent?: string | null

@@ -62,11 +62,11 @@ declare global {
   }
 }
 
-export interface SerializedSubscriptionPayment {
+export interface SubscriptionPaymentRecord {
   amount: number
-  createdAt: string
+  createdAt: Date
   id: string
-  paidAt: string | null
+  paidAt: Date | null
   paymentGatewayRef: string | null
   paymentKind: PaymentKind
   paymentMethod: string | null
@@ -79,7 +79,7 @@ export interface PlanBillingTabProps {
   categoryCount: number
   midtransClientKey: string
   midtransIsProduction: boolean
-  payments: SerializedSubscriptionPayment[]
+  payments: SubscriptionPaymentRecord[]
   productCount: number
   tenant: TenantSettingsData
   verifyPollIntervalMs?: number
@@ -285,7 +285,7 @@ export function PlanBillingTab({
       : PLAN_DEFINITIONS[entitlements.tier].name
 
   const formattedExpiryDate = tenant.siteActiveUntil
-    ? formatter.dateTime(new Date(tenant.siteActiveUntil), {
+    ? formatter.dateTime(tenant.siteActiveUntil, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -708,7 +708,7 @@ export function PlanBillingTab({
                 </thead>
                 <tbody className="divide-separator divide-y">
                   {payments.map(payment => {
-                    const displayDate = new Date(payment.paidAt ?? payment.createdAt)
+                    const displayDate = payment.paidAt ?? payment.createdAt
                     const formattedDateTime = formatter.dateTime(displayDate, {
                       day: 'numeric',
                       hour: '2-digit',

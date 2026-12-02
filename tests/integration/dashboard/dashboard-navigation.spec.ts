@@ -438,7 +438,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).not.toContain('/dashboard/settings?tab=billing')
     })
 
-    it('supports ?range= searchParams and returns strictly JSON-serializable overview DTOs without Date instances', async () => {
+    it('supports ?range= searchParams and returns overview tenant projections with Date | null fields and omitted timestamps', async () => {
       vi.spyOn(auth, 'getSession')
         .mockResolvedValueOnce(
           createMerchantSession({

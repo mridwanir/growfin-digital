@@ -37,18 +37,18 @@ export interface UpdateTenantSettingsInput {
   transactionIntent?: TransactionIntent
 }
 
-export interface SerializedOverviewTenant {
+export interface OverviewTenant {
   address: string | null
   businessType: BusinessType | null
   category: string | null
   city: string | null
   customDomain: string | null
-  domainActiveUntil: string | null
+  domainActiveUntil: Date | null
   id: string
   name: string
   packageTier: SubscriptionTier | null
   phone: string | null
-  siteActiveUntil: string | null
+  siteActiveUntil: Date | null
   slug: string
   status: StoreStatus
   transactionIntent: TransactionIntent
@@ -57,6 +57,6 @@ export interface SerializedOverviewTenant {
 export interface DashboardOverviewData {
   metrics: TenantAnalyticsMetrics
   range: AnalyticsRange
-  tenant: SerializedOverviewTenant
+  tenant: OverviewTenant
   userName: string
 }

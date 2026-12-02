@@ -1,4 +1,4 @@
-import type { SerializedCategory } from '../types'
+import type { CatalogCategory } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +24,7 @@ vi.mock('../actions', () => ({
   updateProductCategoryAction: vi.fn(),
 }))
 
-const MOCK_CATEGORIES: SerializedCategory[] = [
+const MOCK_CATEGORIES: CatalogCategory[] = [
   {
     id: 'cat-1',
     name: 'Whole Bean Coffee',
@@ -49,7 +49,7 @@ const MOCK_CATEGORIES: SerializedCategory[] = [
 ]
 
 function renderCategoriesManager(
-  initialCategories: SerializedCategory[] = MOCK_CATEGORIES,
+  initialCategories: CatalogCategory[] = MOCK_CATEGORIES,
   maxCategories = 5,
   locale: 'en' | 'id' = 'en',
 ) {

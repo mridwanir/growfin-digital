@@ -17,6 +17,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, useTransition } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import {
   Accordion,
   AccordionContent,
@@ -26,14 +27,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  SelectableCard,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogBody,
@@ -52,6 +46,7 @@ import {
   InputGroupText,
 } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
+import { RadioGroup } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -911,42 +906,28 @@ function StatusAndPricingCards({
           <CardDescription>{tCatalog('form.statusDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div
+          <RadioGroup
             aria-label={tCatalog('form.statusGroupLabel')}
             className="flex flex-col gap-2.5"
-            role="radiogroup"
+            disabled={isPending}
+            name="status"
+            value={status}
+            onValueChange={nextValue => {
+              onStatusChange(nextValue as ProductStatus)
+              clearFieldError('status')
+            }}
           >
-            {PRODUCT_STATUSES.map(option => {
-              const isSelected = status === option
-              return (
-                <SelectableCard
-                  key={option}
-                  as="label"
-                  className="gap-1 p-3.5"
-                  selected={isSelected}
-                >
-                  <input
-                    checked={isSelected}
-                    className="sr-only"
-                    disabled={isPending}
-                    name="status"
-                    type="radio"
-                    value={option}
-                    onChange={() => {
-                      onStatusChange(option)
-                      clearFieldError('status')
-                    }}
-                  />
-                  <span className="text-primary text-sm font-semibold">
-                    {tCatalog(`form.statuses.${option}.label`)}
-                  </span>
-                  <span className="text-secondary text-xs text-pretty">
-                    {tCatalog(`form.statuses.${option}.description`)}
-                  </span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+            {PRODUCT_STATUSES.map(option => (
+              <ChoiceCard
+                key={option}
+                className="p-3.5"
+                description={tCatalog(`form.statuses.${option}.description`)}
+                title={tCatalog(`form.statuses.${option}.label`)}
+                value={option}
+                variant="radio"
+              />
+            ))}
+          </RadioGroup>
         </CardContent>
       </Card>
 

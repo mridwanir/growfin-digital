@@ -7,9 +7,9 @@ import { useFormatter, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, useTransition } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { SelectableCard } from '@/components/ui/card'
 import {
   Dialog,
   DialogBody,
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { RadioGroup } from '@/components/ui/radio-group'
 
 import { updateStockAction } from '../actions'
 
@@ -159,29 +160,26 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
           <legend className="text-primary text-sm font-medium">
             {t('updateStockDialog.modeLabel')}
           </legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {modeOptions.map(option => {
-              const checked = mode === option.value
-              return (
-                <SelectableCard
-                  key={option.value}
-                  as="label"
-                  className="items-center justify-center px-3 py-2.5 text-center"
-                  selected={checked}
-                >
-                  <input
-                    checked={checked}
-                    className="sr-only"
-                    name="stock-adjustment-mode"
-                    type="radio"
-                    value={option.value}
-                    onChange={() => setMode(option.value)}
-                  />
-                  <span className="text-primary text-sm font-medium">{option.label}</span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+          <RadioGroup
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+            name="stock-adjustment-mode"
+            value={mode}
+            onValueChange={nextValue => setMode(nextValue as StockAdjustmentMode)}
+          >
+            {modeOptions.map(option => (
+              <ChoiceCard
+                key={option.value}
+                hideIndicator
+                className="px-3 py-2.5 text-center"
+                value={option.value}
+                variant="radio"
+              >
+                <span className="text-primary w-full text-center text-sm font-medium">
+                  {option.label}
+                </span>
+              </ChoiceCard>
+            ))}
+          </RadioGroup>
         </fieldset>
 
         <Field data-invalid={quantityError ? 'true' : undefined}>

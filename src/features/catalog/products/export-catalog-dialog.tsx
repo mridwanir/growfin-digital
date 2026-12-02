@@ -7,9 +7,8 @@ import { DownloadIcon, FileSpreadsheetIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Button } from '@/components/ui/button'
-import { SelectableCard } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogBody,
@@ -19,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { RadioGroup } from '@/components/ui/radio-group'
 import { formatWibDateStamp, triggerCsvDownload } from '@/lib/csv-download'
 
 import { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from '../csv'
@@ -57,7 +57,7 @@ function ExportCatalogDialogBody({
 }: ExportCatalogDialogBodyProps) {
   const t = useTranslations('catalog')
   const formatter = useFormatter()
-  const baseId = useId()
+  const scopeLegendId = useId()
 
   const lowStockProducts = products.filter(isProductLowStock)
   const [scope, setScope] = useState<ExportCatalogScope>('all')
@@ -164,41 +164,27 @@ function ExportCatalogDialogBody({
     <>
       <DialogBody className="flex flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-primary text-sm font-medium">
+          <legend className="text-primary text-sm font-medium" id={scopeLegendId}>
             {t('exportDialog.scopeLabel')}
           </legend>
-          <div className="flex flex-col gap-2">
-            {scopeOptions.map(option => {
-              const checked = effectiveScope === option.value
-              const titleId = `${baseId}-scope-${option.value}-title`
-              const descId = `${baseId}-scope-${option.value}-desc`
-              return (
-                <SelectableCard
-                  key={option.value}
-                  as="label"
-                  className="gap-1 p-3"
-                  selected={checked}
-                >
-                  <input
-                    aria-describedby={descId}
-                    aria-labelledby={titleId}
-                    checked={checked}
-                    className="sr-only"
-                    name="export-catalog-scope"
-                    type="radio"
-                    value={option.value}
-                    onChange={() => setScope(option.value)}
-                  />
-                  <span className="text-primary text-sm font-medium" id={titleId}>
-                    {option.title}
-                  </span>
-                  <span className="text-secondary text-xs" id={descId}>
-                    {option.description}
-                  </span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+          <RadioGroup
+            aria-labelledby={scopeLegendId}
+            className="flex flex-col gap-2"
+            name="export-catalog-scope"
+            value={effectiveScope}
+            onValueChange={nextValue => setScope(nextValue as ExportCatalogScope)}
+          >
+            {scopeOptions.map(option => (
+              <ChoiceCard
+                key={option.value}
+                className="p-3"
+                description={option.description}
+                title={option.title}
+                value={option.value}
+                variant="radio"
+              />
+            ))}
+          </RadioGroup>
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
@@ -206,35 +192,17 @@ function ExportCatalogDialogBody({
             {t('exportDialog.columnsLabel')}
           </legend>
           <div className="flex flex-col gap-2">
-            {columnGroupOptions.map(group => {
-              const checked = selectedGroups.has(group.id)
-              const titleId = `${baseId}-group-${group.id}-title`
-              const descId = `${baseId}-group-${group.id}-desc`
-              return (
-                <label
-                  key={group.id}
-                  className="border-subtle bg-card hover:border-control-hover flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors select-none"
-                >
-                  <Checkbox
-                    aria-describedby={descId}
-                    aria-labelledby={titleId}
-                    checked={checked}
-                    className="mt-0.5"
-                    onCheckedChange={nextChecked =>
-                      handleToggleGroup(group.id, nextChecked === true)
-                    }
-                  />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-primary text-sm font-medium" id={titleId}>
-                      {group.title}
-                    </span>
-                    <span className="text-secondary text-xs" id={descId}>
-                      {group.description}
-                    </span>
-                  </span>
-                </label>
-              )
-            })}
+            {columnGroupOptions.map(group => (
+              <ChoiceCard
+                key={group.id}
+                checked={selectedGroups.has(group.id)}
+                className="p-3"
+                description={group.description}
+                title={group.title}
+                variant="checkbox"
+                onCheckedChange={nextChecked => handleToggleGroup(group.id, nextChecked === true)}
+              />
+            ))}
           </div>
         </fieldset>
 

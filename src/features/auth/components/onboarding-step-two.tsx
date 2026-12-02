@@ -15,10 +15,10 @@ import { AlertCircle, CheckCircle2, Clock, MapPin, Plus, Trash2 } from 'lucide-r
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { SelectableCard } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -28,6 +28,7 @@ import {
   InputGroupText,
 } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
+import { RadioGroup } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { normalizeWaNumber, stripIndonesianPhonePrefix } from '@/features/storefront'
@@ -497,34 +498,25 @@ function TransactionIntentSelector({
             })
           : t('onboarding.step2.transactionIntentDescription')}
       </p>
-      <div
+      <RadioGroup
         aria-labelledby="transaction-intent-label"
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-        role="radiogroup"
+        disabled={disabled}
+        name="transactionIntent"
+        value={transactionIntent}
+        onValueChange={nextValue => onTransactionIntentChange(nextValue as TransactionIntent)}
       >
-        {TRANSACTION_INTENT_VALUES.map(intent => {
-          const isSelected = transactionIntent === intent
-          return (
-            <SelectableCard key={intent} as="label" className="gap-1 p-3.5" selected={isSelected}>
-              <input
-                checked={isSelected}
-                className="sr-only"
-                disabled={disabled}
-                name="transactionIntent"
-                type="radio"
-                value={intent}
-                onChange={() => onTransactionIntentChange(intent)}
-              />
-              <span className="text-primary text-sm font-semibold">
-                {t(`onboarding.step2.transactionIntents.${intent}.label`)}
-              </span>
-              <span className="text-secondary text-xs text-pretty">
-                {t(`onboarding.step2.transactionIntents.${intent}.description`)}
-              </span>
-            </SelectableCard>
-          )
-        })}
-      </div>
+        {TRANSACTION_INTENT_VALUES.map(intent => (
+          <ChoiceCard
+            key={intent}
+            className="p-3.5"
+            description={t(`onboarding.step2.transactionIntents.${intent}.description`)}
+            title={t(`onboarding.step2.transactionIntents.${intent}.label`)}
+            value={intent}
+            variant="radio"
+          />
+        ))}
+      </RadioGroup>
     </div>
   )
 }

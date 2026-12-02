@@ -7,7 +7,7 @@ import Link from 'next/link'
 import * as React from 'react'
 
 import { BrandMark, MeracikWordmark } from '@/components/brand'
-import { LocaleSwitcher } from '@/components/ui/locale-switcher'
+import { LocaleSwitcher } from '@/components/shared/locale-switcher'
 import {
   Sidebar,
   SidebarContent,

@@ -9,16 +9,10 @@ import { Globe, Loader2, MapPin, Save, Store } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  SelectableCard,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -28,6 +22,7 @@ import {
   InputGroupText,
 } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
+import { RadioGroup } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -284,38 +279,24 @@ export function GeneralSettingsTab({
             <p className="text-secondary text-xs">
               {t('settings.general.transactionIntentDescription')}
             </p>
-            <div
+            <RadioGroup
               aria-labelledby="transactionIntentLabel"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-              role="radiogroup"
+              name="transactionIntent"
+              value={transactionIntent}
+              onValueChange={nextValue => setTransactionIntent(nextValue as TransactionIntent)}
             >
-              {TRANSACTION_INTENTS.map(intent => {
-                const isSelected = transactionIntent === intent
-                return (
-                  <SelectableCard
-                    key={intent}
-                    as="label"
-                    className="gap-1 p-3.5"
-                    selected={isSelected}
-                  >
-                    <input
-                      checked={isSelected}
-                      className="sr-only"
-                      name="transactionIntent"
-                      type="radio"
-                      value={intent}
-                      onChange={() => setTransactionIntent(intent)}
-                    />
-                    <span className="text-primary text-sm font-semibold">
-                      {t(`settings.general.transactionIntents.${intent}.label`)}
-                    </span>
-                    <span className="text-secondary text-xs text-pretty">
-                      {t(`settings.general.transactionIntents.${intent}.description`)}
-                    </span>
-                  </SelectableCard>
-                )
-              })}
-            </div>
+              {TRANSACTION_INTENTS.map(intent => (
+                <ChoiceCard
+                  key={intent}
+                  className="p-3.5"
+                  description={t(`settings.general.transactionIntents.${intent}.description`)}
+                  title={t(`settings.general.transactionIntents.${intent}.label`)}
+                  value={intent}
+                  variant="radio"
+                />
+              ))}
+            </RadioGroup>
           </div>
         </CardContent>
       </Card>
@@ -330,37 +311,27 @@ export function GeneralSettingsTab({
           <CardDescription>{t('settings.language.description')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div
+          <RadioGroup
             aria-label={t('settings.language.label')}
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-            role="radiogroup"
+            name="defaultLocale"
+            value={defaultLocale}
+            onValueChange={nextValue => setDefaultLocale(nextValue as AppLocale)}
           >
-            {(['id', 'en'] as const).map(localeOption => {
-              const isSelected = defaultLocale === localeOption
-              return (
-                <SelectableCard
-                  key={localeOption}
-                  as="label"
-                  className="gap-1 p-3.5"
-                  selected={isSelected}
-                >
-                  <input
-                    checked={isSelected}
-                    className="sr-only"
-                    name="defaultLocale"
-                    type="radio"
-                    value={localeOption}
-                    onChange={() => setDefaultLocale(localeOption)}
-                  />
-                  <span className="text-primary text-sm font-semibold">
-                    {localeOption === 'id'
-                      ? t('settings.language.idOption')
-                      : t('settings.language.enOption')}
-                  </span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+            {(['id', 'en'] as const).map(localeOption => (
+              <ChoiceCard
+                key={localeOption}
+                className="p-3.5"
+                value={localeOption}
+                variant="radio"
+                title={
+                  localeOption === 'id'
+                    ? t('settings.language.idOption')
+                    : t('settings.language.enOption')
+                }
+              />
+            ))}
+          </RadioGroup>
           <p className="text-secondary text-xs text-pretty">{t('settings.language.scopeNote')}</p>
         </CardContent>
       </Card>

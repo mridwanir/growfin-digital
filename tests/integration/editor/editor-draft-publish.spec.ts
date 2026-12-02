@@ -17,14 +17,23 @@ import {
 import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug, getStorefrontDraftDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
+import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 
+const mockCookieGet = vi.fn<(name: string) => { name: string; value: string } | undefined>()
+
+vi.mock('next/headers', () => ({
+  headers: vi.fn(async () => new Headers()),
+  cookies: vi.fn(async () => ({
+    get: mockCookieGet,
+  })),
+}))
+
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
-
 describe('Storefront Editor draft save and transactional publish integration suite (Ticket 06)', () => {
   const merchantUserId = crypto.randomUUID()
   const otherUserId = crypto.randomUUID()
@@ -109,6 +118,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieGet.mockReturnValue(undefined)
   })
 
   afterAll(async () => {
@@ -182,7 +192,6 @@ describe('Storefront Editor draft save and transactional publish integration sui
     const expectedNormalizedSections = normalizeStorefrontBlocks(updatedSections)
 
     expect(saveResult).toMatchObject({
-      success: true,
       data: {
         sections: expectedNormalizedSections,
         status: 'draft',
@@ -312,7 +321,6 @@ describe('Storefront Editor draft save and transactional publish integration sui
     const publishResult = await publishStorefrontDraftAction()
 
     expect(publishResult).toMatchObject({
-      success: true,
       data: {
         sections: draftBeforePublish.sections,
         status: 'published',
@@ -372,37 +380,46 @@ describe('Storefront Editor draft save and transactional publish integration sui
     expect(revalidatePath).toHaveBeenCalledWith(`/site/${fixture.slug}`)
   })
 
-  it('rejects unauthenticated and cross-tenant unauthorized draft operations with zero database side-effects', async () => {
-    // 1. Unauthenticated saveStorefrontDraftAction
+  it('rejects unauthenticated and cross-tenant unauthorized draft operations with localized errors and zero database side-effects', async () => {
+    // 1. Unauthenticated saveStorefrontDraftAction (default id locale)
     vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
-    const unauthSave = await saveStorefrontDraftAction({
+    const unauthSaveId = await saveStorefrontDraftAction({
       theme: { layoutId: 'intruder-layout' },
     })
-    expect(unauthSave).toEqual({ error: 'Unauthorized', success: false })
+    expect(unauthSaveId).toEqual({
+      serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+    })
 
-    // 2. Unauthenticated publishStorefrontDraftAction
-    const unauthPublish = await publishStorefrontDraftAction()
-    expect(unauthPublish).toEqual({ error: 'Unauthorized', success: false })
+    // 2. Unauthenticated publishStorefrontDraftAction (en locale)
+    mockCookieGet.mockImplementation(name =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+    const unauthPublishEn = await publishStorefrontDraftAction()
+    expect(unauthPublishEn).toEqual({
+      serverError: 'Your session has expired. Please sign in again.',
+    })
 
-    // 3. Cross-tenant merchant attempting to save draft
+    // 3. Cross-tenant merchant attempting to save draft (id locale)
+    mockCookieGet.mockReturnValue(undefined)
     vi.spyOn(auth, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: otherUserId }),
     )
 
-    const forbiddenSave = await saveStorefrontDraftAction({
+    const forbiddenSaveId = await saveStorefrontDraftAction({
       theme: { layoutId: 'intruder-layout' },
     })
-    expect(forbiddenSave).toEqual({
-      error: 'Tenant not found or forbidden',
-      success: false,
+    expect(forbiddenSaveId).toEqual({
+      serverError: 'Bisnis tidak ditemukan atau akses ditolak',
     })
 
-    // 4. Cross-tenant merchant attempting to publish draft
-    const forbiddenPublish = await publishStorefrontDraftAction()
-    expect(forbiddenPublish).toEqual({
-      error: 'Tenant not found or forbidden',
-      success: false,
+    // 4. Cross-tenant merchant attempting to publish draft (en locale)
+    mockCookieGet.mockImplementation(name =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+    const forbiddenPublishEn = await publishStorefrontDraftAction()
+    expect(forbiddenPublishEn).toEqual({
+      serverError: 'Tenant not found or forbidden',
     })
 
     // 5. Verify database records remain unaffected
@@ -427,45 +444,46 @@ describe('Storefront Editor draft save and transactional publish integration sui
       theme: { fontFamily: 'font-mono', layoutId: 'artisan', themeColor: '#10b981' },
     })
 
-    expect(saveRes.success).toBe(true)
+    expect(saveRes.data).toBeDefined()
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
 
     const pubRes = await publishStorefrontDraftAction()
-    expect(pubRes.success).toBe(true)
+    expect(pubRes.data).toBeDefined()
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
   })
 
-  it('returns sanitized ActionResult failures when server errors occur in save, publish, or discard actions', async () => {
+  it('returns sanitized SafeActionResult serverError failures when server errors occur in save, publish, or discard actions', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
         new Error('Postgres ECONNREFUSED internal stack'),
       )
-      const saveErr = await saveStorefrontDraftAction({ theme: { layoutId: 'artisan' } })
-      expect(saveErr).toEqual({
-        error: 'Failed to save storefront draft',
-        success: false,
+      const saveErrId = await saveStorefrontDraftAction({ theme: { layoutId: 'artisan' } })
+      expect(saveErrId).toEqual({
+        serverError: 'Terjadi kesalahan',
       })
 
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
       )
       vi.mocked(revalidatePath).mockImplementationOnce(() => {
         throw new Error('revalidatePath exploded: table storefront_configs')
       })
-      const publishErr = await publishStorefrontDraftAction()
-      expect(publishErr).toEqual({
-        error: 'Failed to publish storefront draft',
-        success: false,
+      const publishErrEn = await publishStorefrontDraftAction()
+      expect(publishErrEn).toEqual({
+        serverError: 'An error occurred',
       })
 
+      mockCookieGet.mockReturnValue(undefined)
       vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
         new Error('SELECT * FROM storefront_configs failed'),
       )
-      const discardErr = await discardStorefrontDraftAction()
-      expect(discardErr).toEqual({
-        error: 'Failed to discard storefront draft',
-        success: false,
+      const discardErrId = await discardStorefrontDraftAction()
+      expect(discardErrId).toEqual({
+        serverError: 'Terjadi kesalahan',
       })
     } finally {
       consoleErrorSpy.mockRestore()
@@ -539,7 +557,6 @@ describe('Storefront Editor draft save and transactional publish integration sui
       })
 
       expect(saveResult).toMatchObject({
-        success: true,
         data: {
           sections: [
             {
@@ -572,7 +589,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
         },
       })
 
-      const rejectedNewsletter = await saveStorefrontDraftAction({
+      const rejectedNewsletterId = await saveStorefrontDraftAction({
         sections: [
           {
             id: 'blk-newsletter',
@@ -583,11 +600,38 @@ describe('Storefront Editor draft save and transactional publish integration sui
             sortOrder: 1,
           },
         ],
+      } as never)
+      expect(rejectedNewsletterId).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Input tidak valid'],
+          },
+        },
       })
-      expect(rejectedNewsletter).toMatchObject({
-        error: expect.any(String),
-        fieldErrors: expect.any(Object),
-        success: false,
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const rejectedNewsletterEn = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'blk-newsletter',
+            type: 'newsletter_signup',
+            content: {},
+            isVisible: true,
+            region: 'footer',
+            sortOrder: 1,
+          },
+        ],
+      } as never)
+      expect(rejectedNewsletterEn).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Invalid input'],
+          },
+        },
       })
     } finally {
       await starterFixture.cleanup()

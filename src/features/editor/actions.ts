@@ -1,7 +1,7 @@
 'use server'
 
-import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -9,7 +9,7 @@ import { z } from 'zod'
 
 import { db } from '@/db'
 import { storefrontConfigs } from '@/db/schema/storefront'
-import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
+import { tenants } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
 import {
   DEFAULT_STOREFRONT_BLOCKS,
@@ -21,60 +21,17 @@ import {
   StorefrontRegionSchema,
   StorefrontThemeSchema,
 } from '@/features/storefront'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+import {
+  localizeSchema,
+  resolveActionLocale,
+  returnServerError,
+  returnValidationErrors,
+  tenantActionClient,
+} from '@/lib/safe-action'
 
 import 'server-only'
-
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
-
-async function resolveActiveEditorTenant(): Promise<
-  { success: true; tenant: Tenant } | { error: string; success: false }
-> {
-  const tenantContext = await resolveActiveTenantContext()
-  if (tenantContext.status === 'unauthenticated') {
-    return { error: 'Unauthorized', success: false }
-  }
-  if (tenantContext.status === 'no_tenant') {
-    return { error: 'Tenant not found or forbidden', success: false }
-  }
-
-  const requestedOrgId = tenantContext.session.session?.activeOrganizationId
-  if (requestedOrgId && tenantContext.currentTenant.id !== requestedOrgId) {
-    return { error: 'Tenant not found or forbidden', success: false }
-  }
-
-  return {
-    success: true,
-    tenant: tenantContext.currentTenant,
-  }
-}
-
-function validateInput<T>(
-  schema: z.ZodType<T>,
-  input: unknown,
-):
-  | { data: T; success: true }
-  | { error: string; fieldErrors: Record<string, string[]>; success: false } {
-  const parsed = schema.safeParse(input)
-  if (!parsed.success) {
-    return {
-      error: parsed.error.issues[0]?.message ?? 'Validation failed',
-      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
-      success: false,
-    }
-  }
-  return { data: parsed.data, success: true }
-}
-
-function handleEditorActionError<T>(
-  actionName: string,
-  error: unknown,
-  fallbackMessage: string,
-): ActionResult<T> {
-  console.error(`[EditorAction:${actionName}]`, error)
-  return { error: fallbackMessage, success: false }
-}
 
 const rawSectionInputSchema = z.object({
   id: z.string().min(1),
@@ -85,10 +42,33 @@ const rawSectionInputSchema = z.object({
   sortOrder: z.number().int(),
 })
 
-const saveDraftSchema = z.object({
-  sections: z.array(rawSectionInputSchema).optional(),
-  theme: StorefrontThemeSchema.optional(),
-})
+const saveDraftSchema = z
+  .object({
+    sections: z.array(rawSectionInputSchema).optional(),
+    theme: StorefrontThemeSchema.optional(),
+  })
+  .default({})
+
+function createLocalizedSaveDraftSchema(locale: AppLocale) {
+  const localized = localizeSchema(saveDraftSchema, createLocaleTranslator(locale))
+  return {
+    '~standard': {
+      ...localized['~standard'],
+      validate: async (value: unknown) => {
+        const result = await localized['~standard'].validate(value)
+        if (!result.issues) {
+          return result
+        }
+        return {
+          issues: result.issues.map(issue => ({
+            message: issue.message,
+            path: issue.path && issue.path.length > 1 ? [issue.path[0]] : issue.path,
+          })),
+        }
+      },
+    },
+  } satisfies typeof localized
+}
 
 function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): StorefrontBlock[] {
   return blocks.map(block => {
@@ -113,77 +93,110 @@ function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): Storefr
   })
 }
 
+function throwConfigValidationErrors(
+  issues: ReadonlyArray<{ message: string; path: PropertyKey[] }>,
+): never {
+  const formErrors: string[] = []
+  const sectionErrors: string[] = []
+  const themeErrors: string[] = []
+  for (const issue of issues) {
+    const rootKey = issue.path[0]
+    if (rootKey === 'sections') {
+      sectionErrors.push(issue.message)
+    } else if (rootKey === 'theme') {
+      themeErrors.push(issue.message)
+    } else {
+      formErrors.push(issue.message)
+    }
+  }
+  returnValidationErrors(saveDraftSchema, {
+    ...(formErrors.length > 0 ? { _errors: formErrors } : {}),
+    ...(sectionErrors.length > 0 ? { sections: { _errors: sectionErrors } } : {}),
+    ...(themeErrors.length > 0 ? { theme: { _errors: themeErrors } } : {}),
+  })
+}
+
+function localizeZodIssues(
+  issues: readonly z.core.$ZodIssue[],
+  errorMap: z.core.$ZodErrorMap,
+): Array<{ message: string; path: PropertyKey[] }> {
+  return issues.map(issue => {
+    const rawIssue = { ...issue, input: issue.input } as z.core.$ZodRawIssue
+    const mapped = errorMap(rawIssue)
+    const message =
+      typeof mapped === 'string'
+        ? mapped
+        : mapped && typeof mapped === 'object' && 'message' in mapped && mapped.message
+          ? mapped.message
+          : issue.message
+    return { message, path: issue.path }
+  })
+}
+
 function resolveSanitizedSections(
   rawSections: z.infer<typeof rawSectionInputSchema>[] | undefined,
   theme: z.infer<typeof StorefrontThemeSchema> | undefined,
   customCtaLabels: boolean,
-):
-  | { data: StorefrontBlock[] | undefined; success: true }
-  | { error: string; fieldErrors: Record<string, string[]>; success: false } {
+  locale: AppLocale,
+): StorefrontBlock[] | undefined {
   if (rawSections === undefined) {
-    return { data: undefined, success: true }
+    return undefined
   }
 
-  const normalizedBlocks = normalizeStorefrontBlocks(rawSections)
-  const configValidation = validateInput(StorefrontConfigSchema, {
-    sections: normalizedBlocks,
-    theme,
-  })
+  const errorMap = createZodErrorMap(createLocaleTranslator(locale))
+  let normalizedBlocks: StorefrontBlock[]
+  try {
+    normalizedBlocks = normalizeStorefrontBlocks(rawSections)
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      throwConfigValidationErrors(localizeZodIssues(error.issues, errorMap))
+    }
+    throw error
+  }
+
+  const configValidation = StorefrontConfigSchema.safeParse(
+    { sections: normalizedBlocks, theme },
+    { error: errorMap },
+  )
   if (!configValidation.success) {
-    return configValidation
+    throwConfigValidationErrors(configValidation.error.issues)
   }
 
   const validatedBlocks = configValidation.data.sections as StorefrontBlock[]
-  return {
-    data: customCtaLabels ? validatedBlocks : stripUnauthorizedCustomCtaOverrides(validatedBlocks),
-    success: true,
-  }
+  return customCtaLabels ? validatedBlocks : stripUnauthorizedCustomCtaOverrides(validatedBlocks)
 }
 
-export async function saveStorefrontDraftAction(
-  input?: unknown,
-): Promise<ActionResult<StorefrontConfig>> {
-  try {
-    const auth = await resolveActiveEditorTenant()
-    if (!auth.success) {
-      return auth
-    }
-
-    const validation = validateInput(saveDraftSchema, input ?? {})
-    if (!validation.success) {
-      return validation
-    }
-
-    const entitlements = resolveTenantEntitlements(auth.tenant)
-    const sectionResolution = resolveSanitizedSections(
-      validation.data.sections,
-      validation.data.theme,
+export const saveStorefrontDraftAction = tenantActionClient
+  .inputSchema(async () => createLocalizedSaveDraftSchema(await resolveActionLocale()))
+  .action(async ({ ctx, parsedInput }): Promise<StorefrontConfig> => {
+    const entitlements = resolveTenantEntitlements(ctx.tenant)
+    const sanitizedSections = resolveSanitizedSections(
+      parsedInput.sections,
+      parsedInput.theme,
       entitlements.capabilities.customCtaLabels,
+      ctx.locale,
     )
-    if (!sectionResolution.success) {
-      return sectionResolution
-    }
-    const sanitizedSections = sectionResolution.data
+
     const [existingDraft] = await db
       .select()
       .from(storefrontConfigs)
       .where(
         and(
-          eq(storefrontConfigs.organizationId, auth.tenant.id),
+          eq(storefrontConfigs.organizationId, ctx.tenant.id),
           eq(storefrontConfigs.status, 'draft'),
         ),
       )
       .limit(1)
 
     const now = new Date()
-    let draftRecord: StorefrontConfig
+    let draftRecord: StorefrontConfig | undefined
 
     if (existingDraft) {
       const updateValues: Partial<typeof storefrontConfigs.$inferInsert> = {
         updatedAt: now,
       }
-      if (validation.data.theme !== undefined) {
-        updateValues.theme = validation.data.theme
+      if (parsedInput.theme !== undefined) {
+        updateValues.theme = parsedInput.theme
       }
       if (sanitizedSections !== undefined) {
         updateValues.sections = sanitizedSections
@@ -201,7 +214,7 @@ export async function saveStorefrontDraftAction(
         .from(storefrontConfigs)
         .where(
           and(
-            eq(storefrontConfigs.organizationId, auth.tenant.id),
+            eq(storefrontConfigs.organizationId, ctx.tenant.id),
             eq(storefrontConfigs.status, 'published'),
           ),
         )
@@ -212,12 +225,12 @@ export async function saveStorefrontDraftAction(
         (published?.sections
           ? normalizeStorefrontBlocks(published.sections)
           : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS))
-      const initialTheme = validation.data.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
+      const initialTheme = parsedInput.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
 
       const [inserted] = await db
         .insert(storefrontConfigs)
         .values({
-          organizationId: auth.tenant.id,
+          organizationId: ctx.tenant.id,
           sections: initialSections,
           status: 'draft',
           theme: initialTheme,
@@ -227,33 +240,26 @@ export async function saveStorefrontDraftAction(
       draftRecord = inserted
     }
 
+    if (!draftRecord) {
+      const editorT = createLocaleTranslator(ctx.locale, 'editor')
+      returnServerError(editorT('errors.saveDraftFailed'))
+    }
+
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/editor')
 
-    return { data: draftRecord, success: true }
-  } catch (error) {
-    return handleEditorActionError(
-      'saveStorefrontDraftAction',
-      error,
-      'Failed to save storefront draft',
-    )
-  }
-}
+    return draftRecord
+  })
 
-export async function publishStorefrontDraftAction(): Promise<ActionResult<StorefrontConfig>> {
-  try {
-    const auth = await resolveActiveEditorTenant()
-    if (!auth.success) {
-      return auth
-    }
-
+export const publishStorefrontDraftAction = tenantActionClient.action(
+  async ({ ctx }): Promise<StorefrontConfig> => {
     const publishedRecord = await db.transaction(async tx => {
       const [draft] = await tx
         .select()
         .from(storefrontConfigs)
         .where(
           and(
-            eq(storefrontConfigs.organizationId, auth.tenant.id),
+            eq(storefrontConfigs.organizationId, ctx.tenant.id),
             eq(storefrontConfigs.status, 'draft'),
           ),
         )
@@ -270,13 +276,13 @@ export async function publishStorefrontDraftAction(): Promise<ActionResult<Store
         .from(storefrontConfigs)
         .where(
           and(
-            eq(storefrontConfigs.organizationId, auth.tenant.id),
+            eq(storefrontConfigs.organizationId, ctx.tenant.id),
             eq(storefrontConfigs.status, 'published'),
           ),
         )
         .limit(1)
 
-      let published: StorefrontConfig
+      let published: StorefrontConfig | undefined
 
       if (existingPublished) {
         const [updated] = await tx
@@ -293,7 +299,7 @@ export async function publishStorefrontDraftAction(): Promise<ActionResult<Store
         const [inserted] = await tx
           .insert(storefrontConfigs)
           .values({
-            organizationId: auth.tenant.id,
+            organizationId: ctx.tenant.id,
             sections: draft.sections,
             status: 'published',
             theme: draft.theme,
@@ -303,51 +309,42 @@ export async function publishStorefrontDraftAction(): Promise<ActionResult<Store
         published = inserted
       }
 
-      await tx.update(tenants).set({ updatedAt: now }).where(eq(tenants.id, auth.tenant.id))
+      await tx.update(tenants).set({ updatedAt: now }).where(eq(tenants.id, ctx.tenant.id))
 
-      return published
+      return published ?? null
     })
 
     if (!publishedRecord) {
-      return { error: 'Draft configuration not found', success: false }
+      const editorT = createLocaleTranslator(ctx.locale, 'editor')
+      returnServerError(editorT('errors.draftNotFound'))
     }
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/editor')
     revalidatePath('/site/[slug]')
-    if (auth.tenant.slug) {
-      revalidatePath(`/site/${auth.tenant.slug}`)
+    if (ctx.tenant.slug) {
+      revalidatePath(`/site/${ctx.tenant.slug}`)
     }
-    return { data: publishedRecord, success: true }
-  } catch (error) {
-    return handleEditorActionError(
-      'publishStorefrontDraftAction',
-      error,
-      'Failed to publish storefront draft',
-    )
-  }
-}
+    return publishedRecord
+  },
+)
 
-export async function discardStorefrontDraftAction(): Promise<ActionResult<StorefrontConfig>> {
-  try {
-    const auth = await resolveActiveEditorTenant()
-    if (!auth.success) {
-      return auth
-    }
-
+export const discardStorefrontDraftAction = tenantActionClient.action(
+  async ({ ctx }): Promise<StorefrontConfig> => {
     const [published] = await db
       .select()
       .from(storefrontConfigs)
       .where(
         and(
-          eq(storefrontConfigs.organizationId, auth.tenant.id),
+          eq(storefrontConfigs.organizationId, ctx.tenant.id),
           eq(storefrontConfigs.status, 'published'),
         ),
       )
       .limit(1)
 
     if (!published) {
-      return { error: 'No published configuration found to discard to', success: false }
+      const editorT = createLocaleTranslator(ctx.locale, 'editor')
+      returnServerError(editorT('errors.publishedConfigNotFound'))
     }
 
     const [existingDraft] = await db
@@ -355,14 +352,14 @@ export async function discardStorefrontDraftAction(): Promise<ActionResult<Store
       .from(storefrontConfigs)
       .where(
         and(
-          eq(storefrontConfigs.organizationId, auth.tenant.id),
+          eq(storefrontConfigs.organizationId, ctx.tenant.id),
           eq(storefrontConfigs.status, 'draft'),
         ),
       )
       .limit(1)
 
     const now = new Date()
-    let draftRecord: StorefrontConfig
+    let draftRecord: StorefrontConfig | undefined
 
     if (existingDraft) {
       const [updated] = await db
@@ -379,7 +376,7 @@ export async function discardStorefrontDraftAction(): Promise<ActionResult<Store
       const [inserted] = await db
         .insert(storefrontConfigs)
         .values({
-          organizationId: auth.tenant.id,
+          organizationId: ctx.tenant.id,
           sections: published.sections,
           status: 'draft',
           theme: published.theme,
@@ -389,20 +386,16 @@ export async function discardStorefrontDraftAction(): Promise<ActionResult<Store
       draftRecord = inserted
     }
 
+    if (!draftRecord) {
+      const editorT = createLocaleTranslator(ctx.locale, 'editor')
+      returnServerError(editorT('errors.discardDraftFailed'))
+    }
+
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/editor')
     return {
-      success: true,
-      data: {
-        ...draftRecord,
-        sections: normalizeStorefrontBlocks(draftRecord.sections),
-      },
+      ...draftRecord,
+      sections: normalizeStorefrontBlocks(draftRecord.sections),
     }
-  } catch (error) {
-    return handleEditorActionError(
-      'discardStorefrontDraftAction',
-      error,
-      'Failed to discard storefront draft',
-    )
-  }
-}
+  },
+)

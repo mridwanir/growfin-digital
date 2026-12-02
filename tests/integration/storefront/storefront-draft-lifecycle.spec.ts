@@ -17,14 +17,23 @@ import {
 import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
+import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 
+const mockCookieGet = vi.fn<(name: string) => { name: string; value: string } | undefined>()
+
+vi.mock('next/headers', () => ({
+  headers: vi.fn(async () => new Headers()),
+  cookies: vi.fn(async () => ({
+    get: mockCookieGet,
+  })),
+}))
+
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }))
-
 describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   const userAId = crypto.randomUUID()
   const userBId = crypto.randomUUID()
@@ -94,6 +103,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCookieGet.mockReturnValue(undefined)
   })
 
   afterAll(async () => {
@@ -138,7 +148,6 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       })
 
       expect(saveResult).toMatchObject({
-        success: true,
         data: {
           sections: normalizeStorefrontBlocks(modifiedSections),
           status: 'draft',
@@ -208,7 +217,6 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
       const result = await saveStorefrontDraftAction({ theme: newTheme })
       expect(result).toMatchObject({
-        success: true,
         data: {
           sections: draftBefore.sections,
           status: 'draft',
@@ -217,7 +225,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       })
     })
 
-    it('rejects invalid section schema inputs with validation error details', async () => {
+    it('rejects invalid section schema inputs with bilingual validationErrors', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
@@ -233,13 +241,35 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         ],
       }
 
-      const result = await saveStorefrontDraftAction(invalidInput)
-      expect(result).toMatchObject({
-        error: expect.any(String),
-        fieldErrors: expect.any(Object),
-        success: false,
+      const idResult = await saveStorefrontDraftAction(invalidInput as never)
+      expect(idResult.data).toBeUndefined()
+      expect(idResult.serverError).toBeUndefined()
+      expect(idResult.validationErrors).toEqual({
+        formErrors: [],
+        fieldErrors: {
+          sections: [
+            'Input tidak valid',
+            'Tipe data tidak sesuai (diharapkan boolean)',
+            'Tipe data tidak sesuai (diharapkan number)',
+          ],
+        },
       })
       expect(revalidatePath).not.toHaveBeenCalled()
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enResult = await saveStorefrontDraftAction(invalidInput as never)
+      expect(enResult.validationErrors).toEqual({
+        formErrors: [],
+        fieldErrors: {
+          sections: [
+            'Invalid input',
+            'Invalid value type (expected boolean)',
+            'Invalid value type (expected number)',
+          ],
+        },
+      })
 
       const newsletterResult = await saveStorefrontDraftAction({
         sections: [
@@ -252,11 +282,62 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
             sortOrder: 1,
           },
         ],
+      } as never)
+      expect(newsletterResult).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Invalid input'],
+          },
+        },
       })
-      expect(newsletterResult).toMatchObject({
-        error: expect.any(String),
-        fieldErrors: expect.any(Object),
-        success: false,
+    })
+
+    it('accepts empty or undefined input and rejects invalid block content via StorefrontConfigSchema in id and en', async () => {
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
+
+      const emptyResult = await saveStorefrontDraftAction({})
+      expect(emptyResult.data).toBeDefined()
+
+      const undefinedResult = await saveStorefrontDraftAction(undefined)
+      expect(undefinedResult.data).toBeDefined()
+
+      const invalidBlockContent = {
+        sections: [
+          {
+            id: 'blk-catalog-invalid',
+            type: 'catalog_grid' as const,
+            content: { cols: 99 },
+            isVisible: true,
+            region: 'sections' as const,
+            sortOrder: 1,
+          },
+        ],
+      }
+
+      const idContentError = await saveStorefrontDraftAction(invalidBlockContent)
+      expect(idContentError).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Input tidak valid'],
+          },
+        },
+      })
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enContentError = await saveStorefrontDraftAction(invalidBlockContent)
+      expect(enContentError).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Invalid input'],
+          },
+        },
       })
     })
 
@@ -296,7 +377,6 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       }
       const saveRes = await saveStorefrontDraftAction({ theme: themeOnly })
       expect(saveRes).toMatchObject({
-        success: true,
         data: {
           sections: normalizeStorefrontBlocks(published.sections),
           status: 'draft',
@@ -339,7 +419,6 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       const publishResult = await publishStorefrontDraftAction()
 
       expect(publishResult).toMatchObject({
-        success: true,
         data: {
           sections: draftBefore.sections,
           status: 'published',
@@ -396,10 +475,17 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         )
       await db.delete(storefrontConfigs).where(eq(storefrontConfigs.id, draft.id))
 
-      const result = await publishStorefrontDraftAction()
-      expect(result).toEqual({
-        error: 'Draft configuration not found',
-        success: false,
+      const idResult = await publishStorefrontDraftAction()
+      expect(idResult).toEqual({
+        serverError: 'Konfigurasi draf tidak ditemukan',
+      })
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enResult = await publishStorefrontDraftAction()
+      expect(enResult).toEqual({
+        serverError: 'Draft configuration not found',
       })
 
       // Restore draft config for subsequent tests
@@ -439,7 +525,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         sections: experimentalSections,
         theme: experimentalTheme,
       })
-      expect(saveResult.success).toBe(true)
+      expect(saveResult.data).toBeDefined()
 
       // 2. Fetch current published baseline
       const [publishedBaseline] = await db
@@ -455,7 +541,6 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       // 3. Execute discard action
       const discardResult = await discardStorefrontDraftAction()
       expect(discardResult).toMatchObject({
-        success: true,
         data: {
           sections: normalizeStorefrontBlocks(publishedBaseline.sections),
           status: 'draft',
@@ -515,7 +600,6 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
       const discardResult = await discardStorefrontDraftAction()
       expect(discardResult).toMatchObject({
-        success: true,
         data: {
           sections: normalizeStorefrontBlocks(published.sections),
           status: 'draft',
@@ -553,10 +637,17 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         )
       await db.delete(storefrontConfigs).where(eq(storefrontConfigs.id, published.id))
 
-      const discardRes = await discardStorefrontDraftAction()
-      expect(discardRes).toEqual({
-        error: 'No published configuration found to discard to',
-        success: false,
+      const idDiscardRes = await discardStorefrontDraftAction()
+      expect(idDiscardRes).toEqual({
+        serverError: 'Tidak ada konfigurasi yang dipublikasikan untuk dipulihkan',
+      })
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enDiscardRes = await discardStorefrontDraftAction()
+      expect(enDiscardRes).toEqual({
+        serverError: 'No published configuration found to discard to',
       })
 
       // Restore published config
@@ -578,20 +669,20 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         theme: { themeColor: '#000000' },
       })
       expect(saveRes).toEqual({
-        error: 'Unauthorized',
-        success: false,
+        serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
 
       const publishRes = await publishStorefrontDraftAction()
       expect(publishRes).toEqual({
-        error: 'Unauthorized',
-        success: false,
+        serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
 
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
       const discardRes = await discardStorefrontDraftAction()
       expect(discardRes).toEqual({
-        error: 'Unauthorized',
-        success: false,
+        serverError: 'Your session has expired. Please sign in again.',
       })
 
       expect(revalidatePath).not.toHaveBeenCalled()
@@ -605,8 +696,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       })
 
       expect(result).toEqual({
-        error: 'Unauthorized',
-        success: false,
+        serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
       expect(revalidatePath).not.toHaveBeenCalled()
     })
@@ -642,22 +732,22 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         theme: { themeColor: '#666666' },
       })
       expect(saveRes).toEqual({
-        error: 'Tenant not found or forbidden',
-        success: false,
+        serverError: 'Bisnis tidak ditemukan atau akses ditolak',
       })
 
       // 2. Merchant B attempts to publish Tenant A draft
       const publishRes = await publishStorefrontDraftAction()
       expect(publishRes).toEqual({
-        error: 'Tenant not found or forbidden',
-        success: false,
+        serverError: 'Bisnis tidak ditemukan atau akses ditolak',
       })
 
       // 3. Merchant B attempts to discard Tenant A draft
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
       const discardRes = await discardStorefrontDraftAction()
       expect(discardRes).toEqual({
-        error: 'Tenant not found or forbidden',
-        success: false,
+        serverError: 'Tenant not found or forbidden',
       })
 
       // Assert database state for Tenant A remained untouched
@@ -699,20 +789,17 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         theme: { themeColor: '#123456' },
       })
       expect(saveRes).toEqual({
-        error: 'Tenant not found or forbidden',
-        success: false,
+        serverError: 'Bisnis tidak ditemukan atau akses ditolak',
       })
 
       const publishRes = await publishStorefrontDraftAction()
       expect(publishRes).toEqual({
-        error: 'Tenant not found or forbidden',
-        success: false,
+        serverError: 'Bisnis tidak ditemukan atau akses ditolak',
       })
 
       const discardRes = await discardStorefrontDraftAction()
       expect(discardRes).toEqual({
-        error: 'Tenant not found or forbidden',
-        success: false,
+        serverError: 'Bisnis tidak ditemukan atau akses ditolak',
       })
     })
   })

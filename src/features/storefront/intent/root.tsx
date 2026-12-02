@@ -16,6 +16,7 @@ import { StorefrontCartProvider } from '../cart'
 import { resolveStorefrontChromeLabels } from '../i18n'
 import { resolveFulfillmentModes } from '../utils/fulfillment'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
+import { getTransactionIntentAdapter } from './adapter'
 import { StorefrontIntentContext } from './context'
 
 export interface StorefrontIntentRootProps {
@@ -43,9 +44,12 @@ export function StorefrontIntentRoot({
   const tenantId = tenant.id || 'default'
   const waNumber = resolveTenantWhatsAppNumber(tenant)
   const whatsappValid = Boolean(waNumber)
+  const resolvedLocale: AppLocale | undefined =
+    locale ??
+    (tenant.defaultLocale === 'en' ? 'en' : tenant.defaultLocale === 'id' ? 'id' : undefined)
   const resolvedChrome = useMemo(
-    () => resolveStorefrontChromeLabels(locale, chrome),
-    [chrome, locale],
+    () => resolveStorefrontChromeLabels(resolvedLocale, chrome),
+    [chrome, resolvedLocale],
   )
   const themeConfig =
     tenant && typeof tenant === 'object' && 'themeConfig' in tenant
@@ -60,15 +64,17 @@ export function StorefrontIntentRoot({
     [tenant.businessType, tenant.category, themeConfig],
   )
   const transactionIntent = tenant.transactionIntent ?? 'direct_order'
+  const adapter = useMemo(() => getTransactionIntentAdapter(transactionIntent), [transactionIntent])
 
   const value = useMemo<StorefrontIntentContextValue>(
     () => ({
+      adapter,
       chrome: resolvedChrome,
       customizingProduct,
       fulfillmentModes,
       hasVisibleHeaderNav,
       isSheetOpen,
-      locale,
+      locale: resolvedLocale,
       setCustomizingProduct,
       setSheetOpen: setIsSheetOpen,
       tenant,
@@ -77,12 +83,13 @@ export function StorefrontIntentRoot({
       whatsappValid,
     }),
     [
+      adapter,
       customizingProduct,
       fulfillmentModes,
       hasVisibleHeaderNav,
       isSheetOpen,
-      locale,
       resolvedChrome,
+      resolvedLocale,
       tenant,
       transactionIntent,
       waNumber,

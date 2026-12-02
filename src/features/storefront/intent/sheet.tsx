@@ -1,6 +1,11 @@
 'use client'
 
-import type { StorefrontCartLabels, StorefrontValidationLabels } from '../i18n'
+import type {
+  StorefrontCartLabels,
+  StorefrontIntakeLabels,
+  StorefrontValidationLabels,
+  StorefrontWhatsAppIntentsLabels,
+} from '../i18n'
 import type { FulfillmentMode } from '../utils/fulfillment'
 import type { WhatsAppOrderMessages } from '../utils/whatsapp-client'
 import type { TransactionIntent } from '@/db/schema/auth'
@@ -33,16 +38,14 @@ import {
   useCartStoreApi,
   useCartTotal,
 } from '../cart'
-import { DEFAULT_CART_LABELS } from '../i18n'
-import {
-  buildOrderSummaryWithLabels,
-  parseFulfillmentWithLabels,
-  resolveTenantWhatsAppNumber,
-} from '../utils/whatsapp-client'
+import { resolveStorefrontChromeLabels } from '../i18n'
+import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
+import { getTransactionIntentAdapter } from './adapter'
 import { useOptionalStorefrontIntent } from './context'
 
 export interface StorefrontIntentSheetTenant {
   brandingContent?: unknown
+  defaultLocale?: AppLocale | string | null
   fulfillmentModes?: ReadonlyArray<FulfillmentMode>
   name: string
   phone?: string | null
@@ -53,32 +56,386 @@ export interface StorefrontIntentSheetTenant {
 
 export interface StorefrontIntentSheetProps {
   initialAddress?: string
+  initialCheckInOrDate?: string
+  initialCompanyOrProject?: string
   initialCustomerName?: string
   initialErrors?: Record<string, string>
   initialFulfillmentMode?: string
+  initialGuestCount?: string
+  initialNotes?: string
   initialPickupPreferences?: string
+  initialPreferredDate?: string
+  initialPreferredTime?: string
   initialTableNumber?: string
+  intakeLabels?: Partial<StorefrontIntakeLabels>
   labels?: Partial<StorefrontCartLabels>
   locale?: AppLocale
   onOpenChange?: (open: boolean) => void
   open?: boolean
   tenant?: StorefrontIntentSheetTenant
   validationLabels?: Partial<StorefrontValidationLabels>
+  whatsappIntentsLabels?: Partial<StorefrontWhatsAppIntentsLabels>
   whatsappLabels?: Partial<WhatsAppOrderMessages>
+}
+
+interface DirectOrderIntakeFieldsProps {
+  activeMode: string
+  address: string
+  availableModes: ReadonlyArray<FulfillmentMode>
+  clearFieldError: (field: string) => void
+  errors: Record<string, string>
+  onAddressChange: (value: string) => void
+  onModeChange: (mode: FulfillmentMode) => void
+  onPickupPreferencesChange: (value: string) => void
+  onTableNumberChange: (value: string) => void
+  pickupPreferences: string
+  resolvedLabels: StorefrontCartLabels
+  tableNumber: string
+}
+
+function DirectOrderIntakeFields({
+  activeMode,
+  address,
+  availableModes,
+  clearFieldError,
+  errors,
+  onAddressChange,
+  onModeChange,
+  onPickupPreferencesChange,
+  onTableNumberChange,
+  pickupPreferences,
+  resolvedLabels,
+  tableNumber,
+}: DirectOrderIntakeFieldsProps) {
+  return (
+    <>
+      <div className="flex flex-col gap-1.5" data-slot="cart-fulfillment-mode-selector">
+        <label className="text-primary text-xs font-semibold">
+          {resolvedLabels.fulfillmentModeLabel}
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          {availableModes.map(mode => {
+            const isSelected = activeMode === mode
+            const modeLabel = resolvedLabels.modes[mode]
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onModeChange(mode)}
+                className={cn(
+                  'focus-visible:outline-focus rounded-md border px-3 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                  isSelected
+                    ? 'border-accent-solid bg-accent-solid text-on-accent font-semibold'
+                    : 'border-control bg-card text-primary hover:bg-sunken hover:border-control-hover',
+                )}
+              >
+                {modeLabel}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {activeMode === 'DINE_IN' && (
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="cart-table-number">
+            {resolvedLabels.tableNumberLabel} <span className="text-danger-text">*</span>
+          </label>
+          <Input
+            aria-describedby={errors.tableNumber ? 'cart-table-number-error' : undefined}
+            aria-invalid={Boolean(errors.tableNumber)}
+            id="cart-table-number"
+            placeholder={resolvedLabels.tableNumberPlaceholder}
+            value={tableNumber}
+            onChange={e => {
+              onTableNumberChange(e.target.value)
+              clearFieldError('tableNumber')
+            }}
+          />
+          <FieldError id="cart-table-number-error">{errors.tableNumber}</FieldError>
+        </div>
+      )}
+
+      {(activeMode === 'TAKEAWAY' || activeMode === 'PICKUP') && (
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="cart-pickup-preferences">
+            {resolvedLabels.pickupPreferencesLabel}{' '}
+            <span className="text-secondary font-normal">{resolvedLabels.optionalBadge}</span>
+          </label>
+          <Input
+            id="cart-pickup-preferences"
+            placeholder={resolvedLabels.pickupPreferencesPlaceholder}
+            value={pickupPreferences}
+            onChange={e => onPickupPreferencesChange(e.target.value)}
+          />
+        </div>
+      )}
+
+      {activeMode === 'DELIVERY' && (
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="cart-delivery-address">
+            {resolvedLabels.deliveryAddressLabel} <span className="text-danger-text">*</span>
+          </label>
+          <Textarea
+            aria-describedby={errors.address ? 'cart-delivery-address-error' : undefined}
+            aria-invalid={Boolean(errors.address)}
+            id="cart-delivery-address"
+            placeholder={resolvedLabels.deliveryAddressPlaceholder}
+            value={address}
+            onChange={e => {
+              onAddressChange(e.target.value)
+              clearFieldError('address')
+            }}
+          />
+          <FieldError id="cart-delivery-address-error">{errors.address}</FieldError>
+        </div>
+      )}
+    </>
+  )
+}
+
+interface AppointmentBookingFieldsProps {
+  clearFieldError: (field: string) => void
+  errors: Record<string, string>
+  notes: string
+  onNotesChange: (value: string) => void
+  onPreferredDateChange: (value: string) => void
+  onPreferredTimeChange: (value: string) => void
+  optionalBadge: string
+  preferredDate: string
+  preferredTime: string
+  resolvedIntakeLabels: StorefrontIntakeLabels
+}
+
+function AppointmentBookingFields({
+  clearFieldError,
+  errors,
+  notes,
+  onNotesChange,
+  onPreferredDateChange,
+  onPreferredTimeChange,
+  optionalBadge,
+  preferredDate,
+  preferredTime,
+  resolvedIntakeLabels,
+}: AppointmentBookingFieldsProps) {
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="intent-preferred-date">
+            {resolvedIntakeLabels.preferredDateLabel} <span className="text-danger-text">*</span>
+          </label>
+          <Input
+            aria-describedby={errors.preferredDate ? 'intent-preferred-date-error' : undefined}
+            aria-invalid={Boolean(errors.preferredDate)}
+            id="intent-preferred-date"
+            type="date"
+            value={preferredDate}
+            onChange={e => {
+              onPreferredDateChange(e.target.value)
+              clearFieldError('preferredDate')
+            }}
+          />
+          <FieldError id="intent-preferred-date-error">{errors.preferredDate}</FieldError>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="intent-preferred-time">
+            {resolvedIntakeLabels.preferredTimeLabel} <span className="text-danger-text">*</span>
+          </label>
+          <Input
+            aria-describedby={errors.preferredTime ? 'intent-preferred-time-error' : undefined}
+            aria-invalid={Boolean(errors.preferredTime)}
+            id="intent-preferred-time"
+            type="time"
+            value={preferredTime}
+            onChange={e => {
+              onPreferredTimeChange(e.target.value)
+              clearFieldError('preferredTime')
+            }}
+          />
+          <FieldError id="intent-preferred-time-error">{errors.preferredTime}</FieldError>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label className="text-primary text-xs font-semibold" htmlFor="intent-booking-notes">
+          {resolvedIntakeLabels.notesLabel}{' '}
+          <span className="text-secondary font-normal">{optionalBadge}</span>
+        </label>
+        <Textarea
+          id="intent-booking-notes"
+          placeholder={resolvedIntakeLabels.notesPlaceholder}
+          value={notes}
+          onChange={e => onNotesChange(e.target.value)}
+        />
+      </div>
+    </>
+  )
+}
+
+interface InquiryQuoteFieldsProps {
+  clearFieldError: (field: string) => void
+  companyOrProject: string
+  errors: Record<string, string>
+  notes: string
+  onCompanyOrProjectChange: (value: string) => void
+  onNotesChange: (value: string) => void
+  optionalBadge: string
+  resolvedIntakeLabels: StorefrontIntakeLabels
+}
+
+function InquiryQuoteFields({
+  clearFieldError,
+  companyOrProject,
+  errors,
+  notes,
+  onCompanyOrProjectChange,
+  onNotesChange,
+  optionalBadge,
+  resolvedIntakeLabels,
+}: InquiryQuoteFieldsProps) {
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <label className="text-primary text-xs font-semibold" htmlFor="intent-company-project">
+          {resolvedIntakeLabels.companyOrProjectLabel} <span className="text-danger-text">*</span>
+        </label>
+        <Input
+          aria-describedby={errors.companyOrProject ? 'intent-company-project-error' : undefined}
+          aria-invalid={Boolean(errors.companyOrProject)}
+          id="intent-company-project"
+          placeholder={resolvedIntakeLabels.companyOrProjectPlaceholder}
+          value={companyOrProject}
+          onChange={e => {
+            onCompanyOrProjectChange(e.target.value)
+            clearFieldError('companyOrProject')
+          }}
+        />
+        <FieldError id="intent-company-project-error">{errors.companyOrProject}</FieldError>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label className="text-primary text-xs font-semibold" htmlFor="intent-inquiry-notes">
+          {resolvedIntakeLabels.notesLabel}{' '}
+          <span className="text-secondary font-normal">{optionalBadge}</span>
+        </label>
+        <Textarea
+          id="intent-inquiry-notes"
+          placeholder={resolvedIntakeLabels.notesPlaceholder}
+          value={notes}
+          onChange={e => onNotesChange(e.target.value)}
+        />
+      </div>
+    </>
+  )
+}
+
+interface ReservationFieldsProps {
+  checkInOrDate: string
+  clearFieldError: (field: string) => void
+  errors: Record<string, string>
+  guestCount: string
+  notes: string
+  onCheckInOrDateChange: (value: string) => void
+  onGuestCountChange: (value: string) => void
+  onNotesChange: (value: string) => void
+  optionalBadge: string
+  resolvedIntakeLabels: StorefrontIntakeLabels
+}
+
+function ReservationFields({
+  checkInOrDate,
+  clearFieldError,
+  errors,
+  guestCount,
+  notes,
+  onCheckInOrDateChange,
+  onGuestCountChange,
+  onNotesChange,
+  optionalBadge,
+  resolvedIntakeLabels,
+}: ReservationFieldsProps) {
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="intent-checkin-date">
+            {resolvedIntakeLabels.checkInOrDateLabel} <span className="text-danger-text">*</span>
+          </label>
+          <Input
+            aria-describedby={errors.checkInOrDate ? 'intent-checkin-date-error' : undefined}
+            aria-invalid={Boolean(errors.checkInOrDate)}
+            id="intent-checkin-date"
+            placeholder={resolvedIntakeLabels.checkInOrDatePlaceholder}
+            value={checkInOrDate}
+            onChange={e => {
+              onCheckInOrDateChange(e.target.value)
+              clearFieldError('checkInOrDate')
+            }}
+          />
+          <FieldError id="intent-checkin-date-error">{errors.checkInOrDate}</FieldError>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-primary text-xs font-semibold" htmlFor="intent-guest-count">
+            {resolvedIntakeLabels.guestCountLabel} <span className="text-danger-text">*</span>
+          </label>
+          <Input
+            aria-describedby={errors.guestCount ? 'intent-guest-count-error' : undefined}
+            aria-invalid={Boolean(errors.guestCount)}
+            id="intent-guest-count"
+            min={1}
+            placeholder={resolvedIntakeLabels.guestCountPlaceholder}
+            type="number"
+            value={guestCount}
+            onChange={e => {
+              onGuestCountChange(e.target.value)
+              clearFieldError('guestCount')
+            }}
+          />
+          <FieldError id="intent-guest-count-error">{errors.guestCount}</FieldError>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label className="text-primary text-xs font-semibold" htmlFor="intent-reservation-notes">
+          {resolvedIntakeLabels.notesLabel}{' '}
+          <span className="text-secondary font-normal">{optionalBadge}</span>
+        </label>
+        <Textarea
+          id="intent-reservation-notes"
+          placeholder={resolvedIntakeLabels.notesPlaceholder}
+          value={notes}
+          onChange={e => onNotesChange(e.target.value)}
+        />
+      </div>
+    </>
+  )
 }
 
 export function StorefrontIntentSheet({
   initialAddress,
+  initialCheckInOrDate,
+  initialCompanyOrProject,
   initialCustomerName,
   initialErrors,
   initialFulfillmentMode,
+  initialGuestCount,
+  initialNotes,
   initialPickupPreferences,
+  initialPreferredDate,
+  initialPreferredTime,
   initialTableNumber,
+  intakeLabels,
   labels,
+  locale,
   onOpenChange,
   open,
   tenant,
   validationLabels,
+  whatsappIntentsLabels,
   whatsappLabels,
 }: StorefrontIntentSheetProps) {
   const intent = useOptionalStorefrontIntent()
@@ -87,6 +444,7 @@ export function StorefrontIntentSheet({
   const resolvedTenant: StorefrontIntentSheetTenant = tenant ?? {
     name: intent?.tenant.name ?? '',
     brandingContent: intent?.tenant.brandingContent,
+    defaultLocale: intent?.tenant.defaultLocale,
     fulfillmentModes: intent?.fulfillmentModes,
     phone: intent?.tenant.phone,
     slug: intent?.tenant.slug,
@@ -94,17 +452,51 @@ export function StorefrontIntentSheet({
     waNumber: intent?.waNumber,
   }
 
-  const baseCartLabels = intent?.chrome.cart ?? DEFAULT_CART_LABELS
+  const resolvedLocale =
+    locale ??
+    intent?.locale ??
+    (resolvedTenant.defaultLocale === 'en'
+      ? 'en'
+      : resolvedTenant.defaultLocale === 'id'
+        ? 'id'
+        : undefined)
+
+  const baseChrome = useMemo(
+    () => intent?.chrome ?? resolveStorefrontChromeLabels(resolvedLocale),
+    [intent?.chrome, resolvedLocale],
+  )
+
+  const transactionIntent: TransactionIntent = resolvedTenant.transactionIntent ?? 'direct_order'
+  const adapter = useMemo(
+    () =>
+      intent && intent.transactionIntent === transactionIntent
+        ? intent.adapter
+        : getTransactionIntentAdapter(transactionIntent),
+    [intent, transactionIntent],
+  )
+
+  const sheetCopy = adapter.getSheetCopy(baseChrome)
+  const baseCartLabels = baseChrome.cart
   const resolvedLabels: StorefrontCartLabels = {
     ...baseCartLabels,
+    checkoutButton: sheetCopy.submitButton,
+    emptyCta: sheetCopy.emptyCta,
+    emptyDescription: sheetCopy.emptyDescription,
+    emptyTitle: sheetCopy.emptyTitle,
+    title: sheetCopy.sheetTitle,
     ...labels,
     modes: {
       ...baseCartLabels.modes,
       ...labels?.modes,
     },
   }
-  const resolvedValidationLabels = validationLabels ?? intent?.chrome.validation
-  const resolvedWhatsappLabels = whatsappLabels ?? intent?.chrome.whatsapp
+  const resolvedIntakeLabels: StorefrontIntakeLabels = {
+    ...baseChrome.intake,
+    ...intakeLabels,
+  }
+  const resolvedValidationLabels = validationLabels ?? baseChrome.validation
+  const resolvedWhatsappLabels = whatsappLabels ?? baseChrome.whatsapp
+  const resolvedWhatsappIntentsLabels = whatsappIntentsLabels ?? baseChrome.whatsappIntents
 
   const whatsappValid = tenant
     ? Boolean(resolveTenantWhatsAppNumber(tenant))
@@ -133,6 +525,12 @@ export function StorefrontIntentSheet({
   const [tableNumber, setTableNumber] = useState(() => initialTableNumber ?? '')
   const [pickupPreferences, setPickupPreferences] = useState(() => initialPickupPreferences ?? '')
   const [address, setAddress] = useState(() => initialAddress ?? '')
+  const [preferredDate, setPreferredDate] = useState(() => initialPreferredDate ?? '')
+  const [preferredTime, setPreferredTime] = useState(() => initialPreferredTime ?? '')
+  const [companyOrProject, setCompanyOrProject] = useState(() => initialCompanyOrProject ?? '')
+  const [checkInOrDate, setCheckInOrDate] = useState(() => initialCheckInOrDate ?? '')
+  const [guestCount, setGuestCount] = useState(() => initialGuestCount ?? '')
+  const [notes, setNotes] = useState(() => initialNotes ?? '')
   const [errors, setErrors] = useState<Record<string, string>>(() => initialErrors ?? {})
 
   const wasOpenRef = useRef(false)
@@ -148,6 +546,16 @@ export function StorefrontIntentSheet({
       onOpenChange(nextOpen)
     } else {
       intent?.setSheetOpen(nextOpen)
+    }
+  }
+
+  const clearFieldError = (field: string) => {
+    if (errors[field]) {
+      setErrors(prev => {
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
     }
   }
 
@@ -167,74 +575,77 @@ export function StorefrontIntentSheet({
     updateQuantity(itemKey, currentQty - 1)
   }
 
+  const buildIntakePayload = (): unknown => {
+    switch (transactionIntent) {
+      case 'appointment_booking':
+        return {
+          customerName,
+          preferredDate,
+          preferredTime,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        }
+      case 'inquiry_quote':
+        return {
+          companyOrProject,
+          customerName,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        }
+      case 'reservation':
+        return {
+          checkInOrDate,
+          customerName,
+          guestCount,
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+        }
+      case 'direct_order':
+      default:
+        switch (activeMode) {
+          case 'DINE_IN':
+            return { customerName, mode: 'DINE_IN', tableNumber }
+          case 'TAKEAWAY':
+          case 'PICKUP':
+            return {
+              customerName,
+              mode: activeMode,
+              ...(pickupPreferences.trim() ? { pickupPreferences: pickupPreferences.trim() } : {}),
+            }
+          case 'DELIVERY':
+            return { address, customerName, mode: 'DELIVERY' }
+          default:
+            return { customerName, mode: activeMode }
+        }
+    }
+  }
+
   const handleCheckout = (event?: { preventDefault?: () => void }) => {
     event?.preventDefault?.()
     if (!whatsappValid) {
       return
     }
 
-    let fulfillmentPayload: unknown
-    switch (activeMode) {
-      case 'DINE_IN':
-        fulfillmentPayload = { customerName, mode: 'DINE_IN', tableNumber }
-        break
-      case 'TAKEAWAY':
-        fulfillmentPayload = {
-          customerName,
-          mode: 'TAKEAWAY',
-          ...(pickupPreferences.trim() ? { pickupPreferences: pickupPreferences.trim() } : {}),
-        }
-        break
-      case 'PICKUP':
-        fulfillmentPayload = {
-          customerName,
-          mode: 'PICKUP',
-          ...(pickupPreferences.trim() ? { pickupPreferences: pickupPreferences.trim() } : {}),
-        }
-        break
-      case 'DELIVERY':
-        fulfillmentPayload = { address, customerName, mode: 'DELIVERY' }
-        break
-      default:
-        fulfillmentPayload = { customerName, mode: activeMode }
-    }
+    const result = adapter.submit({
+      cartItems: items,
+      intake: buildIntakePayload(),
+      tenant: resolvedTenant,
+      validationLabels: resolvedValidationLabels,
+      whatsappIntents: resolvedWhatsappIntentsLabels,
+      whatsappLabels: resolvedWhatsappLabels,
+    })
 
-    const parseResult = parseFulfillmentWithLabels(fulfillmentPayload, resolvedValidationLabels)
-    if (!parseResult.success) {
-      const fieldErrors: Record<string, string> = {}
-      for (const issue of parseResult.error.issues) {
-        const field = issue.path[0] as string
-        if (field && !fieldErrors[field]) {
-          fieldErrors[field] = issue.message
-        }
-      }
-      setErrors(fieldErrors)
+    if (!result.success) {
+      setErrors(result.fieldErrors)
       return
     }
 
     setErrors({})
-    const { waUrl } = buildOrderSummaryWithLabels({
-      cartItems: items,
-      fulfillment: parseResult.data,
-      messages: resolvedWhatsappLabels,
-      tenant: resolvedTenant,
-    })
     trackEvent(
       'checkout_complete',
-      {
-        fulfillmentMode: parseResult.data.mode,
-        itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-        transactionIntent: resolvedTenant.transactionIntent ?? 'direct_order',
-        items: items.slice(0, 100).map(item => ({
-          productId: item.productId,
-          quantity: item.quantity,
-        })),
-      },
+      result.analyticsMetadata as unknown as Record<string, unknown>,
       resolvedTenant.slug,
     )
 
     if (typeof window !== 'undefined' && window.open) {
-      window.open(waUrl, '_blank')
+      window.open(result.waUrl, '_blank')
     }
   }
 
@@ -373,43 +784,6 @@ export function StorefrontIntentSheet({
               </div>
 
               <div className="border-separator flex flex-col gap-3 border-t pt-4">
-                <div className="flex flex-col gap-1.5" data-slot="cart-fulfillment-mode-selector">
-                  <label className="text-primary text-xs font-semibold">
-                    {resolvedLabels.fulfillmentModeLabel}
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {availableModes.map(mode => {
-                      const isSelected = activeMode === mode
-                      const modeLabel =
-                        mode === 'DINE_IN'
-                          ? resolvedLabels.modes.DINE_IN
-                          : mode === 'TAKEAWAY'
-                            ? resolvedLabels.modes.TAKEAWAY
-                            : mode === 'PICKUP'
-                              ? resolvedLabels.modes.PICKUP
-                              : resolvedLabels.modes.DELIVERY
-                      return (
-                        <button
-                          key={mode}
-                          type="button"
-                          onClick={() => {
-                            setFulfillmentMode(mode)
-                            setErrors({})
-                          }}
-                          className={cn(
-                            'focus-visible:outline-focus rounded-md border px-3 py-2 text-center text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
-                            isSelected
-                              ? 'border-accent-solid bg-accent-solid text-on-accent font-semibold'
-                              : 'border-control bg-card text-primary hover:bg-sunken hover:border-control-hover',
-                          )}
-                        >
-                          {modeLabel}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
                 <div className="flex flex-col gap-1">
                   <label
                     className="text-primary text-xs font-semibold"
@@ -425,95 +799,73 @@ export function StorefrontIntentSheet({
                     value={customerName}
                     onChange={e => {
                       setCustomerName(e.target.value)
-                      if (errors.customerName) {
-                        setErrors(prev => {
-                          const next = { ...prev }
-                          delete next.customerName
-                          return next
-                        })
-                      }
+                      clearFieldError('customerName')
                     }}
                   />
                   <FieldError id="cart-customer-name-error">{errors.customerName}</FieldError>
                 </div>
 
-                {activeMode === 'DINE_IN' && (
-                  <div className="flex flex-col gap-1">
-                    <label
-                      className="text-primary text-xs font-semibold"
-                      htmlFor="cart-table-number"
-                    >
-                      {resolvedLabels.tableNumberLabel} <span className="text-danger-text">*</span>
-                    </label>
-                    <Input
-                      aria-describedby={errors.tableNumber ? 'cart-table-number-error' : undefined}
-                      aria-invalid={Boolean(errors.tableNumber)}
-                      id="cart-table-number"
-                      placeholder={resolvedLabels.tableNumberPlaceholder}
-                      value={tableNumber}
-                      onChange={e => {
-                        setTableNumber(e.target.value)
-                        if (errors.tableNumber) {
-                          setErrors(prev => {
-                            const next = { ...prev }
-                            delete next.tableNumber
-                            return next
-                          })
-                        }
-                      }}
-                    />
-                    <FieldError id="cart-table-number-error">{errors.tableNumber}</FieldError>
-                  </div>
+                {transactionIntent === 'direct_order' && (
+                  <DirectOrderIntakeFields
+                    activeMode={activeMode}
+                    address={address}
+                    availableModes={availableModes}
+                    clearFieldError={clearFieldError}
+                    errors={errors}
+                    pickupPreferences={pickupPreferences}
+                    resolvedLabels={resolvedLabels}
+                    tableNumber={tableNumber}
+                    onAddressChange={setAddress}
+                    onModeChange={mode => {
+                      setFulfillmentMode(mode)
+                      setErrors({})
+                    }}
+                    onPickupPreferencesChange={setPickupPreferences}
+                    onTableNumberChange={setTableNumber}
+                  />
                 )}
 
-                {(activeMode === 'TAKEAWAY' || activeMode === 'PICKUP') && (
-                  <div className="flex flex-col gap-1">
-                    <label
-                      className="text-primary text-xs font-semibold"
-                      htmlFor="cart-pickup-preferences"
-                    >
-                      {resolvedLabels.pickupPreferencesLabel}{' '}
-                      <span className="text-secondary font-normal">
-                        {resolvedLabels.optionalBadge}
-                      </span>
-                    </label>
-                    <Input
-                      id="cart-pickup-preferences"
-                      placeholder={resolvedLabels.pickupPreferencesPlaceholder}
-                      value={pickupPreferences}
-                      onChange={e => setPickupPreferences(e.target.value)}
-                    />
-                  </div>
+                {transactionIntent === 'appointment_booking' && (
+                  <AppointmentBookingFields
+                    clearFieldError={clearFieldError}
+                    errors={errors}
+                    notes={notes}
+                    optionalBadge={resolvedLabels.optionalBadge}
+                    preferredDate={preferredDate}
+                    preferredTime={preferredTime}
+                    resolvedIntakeLabels={resolvedIntakeLabels}
+                    onNotesChange={setNotes}
+                    onPreferredDateChange={setPreferredDate}
+                    onPreferredTimeChange={setPreferredTime}
+                  />
                 )}
 
-                {activeMode === 'DELIVERY' && (
-                  <div className="flex flex-col gap-1">
-                    <label
-                      className="text-primary text-xs font-semibold"
-                      htmlFor="cart-delivery-address"
-                    >
-                      {resolvedLabels.deliveryAddressLabel}{' '}
-                      <span className="text-danger-text">*</span>
-                    </label>
-                    <Textarea
-                      aria-describedby={errors.address ? 'cart-delivery-address-error' : undefined}
-                      aria-invalid={Boolean(errors.address)}
-                      id="cart-delivery-address"
-                      placeholder={resolvedLabels.deliveryAddressPlaceholder}
-                      value={address}
-                      onChange={e => {
-                        setAddress(e.target.value)
-                        if (errors.address) {
-                          setErrors(prev => {
-                            const next = { ...prev }
-                            delete next.address
-                            return next
-                          })
-                        }
-                      }}
-                    />
-                    <FieldError id="cart-delivery-address-error">{errors.address}</FieldError>
-                  </div>
+                {transactionIntent === 'inquiry_quote' && (
+                  <InquiryQuoteFields
+                    clearFieldError={clearFieldError}
+                    companyOrProject={companyOrProject}
+                    errors={errors}
+                    notes={notes}
+                    optionalBadge={resolvedLabels.optionalBadge}
+                    resolvedIntakeLabels={resolvedIntakeLabels}
+                    onCompanyOrProjectChange={setCompanyOrProject}
+                    onNotesChange={setNotes}
+                  />
+                )}
+
+                {transactionIntent === 'reservation' && (
+                  <ReservationFields
+                    checkInOrDate={checkInOrDate}
+                    clearFieldError={clearFieldError}
+                    errors={errors}
+                    guestCount={guestCount}
+                    notes={notes}
+                    optionalBadge={resolvedLabels.optionalBadge}
+                    resolvedIntakeLabels={resolvedIntakeLabels}
+                    onCheckInOrDateChange={setCheckInOrDate}
+                    onGuestCountChange={setGuestCount}
+                    onNotesChange={setNotes}
+                  />
                 )}
               </div>
             </SheetBody>

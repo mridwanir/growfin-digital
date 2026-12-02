@@ -12,6 +12,7 @@ import {
   isIndonesianMobileNumber,
   normalizeWaNumber,
   parseFulfillment,
+  parseTransactionIntake,
   resolveTenantWhatsAppNumber,
   stripIndonesianPhonePrefix,
 } from './whatsapp'
@@ -855,5 +856,257 @@ describe('resolveTenantWhatsAppNumber', () => {
         },
       }),
     ).toBe('6281234567890')
+  })
+})
+
+describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () => {
+  const sampleItems: CartLineItem[] = [
+    {
+      id: 'item-svc-1',
+      name: 'Signature Facial Treatment',
+      basePrice: 250000,
+      productId: 'prod-svc-1',
+      quantity: 1,
+      subtotal: 250000,
+    },
+  ]
+
+  const tenant = {
+    name: 'Glow Studio Jakarta',
+    waNumber: '6281234567890',
+  }
+
+  it('validates direct_order intake via parseTransactionIntake in id and en', () => {
+    const valid = parseTransactionIntake(
+      'direct_order',
+      { customerName: 'Rina', mode: 'DINE_IN', tableNumber: 'B2' },
+      'en',
+    )
+    expect(valid.success).toBe(true)
+
+    const invalidId = parseTransactionIntake(
+      'direct_order',
+      { customerName: '', mode: 'DINE_IN', tableNumber: '' },
+      'id',
+    )
+    expect(invalidId.success).toBe(false)
+    if (invalidId.success) throw new Error('Expected failure')
+    const idMsgs = invalidId.error.issues.map(i => i.message)
+    expect(idMsgs).toContain('Nama pemesan wajib diisi')
+    expect(idMsgs).toContain('Nomor meja wajib diisi')
+
+    const invalidEn = parseTransactionIntake(
+      'direct_order',
+      { address: 'Jl.', customerName: '', mode: 'DELIVERY' },
+      'en',
+    )
+    expect(invalidEn.success).toBe(false)
+    if (invalidEn.success) throw new Error('Expected failure')
+    const enMsgs = invalidEn.error.issues.map(i => i.message)
+    expect(enMsgs).toContain('Customer name is required')
+    expect(enMsgs).toContain('Complete delivery address is required')
+  })
+
+  it('validates appointment_booking intake and emits localized id/en Zod errors and WhatsApp summary', () => {
+    const invalidId = parseTransactionIntake(
+      'appointment_booking',
+      { customerName: ' ', preferredDate: '', preferredTime: '' },
+      'id',
+    )
+    expect(invalidId.success).toBe(false)
+    if (invalidId.success) throw new Error('Expected failure')
+    const idMsgs = invalidId.error.issues.map(i => i.message)
+    expect(idMsgs).toContain('Nama pemesan wajib diisi')
+    expect(idMsgs).toContain('Tanggal pilihan wajib diisi')
+    expect(idMsgs).toContain('Waktu pilihan wajib diisi')
+
+    const invalidEn = parseTransactionIntake(
+      'appointment_booking',
+      { customerName: '', preferredDate: '', preferredTime: '' },
+      'en',
+    )
+    expect(invalidEn.success).toBe(false)
+    if (invalidEn.success) throw new Error('Expected failure')
+    const enMsgs = invalidEn.error.issues.map(i => i.message)
+    expect(enMsgs).toContain('Customer name is required')
+    expect(enMsgs).toContain('Preferred date is required')
+    expect(enMsgs).toContain('Preferred time is required')
+    const validEn = parseTransactionIntake(
+      'appointment_booking',
+      {
+        customerName: 'Maya',
+        notes: 'Sensitive skin',
+        preferredDate: '2026-12-15',
+        preferredTime: '14:00',
+      },
+      'en',
+    )
+    expect(validEn.success).toBe(true)
+    if (!validEn.success) throw new Error('Expected appointment_booking valid')
+
+    const enSummary = buildOrderSummary({
+      cartItems: sampleItems,
+      fulfillment: validEn.data,
+      locale: 'en',
+      tenant,
+    })
+    expect(enSummary.message).toContain(
+      'Hello Glow Studio Jakarta, I would like to book an appointment:',
+    )
+    expect(enSummary.message).toContain('1. *Signature Facial Treatment* (x1)')
+    expect(enSummary.message).toContain('*Booking Details:*')
+    expect(enSummary.message).toContain('- Name: Maya')
+    expect(enSummary.message).toContain('- Preferred Date: 2026-12-15')
+    expect(enSummary.message).toContain('- Preferred Time: 14:00')
+    expect(enSummary.message).toContain('- Notes: Sensitive skin')
+    expect(enSummary.waUrl.startsWith('https://wa.me/6281234567890?text=')).toBe(true)
+
+    const idSummary = buildOrderSummary({
+      cartItems: sampleItems,
+      locale: 'id',
+      tenant,
+      fulfillment: {
+        customerName: 'Maya',
+        intent: 'appointment_booking',
+        preferredDate: '2026-12-15',
+        preferredTime: '14:00',
+      },
+    })
+    expect(idSummary.message).toContain('Halo Glow Studio Jakarta, saya ingin membuat booking:')
+    expect(idSummary.message).toContain('*Detail Booking:*')
+    expect(idSummary.message).toContain('- Tanggal Pilihan: 2026-12-15')
+    expect(idSummary.message).toContain('- Waktu Pilihan: 14:00')
+    expect(idSummary.message).not.toContain('- Catatan:')
+  })
+
+  it('validates inquiry_quote intake and emits localized id/en Zod errors and WhatsApp summary', () => {
+    const invalidId = parseTransactionIntake(
+      'inquiry_quote',
+      { companyOrProject: '', customerName: '' },
+      'id',
+    )
+    expect(invalidId.success).toBe(false)
+    if (invalidId.success) throw new Error('Expected failure')
+    const idMsgs = invalidId.error.issues.map(i => i.message)
+    expect(idMsgs).toContain('Nama pemesan wajib diisi')
+    expect(idMsgs).toContain('Nama perusahaan atau proyek wajib diisi')
+
+    const invalidEn = parseTransactionIntake(
+      'inquiry_quote',
+      { companyOrProject: '   ', customerName: '' },
+      'en',
+    )
+    expect(invalidEn.success).toBe(false)
+    if (invalidEn.success) throw new Error('Expected failure')
+    const enMsgs = invalidEn.error.issues.map(i => i.message)
+    expect(enMsgs).toContain('Customer name is required')
+    expect(enMsgs).toContain('Company or project name is required')
+    const validId = parseTransactionIntake(
+      'inquiry_quote',
+      {
+        companyOrProject: 'PT Maju Bersama',
+        customerName: 'Bapak Hendra',
+        notes: 'Butuh penawaran 50 unit',
+      },
+      'id',
+    )
+    expect(validId.success).toBe(true)
+    if (!validId.success) throw new Error('Expected inquiry_quote valid')
+
+    const idSummary = buildOrderSummary({
+      cartItems: sampleItems,
+      fulfillment: validId.data,
+      locale: 'id',
+      tenant,
+    })
+    expect(idSummary.message).toContain('Halo Glow Studio Jakarta, saya ingin meminta penawaran:')
+    expect(idSummary.message).toContain('*Detail Permintaan Penawaran:*')
+    expect(idSummary.message).toContain('- Nama: Bapak Hendra')
+    expect(idSummary.message).toContain('- Perusahaan / Proyek: PT Maju Bersama')
+    expect(idSummary.message).toContain('- Catatan: Butuh penawaran 50 unit')
+
+    const enSummary = buildOrderSummary({
+      cartItems: sampleItems,
+      locale: 'en',
+      tenant,
+      fulfillment: {
+        companyOrProject: 'Acme Corp',
+        customerName: 'Alice',
+        intent: 'inquiry_quote',
+      },
+    })
+    expect(enSummary.message).toContain(
+      'Hello Glow Studio Jakarta, I would like to request a quote:',
+    )
+    expect(enSummary.message).toContain('*Inquiry Details:*')
+    expect(enSummary.message).toContain('- Company / Project: Acme Corp')
+  })
+
+  it('validates reservation intake (guestCount >= 1) and emits localized id/en Zod errors and WhatsApp summary', () => {
+    const invalidId = parseTransactionIntake(
+      'reservation',
+      { checkInOrDate: '', customerName: '', guestCount: 0 },
+      'id',
+    )
+    expect(invalidId.success).toBe(false)
+    if (invalidId.success) throw new Error('Expected failure')
+    const idMsgs = invalidId.error.issues.map(i => i.message)
+    expect(idMsgs).toContain('Nama pemesan wajib diisi')
+    expect(idMsgs).toContain('Tanggal reservasi atau check-in wajib diisi')
+    expect(idMsgs).toContain('Jumlah tamu minimal 1 orang')
+
+    const invalidEn = parseTransactionIntake(
+      'reservation',
+      { checkInOrDate: '', customerName: '', guestCount: '0' },
+      'en',
+    )
+    expect(invalidEn.success).toBe(false)
+    if (invalidEn.success) throw new Error('Expected failure')
+    const enMsgs = invalidEn.error.issues.map(i => i.message)
+    expect(enMsgs).toContain('Customer name is required')
+    expect(enMsgs).toContain('Check-in or reservation date is required')
+    expect(enMsgs).toContain('Guest count must be at least 1')
+    const validEn = parseTransactionIntake(
+      'reservation',
+      {
+        checkInOrDate: '2026-12-20',
+        customerName: 'Daniel',
+        guestCount: '4',
+        notes: 'Window table',
+      },
+      'en',
+    )
+    expect(validEn.success).toBe(true)
+    if (!validEn.success) throw new Error('Expected reservation valid')
+
+    const enSummary = buildOrderSummary({
+      cartItems: sampleItems,
+      fulfillment: validEn.data,
+      locale: 'en',
+      tenant,
+    })
+    expect(enSummary.message).toContain(
+      'Hello Glow Studio Jakarta, I would like to make a reservation:',
+    )
+    expect(enSummary.message).toContain('*Reservation Details:*')
+    expect(enSummary.message).toContain('- Check-in / Date: 2026-12-20')
+    expect(enSummary.message).toContain('- Guests: 4')
+    expect(enSummary.message).toContain('- Notes: Window table')
+
+    const idSummary = buildOrderSummary({
+      cartItems: sampleItems,
+      locale: 'id',
+      tenant,
+      fulfillment: {
+        checkInOrDate: '2026-12-20',
+        customerName: 'Daniel',
+        guestCount: 4,
+        intent: 'reservation',
+      },
+    })
+    expect(idSummary.message).toContain('Halo Glow Studio Jakarta, saya ingin melakukan reservasi:')
+    expect(idSummary.message).toContain('*Detail Reservasi:*')
+    expect(idSummary.message).toContain('- Tanggal / Check-in: 2026-12-20')
+    expect(idSummary.message).toContain('- Jumlah Tamu: 4')
   })
 })

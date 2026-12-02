@@ -1,3 +1,4 @@
+import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import enStorefront from '@/lib/i18n/messages/en/storefront.json'
@@ -171,9 +172,63 @@ export interface StorefrontFloatingSafetyTriggerLabels {
   openLabel: string
 }
 
+export interface StorefrontIntakeLabels {
+  checkInOrDateLabel: string
+  checkInOrDatePlaceholder: string
+  companyOrProjectLabel: string
+  companyOrProjectPlaceholder: string
+  guestCountLabel: string
+  guestCountPlaceholder: string
+  notesLabel: string
+  notesPlaceholder: string
+  preferredDateLabel: string
+  preferredTimeLabel: string
+}
+
+export interface StorefrontIntentCopy {
+  actionLabel: string
+  customizeActionLabel: string
+  emptyCta: string
+  emptyDescription: string
+  emptyTitle: string
+  sheetTitle: string
+  submitButton: string
+  trayLabel: string
+}
+
+export type StorefrontIntentsLabels = Record<TransactionIntent, StorefrontIntentCopy>
+
+export interface StorefrontWhatsAppIntentsLabels {
+  appointment_booking: {
+    detailsHeading: string
+    greeting: string
+    notesLabel: string
+    preferredDateLabel: string
+    preferredTimeLabel: string
+  }
+  inquiry_quote: {
+    companyOrProjectLabel: string
+    detailsHeading: string
+    greeting: string
+    notesLabel: string
+  }
+  reservation: {
+    checkInOrDateLabel: string
+    detailsHeading: string
+    greeting: string
+    guestCountLabel: string
+    notesLabel: string
+  }
+}
+
 export interface StorefrontValidationLabels {
   addressMinLength: string
+  checkInOrDateRequired: string
+  companyOrProjectRequired: string
   customerNameRequired: string
+  guestCountMin: string
+  preferredDateRequired: string
+  preferredTimeRequired: string
   tableNumberRequired: string
 }
 
@@ -209,6 +264,8 @@ export interface StorefrontChromeLabels {
   footer: StorefrontFooterLabels
   gallery: StorefrontGalleryLabels
   headerNav: StorefrontHeaderNavLabels
+  intake: StorefrontIntakeLabels
+  intents: StorefrontIntentsLabels
   hero: StorefrontHeroLabels
   mobileCartBar: StorefrontMobileCartBarLabels
   operatingHours: StorefrontOperatingHoursLabels
@@ -218,6 +275,7 @@ export interface StorefrontChromeLabels {
   watermark: StorefrontWatermarkLabels
   whatsapp: StorefrontWhatsAppLabels
   whatsappButton: StorefrontWhatsAppButtonLabels
+  whatsappIntents: StorefrontWhatsAppIntentsLabels
 }
 
 export function formatChromeTemplate(
@@ -241,6 +299,8 @@ export interface StorefrontCatalogMessages {
   readonly gallery: StorefrontGalleryLabels
   readonly headerNav: StorefrontHeaderNavLabels
   readonly hero: StorefrontHeroLabels
+  readonly intake: StorefrontIntakeLabels
+  readonly intents: StorefrontIntentsLabels
   readonly mobileCartBar: StorefrontMobileCartBarLabels
   readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'weekdays'> & {
     readonly weekdays: {
@@ -258,6 +318,7 @@ export interface StorefrontCatalogMessages {
   readonly validation: StorefrontValidationLabels
   readonly watermark: StorefrontWatermarkLabels
   readonly whatsapp: StorefrontWhatsAppLabels
+  readonly whatsappIntents: StorefrontWhatsAppIntentsLabels
   readonly whatsappButton: StorefrontWhatsAppButtonLabels
 }
 
@@ -274,6 +335,7 @@ export function mapStorefrontMessagesToChromeLabels(
     gallery: { ...storefront.gallery },
     headerNav: { ...storefront.headerNav },
     hero: { ...storefront.hero },
+    intake: { ...storefront.intake },
     mobileCartBar: { ...storefront.mobileCartBar },
     reviews: { ...storefront.reviews },
     story: { ...storefront.story },
@@ -287,6 +349,12 @@ export function mapStorefrontMessagesToChromeLabels(
     footer: {
       ...storefront.footer,
       navigation: { ...storefront.footer.navigation },
+    },
+    intents: {
+      appointment_booking: { ...storefront.intents.appointment_booking },
+      direct_order: { ...storefront.intents.direct_order },
+      inquiry_quote: { ...storefront.intents.inquiry_quote },
+      reservation: { ...storefront.intents.reservation },
     },
     operatingHours: {
       ...storefront.operatingHours,
@@ -303,6 +371,11 @@ export function mapStorefrontMessagesToChromeLabels(
     whatsapp: {
       ...storefront.whatsapp,
       modes: { ...storefront.whatsapp.modes },
+    },
+    whatsappIntents: {
+      appointment_booking: { ...storefront.whatsappIntents.appointment_booking },
+      inquiry_quote: { ...storefront.whatsappIntents.inquiry_quote },
+      reservation: { ...storefront.whatsappIntents.reservation },
     },
   }
 }
@@ -334,6 +407,10 @@ export const DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS: StorefrontFloatingSafetyTri
 export const DEFAULT_VALIDATION_LABELS: StorefrontValidationLabels =
   DEFAULT_CHROME_LABELS.validation
 export const DEFAULT_WHATSAPP_LABELS: StorefrontWhatsAppLabels = DEFAULT_CHROME_LABELS.whatsapp
+export const DEFAULT_INTAKE_LABELS: StorefrontIntakeLabels = DEFAULT_CHROME_LABELS.intake
+export const DEFAULT_INTENTS_LABELS: StorefrontIntentsLabels = DEFAULT_CHROME_LABELS.intents
+export const DEFAULT_WHATSAPP_INTENTS_LABELS: StorefrontWhatsAppIntentsLabels =
+  DEFAULT_CHROME_LABELS.whatsappIntents
 
 export function resolveStorefrontChromeLabels(
   locale?: AppLocale | string | null,
@@ -357,8 +434,8 @@ export function resolveStorefrontChromeLabels(
     gallery: { ...baseChrome.gallery, ...chrome.gallery },
     headerNav: { ...baseChrome.headerNav, ...chrome.headerNav },
     hero: { ...baseChrome.hero, ...chrome.hero },
+    intake: { ...baseChrome.intake, ...chrome.intake },
     mobileCartBar: { ...baseChrome.mobileCartBar, ...chrome.mobileCartBar },
-    operatingHours: { ...baseChrome.operatingHours, ...chrome.operatingHours },
     reviews: { ...baseChrome.reviews, ...chrome.reviews },
     story: { ...baseChrome.story, ...chrome.story },
     validation: { ...baseChrome.validation, ...chrome.validation },
@@ -374,10 +451,42 @@ export function resolveStorefrontChromeLabels(
       ...chrome.footer,
       navigation: { ...baseChrome.footer.navigation, ...chrome.footer?.navigation },
     },
+    intents: {
+      appointment_booking: {
+        ...baseChrome.intents.appointment_booking,
+        ...chrome.intents?.appointment_booking,
+      },
+      direct_order: {
+        ...baseChrome.intents.direct_order,
+        ...chrome.intents?.direct_order,
+      },
+      inquiry_quote: {
+        ...baseChrome.intents.inquiry_quote,
+        ...chrome.intents?.inquiry_quote,
+      },
+      reservation: {
+        ...baseChrome.intents.reservation,
+        ...chrome.intents?.reservation,
+      },
+    },
     whatsapp: {
       ...baseChrome.whatsapp,
       ...chrome.whatsapp,
       modes: { ...baseChrome.whatsapp.modes, ...chrome.whatsapp?.modes },
+    },
+    whatsappIntents: {
+      appointment_booking: {
+        ...baseChrome.whatsappIntents.appointment_booking,
+        ...chrome.whatsappIntents?.appointment_booking,
+      },
+      inquiry_quote: {
+        ...baseChrome.whatsappIntents.inquiry_quote,
+        ...chrome.whatsappIntents?.inquiry_quote,
+      },
+      reservation: {
+        ...baseChrome.whatsappIntents.reservation,
+        ...chrome.whatsappIntents?.reservation,
+      },
     },
   }
 }

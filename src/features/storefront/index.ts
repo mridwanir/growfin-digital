@@ -16,6 +16,9 @@ export type {
   StorefrontGalleryLabels,
   StorefrontHeaderNavLabels,
   StorefrontHeroLabels,
+  StorefrontIntakeLabels,
+  StorefrontIntentCopy,
+  StorefrontIntentsLabels,
   StorefrontMobileCartBarLabels,
   StorefrontOperatingHoursLabels,
   StorefrontReviewsLabels,
@@ -23,6 +26,7 @@ export type {
   StorefrontValidationLabels,
   StorefrontWatermarkLabels,
   StorefrontWhatsAppButtonLabels,
+  StorefrontWhatsAppIntentsLabels,
   StorefrontWhatsAppLabels,
 } from './i18n'
 export { formatChromeTemplate } from './i18n'

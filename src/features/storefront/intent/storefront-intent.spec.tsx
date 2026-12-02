@@ -487,4 +487,330 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       }
     })
   })
+
+  describe('transactionIntentAdapter multi-intent flows and analytics', () => {
+    it('handles appointment_booking end-to-end in en with validation, WhatsApp summary, and checkout_complete analytics', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        await render(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            locale="en"
+            tenant={{
+              ...mockStorefrontTenant,
+              name: 'Glow Studio',
+              slug: 'glow-studio',
+              transactionIntent: 'appointment_booking',
+            }}
+          >
+            <StorefrontIntent.TrayTrigger />
+            <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+            <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
+            <StorefrontIntent.Sheet />
+          </StorefrontIntent.Root>,
+        )
+
+        await expect
+          .element(page.getByRole('button', { name: 'Book: Donat Cokelat' }))
+          .toBeVisible()
+        await expect
+          .element(page.getByRole('button', { name: 'Select options: Kopi Susu Gula Aren' }))
+          .toBeVisible()
+        const trayTrigger = page.getByRole('button', { name: 'Booking' })
+        await expect.element(trayTrigger).toBeVisible()
+
+        await page.getByRole('button', { name: 'Book: Donat Cokelat' }).click()
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+
+        await trayTrigger.click()
+        await expect.element(page.getByRole('heading', { name: 'Booking' })).toBeVisible()
+        expect(document.querySelector('[data-slot="cart-fulfillment-mode-selector"]')).toBeNull()
+
+        // Submit empty -> localized validation errors
+        await page.getByRole('button', { name: 'Book via WhatsApp' }).click()
+        await expect.element(page.getByText('Customer name is required')).toBeVisible()
+        await expect.element(page.getByText('Preferred date is required')).toBeVisible()
+        await expect.element(page.getByText('Preferred time is required')).toBeVisible()
+
+        await page.getByLabelText(/Customer Name/i).fill('Nadia')
+        await page.getByLabelText(/Preferred Date/i).fill('2026-12-15')
+        await page.getByLabelText(/Preferred Time/i).fill('14:30')
+        await page.getByLabelText(/Additional Notes/i).fill('Window seat please')
+        await page.getByRole('button', { name: 'Book via WhatsApp' }).click()
+
+        expect(windowOpenSpy).toHaveBeenCalledTimes(1)
+        const waUrl = windowOpenSpy.mock.calls[0][0] as string
+        const decodedText = decodeURIComponent(waUrl.split('?text=')[1])
+        expect(decodedText).toContain('Hello Glow Studio, I would like to book an appointment:')
+        expect(decodedText).toContain('*Booking Details:*')
+        expect(decodedText).toContain('- Preferred Date: 2026-12-15')
+        expect(decodedText).toContain('- Preferred Time: 14:30')
+        expect(decodedText).toContain('- Notes: Window seat please')
+
+        expect(fetchSpy).toHaveBeenCalledTimes(4)
+        const completePayload = JSON.parse(fetchSpy.mock.calls[3][1]?.body as string)
+        expect(completePayload).toEqual({
+          event: 'checkout_complete',
+          slug: 'glow-studio',
+          metadata: {
+            itemCount: 1,
+            items: [{ productId: mockSimpleProduct.id, quantity: 1 }],
+            transactionIntent: 'appointment_booking',
+          },
+        })
+        expect(completePayload.metadata.fulfillmentMode).toBeUndefined()
+        expect(completePayload.metadata.total).toBeUndefined()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+      }
+    })
+
+    it('handles inquiry_quote end-to-end in id and en with validation, WhatsApp summary, and analytics', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        const { rerender } = await render(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            locale="en"
+            tenant={{
+              ...mockStorefrontTenant,
+              name: 'Studio Karya',
+              slug: 'studio-karya',
+              transactionIntent: 'inquiry_quote',
+            }}
+          >
+            <StorefrontIntent.TrayTrigger />
+            <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+            <StorefrontIntent.Sheet />
+          </StorefrontIntent.Root>,
+        )
+
+        await expect
+          .element(page.getByRole('button', { name: 'Request quote: Donat Cokelat' }))
+          .toBeVisible()
+        const trayTrigger = page.getByRole('button', { name: 'Inquiry' })
+        await expect.element(trayTrigger).toBeVisible()
+
+        await page.getByRole('button', { name: 'Request quote: Donat Cokelat' }).click()
+        await trayTrigger.click()
+
+        await page.getByRole('button', { name: 'Request Quote via WhatsApp' }).click()
+        await expect.element(page.getByText('Customer name is required')).toBeVisible()
+        await expect.element(page.getByText('Company or project name is required')).toBeVisible()
+
+        // Close sheet, switch to id locale, and verify Indonesian ActionTrigger, TrayTrigger, validation, and WhatsApp output
+        await userEvent.keyboard('{Escape}')
+        await rerender(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            locale="id"
+            tenant={{
+              ...mockStorefrontTenant,
+              name: 'Studio Karya',
+              slug: 'studio-karya',
+              transactionIntent: 'inquiry_quote',
+            }}
+          >
+            <StorefrontIntent.TrayTrigger />
+            <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+            <StorefrontIntent.Sheet />
+          </StorefrontIntent.Root>,
+        )
+
+        await expect
+          .element(page.getByRole('button', { name: 'Minta Penawaran: Donat Cokelat' }))
+          .toBeVisible()
+        const idTrayTrigger = page.getByRole('button', { name: 'Penawaran' })
+        await expect.element(idTrayTrigger).toBeVisible()
+        await idTrayTrigger.click()
+
+        await page.getByRole('button', { name: 'Minta Penawaran via WhatsApp' }).click()
+        await expect
+          .element(page.getByText('Nama perusahaan atau proyek wajib diisi'))
+          .toBeVisible()
+
+        await page.getByLabelText(/Nama Pemesan/i).fill('Budi Santoso')
+        await page.getByLabelText(/Perusahaan \/ Nama Proyek/i).fill('PT Nusantara')
+        await page.getByLabelText(/Catatan Tambahan/i).fill('Estimasi Q1')
+        await page.getByRole('button', { name: 'Minta Penawaran via WhatsApp' }).click()
+
+        expect(windowOpenSpy).toHaveBeenCalledTimes(1)
+        const waUrl = windowOpenSpy.mock.calls[0][0] as string
+        const decodedText = decodeURIComponent(waUrl.split('?text=')[1])
+        expect(decodedText).toContain('Halo Studio Karya, saya ingin meminta penawaran:')
+        expect(decodedText).toContain('*Detail Permintaan Penawaran:*')
+        expect(decodedText).toContain('- Perusahaan / Proyek: PT Nusantara')
+        expect(decodedText).toContain('- Catatan: Estimasi Q1')
+
+        const completeCall = fetchSpy.mock.calls.find(
+          call => JSON.parse(call[1]?.body as string).event === 'checkout_complete',
+        )
+        expect(completeCall).toBeDefined()
+        expect(JSON.parse(completeCall![1]?.body as string)).toEqual({
+          event: 'checkout_complete',
+          slug: 'studio-karya',
+          metadata: {
+            itemCount: 1,
+            items: [{ productId: mockSimpleProduct.id, quantity: 1 }],
+            transactionIntent: 'inquiry_quote',
+          },
+        })
+      } finally {
+        window.history.pushState({}, '', originalPath)
+      }
+    })
+
+    it('handles reservation end-to-end in en and id with guestCount validation, WhatsApp summary, and analytics', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        await render(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            locale="en"
+            tenant={{
+              ...mockStorefrontTenant,
+              name: 'Villa Serenity',
+              slug: 'villa-serenity',
+              transactionIntent: 'reservation',
+            }}
+          >
+            <StorefrontIntent.TrayTrigger />
+            <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+            <StorefrontIntent.Sheet />
+          </StorefrontIntent.Root>,
+        )
+
+        await expect
+          .element(page.getByRole('button', { name: 'Reserve: Donat Cokelat' }))
+          .toBeVisible()
+        const trayTrigger = page.getByRole('button', { name: 'Reservation' })
+        await expect.element(trayTrigger).toBeVisible()
+
+        await page.getByRole('button', { name: 'Reserve: Donat Cokelat' }).click()
+        await trayTrigger.click()
+
+        await page.getByRole('button', { name: 'Reserve via WhatsApp' }).click()
+        await expect.element(page.getByText('Customer name is required')).toBeVisible()
+        await expect
+          .element(page.getByText('Check-in or reservation date is required'))
+          .toBeVisible()
+        await expect.element(page.getByText('Guest count must be at least 1')).toBeVisible()
+
+        await page.getByLabelText(/Customer Name/i).fill('Claire')
+        await page.getByLabelText(/Check-in \/ Reservation Date/i).fill('2026-12-24')
+        await page.getByLabelText(/Guest Count/i).fill('6')
+        await page.getByRole('button', { name: 'Reserve via WhatsApp' }).click()
+
+        expect(windowOpenSpy).toHaveBeenCalledTimes(1)
+        const waUrl = windowOpenSpy.mock.calls[0][0] as string
+        const decodedText = decodeURIComponent(waUrl.split('?text=')[1])
+        expect(decodedText).toContain('Hello Villa Serenity, I would like to make a reservation:')
+        expect(decodedText).toContain('*Reservation Details:*')
+        expect(decodedText).toContain('- Check-in / Date: 2026-12-24')
+        expect(decodedText).toContain('- Guests: 6')
+
+        const completeCall = fetchSpy.mock.calls.find(
+          call => JSON.parse(call[1]?.body as string).event === 'checkout_complete',
+        )
+        expect(completeCall).toBeDefined()
+        expect(JSON.parse(completeCall![1]?.body as string)).toEqual({
+          event: 'checkout_complete',
+          slug: 'villa-serenity',
+          metadata: {
+            itemCount: 1,
+            items: [{ productId: mockSimpleProduct.id, quantity: 1 }],
+            transactionIntent: 'reservation',
+          },
+        })
+      } finally {
+        window.history.pushState({}, '', originalPath)
+      }
+    })
+
+    it('emits product_click on customizable ActionTrigger and cart_add on CustomizationModal submit, while suppressing all events on /preview/*', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        await render(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            locale="en"
+            tenant={{
+              ...mockStorefrontTenant,
+              slug: 'kopi-senja',
+              transactionIntent: 'direct_order',
+            }}
+          >
+            <StorefrontIntent.TrayTrigger />
+            <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
+            <StorefrontIntent.CustomizationModal />
+            <StorefrontIntent.Sheet />
+          </StorefrontIntent.Root>,
+        )
+
+        await expect.element(page.getByRole('button', { name: 'Order' })).toBeVisible()
+        await page.getByRole('button', { name: 'Choose Options: Kopi Susu Gula Aren' }).click()
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)).toEqual({
+          event: 'product_click',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockFnbProduct.categoryId,
+            productId: mockFnbProduct.id,
+          },
+        })
+
+        await page.getByRole('button', { name: 'Add to Cart' }).click()
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        expect(JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)).toEqual({
+          event: 'cart_add',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockFnbProduct.categoryId,
+            productId: mockFnbProduct.id,
+            quantity: 1,
+          },
+        })
+
+        // Now navigate to /preview/kopi-senja and confirm all 4 storefront events are suppressed
+        fetchSpy.mockClear()
+        window.history.pushState({}, '', '/preview/kopi-senja')
+
+        await page.getByRole('button', { name: 'Choose Options: Kopi Susu Gula Aren' }).click()
+        await page.getByRole('button', { name: 'Add to Cart' }).click()
+        await page.getByRole('button', { name: 'Order' }).click()
+        await page.getByLabelText(/Customer Name/i).fill('Alice')
+        await page.getByLabelText(/Table Number/i).fill('A1')
+        await page.getByRole('button', { name: 'Order via WhatsApp' }).click()
+
+        expect(windowOpenSpy).toHaveBeenCalledTimes(1)
+        expect(fetchSpy).not.toHaveBeenCalled()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+      }
+    })
+  })
 })

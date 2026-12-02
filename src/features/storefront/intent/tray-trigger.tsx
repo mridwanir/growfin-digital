@@ -32,19 +32,24 @@ function ConnectedTrayCount({ store }: { store: CartStore }) {
 
 export interface StorefrontIntentTrayTriggerProps {
   className?: string
+  fallbackLabel?: string
   label?: string
   onClick?: () => void
 }
 
 export function StorefrontIntentTrayTrigger({
   className,
+  fallbackLabel,
   label,
   onClick,
 }: StorefrontIntentTrayTriggerProps) {
   const intent = useOptionalStorefrontIntent()
   const store = useContext(CartStoreContext)
   const resolvedLabel =
-    label ?? intent?.chrome.headerNav.trayLabel ?? DEFAULT_HEADER_NAV_LABELS.trayLabel
+    label ??
+    (intent ? intent.adapter.getTrayLabel(intent.chrome) : undefined) ??
+    fallbackLabel ??
+    DEFAULT_HEADER_NAV_LABELS.trayLabel
 
   return (
     <button

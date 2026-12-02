@@ -20,6 +20,8 @@ export interface StorefrontIntentActionTriggerProps {
   addLabel?: string
   className?: string
   customizeLabel?: string
+  fallbackAddLabel?: string
+  fallbackCustomizeLabel?: string
   onAddToCart?: (product: SerializedProduct | ProductWithVariants) => void
   onSelect?: (product: SerializedProduct | ProductWithVariants) => void
   product: SerializedProduct | ProductWithVariants
@@ -30,6 +32,8 @@ export function StorefrontIntentActionTrigger({
   addLabel,
   className,
   customizeLabel,
+  fallbackAddLabel,
+  fallbackCustomizeLabel,
   onAddToCart,
   onSelect,
   product,
@@ -38,9 +42,20 @@ export function StorefrontIntentActionTrigger({
   const intent = useOptionalStorefrontIntent()
   const cartActions = useOptionalCartActions()
   const isCustomizable = hasProductCustomizations(product)
-  const resolvedAddLabel = addLabel ?? intent?.chrome.catalog.add ?? DEFAULT_CATALOG_LABELS.add
+  const resolvedAddLabel =
+    addLabel ??
+    (intent
+      ? intent.adapter.getActionLabel({ chrome: intent.chrome, isCustomizable: false })
+      : undefined) ??
+    fallbackAddLabel ??
+    DEFAULT_CATALOG_LABELS.add
   const resolvedCustomizeLabel =
-    customizeLabel ?? intent?.chrome.catalog.chooseOptions ?? DEFAULT_CATALOG_LABELS.chooseOptions
+    customizeLabel ??
+    (intent
+      ? intent.adapter.getActionLabel({ chrome: intent.chrome, isCustomizable: true })
+      : undefined) ??
+    fallbackCustomizeLabel ??
+    DEFAULT_CATALOG_LABELS.chooseOptions
   const actionText = isCustomizable ? resolvedCustomizeLabel : resolvedAddLabel
   const resolvedTenantSlug = tenantSlug ?? intent?.tenant.slug
 

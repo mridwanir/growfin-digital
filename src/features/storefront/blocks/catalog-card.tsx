@@ -11,6 +11,8 @@ export interface CatalogCardProps {
   product: SerializedProduct
   addLabel?: string
   customizeLabel?: string
+  fallbackAddLabel?: string
+  fallbackCustomizeLabel?: string
   tenantSlug?: string
   categoryName?: string
   showDescription?: boolean
@@ -21,8 +23,10 @@ export interface CatalogCardProps {
 
 export function CatalogCard({
   product,
-  addLabel = DEFAULT_CATALOG_LABELS.add,
-  customizeLabel = DEFAULT_CATALOG_LABELS.chooseOptions,
+  addLabel,
+  customizeLabel,
+  fallbackAddLabel = DEFAULT_CATALOG_LABELS.add,
+  fallbackCustomizeLabel = DEFAULT_CATALOG_LABELS.chooseOptions,
   tenantSlug,
   categoryName,
   showDescription = true,
@@ -117,6 +121,8 @@ export function CatalogCard({
         <StorefrontIntent.ActionTrigger
           addLabel={addLabel}
           customizeLabel={customizeLabel}
+          fallbackAddLabel={fallbackAddLabel}
+          fallbackCustomizeLabel={fallbackCustomizeLabel}
           product={product}
           tenantSlug={tenantSlug}
         />

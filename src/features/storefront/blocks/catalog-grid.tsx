@@ -97,8 +97,8 @@ export function CatalogGridBlock({
             {activeProducts.map(product => (
               <CatalogCard
                 key={`${block.id}-${product.id}`}
-                addLabel={resolvedLabels.add}
-                customizeLabel={resolvedLabels.chooseOptions}
+                fallbackAddLabel={resolvedLabels.add}
+                fallbackCustomizeLabel={resolvedLabels.chooseOptions}
                 product={product}
                 tenantSlug={tenantSlug}
                 categoryName={

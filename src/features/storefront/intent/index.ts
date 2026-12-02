@@ -21,6 +21,15 @@ export {
   type StorefrontIntentActionTriggerProps,
 } from './action-trigger'
 export {
+  getTransactionIntentAdapter,
+  type TransactionIntentAdapter,
+  type TransactionIntentAnalyticsMetadata,
+  type TransactionIntentSubmitFailure,
+  type TransactionIntentSubmitPayload,
+  type TransactionIntentSubmitResult,
+  type TransactionIntentSubmitSuccess,
+} from './adapter'
+export {
   type StorefrontIntentContextValue,
   type StorefrontIntentTenant,
   useOptionalStorefrontIntent,

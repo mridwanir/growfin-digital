@@ -88,7 +88,7 @@ export function HeaderNavBlock({
             />
             <span>{statusText}</span>
           </span>
-          {showTray && <StorefrontIntent.TrayTrigger label={resolvedLabels.trayLabel} />}
+          {showTray && <StorefrontIntent.TrayTrigger fallbackLabel={resolvedLabels.trayLabel} />}
         </div>
       </div>
 

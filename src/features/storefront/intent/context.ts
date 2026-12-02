@@ -4,6 +4,7 @@ import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
 import type { SerializedProduct } from '../types'
 import type { FulfillmentMode } from '../utils/fulfillment'
+import type { TransactionIntentAdapter } from './adapter'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -14,6 +15,7 @@ export interface StorefrontIntentTenant {
   id?: string
   name: string
   brandingContent?: Record<string, unknown> | null
+  defaultLocale?: AppLocale | string | null
   businessType?: BusinessType | null
   category?: string | null
   phone?: string | null
@@ -25,6 +27,7 @@ export interface StorefrontIntentTenant {
 }
 
 export interface StorefrontIntentContextValue {
+  adapter: TransactionIntentAdapter
   chrome: StorefrontChromeLabels
   customizingProduct: SerializedProduct | ProductWithVariants | null
   fulfillmentModes: ReadonlyArray<FulfillmentMode>

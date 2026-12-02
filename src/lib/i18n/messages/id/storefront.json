@@ -108,6 +108,60 @@
     "primaryButtonText": "Lihat Produk & Menu",
     "whatsappButtonText": "WhatsApp"
   },
+  "intake": {
+    "checkInOrDateLabel": "Tanggal Reservasi / Check-in",
+    "checkInOrDatePlaceholder": "Contoh: 2026-12-20",
+    "companyOrProjectLabel": "Perusahaan / Nama Proyek",
+    "companyOrProjectPlaceholder": "Contoh: PT Nusantara / Renovasi Kantor",
+    "guestCountLabel": "Jumlah Tamu",
+    "guestCountPlaceholder": "Contoh: 4",
+    "notesLabel": "Catatan Tambahan",
+    "notesPlaceholder": "Contoh: Permintaan khusus atau detail kebutuhan...",
+    "preferredDateLabel": "Tanggal Pilihan",
+    "preferredTimeLabel": "Waktu Pilihan"
+  },
+  "intents": {
+    "appointment_booking": {
+      "actionLabel": "Booking",
+      "customizeActionLabel": "Pilih Opsi",
+      "emptyCta": "Lihat Layanan",
+      "emptyDescription": "Belum ada layanan yang dipilih. Pilih layanan untuk membuat janji temu!",
+      "emptyTitle": "Daftar Booking Kosong",
+      "sheetTitle": "Detail Booking",
+      "submitButton": "Booking via WhatsApp",
+      "trayLabel": "Booking"
+    },
+    "direct_order": {
+      "actionLabel": "Tambah",
+      "customizeActionLabel": "Pilih Opsi",
+      "emptyCta": "Mulai Belanja",
+      "emptyDescription": "Belum ada produk di keranjang Anda. Jelajahi menu dan tambahkan item favorit Anda!",
+      "emptyTitle": "Keranjang Belanja Kosong",
+      "sheetTitle": "Keranjang Belanja",
+      "submitButton": "Pesan via WhatsApp",
+      "trayLabel": "Keranjang"
+    },
+    "inquiry_quote": {
+      "actionLabel": "Minta Penawaran",
+      "customizeActionLabel": "Pilih Opsi",
+      "emptyCta": "Lihat Penawaran",
+      "emptyDescription": "Belum ada layanan atau paket yang dipilih. Pilih item untuk meminta penawaran!",
+      "emptyTitle": "Daftar Penawaran Kosong",
+      "sheetTitle": "Permintaan Penawaran",
+      "submitButton": "Minta Penawaran via WhatsApp",
+      "trayLabel": "Penawaran"
+    },
+    "reservation": {
+      "actionLabel": "Reservasi",
+      "customizeActionLabel": "Pilih Opsi",
+      "emptyCta": "Lihat Pilihan",
+      "emptyDescription": "Belum ada pilihan reservasi. Pilih meja atau kamar untuk melakukan reservasi!",
+      "emptyTitle": "Daftar Reservasi Kosong",
+      "sheetTitle": "Detail Reservasi",
+      "submitButton": "Reservasi via WhatsApp",
+      "trayLabel": "Reservasi"
+    }
+  },
   "mobileCartBar": {
     "ariaLabel": "Buka keranjang belanja, {count} produk, total {total}",
     "itemCount": "{count} produk",
@@ -155,7 +209,12 @@
   },
   "validation": {
     "addressMinLength": "Alamat pengiriman lengkap wajib diisi",
+    "checkInOrDateRequired": "Tanggal reservasi atau check-in wajib diisi",
+    "companyOrProjectRequired": "Nama perusahaan atau proyek wajib diisi",
     "customerNameRequired": "Nama pemesan wajib diisi",
+    "guestCountMin": "Jumlah tamu minimal 1 orang",
+    "preferredDateRequired": "Tanggal pilihan wajib diisi",
+    "preferredTimeRequired": "Waktu pilihan wajib diisi",
     "tableNumberRequired": "Nomor meja wajib diisi"
   },
   "watermark": {
@@ -187,5 +246,27 @@
   "whatsappButton": {
     "defaultGreeting": "Halo {name}, saya ingin bertanya lebih lanjut.",
     "defaultLabel": "Chat WhatsApp"
+  },
+  "whatsappIntents": {
+    "appointment_booking": {
+      "detailsHeading": "*Detail Booking:*",
+      "greeting": "Halo {tenantName}, saya ingin membuat booking:",
+      "notesLabel": "- Catatan: {notes}",
+      "preferredDateLabel": "- Tanggal Pilihan: {preferredDate}",
+      "preferredTimeLabel": "- Waktu Pilihan: {preferredTime}"
+    },
+    "inquiry_quote": {
+      "companyOrProjectLabel": "- Perusahaan / Proyek: {companyOrProject}",
+      "detailsHeading": "*Detail Permintaan Penawaran:*",
+      "greeting": "Halo {tenantName}, saya ingin meminta penawaran:",
+      "notesLabel": "- Catatan: {notes}"
+    },
+    "reservation": {
+      "checkInOrDateLabel": "- Tanggal / Check-in: {checkInOrDate}",
+      "detailsHeading": "*Detail Reservasi:*",
+      "greeting": "Halo {tenantName}, saya ingin melakukan reservasi:",
+      "guestCountLabel": "- Jumlah Tamu: {guestCount}",
+      "notesLabel": "- Catatan: {notes}"
+    }
   }
 }

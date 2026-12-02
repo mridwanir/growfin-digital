@@ -40,35 +40,6 @@ export async function setup() {
   fs.writeFileSync(path.join(process.cwd(), '.temp/test-db-url'), databaseUrl)
 
   const setupPool = new Pool({ connectionString: databaseUrl, max: 2 })
-  const client = await setupPool.connect()
-  try {
-    await client.query(`
-      CREATE SCHEMA IF NOT EXISTS "neon_auth";
-      CREATE TABLE IF NOT EXISTS "neon_auth"."user" (
-        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "name" text NOT NULL,
-        "email" text NOT NULL UNIQUE,
-        "emailVerified" boolean NOT NULL DEFAULT false,
-        "image" text,
-        "role" text,
-        "banned" boolean DEFAULT false,
-        "banReason" text,
-        "banExpires" timestamp with time zone,
-        "createdAt" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "updatedAt" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
-      CREATE TABLE IF NOT EXISTS "neon_auth"."organization" (
-        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-        "name" text NOT NULL,
-        "slug" text NOT NULL UNIQUE,
-        "logo" text,
-        "createdAt" timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "metadata" text
-      );
-    `)
-  } finally {
-    client.release()
-  }
 
   try {
     const migrationDb = drizzle({ client: setupPool })

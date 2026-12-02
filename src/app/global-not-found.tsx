@@ -30,7 +30,7 @@ export default function GlobalNotFound() {
             </h1>
             <p className="text-secondary text-sm">{notFoundCopy.description}</p>
           </div>
-          <Link className={buttonVariants({ variant: 'primary' })} href="/">
+          <Link className={buttonVariants({ variant: 'default' })} href="/">
             {notFoundCopy.backHome}
           </Link>
         </main>

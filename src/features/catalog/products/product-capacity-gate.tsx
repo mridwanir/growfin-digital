@@ -65,14 +65,14 @@ export function ProductCapacityGate({
         </CardContent>
         <CardFooter className="flex flex-wrap items-center gap-3">
           <Link
-            className={buttonVariants({ size: 'md', variant: 'primary' })}
+            className={buttonVariants({ size: 'default', variant: 'default' })}
             href="/dashboard/settings?tab=billing"
           >
             <span>{tCatalog('capacityGate.upgradeCta')}</span>
             <ArrowUpRight className="size-4" data-icon="inline-end" />
           </Link>
           <Link
-            className={buttonVariants({ size: 'md', variant: 'outline' })}
+            className={buttonVariants({ size: 'default', variant: 'outline' })}
             href="/dashboard/products"
           >
             <ArrowLeft className="size-4" data-icon="inline-start" />

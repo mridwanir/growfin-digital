@@ -124,7 +124,7 @@ function LockedCustomDomainCard({
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-4">
         <Link
-          className={buttonVariants({ size: 'md', variant: 'primary' })}
+          className={buttonVariants({ size: 'default', variant: 'default' })}
           href="/dashboard/settings?tab=billing"
           onClick={event => {
             if (onUpgradeToBilling) {
@@ -280,7 +280,7 @@ function UnconnectedCustomDomainCard({
         <div className="flex flex-wrap items-center gap-3">
           {whatsappRequestUrl ? (
             <a
-              className={buttonVariants({ size: 'md', variant: 'primary' })}
+              className={buttonVariants({ size: 'default', variant: 'default' })}
               href={whatsappRequestUrl}
               rel="noopener noreferrer"
               target="_blank"
@@ -290,7 +290,7 @@ function UnconnectedCustomDomainCard({
               <ExternalLink className="size-4" />
             </a>
           ) : (
-            <Button type="button" variant="primary" onClick={() => setHasAttemptedSubmit(true)}>
+            <Button type="button" variant="default" onClick={() => setHasAttemptedSubmit(true)}>
               <MessageCircle className="size-4" />
               <span>{t('settings.customDomain.requestWhatsappCta')}</span>
             </Button>
@@ -345,7 +345,7 @@ function ConnectedCustomDomainCard({
               })}
             </span>
             <a
-              className={buttonVariants({ variant: 'danger' })}
+              className={buttonVariants({ variant: 'destructive' })}
               href={renewalWhatsappUrl}
               rel="noopener noreferrer"
               target="_blank"

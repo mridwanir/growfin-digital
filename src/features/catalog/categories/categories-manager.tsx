@@ -31,7 +31,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 
 import { reorderProductCategoriesAction } from '../actions'
@@ -253,7 +252,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
 
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
-              className={buttonVariants({ size: 'md', variant: 'outline' })}
+              className={buttonVariants({ size: 'default', variant: 'outline' })}
               href="/dashboard/products"
             >
               <ArrowLeft aria-hidden="true" data-icon="inline-start" />
@@ -262,9 +261,9 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
 
             <Button
               disabled={isAtCap}
-              size="md"
+              size="default"
               type="button"
-              variant="primary"
+              variant="default"
               onClick={() => setFormDialog({ mode: 'create', open: true })}
             >
               <Plus aria-hidden="true" data-icon="inline-start" />
@@ -329,7 +328,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                 <EmptyContent>
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="default"
                     onClick={() => setFormDialog({ mode: 'create', open: true })}
                   >
                     <Plus aria-hidden="true" data-icon="inline-start" />
@@ -407,26 +406,28 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                             >
                               <GripVertical className="size-4" />
                             </span>
-                            <IconButton
+                            <Button
                               aria-label={t('moveUpLabel', { name: category.name })}
+                              className="text-secondary hover:text-primary"
                               disabled={isFirst || isReordering}
-                              size="sm"
-                              tone="subtle"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => handleMove(visibleIndex, 'up')}
                             >
                               <ArrowUp aria-hidden="true" />
-                            </IconButton>
-                            <IconButton
+                            </Button>
+                            <Button
                               aria-label={t('moveDownLabel', { name: category.name })}
+                              className="text-secondary hover:text-primary"
                               disabled={isLast || isReordering}
-                              size="sm"
-                              tone="subtle"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => handleMove(visibleIndex, 'down')}
                             >
                               <ArrowDown aria-hidden="true" />
-                            </IconButton>
+                            </Button>
                           </div>
                         </td>
 
@@ -447,11 +448,12 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
 
                         <td className="py-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-3">
-                            <IconButton
+                            <Button
                               aria-label={t('editLabel', { name: category.name })}
-                              size="sm"
-                              tone="subtle"
+                              className="text-secondary hover:text-primary"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() =>
                                 setFormDialog({
                                   category,
@@ -461,16 +463,17 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                               }
                             >
                               <Pencil aria-hidden="true" />
-                            </IconButton>
-                            <IconButton
+                            </Button>
+                            <Button
                               aria-label={t('deleteLabel', { name: category.name })}
-                              size="sm"
-                              tone="subtle"
+                              className="text-secondary hover:text-primary"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => setDeletingCategory(category)}
                             >
                               <Trash2 aria-hidden="true" />
-                            </IconButton>
+                            </Button>
                           </div>
                         </td>
                       </tr>

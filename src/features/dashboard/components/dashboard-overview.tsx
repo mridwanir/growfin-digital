@@ -114,7 +114,7 @@ export function DashboardOverview({
             tenantSlug={tenant.slug}
           />
           <Link
-            className={buttonVariants({ size: 'md', variant: 'primary' })}
+            className={buttonVariants({ size: 'default', variant: 'default' })}
             href={storefrontHref}
             rel="noopener noreferrer"
             target="_blank"

@@ -91,7 +91,7 @@ function DeleteCategoryBody({ category, onClose, onDeleted }: DeleteCategoryBody
         <Button
           disabled={isPending || !category}
           type="button"
-          variant="danger"
+          variant="destructive"
           onClick={handleConfirmDelete}
         >
           {isPending ? t('deleting') : t('confirmDelete')}

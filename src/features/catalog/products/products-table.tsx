@@ -31,7 +31,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { IconButton } from '@/components/ui/icon-button'
 import { formatCurrency } from '@/lib/i18n/format'
 
 import { getProductStockState } from '../kpis'
@@ -265,13 +264,14 @@ export function ProductsTable({
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         render={
-                          <IconButton
+                          <Button
                             aria-label={t('actions.rowMenuLabel', { name: product.name })}
-                            size="sm"
-                            tone="subtle"
+                            className="text-secondary hover:text-primary"
+                            size="icon-sm"
+                            variant="ghost"
                           >
                             <MoreHorizontalIcon aria-hidden="true" />
-                          </IconButton>
+                          </Button>
                         }
                       />
                       <DropdownMenuContent align="end" className="w-auto min-w-44">

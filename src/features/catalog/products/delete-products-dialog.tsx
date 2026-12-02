@@ -137,7 +137,12 @@ export function DeleteProductsDialog({
           >
             {tCommon('actions.cancel')}
           </Button>
-          <Button disabled={isPending} type="button" variant="danger" onClick={handleConfirmDelete}>
+          <Button
+            disabled={isPending}
+            type="button"
+            variant="destructive"
+            onClick={handleConfirmDelete}
+          >
             {isPending ? (
               <>
                 <Spinner className="size-4" />

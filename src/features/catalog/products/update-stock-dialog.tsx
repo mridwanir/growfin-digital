@@ -242,7 +242,7 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
         >
           {t('updateStockDialog.cancel')}
         </Button>
-        <Button disabled={isPending} type="submit" variant="primary">
+        <Button disabled={isPending} type="submit" variant="default">
           {isPending ? t('updateStockDialog.saving') : t('updateStockDialog.save')}
         </Button>
       </DialogFooter>

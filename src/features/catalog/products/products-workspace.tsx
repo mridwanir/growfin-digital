@@ -224,26 +224,26 @@ export function ProductsWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            className={buttonVariants({ size: 'md', variant: 'outline' })}
+            className={buttonVariants({ size: 'default', variant: 'outline' })}
             href="/dashboard/products/categories"
           >
             <FolderTreeIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.manageCategories')}
           </Link>
 
-          <Button size="md" type="button" variant="outline" onClick={handleOpenExport}>
+          <Button size="default" type="button" variant="outline" onClick={handleOpenExport}>
             <DownloadIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.exportCatalog')}
           </Button>
 
           {isAtProductCap ? (
-            <Button disabled size="md" type="button" variant="primary">
+            <Button disabled size="default" type="button" variant="default">
               <PlusIcon aria-hidden="true" data-icon="inline-start" />
               {t('actions.addProduct')}
             </Button>
           ) : (
             <Link
-              className={buttonVariants({ size: 'md', variant: 'primary' })}
+              className={buttonVariants({ size: 'default', variant: 'default' })}
               href="/dashboard/products/new"
             >
               <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -286,14 +286,14 @@ export function ProductsWorkspace({
             <EmptyContent>
               {isAtProductCap ? (
                 <Link
-                  className={buttonVariants({ size: 'md', variant: 'primary' })}
+                  className={buttonVariants({ size: 'default', variant: 'default' })}
                   href="/dashboard/settings?tab=billing"
                 >
                   {t('actions.upgradePlan')}
                 </Link>
               ) : (
                 <Link
-                  className={buttonVariants({ size: 'md', variant: 'primary' })}
+                  className={buttonVariants({ size: 'default', variant: 'default' })}
                   href="/dashboard/products/new"
                 >
                   <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -318,7 +318,7 @@ export function ProductsWorkspace({
               <EmptyDescription>{t('table.noMatchDescription')}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button size="md" type="button" variant="outline" onClick={handleClearAll}>
+              <Button size="default" type="button" variant="outline" onClick={handleClearAll}>
                 {t('actions.clearSearchAndFilters')}
               </Button>
             </EmptyContent>

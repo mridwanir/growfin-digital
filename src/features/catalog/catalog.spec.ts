@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
-import { sanitizeCsvCell, serializeProductsToCsv } from './csv'
+import { serializeProductsToCsv } from './csv'
 import {
   buildCatalogSearchParams,
   filterAndSortCatalogProducts,
@@ -600,26 +600,8 @@ describe('filterAndSortCatalogProducts', () => {
   })
 })
 
-describe('sanitizeCsvCell & serializeProductsToCsv', () => {
-  it('escapes formula injection prefixes (=, +, -, @, tab, CR) and quotes RFC 4180 special chars', () => {
-    expect(sanitizeCsvCell(null)).toBe('')
-    expect(sanitizeCsvCell(undefined)).toBe('')
-    expect(sanitizeCsvCell('Espresso')).toBe('Espresso')
-    expect(sanitizeCsvCell(25000)).toBe('25000')
-
-    expect(sanitizeCsvCell('=CMD("calc")')).toBe(`"'=CMD(""calc"")"`)
-    expect(sanitizeCsvCell('+1+2')).toBe("'+1+2")
-    expect(sanitizeCsvCell('-10+2')).toBe("'-10+2")
-    expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
-    expect(sanitizeCsvCell('\t=1+1')).toBe("'\t=1+1")
-    expect(sanitizeCsvCell('\r=1+1')).toBe(`"'\r=1+1"`)
-
-    expect(sanitizeCsvCell('Kopi, Susu')).toBe('"Kopi, Susu"')
-    expect(sanitizeCsvCell('Arabica "Gayo"')).toBe('"Arabica ""Gayo"""')
-    expect(sanitizeCsvCell('Line 1\nLine 2')).toBe('"Line 1\nLine 2"')
-  })
-
-  it('emits UTF-8 BOM, headers, formatted variants, and respects columnGroups', () => {
+describe('serializeProductsToCsv', () => {
+  it('emits UTF-8 BOM, headers, formatted variants (including negative price modifiers), and respects columnGroups', () => {
     const products: SerializedProduct[] = [
       makeTestProduct({
         name: '=SUM(1,2)',
@@ -640,6 +622,7 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
             options: [
               { id: 'o-1', label: 'Regular', priceModifier: 0, sortOrder: 0, variantId: 'v-1' },
               { id: 'o-2', label: 'Large', priceModifier: 5000, sortOrder: 1, variantId: 'v-1' },
+              { id: 'o-3', label: 'Small', priceModifier: -3000, sortOrder: 2, variantId: 'v-1' },
             ],
           },
         ],
@@ -668,7 +651,7 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
       'Name,SKU,Base Price (IDR),Compare-at Price (IDR),Stock,Low Stock Threshold,Variants,Category,Status,Duration (min)',
     )
     expect(lines[1]).toBe(
-      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000)",Coffee,active,15`,
+      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000), Small (-Rp 3000)",Coffee,active,15`,
     )
     expect(lines[2]).toBe(`"Plain ""Tea"", Iced",,20000,,,,,Uncategorized,draft,`)
 

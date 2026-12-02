@@ -190,4 +190,31 @@ describe('createZodErrorMap', () => {
     expect(idFields.name).toEqual(['Wajib diisi'])
     expect(enFields.name).toEqual(['This field is required'])
   })
+
+  it('resolves billing.validation.invalidOrderId with a root translator in id and en', () => {
+    const schema = z.object({
+      orderId: z.string().superRefine((_, ctx) => {
+        ctx.addIssue({
+          code: 'custom',
+          params: { i18nKey: 'billing.validation.invalidOrderId' },
+        })
+      }),
+    })
+
+    const idFields = getFieldErrors(
+      schema.safeParse(
+        { orderId: 'bad' },
+        { error: createZodErrorMap(createLocaleTranslator('id')) },
+      ),
+    )
+    const enFields = getFieldErrors(
+      schema.safeParse(
+        { orderId: 'bad' },
+        { error: createZodErrorMap(createLocaleTranslator('en')) },
+      ),
+    )
+
+    expect(idFields.orderId).toEqual(['Format ID pesanan tidak valid'])
+    expect(enFields.orderId).toEqual(['Invalid order ID format'])
+  })
 })

@@ -3,10 +3,10 @@
 import type { RefObject } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
+import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 import type {
   MeracikPreviewUpdatePayload,
-  SerializedCategory,
   StorefrontBlock,
   StorefrontBlockType,
   StorefrontRegion,
@@ -23,7 +23,7 @@ export interface StorefrontEditorContextValue {
   activeViewport: ViewportMode
   canRedo: boolean
   canUndo: boolean
-  categories: SerializedCategory[]
+  categories: Category[]
   deleteBlock: (blockId: string) => void
   discardDraft: () => Promise<void>
   discardError: string | null

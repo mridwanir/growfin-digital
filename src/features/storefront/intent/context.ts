@@ -2,7 +2,6 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
-import type { SerializedProduct } from '../types'
 import type { FulfillmentMode } from '../utils/fulfillment'
 import type { TransactionIntentAdapter } from './adapter'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
@@ -29,12 +28,12 @@ export interface StorefrontIntentTenant {
 export interface StorefrontIntentContextValue {
   adapter: TransactionIntentAdapter
   chrome: StorefrontChromeLabels
-  customizingProduct: SerializedProduct | ProductWithVariants | null
+  customizingProduct: ProductWithVariants | null
   fulfillmentModes: ReadonlyArray<FulfillmentMode>
   hasVisibleHeaderNav: boolean
   isSheetOpen: boolean
   locale?: AppLocale
-  setCustomizingProduct: (product: SerializedProduct | ProductWithVariants | null) => void
+  setCustomizingProduct: (product: ProductWithVariants | null) => void
   setSheetOpen: (open: boolean) => void
   tenant: StorefrontIntentTenant
   transactionIntent: TransactionIntent

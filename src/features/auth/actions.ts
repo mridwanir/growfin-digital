@@ -10,12 +10,11 @@ import type {
 import type { GeneratedSeed } from '@/features/generator/server'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { cookies } from 'next/headers'
 
 import { db } from '@/db'
-import { member, organization, session as sessionTable } from '@/db/schema/auth'
+import { member, organization } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import {
   buildDefaultStorefrontConfigs,
@@ -23,7 +22,7 @@ import {
   insertCatalogSeedForTenant,
 } from '@/features/generator/server'
 import { normalizeWaNumber } from '@/features/storefront'
-import { auth, getSessionCookieDomain } from '@/lib/auth/server'
+import { auth, setActiveTenantForSession } from '@/lib/auth/server'
 import {
   getDefaultIntentForCategory,
   resolveBusinessTypeForCategory,
@@ -39,7 +38,7 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
 import { createStoreOnboardingSchema, ONBOARDING_FIELD_MESSAGES } from './schemas'
-import { isOrganizationSlugTaken } from './server'
+import { isTenantSlugTaken } from './server'
 
 import 'server-only'
 
@@ -150,7 +149,7 @@ export async function createStoreOnboardingAction(
   }
 
   // 3. Validate slug uniqueness before calling OpenAI
-  if (await isOrganizationSlugTaken(normalizedSlug)) {
+  if (await isTenantSlugTaken(normalizedSlug)) {
     const slugTakenError = t('onboarding.errors.slugTaken')
     return {
       error: slugTakenError,
@@ -241,42 +240,8 @@ export async function createStoreOnboardingAction(
       return newOrg
     })
 
-    // 6. Update session record's activeOrganizationId in database
-    if (session.session?.token) {
-      await db
-        .update(sessionTable)
-        .set({
-          activeOrganizationId: createdOrg.id,
-          updatedAt: new Date(),
-        })
-        .where(eq(sessionTable.token, session.session.token))
-    } else if (session.session?.id) {
-      await db
-        .update(sessionTable)
-        .set({
-          activeOrganizationId: createdOrg.id,
-          updatedAt: new Date(),
-        })
-        .where(eq(sessionTable.id, session.session.id))
-    }
-
-    // 7. Set active organization cookie
-    try {
-      const cookieStore = await cookies()
-      const cookieDomain = getSessionCookieDomain()
-      const isProd = process.env.NODE_ENV === 'production'
-
-      cookieStore.set('better-auth.active_organization_id', createdOrg.id, {
-        domain: cookieDomain,
-        httpOnly: true,
-        maxAge: 60 * 60 * 24 * 7,
-        path: '/',
-        sameSite: 'lax',
-        secure: isProd,
-      })
-    } catch {
-      // Ignored outside Next.js request context
-    }
+    // 6. Persist activeOrganizationId via Better Auth session
+    await setActiveTenantForSession(session, createdOrg.id, customHeaders)
 
     try {
       revalidatePath('/dashboard')

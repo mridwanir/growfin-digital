@@ -1,5 +1,6 @@
 import type { StorefrontWhatsAppButtonLabels } from '../i18n'
-import type { SerializedTenant, StorefrontBlock, WhatsAppButtonContent } from '../types'
+import type { StorefrontBlock, WhatsAppButtonContent } from '../types'
+import type { Tenant } from '@/db/schema/auth'
 
 import { cn } from 'cn'
 import { MessageCircle } from 'lucide-react'
@@ -9,7 +10,7 @@ import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface WhatsAppButtonBlockProps {
   block: StorefrontBlock<WhatsAppButtonContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontWhatsAppButtonLabels>
   className?: string
 }

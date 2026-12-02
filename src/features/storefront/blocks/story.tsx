@@ -1,5 +1,6 @@
 import type { StorefrontStoryLabels } from '../i18n'
-import type { SerializedTenant, StorefrontBlock, StoryContent } from '../types'
+import type { StorefrontBlock, StoryContent } from '../types'
+import type { Tenant } from '@/db/schema/auth'
 import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
@@ -9,7 +10,7 @@ import { DEFAULT_STORY_LABELS } from '../i18n'
 
 export interface StoryBlockProps {
   block: StorefrontBlock<StoryContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontStoryLabels>
   className?: string
 }

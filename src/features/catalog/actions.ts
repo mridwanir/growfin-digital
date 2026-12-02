@@ -85,25 +85,6 @@ async function resolveActiveCatalogTenant(
   if (tenantContext.status === 'no_tenant') {
     return { error: t('errors.tenantNotFound'), success: false }
   }
-
-  let requestedOrgId: string | null = tenantContext.session.session?.activeOrganizationId ?? null
-
-  if (!requestedOrgId) {
-    try {
-      const cookieStore = await cookies()
-      requestedOrgId =
-        cookieStore.get('better-auth.active_organization_id')?.value ??
-        cookieStore.get('__Secure-better-auth.active_organization_id')?.value ??
-        null
-    } catch {
-      // Ignored outside request context
-    }
-  }
-
-  if (requestedOrgId && tenantContext.currentTenant.id !== requestedOrgId) {
-    return { error: t('errors.tenantNotFound'), success: false }
-  }
-
   return {
     success: true,
     data: {

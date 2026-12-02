@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { formatWibDateStamp, triggerCsvDownload } from '@/lib/csv-download'
 
 import { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from '../csv'
 import { isProductLowStock } from '../kpis'
@@ -45,20 +46,7 @@ interface ExportCatalogDialogBodyProps {
 }
 
 function createExportFilename(prefix: string): string {
-  const dateStamp = new Date().toISOString().slice(0, 10)
-  return `${prefix}-${dateStamp}.csv`
-}
-
-function triggerCsvDownload(csvContent: string, filename: string) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const objectUrl = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = objectUrl
-  anchor.download = filename
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(objectUrl)
+  return `${prefix}-${formatWibDateStamp()}.csv`
 }
 
 function ExportCatalogDialogBody({

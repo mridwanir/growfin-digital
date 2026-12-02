@@ -1,11 +1,8 @@
 /* oxlint-disable tailwindcss/no-hardcoded-colors -- Roast Craft Variant B theme palette */
+import type { ProductWithVariants } from '../catalog'
 import type { StorefrontCatalogLabels } from '../i18n'
-import type {
-  CatalogGridContent,
-  SerializedCategory,
-  SerializedProduct,
-  StorefrontBlock,
-} from '../types'
+import type { CatalogGridContent, StorefrontBlock } from '../types'
+import type { Category } from '@/db/schema/catalog'
 
 import { cn } from 'cn'
 
@@ -15,8 +12,8 @@ import { CatalogCard } from './catalog-card'
 
 export interface CatalogGridBlockProps {
   block: StorefrontBlock<CatalogGridContent>
-  products: SerializedProduct[]
-  categories?: SerializedCategory[]
+  products: ProductWithVariants[]
+  categories?: Category[]
   labels?: Partial<StorefrontCatalogLabels>
   tenantSlug?: string
   anchorId?: string

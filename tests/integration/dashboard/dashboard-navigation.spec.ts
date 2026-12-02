@@ -1,7 +1,7 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type * as DropdownMenuModule from '@/components/ui/dropdown-menu'
 
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
@@ -21,8 +21,9 @@ import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { user } from '@/db/schema/auth'
+import { session as sessionTable, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
+import { resolveActiveTenantContext } from '@/features/auth/server'
 import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
 import { DashboardGuard, getDashboardOverviewData } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
@@ -387,7 +388,11 @@ describe('Dashboard Navigation Integration Seam', () => {
   describe('flat session-scoped routes and active store context resolution', () => {
     it('renders single-tenant overview page at /dashboard with ?range=30d default, greeting, badges, behavioral KPIs, and customDomain Open Storefront link', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ name: 'Single Store Merchant', userId: singleUserId }),
+        createMerchantSession({
+          name: 'Single Store Merchant',
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       const element = await DashboardPage()
@@ -435,8 +440,18 @@ describe('Dashboard Navigation Integration Seam', () => {
 
     it('supports ?range= searchParams and returns overview tenant projections with Date | null fields and omitted timestamps', async () => {
       vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const overviewDto = await getDashboardOverviewData('7d')
       expect(overviewDto.range).toBe('7d')
@@ -457,8 +472,18 @@ describe('Dashboard Navigation Integration Seam', () => {
 
     it('renders storefront editor at flat route /dashboard/editor for active store', async () => {
       vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const element = await DashboardGuard({
         children: await StorefrontEditorPage(),
@@ -474,7 +499,10 @@ describe('Dashboard Navigation Integration Seam', () => {
 
     it('renders catalog page at flat route /dashboard/products for active store', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       const element = await TenantProductsPage()
@@ -492,7 +520,10 @@ describe('Dashboard Navigation Integration Seam', () => {
 
     it('renders settings page at flat route /dashboard/settings for active store', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       const element = await TenantSettingsPage()
@@ -509,8 +540,8 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
   })
 
-  describe('active store context resolution via session activeOrganizationId and cookie', () => {
-    it('resolves active store from session.activeOrganizationId', async () => {
+  describe('active tenant context resolution fail-closed behavior', () => {
+    it('resolves active store from session.activeOrganizationId without writing cookies', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: multiTenantFixture2.tenantId,
@@ -521,6 +552,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       const element = await DashboardPage()
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
+      expect(mockCookieStore.set).not.toHaveBeenCalled()
 
       const html = renderToStaticMarkup(element)
       expect(html).toContain(multiTenantFixture2.tenant.name)
@@ -533,52 +565,81 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).not.toContain(multiTenantFixture1.tenant.name)
     })
 
-    it('resolves active store from cookie better-auth.active_organization_id when session activeOrganizationId is null', async () => {
+    it('fails closed without cookie or session mutations when session activeOrganizationId is null even if cookie is set', async () => {
       mockCookieStore.get.mockImplementation((name: string) => {
-        if (name === 'better-auth.active_organization_id') {
+        if (
+          name === 'better-auth.active_organization_id' ||
+          name === '__Secure-better-auth.active_organization_id'
+        ) {
           return { name, value: multiTenantFixture1.tenantId }
         }
         return undefined
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({
-          activeOrganizationId: null,
-          userId: multiUserId,
-        }),
-      )
+      const sessionFixture = createMerchantSession({
+        activeOrganizationId: null,
+        userId: multiUserId,
+      })
+      await db.insert(sessionTable).values({
+        id: sessionFixture.data!.session.id,
+        activeOrganizationId: null,
+        expiresAt: sessionFixture.data!.session.expiresAt,
+        token: sessionFixture.data!.session.token,
+        userId: multiUserId,
+      })
 
-      const element = await DashboardPage()
-      expect(element).toBeDefined()
-      expect(redirect).not.toHaveBeenCalled()
+      try {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
+        const result = await resolveActiveTenantContext()
+        expect(result).toEqual({ status: 'no_tenant' })
+        expect(mockCookieStore.get).not.toHaveBeenCalled()
+        expect(mockCookieStore.set).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
-      expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain('https://batiksemar.id')
-      expect(html).toContain('Surakarta')
-      expect(html).not.toContain(multiTenantFixture2.tenant.name)
+        const [persistedSession] = await db
+          .select()
+          .from(sessionTable)
+          .where(eq(sessionTable.id, sessionFixture.data!.session.id))
+        expect(persistedSession?.activeOrganizationId).toBeNull()
+
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
+        await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+        expect(redirect).toHaveBeenCalledWith('/onboarding')
+      } finally {
+        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.data!.session.id))
+      }
     })
 
-    it('falls back to merchant first store when neither session nor cookie specifies active store', async () => {
-      mockCookieStore.get.mockReturnValue(undefined)
+    it('fails closed when session activeOrganizationId is not owned by the authenticated user', async () => {
+      const sessionFixture = createMerchantSession({
+        activeOrganizationId: singleTenantFixture.tenantId,
+        userId: multiUserId,
+      })
+      await db.insert(sessionTable).values({
+        id: sessionFixture.data!.session.id,
+        activeOrganizationId: singleTenantFixture.tenantId,
+        expiresAt: sessionFixture.data!.session.expiresAt,
+        token: sessionFixture.data!.session.token,
+        userId: multiUserId,
+      })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({
-          activeOrganizationId: null,
-          userId: multiUserId,
-        }),
-      )
+      try {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
+        const result = await resolveActiveTenantContext()
+        expect(result).toEqual({ status: 'no_tenant' })
+        expect(mockCookieStore.set).not.toHaveBeenCalled()
 
-      const element = await DashboardPage()
-      expect(element).toBeDefined()
-      expect(redirect).not.toHaveBeenCalled()
+        const [persistedSession] = await db
+          .select()
+          .from(sessionTable)
+          .where(eq(sessionTable.id, sessionFixture.data!.session.id))
+        expect(persistedSession?.activeOrganizationId).toBe(singleTenantFixture.tenantId)
 
-      const html = renderToStaticMarkup(element)
-      // multiTenantFixture2 was created after multiTenantFixture1, but getMerchantTenants orders by desc(createdAt)
-      // So either multiTenantFixture2 or multiTenantFixture1 is first, let's verify one of the merchant's stores is rendered
-      const containsStore1 = html.includes(multiTenantFixture1.tenant.name)
-      const containsStore2 = html.includes(multiTenantFixture2.tenant.name)
-      expect(containsStore1 || containsStore2).toBe(true)
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
+        await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+        expect(redirect).toHaveBeenCalledWith('/onboarding')
+      } finally {
+        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.data!.session.id))
+      }
     })
 
     it('isolates product catalog data between different active stores of the same merchant', async () => {
@@ -605,7 +666,10 @@ describe('Dashboard Navigation Integration Seam', () => {
   describe('dashboard sidebar and layout shell integration', () => {
     it('renders layout shell with persistent sidebar, store header, skip link, and view content', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       currentPathname = '/dashboard'
@@ -838,8 +902,20 @@ describe('Dashboard Navigation Integration Seam', () => {
         name === 'NEXT_LOCALE' ? { name, value: 'en' } : undefined,
       )
       vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const enLayoutHtml = renderToStaticMarkup(
         await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
@@ -860,8 +936,20 @@ describe('Dashboard Navigation Integration Seam', () => {
         name === 'NEXT_LOCALE' ? { name, value: 'id' } : undefined,
       )
       vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const idLayoutHtml = renderToStaticMarkup(
         await DashboardLayout({ children: React.createElement('div', null, 'Child') }),

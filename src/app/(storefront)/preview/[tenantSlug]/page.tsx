@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { requireActiveTenantContext, resolveActiveTenantContext } from '@/features/auth/server'
-import { serializeRecord, StorefrontPreviewClient } from '@/features/storefront'
+import { StorefrontPreviewClient } from '@/features/storefront'
 import {
   getStorefrontChromeLabels,
   getStorefrontDraftDataBySlug,
@@ -65,12 +65,12 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
 
   return (
     <StorefrontPreviewClient
-      categories={serializeRecord(categories)}
+      categories={categories}
       chrome={chrome}
-      config={serializeRecord(config)}
+      config={config}
       locale={tenantLocale}
-      products={serializeRecord(products)}
-      tenant={serializeRecord(tenant)}
+      products={products}
+      tenant={tenant}
     />
   )
 }

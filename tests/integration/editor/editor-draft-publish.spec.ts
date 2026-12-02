@@ -119,7 +119,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
   it('mutates draft record with reordered sections and updated content via saveStorefrontDraftAction without touching published config', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: merchantUserId }),
+      createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
     )
 
     const updatedTheme: StorefrontTheme = {
@@ -286,7 +286,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
   it('transactionally commits draft to published record on publishStorefrontDraftAction and updates tenants.updatedAt', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: merchantUserId }),
+      createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
     )
 
     // Capture tenant updatedAt before publishing

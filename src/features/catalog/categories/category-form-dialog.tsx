@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory } from '../types'
+import type { CatalogCategory } from '../types'
 
 import { AlertCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -24,19 +24,19 @@ import { createProductCategoryAction, updateProductCategoryAction } from '../act
 import { CATEGORY_SLUG_REGEX, slugifyCategoryName } from '../schemas'
 
 export interface CategoryFormDialogProps {
-  category?: SerializedCategory
+  category?: CatalogCategory
   mode: 'create' | 'edit'
   onOpenChange: (open: boolean) => void
-  onSaved: (saved: SerializedCategory) => void
+  onSaved: (saved: CatalogCategory) => void
   open: boolean
   sortOrder?: number
 }
 
 interface CategoryFormBodyProps {
-  category?: SerializedCategory
+  category?: CatalogCategory
   mode: 'create' | 'edit'
   onClose: () => void
-  onSaved: (saved: SerializedCategory) => void
+  onSaved: (saved: CatalogCategory) => void
   sortOrder?: number
 }
 

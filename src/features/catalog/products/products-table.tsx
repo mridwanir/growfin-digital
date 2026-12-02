@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedProduct } from '../types'
+import type { CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import {
@@ -39,12 +39,12 @@ import { CATALOG_PAGE_SIZE } from '../schemas'
 
 export interface ProductsTableProps {
   currentPage: number
-  onDeleteProduct: (product: SerializedProduct) => void
+  onDeleteProduct: (product: CatalogProduct) => void
   onPageChange: (page: number) => void
   onToggleSelectAllOnPage: (checked: boolean) => void
   onToggleSelectProduct: (productId: string, checked: boolean) => void
-  onUpdateStock: (product: SerializedProduct) => void
-  products: SerializedProduct[]
+  onUpdateStock: (product: CatalogProduct) => void
+  products: CatalogProduct[]
   selectedIds: Set<string>
   totalFiltered: number
   totalPages: number

@@ -1,4 +1,4 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,14 +36,14 @@ const PRODUCT_ID_1 = '11111111-1111-4111-8111-111111111111'
 const PRODUCT_ID_2 = '22222222-2222-4222-8222-222222222222'
 const CATEGORY_ID_1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
-function makeProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function makeProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: PRODUCT_ID_1,
     name: 'Aceh Gayo Beans',
     basePrice: 35000,
     categoryId: CATEGORY_ID_1,
     categoryName: 'Whole Bean',
-    createdAt: '2026-11-01T10:00:00.000Z',
+    createdAt: new Date('2026-11-01T10:00:00.000Z'),
     description: 'Single origin beans',
     duration: null,
     imageGallery: [],
@@ -56,7 +56,7 @@ function makeProduct(overrides: Partial<SerializedProduct> = {}): SerializedProd
     specifications: [],
     status: 'active',
     stock: 142,
-    updatedAt: '2026-11-01T10:00:00.000Z',
+    updatedAt: new Date('2026-11-01T10:00:00.000Z'),
     variants: [
       {
         id: 'var-1',
@@ -73,7 +73,7 @@ function makeProduct(overrides: Partial<SerializedProduct> = {}): SerializedProd
   }
 }
 
-const SAMPLE_CATEGORIES: SerializedCategory[] = [
+const SAMPLE_CATEGORIES: CatalogCategory[] = [
   {
     id: CATEGORY_ID_1,
     name: 'Whole Bean',

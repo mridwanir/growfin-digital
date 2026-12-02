@@ -248,7 +248,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const starter = resolveTenantEntitlements(
         {
           customDomain: 'ignored.com',
-          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           packageTier: 'starter',
           siteActiveUntil: null,
           status: 'published',
@@ -268,7 +268,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const growth = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: null,
           status: 'published',
@@ -284,7 +284,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const scale = resolveTenantEntitlements(
         {
           customDomain: 'kopi.id',
-          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           packageTier: 'scale',
           siteActiveUntil: null,
           status: 'published',
@@ -315,9 +315,9 @@ describe('Billing feature slice - domain unit logic', () => {
       const activeTerm = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
           packageTier: 'growth',
-          siteActiveUntil: '2026-11-30T12:00:00.001Z',
+          siteActiveUntil: new Date('2026-11-30T12:00:00.001Z'),
           status: 'published',
         },
         now,
@@ -328,7 +328,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const exactBoundaryExpired = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: now,
           status: 'published',
@@ -341,7 +341,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const lockedTenant = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: null,
           status: 'locked',
@@ -372,7 +372,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const detachedDomain = resolveTenantEntitlements(
         {
           customDomain: null,
-          domainActiveUntil: '2025-01-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2025-01-01T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: null,
           status: 'published',
@@ -472,7 +472,7 @@ describe('Billing feature slice - domain unit logic', () => {
           customDomain: null,
           domainActiveUntil: null,
           packageTier: 'starter',
-          siteActiveUntil: '2026-01-01T00:00:00.000Z',
+          siteActiveUntil: new Date('2026-01-01T00:00:00.000Z'),
           status: 'published',
         },
         now,
@@ -809,14 +809,14 @@ describe('Billing feature slice - domain unit logic', () => {
       }
       const lifetimeGrowth = {
         customDomain: 'kopi.com',
-        domainActiveUntil: '2027-11-30T00:00:00.000Z',
+        domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
         packageTier: 'growth' as const,
         siteActiveUntil: null,
         status: 'published' as const,
       }
       const lifetimeScale = {
         customDomain: 'kopi.id',
-        domainActiveUntil: '2027-11-30T00:00:00.000Z',
+        domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
         packageTier: 'scale' as const,
         siteActiveUntil: null,
         status: 'published' as const,

@@ -1,4 +1,4 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +31,7 @@ vi.mock('../actions', () => ({
   updateProductAction: vi.fn(),
 }))
 
-const mockCategories: SerializedCategory[] = [
+const mockCategories: CatalogCategory[] = [
   {
     id: '11111111-1111-4111-8111-111111111111',
     name: 'Espresso Based',
@@ -48,14 +48,14 @@ const mockCategories: SerializedCategory[] = [
   },
 ]
 
-function createMockProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function createMockProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     name: 'Kopi Susu Gula Aren',
     basePrice: 25000,
     categoryId: '11111111-1111-4111-8111-111111111111',
     categoryName: 'Espresso Based',
-    createdAt: '2026-01-01T00:00:00.000Z',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
     description: 'Signature palm sugar latte',
     duration: null,
     imageGallery: ['https://example.com/gallery-1.jpg'],
@@ -68,7 +68,7 @@ function createMockProduct(overrides: Partial<SerializedProduct> = {}): Serializ
     specifications: [{ label: 'Volume', value: '250ml' }],
     status: 'active',
     stock: 20,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     variants: [
       {
         id: 'vvvvvvvv-vvvv-4vvv-8vvv-vvvvvvvvvvvv',

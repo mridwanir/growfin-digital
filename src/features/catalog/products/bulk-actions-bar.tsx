@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import {
@@ -29,12 +29,12 @@ import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 import { bulkUpdateProductsAction } from '../actions'
 
 export interface BulkActionsBarProps {
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   onClearSelection: () => void
-  onOpenDelete: (products: SerializedProduct[]) => void
-  onOpenUpdateStock: (products: SerializedProduct[]) => void
+  onOpenDelete: (products: CatalogProduct[]) => void
+  onOpenUpdateStock: (products: CatalogProduct[]) => void
   onUpdated?: () => void
-  selectedProducts: SerializedProduct[]
+  selectedProducts: CatalogProduct[]
 }
 
 export function BulkActionsBar({

@@ -75,7 +75,7 @@ function createMockTenantSettings(
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     customDomain: tenant.customDomain ?? null,
     defaultLocale: tenant.defaultLocale ?? 'id',
-    domainActiveUntil: tenant.domainActiveUntil ? new Date(tenant.domainActiveUntil) : null,
+    domainActiveUntil: tenant.domainActiveUntil ?? null,
     googleMapsUrl: null,
     googlePlaceId: null,
     googlePlaceTypes: null,
@@ -84,7 +84,7 @@ function createMockTenantSettings(
     operatingHours: tenant.operatingHours ?? {},
     packageTier: tenant.packageTier ?? null,
     phone: tenant.phone,
-    siteActiveUntil: tenant.siteActiveUntil ? new Date(tenant.siteActiveUntil) : null,
+    siteActiveUntil: tenant.siteActiveUntil ?? null,
     slug: tenant.slug,
     status: tenant.status ?? 'draft',
     transactionIntent: tenant.transactionIntent ?? 'direct_order',
@@ -346,7 +346,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     renderSettings(
       createMockTenant({
         packageTier: 'starter',
-        siteActiveUntil: '2025-01-15T10:00:00.000Z',
+        siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),
       'en',

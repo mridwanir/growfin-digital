@@ -3,9 +3,9 @@
 import type {
   ActionResult,
   BulkUpdateProductsInput,
+  CatalogCategory,
+  CatalogProduct,
   ProductVariantInput,
-  SerializedCategory,
-  SerializedProduct,
   UpdateCategoryInput,
   UpdateProductInput,
 } from './types'
@@ -50,7 +50,7 @@ import {
 
 import 'server-only'
 
-export type { ActionResult, SerializedCategory, SerializedProduct }
+export type { ActionResult, CatalogCategory, CatalogProduct }
 
 interface AuthenticatedUser {
   id: string
@@ -357,7 +357,7 @@ function buildProductUpdateValues(
 
 export async function createProductCategoryAction(
   input: unknown,
-): Promise<ActionResult<SerializedCategory>> {
+): Promise<ActionResult<CatalogCategory>> {
   const locale = await resolveActionLocale()
   const rootT = createLocaleTranslator(locale)
   const t = createLocaleTranslator(locale, 'catalog')
@@ -419,7 +419,7 @@ export async function createProductCategoryAction(
 export async function updateProductCategoryAction(
   categoryId: string,
   input: unknown,
-): Promise<ActionResult<SerializedCategory>> {
+): Promise<ActionResult<CatalogCategory>> {
   const locale = await resolveActionLocale()
   const rootT = createLocaleTranslator(locale)
   const t = createLocaleTranslator(locale, 'catalog')
@@ -512,7 +512,7 @@ export async function updateProductCategoryAction(
 
 export async function reorderProductCategoriesAction(
   orderedIds: unknown,
-): Promise<ActionResult<SerializedCategory[]>> {
+): Promise<ActionResult<CatalogCategory[]>> {
   const locale = await resolveActionLocale()
   const rootT = createLocaleTranslator(locale)
   const t = createLocaleTranslator(locale, 'catalog')
@@ -632,9 +632,7 @@ export async function deleteProductCategoryAction(
   }
 }
 
-export async function createProductAction(
-  input: unknown,
-): Promise<ActionResult<SerializedProduct>> {
+export async function createProductAction(input: unknown): Promise<ActionResult<CatalogProduct>> {
   const locale = await resolveActionLocale()
   const rootT = createLocaleTranslator(locale)
   const t = createLocaleTranslator(locale, 'catalog')
@@ -736,7 +734,7 @@ export async function createProductAction(
 export async function updateProductAction(
   productId: string,
   input: unknown,
-): Promise<ActionResult<SerializedProduct>> {
+): Promise<ActionResult<CatalogProduct>> {
   const locale = await resolveActionLocale()
   const rootT = createLocaleTranslator(locale)
   const t = createLocaleTranslator(locale, 'catalog')

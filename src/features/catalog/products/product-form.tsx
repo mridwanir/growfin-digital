@@ -1,10 +1,10 @@
 'use client'
 
 import type {
+  CatalogCategory,
+  CatalogProduct,
   CreateProductInput,
   ProductVariantInput,
-  SerializedCategory,
-  SerializedProduct,
   UpdateProductInput,
 } from '../types'
 import type { TransactionIntent } from '@/db/schema/auth'
@@ -93,8 +93,8 @@ export interface ProductMediaState {
 }
 
 export interface ProductFormProps {
-  categories: SerializedCategory[]
-  initialProduct?: SerializedProduct
+  categories: CatalogCategory[]
+  initialProduct?: CatalogProduct
   mode: 'create' | 'edit'
   tenantTransactionIntent: TransactionIntent
 }
@@ -146,7 +146,7 @@ type CommonTranslator = LocaleTranslator<'common'>
 type FieldErrorRecord = Record<string, string[] | undefined>
 
 function mapSerializedVariantsToInput(
-  variants: SerializedProduct['variants'] | undefined,
+  variants: CatalogProduct['variants'] | undefined,
 ): ProductVariantInput[] {
   return (variants ?? []).map(variant => ({
     name: variant.name,
@@ -159,7 +159,7 @@ function mapSerializedVariantsToInput(
   }))
 }
 
-function buildBaselineSnapshot(product?: SerializedProduct): FormBaselineSnapshot {
+function buildBaselineSnapshot(product?: CatalogProduct): FormBaselineSnapshot {
   const trackInventory = product ? product.stock !== null : false
   return {
     name: product?.name ?? '',
@@ -639,7 +639,7 @@ function BasicInformationCard({
   tCatalog,
 }: {
   name: string
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   categoryId: string | null
   description: string
   fieldErrors: FieldErrorRecord
@@ -1317,7 +1317,7 @@ export function ProductForm({
   const [baseline, setBaseline] = useState<FormBaselineSnapshot>(() =>
     buildBaselineSnapshot(initialProduct),
   )
-  const [persistedProduct, setPersistedProduct] = useState<SerializedProduct | undefined>(
+  const [persistedProduct, setPersistedProduct] = useState<CatalogProduct | undefined>(
     initialProduct,
   )
 
@@ -1458,7 +1458,7 @@ export function ProductForm({
     clearFieldError('specifications')
   }
 
-  const applySavedProduct = (savedProduct: SerializedProduct) => {
+  const applySavedProduct = (savedProduct: CatalogProduct) => {
     const nextBaseline = buildBaselineSnapshot(savedProduct)
     setPersistedProduct(savedProduct)
     setBaseline(nextBaseline)

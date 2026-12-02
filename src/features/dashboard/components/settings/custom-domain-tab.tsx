@@ -23,7 +23,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -247,8 +253,10 @@ function UnconnectedCustomDomainCard({
             {t('settings.customDomain.domainInputLabel')}
           </FieldLabel>
           <InputGroup>
-            <InputPrefix>https://</InputPrefix>
-            <Input
+            <InputGroupAddon align="inline-start">
+              <InputGroupText>https://</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
               aria-invalid={Boolean(validationMessage)}
               autoCapitalize="none"
               autoComplete="off"

@@ -6,7 +6,7 @@ This specification defines the Tailwind CSS v4 token contract, font configuratio
 
 ## Overview and scope
 
-This contract governs `Platform UI` across `Marketing`, `Auth`, `Dashboard`, and `Storefront Editor`, shared UI components in `src/components/ui/` and `src/components/brand/`, and `Storefront Chrome` controls in `src/features/storefront/cart/`, `src/features/storefront/catalog/`, `src/features/storefront/preview/`, and `src/features/storefront/sections/`.
+This contract governs `Platform UI` across `Marketing`, `Auth`, `Dashboard`, and `Storefront Editor`, shared components in `src/components/ui/`, `src/components/shared/`, and `src/components/brand/`, and `Storefront Chrome` controls in `src/features/storefront/cart/`, `src/features/storefront/catalog/`, `src/features/storefront/preview/`, and `src/features/storefront/sections/`.
 
 Legacy storefront themes in `src/features/storefront/layouts/` are excluded because ticket #57 replaces them with a new storefront engine.
 
@@ -487,44 +487,32 @@ Base behavior across all variants:
 
 8 variants:
 
-| Variant                                                                                               | Classes                                                                              |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `primary` (default)                                                                                   | `bg-accent-solid text-on-accent hover:bg-accent-solid-hover`                         |
-| `outline`                                                                                             | `border-control bg-card text-primary hover:bg-card-hover hover:border-control-hover` |
-| `secondary`                                                                                           | `bg-sunken text-primary hover:bg-separator`                                          |
-| `inverse`                                                                                             | `bg-inverse text-inverse hover:bg-inverse-hover`                                     |
-| `ghost`                                                                                               | `bg-transparent text-primary hover:bg-sunken`                                        |
-| `spark`                                                                                               | `bg-spark-solid text-on-spark hover:bg-spark-solid-hover`                            |
-| `danger`                                                                                              | `bg-danger-solid text-on-danger hover:bg-danger-solid-hover`                         |
-| `link`                                                                                                | `bg-transparent text-accent-text underline-offset-4 hover:underline`                 |
-| 4 sizes (desktop default is `md`, `40px`; `sm` `32px` is reserved for dense toolbars and table rows): |
+| Variant       | Classes                                                                              |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `default`     | `bg-accent-solid text-on-accent hover:bg-accent-solid-hover`                         |
+| `destructive` | `bg-danger-solid text-on-danger hover:bg-danger-solid-hover`                         |
+| `outline`     | `border-control bg-card text-primary hover:bg-card-hover hover:border-control-hover` |
+| `secondary`   | `bg-sunken text-primary hover:bg-separator`                                          |
+| `ghost`       | `bg-transparent text-primary hover:bg-sunken`                                        |
+| `link`        | `bg-transparent text-accent-text underline-offset-4 hover:underline`                 |
+| `spark`       | `bg-spark-solid text-on-spark hover:bg-spark-solid-hover`                            |
+| `inverse`     | `bg-inverse text-inverse hover:bg-inverse-hover`                                     |
 
-| Size           | Height and radius                             | Typography and gap                            | Optical icon padding                                                                     |
-| -------------- | --------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `sm`           | `h-8 rounded-sm` (`32px`, `8px` radius)       | `gap-1.5 px-3 text-ui` (`14px`)               | `has-data-[icon=inline-start]:pl-2.5 has-data-[icon=inline-end]:pr-2.5 [&_svg]:size-3.5` |
-| `md` (default) | `h-10 rounded-md` (`40px`, `12px` radius)     | `gap-2 px-4 text-ui` (`14px`)                 | `has-data-[icon=inline-start]:pl-3.5 has-data-[icon=inline-end]:pr-3.5 [&_svg]:size-4`   |
-| `lg`           | `h-11 rounded-md` (`44px`, `12px` radius)     | `gap-2 px-5 text-ui font-semibold` (`14px`)   | `has-data-[icon=inline-start]:pl-4.5 has-data-[icon=inline-end]:pr-4.5 [&_svg]:size-4`   |
-| `xl`           | `h-[52px] rounded-md` (`52px`, `12px` radius) | `gap-2.5 px-6 text-body font-medium` (`16px`) | `has-data-[icon=inline-start]:pl-5.5 has-data-[icon=inline-end]:pr-5.5 [&_svg]:size-5`   |
+9 canonical sizes (desktop default is `default`, `40px`; `sm` `32px` and `xs` `24px` are reserved for dense toolbars, inline input actions, and table rows; `icon*` variants require explicit `aria-label` props and expand to `44px` by `44px` on mobile via pseudo-elements):
 
-### `IconButton` (`src/components/ui/icon-button.tsx`)
+| Size                | Height and radius                             | Typography and gap                            | Optical icon padding or mobile hit area                                                                             |
+| ------------------- | --------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `xs`                | `h-6 rounded-xs` (`24px`, `6px` radius)       | `gap-1 px-2 text-caption` (`12px`)            | `has-data-[icon=inline-start]:pl-1.5 has-data-[icon=inline-end]:pr-1.5 [&_svg]:size-3`                              |
+| `sm`                | `h-8 rounded-sm` (`32px`, `8px` radius)       | `gap-1.5 px-3 text-ui` (`14px`)               | `has-data-[icon=inline-start]:pl-2.5 has-data-[icon=inline-end]:pr-2.5 [&_svg]:size-3.5`                            |
+| `default` (default) | `h-10 rounded-md` (`40px`, `12px` radius)     | `gap-2 px-4 text-ui` (`14px`)                 | `has-data-[icon=inline-start]:pl-3.5 has-data-[icon=inline-end]:pr-3.5 [&_svg]:size-4`                              |
+| `lg`                | `h-11 rounded-md` (`44px`, `12px` radius)     | `gap-2 px-5 text-ui font-semibold` (`14px`)   | `has-data-[icon=inline-start]:pl-4.5 has-data-[icon=inline-end]:pr-4.5 [&_svg]:size-4`                              |
+| `xl`                | `h-[52px] rounded-md` (`52px`, `12px` radius) | `gap-2.5 px-6 text-body font-medium` (`16px`) | `has-data-[icon=inline-start]:pl-5.5 has-data-[icon=inline-end]:pr-5.5 [&_svg]:size-5`                              |
+| `icon-xs`           | `size-6 rounded-xs` (`24px`)                  | `[&_svg]:size-3`                              | `max-md:after:absolute max-md:after:top-1/2 max-md:after:left-1/2 max-md:after:size-11 max-md:after:-translate-1/2` |
+| `icon-sm`           | `size-8 rounded-sm` (`32px`)                  | `[&_svg]:size-4`                              | `max-md:after:absolute max-md:after:top-1/2 max-md:after:left-1/2 max-md:after:size-11 max-md:after:-translate-1/2` |
+| `icon`              | `size-10 rounded-md` (`40px`)                 | `[&_svg]:size-4.5`                            | `max-md:after:absolute max-md:after:top-1/2 max-md:after:left-1/2 max-md:after:size-11 max-md:after:-translate-1/2` |
+| `icon-lg`           | `size-11 rounded-md` (`44px`)                 | `[&_svg]:size-5`                              | Native `44px` target                                                                                                |
 
-Create `src/components/ui/icon-button.tsx` wrapping `@base-ui/react/button`.
-
-- **Shape.** `rounded-full` circular button with `relative inline-flex shrink-0 items-center justify-center border border-transparent transition-colors [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45`.
-- **Required prop.** `aria-label: string` is required at the TypeScript level on `IconButtonProps`.
-- 6 tones:
-  - `primary`: `bg-accent-solid text-on-accent hover:bg-accent-solid-hover`
-  - `secondary`: `bg-sunken text-primary hover:bg-separator`
-  - `subtle`: `bg-transparent text-secondary hover:bg-sunken hover:text-primary`
-  - `outline`: `border-control bg-card text-primary hover:bg-card-hover hover:border-control-hover`
-  - `spark`: `bg-spark-solid text-on-spark hover:bg-spark-solid-hover`
-  - `danger`: `bg-danger-solid text-on-danger hover:bg-danger-solid-hover`
-- 4 sizes with `44px` by `44px` mobile hit-area expansion on `sm` and `md`:
-  - `sm` (`32px`): `size-8 [&_svg]:size-4 max-md:after:absolute max-md:after:-inset-1.5` (`32px + 12px = 44px`)
-  - `md` (`40px`, default): `size-10 [&_svg]:size-4.5 max-md:after:absolute max-md:after:-inset-0.5` (`40px + 4px = 44px`)
-  - `lg` (`44px`): `size-11 [&_svg]:size-5`
-  - `xl` (`52px`): `size-[52px] [&_svg]:size-5`
-- **Peer collision rule.** Whenever two `sm` `IconButton` controls sit side by side in a mobile row, maintain at least `gap-3` (`12px`) or promote to `lg` (`44px`) with `gap-2` (`8px`) so pseudo-element hit targets never overlap.
+`IconButton` is retired. Use `Button` with `size="icon"`, `size="icon-xs"`, `size="icon-sm"`, or `size="icon-lg"` and an explicit `aria-label`. When two `icon-sm` or `icon-xs` buttons sit side by side in a mobile row, maintain at least `gap-3` (`12px`) or promote to `icon-lg` (`44px`) with `gap-2` (`8px`) so pseudo-element hit targets do not overlap.
 
 ### `Badge` (`src/components/ui/badge.tsx`)
 
@@ -548,28 +536,26 @@ Create `src/components/ui/icon-button.tsx` wrapping `@base-ui/react/button`.
 
 - **WCAG 1.4.1 rule.** Every status badge must include visible descriptive text, an icon, or both. Color alone never communicates status.
 
-### `Input`, `Field`, `Select`, `Textarea`, and `InputOTP`
+### `Input`, `InputGroup`, `Field`, `Select`, `Textarea`, and `InputOTP`
 
-Update `src/components/ui/input.tsx`, `src/components/ui/field.tsx`, `src/components/ui/select.tsx`, `src/components/ui/textarea.tsx`, and `src/components/ui/input-otp.tsx`:
+Update `src/components/ui/input.tsx`, `src/components/ui/input-group.tsx`, `src/components/ui/field.tsx`, `src/components/ui/select.tsx`, `src/components/ui/textarea.tsx`, and `src/components/ui/input-otp.tsx`:
 
-- **Box height and radius.** Use `h-11` (`44px`) and `rounded-md` (`12px`) on `Input`, `SelectTrigger`, and `InputOTPSlot` (`size-11`). `Textarea` uses `min-h-24 rounded-md px-3.5 py-2.5`.
-- **Typography.** Apply `text-body` (`1rem`, `16px`) across all viewports on `Input`, `SelectTrigger`, and `Textarea` to prevent iOS Safari auto-zoom. Never apply `md:text-sm` to `<input>` or `<textarea>`.
+- **Box height and radius.** Use `h-11` (`44px`) and `rounded-md` (`12px`) on `Input`, `InputGroup`, `SelectTrigger`, and `InputOTPSlot` (`size-11`). `Textarea` uses `min-h-24 rounded-md px-3.5 py-2.5`.
+- **Typography.** Apply `text-base` (`1rem`, `16px`) across all viewports on `Input`, `InputGroupInput`, `SelectTrigger`, and `Textarea` to prevent iOS Safari auto-zoom. Never apply `md:text-sm` to `<input>` or `<textarea>`.
 - **Borders and interaction states.** Apply `bg-card text-primary placeholder:text-secondary border border-control hover:border-control-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:bg-sunken disabled:opacity-45`. `border-control` (`#7F848B`) measures `3.77:1` on `bg-card` and `3.55:1` on `bg-page`, satisfying WCAG 1.4.11.
 - **Validation and announcements.** Set `border-danger-solid` (`#C71F2D`) when `aria-invalid` is true. Connect `FieldError` (`text-danger-text`, `7.96:1` on `bg-card`) to its control through `aria-describedby` and give it `role="alert"` or place it inside an announced validation summary. Keep submit buttons enabled and validate on submit.
-- **Prefix slot.** Compose an `InputGroup` and `InputPrefix` wrapper around `Input` (avoiding collision with HTML's global `prefix` attribute) for currency prefixes (`Rp`) and URL prefixes (`https://`) using `bg-sunken border-r border-control text-secondary px-3 text-ui tabular-nums`.
+- **Input groups and addons.** Compose `InputGroup`, `InputGroupAddon` (`align="inline-start" | "inline-end" | "block-start" | "block-end"`), `InputGroupText`, `InputGroupInput`, `InputGroupButton`, and `InputGroupTextarea` from `src/components/ui/input-group.tsx` for currency prefixes (`Rp`), phone prefixes (`+62`), and URL suffixes using `bg-sunken border-control text-secondary px-3 text-sm tabular-nums`.
 - **Labels and attributes.** Bind every form control to a visible `<Label htmlFor>` or wrapping `<label>` without dead zones, and provide `name`, `type`, `inputMode`, and `autoComplete` where user fields appear. Never block paste on password or OTP inputs.
 
-### `Card` and `SelectableCard`
+### `Card` (`src/components/ui/card.tsx`) and `ChoiceCard` (`src/components/shared/choice-card.tsx`)
 
-Update `src/components/ui/card.tsx`:
-
-- **Card.** Use `rounded-lg` (`20px`), `bg-card`, `text-body`, `border border-subtle`, `shadow-raised`, and `overflow-hidden`. `CardTitle` uses `font-heading text-body font-semibold text-primary` (`Heading/Card`), `CardDescription` uses `text-ui text-secondary`, and `CardFooter` uses `bg-sunken border-t border-separator`.
-- **SelectableCard.** Export from `src/components/ui/card.tsx` (or `src/components/ui/selectable-card.tsx`):
-  - **Outer shell.** `rounded-lg` (`20px`) with `p-2` (`8px`) padding so the inner well keeps concentric geometry (`12px` inner radius plus `8px` padding equals `20px` outer radius).
+- **`Card`.** Keep `src/components/ui/card.tsx` aligned to pure `shadcn` (`base-nova`) composition (`Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardAction`, `CardContent`, `CardFooter`). Use `rounded-lg` (`20px`), `bg-card`, `text-body`, `border border-subtle`, and `shadow-raised`. `CardTitle` uses `font-heading text-base font-semibold text-primary` (`Heading/Card`), `CardDescription` uses `text-sm text-secondary`, and `CardFooter` uses `bg-sunken border-t border-separator`.
+- **`ChoiceCard`.** Export `ChoiceCard` and `ChoiceCardWell` from `src/components/shared/choice-card.tsx`, composed over `shadcn` `RadioGroupItem`, `Checkbox`, `Toggle`, and `Field`/`FieldLabel` (`variant="radio" | "checkbox" | "toggle"`):
+  - **Outer shell.** `rounded-lg` (`20px`) with `p-2` (`8px`) padding so `ChoiceCardWell` keeps concentric geometry (`12px` inner radius plus `8px` padding equals `20px` outer radius).
   - **Unselected state.** `border border-subtle bg-card hover:border-control-hover`.
-  - **Inner preview well.** `rounded-md` (`12px`) with `bg-sunken`.
-  - **Selected state.** `border-2 border-accent-solid bg-accent-subtle` with `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`.
-  - **Semantics.** Render as a native `<label>` wrapping `<input type="radio">` or `<input type="checkbox">`, or a native `<button type="button" aria-pressed={selected}>` for toggle actions. Never render a clickable `<div>`.
+  - **Inner preview well.** `ChoiceCardWell` uses `rounded-md` (`12px`) with `bg-sunken`.
+  - **Selected state.** `border-accent-solid bg-accent-subtle` with focus indicator via `FieldLabel` or `Toggle`.
+  - **Semantics.** Use `variant="radio"` inside `RadioGroup`, `variant="checkbox"` for multi-select options, and `variant="toggle"` for action-toggle cards. Never render a clickable `<div>`.
 
 ### `Dialog` and `Sheet`
 
@@ -580,7 +566,7 @@ Create `src/components/ui/dialog.tsx` wrapping `@base-ui/react/dialog` and updat
 - **Header and footer dividers.** Use `border-b border-separator` on `DialogHeader` and `SheetHeader`, and `border-t border-separator` on `DialogFooter` and `SheetFooter`.
 - **Scroll containment.** Apply `overscroll-contain` (`overscroll-behavior: contain`) on scrollable modal and drawer bodies so scrolling to the end does not scroll the underlying page.
 - **Keyboard and focus management.** Rely on `@base-ui/react/dialog` built-in focus trap, `Escape` dismissal, background `inert` behavior, and focus restoration to the trigger on close.
-- **Close button touch target.** Use a `36px` (`size-9`) `IconButton` with an expanded `44px` by `44px` hit target via `after:absolute after:-inset-1` (`36px + 8px = 44px`) and an explicit localized `aria-label`.
+- **Close button touch target.** Use a `36px` (`size-9`) `Button` (`variant="ghost"`, `size="icon-sm"`, `rounded-full`) with an expanded `44px` by `44px` hit target via `after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2` and an explicit localized `aria-label`.
 
 ### Active codebase and Issue `#26` remediation inventory
 
@@ -609,7 +595,7 @@ Create `src/components/ui/dialog.tsx` wrapping `@base-ui/react/dialog` and updat
    - `src/components/brand/meracik-wordmark.tsx`
    - `src/components/brand/meracik-wordmark.spec.tsx`
    - `src/components/brand/brand-contrast.spec.tsx`
-   - `src/components/ui/*` (`alert.tsx`, `badge.tsx`, `button.tsx`, `card.tsx`, `dialog.tsx`, `dropdown-menu.tsx`, `empty.tsx`, `field.tsx`, `icon-button.tsx`, `input-otp.tsx`, `input.tsx`, `label.tsx`, `popover.tsx`, `select.tsx`, `separator.tsx`, `sheet.tsx`, `sidebar.tsx`, `skeleton.tsx`, `spinner.tsx`, `switch.tsx`, `tabs.tsx`, `textarea.tsx`, `toggle-group.tsx`, `toggle.tsx`, `tooltip.tsx`)
+   - `src/components/ui/*` (`accordion.tsx`, `alert-dialog.tsx`, `alert.tsx`, `badge.tsx`, `breadcrumb.tsx`, `button.tsx`, `card.tsx`, `checkbox.tsx`, `combobox.tsx`, `dialog.tsx`, `dropdown-menu.tsx`, `empty.tsx`, `field.tsx`, `input-group.tsx`, `input-otp.tsx`, `input.tsx`, `label.tsx`, `pagination.tsx`, `popover.tsx`, `radio-group.tsx`, `select.tsx`, `separator.tsx`, `sheet.tsx`, `sidebar.tsx`, `skeleton.tsx`, `spinner.tsx`, `switch.tsx`, `table.tsx`, `tabs.tsx`, `textarea.tsx`, `toast.tsx`, `toggle-group.tsx`, `toggle.tsx`, `tooltip.tsx`) and `src/components/shared/*` (`choice-card.tsx`, `locale-switcher.tsx`)
    - `src/features/auth/components/login-form.tsx`
    - `src/features/auth/components/onboarding-wizard.tsx`
    - `src/features/dashboard/components/dashboard-overview.tsx`
@@ -643,7 +629,7 @@ Create `src/components/ui/dialog.tsx` wrapping `@base-ui/react/dialog` and updat
    - Remove the `Brand WCAG 2.2 AA Contrast Compliance (Dark Mode)` describe block.
    - Update Light mode container wrappers from `bg-background text-foreground` to `bg-page text-body`.
    - Expand Light mode assertions to verify:
-     - `Button` variants `primary` (`>= 4.5:1`), `danger` (`>= 4.5:1`), `spark` (`>= 4.5:1`), `outline` (`>= 4.5:1` text and `>= 3.0:1` border against `bg-card` and `bg-page`), `secondary` (`>= 4.5:1`), and solid hover fills (`accent-solid-hover`, `danger-solid-hover`, `spark-solid-hover` `>= 4.5:1`).
+     - `Button` variants `default` (`>= 4.5:1`), `destructive` (`>= 4.5:1`), `spark` (`>= 4.5:1`), `outline` (`>= 4.5:1` text and `>= 3.0:1` border against `bg-card` and `bg-page`), `secondary` (`>= 4.5:1`), and solid hover fills (`accent-solid-hover`, `danger-solid-hover`, `spark-solid-hover` `>= 4.5:1`).
      - `Badge` across all 7 tones (`spark`, `accent`, `success`, `warning`, `danger`, `info`, `neutral`) checking `color` against `backgroundColor` (`>= 4.5:1`).
      - `Input` `border-control` against `bg-page` and `bg-card` (`>= 3.0:1`).
      - `Card` `border-subtle` (structural border) versus `border-control` (interactive border `>= 3.0:1`) and card body text contrast (`>= 4.5:1`).

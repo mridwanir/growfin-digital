@@ -18,7 +18,7 @@ import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/s
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale } from '@/lib/i18n/locales'
-// oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
+
 export const instant = false
 
 // oxlint-disable react/no-danger -- Structured JSON-LD script for SEO

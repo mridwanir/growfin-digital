@@ -1,4 +1,3 @@
-/* oxlint-disable react/only-export-components -- Next.js route segment config */
 import type { ReactNode } from 'react'
 
 import { NextIntlClientProvider } from 'next-intl'

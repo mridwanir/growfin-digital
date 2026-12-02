@@ -206,10 +206,8 @@ const createToastManager = ToastPrimitive.createToastManager
 const useToastManager = ToastPrimitive.useToastManager
 
 export {
-  // oxlint-disable-next-line react/only-export-components -- shadcn UI component exports toast manager helpers alongside components
   createToastManager,
   Toast,
-  // oxlint-disable-next-line react/only-export-components -- shadcn UI component exports toast manager helpers alongside components
   toast,
   ToastAction,
   ToastClose,
@@ -220,6 +218,5 @@ export {
   ToastProvider,
   ToastTitle,
   ToastViewport,
-  // oxlint-disable-next-line react/only-export-components -- shadcn UI component exports toast manager helpers alongside components
   useToastManager,
 }

@@ -43,5 +43,4 @@ function Toggle({
   )
 }
 
-// oxlint-disable-next-line react/only-export-components -- shadcn UI component exports cva variants alongside component
 export { Toggle, toggleVariants }

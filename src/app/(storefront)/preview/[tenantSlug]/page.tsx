@@ -9,7 +9,7 @@ import {
   getStorefrontDraftDataBySlug,
 } from '@/features/storefront/server'
 import { resolveTenantLocale } from '@/lib/i18n/locales'
-// oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
+
 export const instant = false
 
 interface PreviewPageProps {

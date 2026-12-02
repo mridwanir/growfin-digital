@@ -9,12 +9,12 @@ import type {
 import type { SessionPayload, SessionResult } from '@/lib/auth/server'
 
 import { desc, eq } from 'drizzle-orm'
-import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { NextResponse } from 'next/server'
+import { cache } from 'react'
 
 import { db } from '@/db'
-import { member, organization, session as sessionTable } from '@/db/schema/auth'
+import { member, organization } from '@/db/schema/auth'
 import { auth, getSession, getSessionCookieDomain, requireAuth } from '@/lib/auth/server'
 
 import 'server-only'
@@ -35,100 +35,50 @@ export { auth, getSession, getSessionCookieDomain, requireAuth }
 /**
  * Returns all tenants owned by the given merchant user.
  */
-export async function getMerchantTenants(userId: string): Promise<MerchantTenantSummary[]> {
-  return db
-    .select({
-      id: organization.id,
-      name: organization.name,
-      address: organization.address,
-      category: organization.category,
-      city: organization.city,
-      createdAt: organization.createdAt,
-      customDomain: organization.customDomain,
-      packageTier: organization.packageTier,
-      phone: organization.phone,
-      siteActiveUntil: organization.siteActiveUntil,
-      slug: organization.slug,
-      status: organization.status,
-      updatedAt: organization.updatedAt,
-    })
-    .from(organization)
-    .innerJoin(member, eq(member.organizationId, organization.id))
-    .where(eq(member.userId, userId))
-    .orderBy(desc(organization.createdAt))
-}
+export const getMerchantTenants = cache(
+  async (userId: string): Promise<MerchantTenantSummary[]> => {
+    return db
+      .select({
+        id: organization.id,
+        name: organization.name,
+        address: organization.address,
+        category: organization.category,
+        city: organization.city,
+        createdAt: organization.createdAt,
+        customDomain: organization.customDomain,
+        packageTier: organization.packageTier,
+        phone: organization.phone,
+        siteActiveUntil: organization.siteActiveUntil,
+        slug: organization.slug,
+        status: organization.status,
+        updatedAt: organization.updatedAt,
+      })
+      .from(organization)
+      .innerJoin(member, eq(member.organizationId, organization.id))
+      .where(eq(member.userId, userId))
+      .orderBy(desc(organization.createdAt))
+  },
+)
 
 /**
- * Resolves the active Tenant for the current merchant session.
- *
- * 1. Reads session and activeOrganizationId from session.
- * 2. If missing, reads active organization ID from cookie.
- * 3. Falls back to merchant user's first tenant.
- * 4. Sets cookie and updates DB session record if needed.
+ * Resolves the active Tenant for the current merchant session without side effects. Fails closed
+ * whenever `session.activeOrganizationId` is missing or not owned by the user.
  */
-export async function resolveActiveTenantContext(): Promise<TenantContextResult> {
+export const resolveActiveTenantContext = cache(async (): Promise<TenantContextResult> => {
   const { data: sessionData } = await getSession()
   if (!sessionData?.user?.id) {
     return { status: 'unauthenticated' }
   }
 
-  const tenants = await getMerchantTenants(sessionData.user.id)
-  if (tenants.length === 0) {
+  const activeTenantId = sessionData.session?.activeOrganizationId
+  if (!activeTenantId) {
     return { status: 'no_tenant' }
   }
 
-  let activeOrgId: string | null = sessionData.session?.activeOrganizationId ?? null
-
-  if (!activeOrgId) {
-    try {
-      const cookieStore = await cookies()
-      activeOrgId =
-        cookieStore.get('better-auth.active_organization_id')?.value ??
-        cookieStore.get('__Secure-better-auth.active_organization_id')?.value ??
-        null
-    } catch {
-      // Ignored outside request context
-    }
-  }
-
-  let currentTenantSummary = activeOrgId ? tenants.find(t => t.id === activeOrgId) : undefined
-
+  const tenants = await getMerchantTenants(sessionData.user.id)
+  const currentTenantSummary = tenants.find(tenant => tenant.id === activeTenantId)
   if (!currentTenantSummary) {
-    currentTenantSummary = tenants[0]
-    activeOrgId = currentTenantSummary.id
-  }
-
-  // Set cookie if needed (safely in Server Action or Route Handler, ignored in RSC render)
-  try {
-    const cookieStore = await cookies()
-    const existingCookie = cookieStore.get('better-auth.active_organization_id')?.value
-    if (existingCookie !== currentTenantSummary.id) {
-      cookieStore.set('better-auth.active_organization_id', currentTenantSummary.id, {
-        domain: getSessionCookieDomain(),
-        httpOnly: true,
-        maxAge: 60 * 60 * 24 * 7,
-        path: '/',
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-      })
-    }
-  } catch {
-    // Ignored in RSC render
-  }
-
-  // Update session in DB if different and session ID exists
-  if (
-    sessionData.session?.id &&
-    sessionData.session.activeOrganizationId !== currentTenantSummary.id
-  ) {
-    try {
-      await db
-        .update(sessionTable)
-        .set({ activeOrganizationId: currentTenantSummary.id, updatedAt: new Date() })
-        .where(eq(sessionTable.id, sessionData.session.id))
-    } catch {
-      // Ignored
-    }
+    return { status: 'no_tenant' }
   }
 
   const [fullTenant] = await db
@@ -147,7 +97,7 @@ export async function resolveActiveTenantContext(): Promise<TenantContextResult>
     status: 'authenticated',
     tenants,
   }
-}
+})
 
 /**
  * Enforces authenticated merchant session with an active Tenant. Redirects to `/login` if
@@ -184,9 +134,9 @@ export async function requireActiveTenantApiContext(): Promise<
 }
 
 /**
- * Returns true if an organization with the given normalized slug already exists.
+ * Returns true if a Tenant with the given normalized slug already exists.
  */
-export async function isOrganizationSlugTaken(slug: string): Promise<boolean> {
+export async function isTenantSlugTaken(slug: string): Promise<boolean> {
   const [existing] = await db
     .select({ id: organization.id })
     .from(organization)

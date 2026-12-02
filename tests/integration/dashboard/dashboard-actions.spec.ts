@@ -107,7 +107,7 @@ describe('updateTenantSettingsAction seam', () => {
 
   it('rejects invalid schema inputs with field error details', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-      createMerchantSession({ userId: mockUserId }),
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
     const invalidInput = {
@@ -149,7 +149,7 @@ describe('updateTenantSettingsAction seam', () => {
 
   it('updates tenant settings, normalizes +62 phone, persists weekly schedules, and revalidates routes', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-      createMerchantSession({ userId: mockUserId }),
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
     const weeklySchedules = [
@@ -218,7 +218,7 @@ describe('updateTenantSettingsAction seam', () => {
 
   it('preserves weekly schedules when toggling temporarily closed (isOpen: false)', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-      createMerchantSession({ userId: mockUserId }),
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
     const result = await updateTenantSettingsAction({
@@ -253,7 +253,7 @@ describe('updateTenantSettingsAction seam', () => {
     'rejects invalid Indonesian mobile phone %j with fieldErrors.phone',
     async badPhone => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: mockUserId }),
+        createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
       const result = await updateTenantSettingsAction({
@@ -291,9 +291,13 @@ describe('updateTenantSettingsAction seam', () => {
     })
   })
 
-  it('resolves active organization from cookie when tenantId is omitted and session activeOrganizationId is null', async () => {
+  it('fails closed when session activeOrganizationId is null even if better-auth.active_organization_id cookie is set', async () => {
     mockCookieStore.get.mockImplementation((name: string) => {
-      if (name === 'better-auth.active_organization_id') {
+      if (name === NEXT_LOCALE_COOKIE) return { name, value: 'en' }
+      if (
+        name === 'better-auth.active_organization_id' ||
+        name === '__Secure-better-auth.active_organization_id'
+      ) {
         return { name, value: mockTenantId }
       }
       return undefined
@@ -303,41 +307,35 @@ describe('updateTenantSettingsAction seam', () => {
       createMerchantSession({ activeOrganizationId: null, userId: mockUserId }),
     )
 
-    const payload = {
+    const result = await updateTenantSettingsAction({
       address: 'Jl. Panglima Polim No. 5',
-    }
-
-    const result = await updateTenantSettingsAction(payload)
-
-    expect(result).toMatchObject({
-      success: true,
-      data: {
-        id: mockTenantId,
-        address: 'Jl. Panglima Polim No. 5',
-      },
     })
+
+    expect(result).toEqual({
+      error: 'Tenant not found or forbidden',
+      success: false,
+    })
+    expect(mockCookieStore.set).not.toHaveBeenCalled()
   })
 
-  it('falls back to user first organization when tenantId is omitted and no cookie or session activeOrganizationId exists', async () => {
-    mockCookieStore.get.mockReturnValue(undefined)
+  it('fails closed without falling back to first tenant when session activeOrganizationId is missing or unowned', async () => {
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
 
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: mockUserId }),
     )
 
-    const payload = {
+    const result = await updateTenantSettingsAction({
       city: 'Jakarta Pusat',
-    }
-
-    const result = await updateTenantSettingsAction(payload)
-
-    expect(result).toMatchObject({
-      success: true,
-      data: {
-        id: mockTenantId,
-        city: 'Jakarta Pusat',
-      },
     })
+
+    expect(result).toEqual({
+      error: 'Tenant not found or forbidden',
+      success: false,
+    })
+    expect(mockCookieStore.set).not.toHaveBeenCalled()
   })
 
   it('catches unexpected server errors during auth or revalidation and returns sanitized ActionResult', async () => {
@@ -355,7 +353,7 @@ describe('updateTenantSettingsAction seam', () => {
       })
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: mockUserId }),
+        createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
       vi.mocked(revalidatePath).mockImplementationOnce(() => {
         throw new Error('Next cache error: internal stack')
@@ -387,7 +385,9 @@ describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
       success: false,
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: mockUserId }))
+    vi.spyOn(auth, 'getSession').mockResolvedValue(
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
+    )
 
     const settingsValidation = await updateTenantSettingsAction({ phone: '0215551234' })
     expect(settingsValidation).toMatchObject({

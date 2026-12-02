@@ -53,7 +53,7 @@ async function resolveActionLocale(): Promise<AppLocale> {
   }
 }
 
-async function resolveActiveStore(
+async function resolveActiveTenant(
   t: LocaleTranslator<'dashboard'>,
 ): Promise<{ data: AuthenticatedMerchant; success: true } | { error: string; success: false }> {
   const tenantContext = await resolveActiveTenantContext()
@@ -61,24 +61,6 @@ async function resolveActiveStore(
     return { error: t('errors.unauthorized'), success: false }
   }
   if (tenantContext.status === 'no_tenant') {
-    return { error: t('errors.tenantNotFound'), success: false }
-  }
-
-  let requestedOrgId: string | null = tenantContext.session.session?.activeOrganizationId ?? null
-
-  if (!requestedOrgId) {
-    try {
-      const cookieStore = await cookies()
-      requestedOrgId =
-        cookieStore.get('better-auth.active_organization_id')?.value ??
-        cookieStore.get('__Secure-better-auth.active_organization_id')?.value ??
-        null
-    } catch {
-      // Ignored outside request context
-    }
-  }
-
-  if (requestedOrgId && tenantContext.currentTenant.id !== requestedOrgId) {
     return { error: t('errors.tenantNotFound'), success: false }
   }
 
@@ -254,7 +236,7 @@ export async function updateTenantSettingsAction(
   const t = createLocaleTranslator(locale, 'dashboard')
 
   try {
-    const auth = await resolveActiveStore(t)
+    const auth = await resolveActiveTenant(t)
     if (!auth.success) {
       return auth
     }

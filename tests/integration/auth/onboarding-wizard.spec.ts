@@ -18,6 +18,7 @@ import {
   ROAST_CRAFT_DEFAULTS,
 } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
+import { resend } from '@/lib/email/resend'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -390,7 +391,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         })
         .onConflictDoNothing()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
 
       const result = await createStoreOnboardingAction({
         name: storeName,
@@ -502,12 +503,65 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         .where(eq(sessionTable.id, sessionFixture.data!.session.id))
       expect(updatedSession?.activeOrganizationId).toBe(createdOrgId)
 
-      // Assert active organization cookie set
-      expect(mockCookieStore.set).toHaveBeenCalledWith(
-        'better-auth.active_organization_id',
-        createdOrgId,
-        expect.any(Object),
-      )
+      // Assert zero custom active organization cookie writes
+      expect(mockCookieStore.set).not.toHaveBeenCalled()
+    })
+
+    it('persists activeOrganizationId via Better Auth when request headers include a live session cookie', async () => {
+      const liveEmail = `live-onboarding-${Date.now()}@growfin.test`
+      vi.spyOn(resend.emails, 'send').mockResolvedValueOnce({
+        data: { id: 'live_onboarding_email' },
+        error: null,
+        headers: null,
+      })
+
+      let liveUserId: string | undefined
+      let liveOrgId: string | undefined
+
+      try {
+        const signUpRes = await authRouteHandler(
+          new Request('http://localhost:3000/api/auth/sign-up/email', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({
+              name: 'Live Onboarding Merchant',
+              email: liveEmail,
+              password: 'SecurePassword123!',
+            }),
+          }),
+        )
+        expect(signUpRes.status).toBe(200)
+        const signUpBody = await signUpRes.json()
+        liveUserId = signUpBody.user.id as string
+
+        const cookie = (signUpRes.headers.get('set-cookie') || '').split(';')[0]
+        const liveHeaders = new Headers({ cookie })
+
+        const result = await createStoreOnboardingAction(
+          {
+            name: 'Live Cookie Coffee',
+            category: 'Coffee Shop & Roastery',
+            phone: '081234567890',
+            slug: `live-cookie-${Date.now()}`,
+          },
+          liveHeaders,
+        )
+
+        expect(result.success).toBe(true)
+        if (!result.success) return
+        liveOrgId = result.data.tenantId
+
+        const refreshedSession = await auth.getSession(liveHeaders)
+        expect(refreshedSession.data?.session.activeOrganizationId).toBe(liveOrgId)
+        expect(mockCookieStore.set).not.toHaveBeenCalled()
+      } finally {
+        if (liveOrgId) {
+          await db.delete(organization).where(eq(organization.id, liveOrgId))
+        }
+        if (liveUserId) {
+          await db.delete(user).where(eq(user.id, liveUserId))
+        }
+      }
     })
 
     it('commits tenant, membership, and Roast Craft defaults gracefully on OpenAI failure and allows retry via POST /api/generate', async () => {
@@ -534,7 +588,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         })
         .onConflictDoNothing()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       server.use(mockOpenAiError(503, { error: { message: 'OpenAI upstream unavailable' } }))
 
@@ -637,6 +691,16 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
             })
           }),
         )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce({
+          error: null,
+          data: {
+            user: sessionFixture.data!.user,
+            session: {
+              ...sessionFixture.data!.session,
+              activeOrganizationId: fallbackOrgId,
+            },
+          },
+        })
 
         const retryRequest = new Request('http://localhost:3000/api/generate', {
           body: JSON.stringify({}),
@@ -737,7 +801,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: orgUserId }),
+        createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
+          userId: orgUserId,
+        }),
       )
 
       const element = await DashboardGuard({

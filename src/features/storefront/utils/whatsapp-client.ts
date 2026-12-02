@@ -1,12 +1,22 @@
 import type { CartLineItem } from '../cart/domain'
-import type { StorefrontValidationLabels, StorefrontWhatsAppLabels } from '../i18n'
+import type {
+  StorefrontValidationLabels,
+  StorefrontWhatsAppIntentsLabels,
+  StorefrontWhatsAppLabels,
+} from '../i18n'
+import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { z } from 'zod'
 
 import { formatCurrency } from '@/lib/i18n/format'
 
-import { DEFAULT_VALIDATION_LABELS, DEFAULT_WHATSAPP_LABELS, formatChromeTemplate } from '../i18n'
+import {
+  DEFAULT_VALIDATION_LABELS,
+  DEFAULT_WHATSAPP_INTENTS_LABELS,
+  DEFAULT_WHATSAPP_LABELS,
+  formatChromeTemplate,
+} from '../i18n'
 
 export const INDONESIAN_MOBILE_REGEX = /^628\d{7,12}$/
 
@@ -109,6 +119,36 @@ export const FulfillmentSchema = z.discriminatedUnion('mode', [
 export type FulfillmentInput = z.infer<typeof FulfillmentSchema>
 export type FulfillmentData = FulfillmentInput
 
+export const AppointmentBookingIntakeSchema = z.object({
+  customerName: z.string().trim().min(1),
+  notes: z.string().trim().optional(),
+  preferredDate: z.string().trim().min(1),
+  preferredTime: z.string().trim().min(1),
+})
+
+export const InquiryQuoteIntakeSchema = z.object({
+  companyOrProject: z.string().trim().min(1),
+  customerName: z.string().trim().min(1),
+  notes: z.string().trim().optional(),
+})
+
+export const ReservationIntakeSchema = z.object({
+  checkInOrDate: z.string().trim().min(1),
+  customerName: z.string().trim().min(1),
+  guestCount: z.coerce.number().int().min(1),
+  notes: z.string().trim().optional(),
+})
+
+export type AppointmentBookingIntake = z.infer<typeof AppointmentBookingIntakeSchema>
+export type InquiryQuoteIntake = z.infer<typeof InquiryQuoteIntakeSchema>
+export type ReservationIntake = z.infer<typeof ReservationIntakeSchema>
+
+export type TransactionIntakePayload =
+  | (FulfillmentInput & { intent?: 'direct_order' })
+  | (AppointmentBookingIntake & { intent: 'appointment_booking' })
+  | (InquiryQuoteIntake & { intent: 'inquiry_quote' })
+  | (ReservationIntake & { intent: 'reservation' })
+
 export interface TenantContactInfo {
   name: string
   phone?: string | null
@@ -120,11 +160,14 @@ export type WhatsAppOrderMessages = StorefrontWhatsAppLabels
 export interface BuildOrderSummaryParams {
   cartItems?: CartLineItem[]
   formatPrice?: (amount: number) => string
-  fulfillment: FulfillmentInput
+  fulfillment?: TransactionIntakePayload
+  intake?: TransactionIntakePayload
   items?: CartLineItem[]
   locale?: AppLocale
   messages?: WhatsAppOrderMessages
   tenant: TenantContactInfo
+  transactionIntent?: TransactionIntent
+  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
 }
 
 export type CartInput = CartLineItem[] | { items: CartLineItem[] } | { cartItems: CartLineItem[] }
@@ -138,8 +181,18 @@ export function createFulfillmentValidationErrorMap(
     switch (field) {
       case 'address':
         return { message: resolved.addressMinLength }
+      case 'checkInOrDate':
+        return { message: resolved.checkInOrDateRequired }
+      case 'companyOrProject':
+        return { message: resolved.companyOrProjectRequired }
       case 'customerName':
         return { message: resolved.customerNameRequired }
+      case 'guestCount':
+        return { message: resolved.guestCountMin }
+      case 'preferredDate':
+        return { message: resolved.preferredDateRequired }
+      case 'preferredTime':
+        return { message: resolved.preferredTimeRequired }
       case 'tableNumber':
         return { message: resolved.tableNumberRequired }
       default:
@@ -157,15 +210,75 @@ export function parseFulfillmentWithLabels(
   })
 }
 
+export type ParsedTransactionIntakeResult =
+  | { data: TransactionIntakePayload; success: true }
+  | { error: z.ZodError; success: false }
+
+export function parseTransactionIntakeWithLabels(
+  intent: TransactionIntent,
+  input: unknown,
+  validationLabels?: Partial<StorefrontValidationLabels>,
+): ParsedTransactionIntakeResult {
+  const error = createFulfillmentValidationErrorMap(validationLabels)
+  switch (intent) {
+    case 'appointment_booking': {
+      const parsed = AppointmentBookingIntakeSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'appointment_booking' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+    case 'inquiry_quote': {
+      const parsed = InquiryQuoteIntakeSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'inquiry_quote' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+    case 'reservation': {
+      const parsed = ReservationIntakeSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'reservation' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+    case 'direct_order':
+    default: {
+      const parsed = FulfillmentSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'direct_order' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+  }
+}
+
+export function resolveTransactionIntentFromIntake(
+  intake: TransactionIntakePayload,
+  explicitIntent?: TransactionIntent,
+): TransactionIntent {
+  if (intake.intent) {
+    return intake.intent
+  }
+  if (explicitIntent) {
+    return explicitIntent
+  }
+  return 'direct_order'
+}
+
 export function buildOrderSummaryWithLabels(params: {
   cartItems?: CartLineItem[]
-  fulfillment: FulfillmentInput
+  fulfillment?: TransactionIntakePayload
+  intake?: TransactionIntakePayload
   items?: CartLineItem[]
   messages?: Partial<WhatsAppOrderMessages>
   tenant: TenantContactInfo
+  transactionIntent?: TransactionIntent
+  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
   formatPrice?: (amount: number) => string
 }): { message: string; waUrl: string } {
   const cartItems = params.cartItems ?? params.items ?? []
+  const intake = params.intake ?? params.fulfillment
+  if (!intake) {
+    throw new Error('buildOrderSummaryWithLabels requires fulfillment or intake payload')
+  }
+
   const formatAmount = params.formatPrice ?? formatCurrency
   const messages: WhatsAppOrderMessages = {
     ...DEFAULT_WHATSAPP_LABELS,
@@ -175,9 +288,27 @@ export function buildOrderSummaryWithLabels(params: {
       ...params.messages?.modes,
     },
   }
+  const intentMessages: StorefrontWhatsAppIntentsLabels = {
+    appointment_booking: {
+      ...DEFAULT_WHATSAPP_INTENTS_LABELS.appointment_booking,
+      ...params.whatsappIntents?.appointment_booking,
+    },
+    inquiry_quote: {
+      ...DEFAULT_WHATSAPP_INTENTS_LABELS.inquiry_quote,
+      ...params.whatsappIntents?.inquiry_quote,
+    },
+    reservation: {
+      ...DEFAULT_WHATSAPP_INTENTS_LABELS.reservation,
+      ...params.whatsappIntents?.reservation,
+    },
+  }
+
+  const resolvedIntent = resolveTransactionIntentFromIntake(intake, params.transactionIntent)
+  const greetingTemplate =
+    resolvedIntent === 'direct_order' ? messages.greeting : intentMessages[resolvedIntent].greeting
 
   const lines: string[] = [
-    formatChromeTemplate(messages.greeting, { tenantName: params.tenant.name }),
+    formatChromeTemplate(greetingTemplate, { tenantName: params.tenant.name }),
     '',
   ]
 
@@ -216,7 +347,7 @@ export function buildOrderSummaryWithLabels(params: {
   lines.push(
     formatChromeTemplate(messages.totalLabel, { total: formatAmount(orderTotal) }),
     '',
-    ...formatFulfillmentLinesWithLabels(params.fulfillment, messages),
+    ...formatIntakeLinesWithLabels(intake, resolvedIntent, messages, intentMessages),
   )
 
   const message = lines.join('\n')
@@ -227,6 +358,73 @@ export function buildOrderSummaryWithLabels(params: {
     : `https://wa.me/?text=${encodedText}`
 
   return { message, waUrl }
+}
+
+function formatIntakeLinesWithLabels(
+  intake: TransactionIntakePayload,
+  resolvedIntent: TransactionIntent,
+  messages: WhatsAppOrderMessages,
+  intentMessages: StorefrontWhatsAppIntentsLabels,
+): string[] {
+  if (resolvedIntent === 'appointment_booking') {
+    const booking = intake as AppointmentBookingIntake
+    const bookingLabels = intentMessages.appointment_booking
+    const lines: string[] = [
+      bookingLabels.detailsHeading,
+      formatChromeTemplate(messages.customerNameLabel, { customerName: booking.customerName }),
+      formatChromeTemplate(bookingLabels.preferredDateLabel, {
+        preferredDate: booking.preferredDate,
+      }),
+      formatChromeTemplate(bookingLabels.preferredTimeLabel, {
+        preferredTime: booking.preferredTime,
+      }),
+    ]
+    if (booking.notes && booking.notes.trim().length > 0) {
+      lines.push(formatChromeTemplate(bookingLabels.notesLabel, { notes: booking.notes.trim() }))
+    }
+    return lines
+  }
+
+  if (resolvedIntent === 'inquiry_quote') {
+    const inquiry = intake as InquiryQuoteIntake
+    const inquiryLabels = intentMessages.inquiry_quote
+    const lines: string[] = [
+      inquiryLabels.detailsHeading,
+      formatChromeTemplate(messages.customerNameLabel, { customerName: inquiry.customerName }),
+      formatChromeTemplate(inquiryLabels.companyOrProjectLabel, {
+        companyOrProject: inquiry.companyOrProject,
+      }),
+    ]
+    if (inquiry.notes && inquiry.notes.trim().length > 0) {
+      lines.push(formatChromeTemplate(inquiryLabels.notesLabel, { notes: inquiry.notes.trim() }))
+    }
+    return lines
+  }
+
+  if (resolvedIntent === 'reservation') {
+    const reservation = intake as ReservationIntake
+    const reservationLabels = intentMessages.reservation
+    const lines: string[] = [
+      reservationLabels.detailsHeading,
+      formatChromeTemplate(messages.customerNameLabel, {
+        customerName: reservation.customerName,
+      }),
+      formatChromeTemplate(reservationLabels.checkInOrDateLabel, {
+        checkInOrDate: reservation.checkInOrDate,
+      }),
+      formatChromeTemplate(reservationLabels.guestCountLabel, {
+        guestCount: reservation.guestCount,
+      }),
+    ]
+    if (reservation.notes && reservation.notes.trim().length > 0) {
+      lines.push(
+        formatChromeTemplate(reservationLabels.notesLabel, { notes: reservation.notes.trim() }),
+      )
+    }
+    return lines
+  }
+
+  return formatFulfillmentLinesWithLabels(intake as FulfillmentInput, messages)
 }
 
 function formatFulfillmentLinesWithLabels(

@@ -329,5 +329,53 @@ describe('SEO Domain Module (seo.ts)', () => {
         template: '%s | Toko Keren',
       })
     })
+
+    it('extracts tagline and metadata from modern 3-region storefront_footer and hero blocks', () => {
+      const modernConfig = {
+        id: 'cfg-modern-1',
+        organizationId: baseMockTenant.id,
+        status: 'published' as const,
+        theme: { layoutId: 'roast-craft', themeColor: '#C6936B' },
+        updatedAt: new Date('2025-01-01T00:00:00Z'),
+        sections: [
+          {
+            id: 'blk-hero',
+            type: 'hero' as const,
+            isVisible: true,
+            region: 'sections' as const,
+            sortOrder: 1,
+            content: {
+              heroImageUrl: 'https://cdn.example.com/hero.jpg',
+              subtitle: 'Modern Roast Craft Subtitle',
+              title: 'Toko Keren',
+            },
+          },
+          {
+            id: 'blk-footer',
+            type: 'storefront_footer' as const,
+            isVisible: true,
+            region: 'footer' as const,
+            sortOrder: 1,
+            content: {
+              tagline: 'Crafted daily in Jakarta',
+            },
+          },
+        ],
+      }
+
+      const metadata = buildSiteMetadata(baseMockTenant, modernConfig)
+      expect(metadata.description).toBe('Crafted daily in Jakarta')
+      expect(metadata.openGraph?.images).toEqual([
+        {
+          alt: 'Toko Keren',
+          height: 630,
+          url: 'https://cdn.example.com/hero.jpg',
+          width: 1200,
+        },
+      ])
+
+      const jsonLd = buildLocalBusinessJsonLd(baseMockTenant, modernConfig)
+      expect(jsonLd.description).toBe('Crafted daily in Jakarta')
+    })
   })
 })

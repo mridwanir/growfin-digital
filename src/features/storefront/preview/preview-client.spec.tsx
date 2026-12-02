@@ -1,17 +1,18 @@
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import {
   mockFnbCategories,
   mockFnbProduct,
+  mockSimpleProduct,
   mockStorefrontTenant,
 } from '../__fixtures__/storefront-fixtures'
 import { StorefrontPreviewClient } from './preview-client'
-import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
+import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 describe('StorefrontPreviewClient (Browser Mode)', () => {
   const initialSections: StorefrontSection[] = [
@@ -248,5 +249,156 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     )
 
     await expect.element(page.getByText('Buat Web Gratis')).not.toBeInTheDocument()
+  })
+
+  it('shows FloatingSafetyTrigger dynamically when header_nav is hidden via MERACIK_PREVIEW_UPDATE and trayCount > 0', async () => {
+    window.localStorage.clear()
+    const blocksWithHeader = [
+      {
+        id: 'blk-header',
+        type: 'header_nav' as const,
+        content: { showSearch: false, showTray: true },
+        isVisible: true,
+        region: 'header' as const,
+        sortOrder: 1,
+      },
+      {
+        id: 'blk-catalog',
+        type: 'catalog_grid' as const,
+        content: {},
+        isVisible: true,
+        region: 'sections' as const,
+        sortOrder: 1,
+      },
+    ]
+
+    await render(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={{ ...initialConfig, sections: blocksWithHeader as unknown as StorefrontSection[] }}
+        products={[mockSimpleProduct]}
+        tenant={tenant}
+      />,
+    )
+
+    // Add simple product while header_nav is visible
+    await page.getByRole('button', { name: 'Tambah: Donat Cokelat' }).click()
+    expect(document.querySelector('[data-slot="floating-safety-trigger"]')).toBeNull()
+
+    // Hide header_nav via MERACIK_PREVIEW_UPDATE
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: {
+          sections: [{ ...blocksWithHeader[0], isVisible: false }, blocksWithHeader[1]],
+        },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
+      .not.toBeNull()
+
+    // Restore header_nav via MERACIK_PREVIEW_UPDATE
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: {
+          sections: blocksWithHeader,
+        },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
+      .toBeNull()
+    window.localStorage.clear()
+  })
+
+  it('highlights selected block with ring-focus and bg-accent-solid pill on inbound MERACIK_PREVIEW_SELECT_BLOCK', async () => {
+    const { container } = await render(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={initialConfig}
+        products={[mockFnbProduct]}
+        tenant={tenant}
+      />,
+    )
+
+    expect(container.querySelector('[data-slot="preview-block-selection-pill"]')).toBeNull()
+
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: 'sec-hero' },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(
+        () => container.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+      )
+      .toBe('Hero banner')
+
+    const pill = container.querySelector(
+      '[data-slot="preview-block-selection-pill"]',
+    ) as HTMLElement
+    const ring = container.querySelector(
+      '[data-slot="preview-block-selection-ring"]',
+    ) as HTMLElement
+    expect(pill.className).toContain('bg-accent-solid')
+    expect(pill.className).toContain('text-on-accent')
+    expect(ring.className).toContain('ring-focus')
+    expect(ring.className).toContain('ring-inset')
+
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: null },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(() => container.querySelector('[data-slot="preview-block-selection-pill"]'))
+      .toBeNull()
+  })
+
+  it('emits outbound MERACIK_PREVIEW_SELECT_BLOCK to window.parent when clicking a block and prevents anchor navigation', async () => {
+    const postMessageSpy = vi.spyOn(window.parent, 'postMessage')
+
+    try {
+      const { container } = await render(
+        <StorefrontPreviewClient
+          categories={mockFnbCategories}
+          config={initialConfig}
+          products={[mockFnbProduct]}
+          tenant={tenant}
+        />,
+      )
+
+      const heroBlock = container.querySelector('[data-preview-block-id="sec-hero"]') as HTMLElement
+      expect(heroBlock).not.toBeNull()
+      heroBlock.click()
+
+      await expect
+        .poll(
+          () => container.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+        )
+        .toBe('Hero banner')
+
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        {
+          type: MERACIK_PREVIEW_SELECT_BLOCK,
+          payload: { blockId: 'sec-hero' },
+        },
+        expect.any(String),
+      )
+    } finally {
+      postMessageSpy.mockRestore()
+    }
   })
 })

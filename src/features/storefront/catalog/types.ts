@@ -89,6 +89,7 @@ export interface ProductCatalogCategoryBarProps extends Omit<ComponentProps<'div
   size?: 'sm' | 'default' | 'lg'
   showAll?: boolean
   allLabel?: string
+  ariaLabel?: string
   categories?: Category[]
 }
 

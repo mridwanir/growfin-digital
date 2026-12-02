@@ -7,6 +7,7 @@ import type { ProductCatalogCategoryBarProps } from './types'
 import { cva } from 'class-variance-authority'
 import { cn } from 'cn'
 
+import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { useProductCatalog } from './context'
 
 const categoryBarVariants = cva(
@@ -42,6 +43,7 @@ export function ProductCatalogCategoryBar({
   size = 'default',
   showAll = true,
   allLabel,
+  ariaLabel = DEFAULT_CATALOG_LABELS.categoryFilterAriaLabel,
   categories: explicitCategories,
   className,
   ...props
@@ -63,7 +65,7 @@ export function ProductCatalogCategoryBar({
 
   return (
     <div
-      aria-label="Filter Kategori"
+      aria-label={ariaLabel}
       data-slot="catalog-category-bar"
       role="tablist"
       className={cn(

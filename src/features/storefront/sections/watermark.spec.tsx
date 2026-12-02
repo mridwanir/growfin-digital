@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
+import enStorefront from '@/lib/i18n/messages/en/storefront.json'
+
+import { mapStorefrontMessagesToChromeLabels } from '../i18n'
 import { MeracikWatermark } from './watermark'
 
 describe('MeracikWatermark component', () => {
@@ -41,5 +44,17 @@ describe('MeracikWatermark component', () => {
 
     const wordmark = page.getByRole('img', { name: 'MeracikWeb' })
     await expect.element(wordmark).not.toHaveClass('outline-image-outline')
+  })
+
+  it('renders localized English Storefront Chrome watermark labels on MeracikWeb tokens', async () => {
+    const enChrome = mapStorefrontMessagesToChromeLabels(enStorefront)
+    render(<MeracikWatermark labels={enChrome.watermark} />)
+
+    const landmark = page.getByRole('complementary', { name: 'MeracikWeb Watermark' })
+    await expect.element(landmark).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: /Storefront by MeracikWeb — Create Free Site/i }))
+      .toBeVisible()
+    await expect.element(page.getByText('Create Free Site')).toBeVisible()
   })
 })

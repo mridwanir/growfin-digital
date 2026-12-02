@@ -12,6 +12,7 @@
     "emptyTitle": "Your Cart is Empty",
     "fulfillmentModeLabel": "Fulfillment Mode",
     "increaseQuantityLabel": "Increase quantity",
+    "invalidWhatsAppNotice": "Business WhatsApp number is not configured or invalid. Please contact the merchant directly or set a valid WhatsApp number in Dashboard Settings.",
     "modes": {
       "DELIVERY": "Delivery",
       "DINE_IN": "Dine In",
@@ -30,6 +31,7 @@
   "catalog": {
     "add": "Add",
     "allCategory": "All",
+    "categoryFilterAriaLabel": "Category Filter",
     "chooseOptions": "Choose Options",
     "clearSearch": "Clear search",
     "defaultTitle": "Product Catalog",
@@ -58,6 +60,15 @@
     "supportCta": "Support via WhatsApp",
     "supportWhatsAppGreeting": "Hello MeracikWeb, I would like to ask about renewing the website for {businessName}"
   },
+  "featuredCategories": {
+    "browseLabel": "Browse",
+    "defaultTitle": "Featured Categories"
+  },
+  "floatingSafetyTrigger": {
+    "ariaLabel": "Open shopping cart, {count} items, total {total}",
+    "itemCount": "{count} items",
+    "openLabel": "View Cart"
+  },
   "footer": {
     "contactTitle": "Address & Contact",
     "copyright": "© {year} {name}. All rights reserved.",
@@ -80,6 +91,13 @@
     "defaultTitle": "Photo Gallery",
     "photoAlt": "Gallery photo {index}"
   },
+  "headerNav": {
+    "closed": "Closed",
+    "openMenuLabel": "Open navigation menu",
+    "openNow": "Open Now",
+    "searchPlaceholder": "Search products...",
+    "trayLabel": "Cart"
+  },
   "hero": {
     "closed": "Closed",
     "defaultTitle": "Storefront",
@@ -87,6 +105,60 @@
     "openNow": "Open Now",
     "primaryButtonText": "Browse Products & Menu",
     "whatsappButtonText": "WhatsApp"
+  },
+  "intake": {
+    "checkInOrDateLabel": "Check-in / Reservation Date",
+    "checkInOrDatePlaceholder": "Example: 2026-12-20",
+    "companyOrProjectLabel": "Company / Project",
+    "companyOrProjectPlaceholder": "Example: Acme Corp / Office Redesign",
+    "guestCountLabel": "Guest Count",
+    "guestCountPlaceholder": "Example: 4",
+    "notesLabel": "Additional Notes",
+    "notesPlaceholder": "Example: Special requests or project details...",
+    "preferredDateLabel": "Preferred Date",
+    "preferredTimeLabel": "Preferred Time"
+  },
+  "intents": {
+    "appointment_booking": {
+      "actionLabel": "Book",
+      "customizeActionLabel": "Select options",
+      "emptyCta": "Browse Services",
+      "emptyDescription": "No services selected yet. Choose a service to book an appointment!",
+      "emptyTitle": "Your Booking is Empty",
+      "sheetTitle": "Booking",
+      "submitButton": "Book via WhatsApp",
+      "trayLabel": "Booking"
+    },
+    "direct_order": {
+      "actionLabel": "Add",
+      "customizeActionLabel": "Choose Options",
+      "emptyCta": "Start Shopping",
+      "emptyDescription": "Your cart is empty. Browse our catalog and add your favorite items!",
+      "emptyTitle": "Your Cart is Empty",
+      "sheetTitle": "Order",
+      "submitButton": "Order via WhatsApp",
+      "trayLabel": "Order"
+    },
+    "inquiry_quote": {
+      "actionLabel": "Request quote",
+      "customizeActionLabel": "Select options",
+      "emptyCta": "Browse Offerings",
+      "emptyDescription": "No items selected yet. Add items to request a custom quote!",
+      "emptyTitle": "Your Inquiry is Empty",
+      "sheetTitle": "Inquiry",
+      "submitButton": "Request Quote via WhatsApp",
+      "trayLabel": "Inquiry"
+    },
+    "reservation": {
+      "actionLabel": "Reserve",
+      "customizeActionLabel": "Select options",
+      "emptyCta": "Browse Options",
+      "emptyDescription": "No options selected yet. Choose a table or room to reserve!",
+      "emptyTitle": "Your Reservation is Empty",
+      "sheetTitle": "Reservation",
+      "submitButton": "Reserve via WhatsApp",
+      "trayLabel": "Reservation"
+    }
   },
   "mobileCartBar": {
     "ariaLabel": "Open shopping cart, {count} items, total {total}",
@@ -117,40 +189,30 @@
     "weeklyScheduleTitle": "Weekly Schedule"
   },
   "reviews": {
-    "badge": "Testimonials & Stories",
+    "badge": "Customer Testimonials",
     "defaultCustomerName": "Customer",
-    "defaultReviews": [
-      {
-        "authorName": "Budi Santoso",
-        "rating": 5,
-        "text": "Friendly service and outstanding product quality. Highly recommended for anyone looking for the best quality!",
-        "time": "1 week ago"
-      },
-      {
-        "authorName": "Siti Rahmawati",
-        "rating": 5,
-        "text": "Comfortable place, great atmosphere, and my order was prepared quickly and neatly. Definitely ordering here again.",
-        "time": "2 weeks ago"
-      },
-      {
-        "authorName": "Dimas Wicaksono",
-        "rating": 5,
-        "text": "Easy ordering experience directly via WhatsApp. The items matched expectations and the admin responded very quickly.",
-        "time": "1 month ago"
-      }
-    ],
-    "defaultDescription": "Read real feedback and stories from our customers.",
+    "defaultDescription": "Read real stories and feedback from our customers.",
     "defaultTitle": "Customer Reviews",
-    "googleMapsLink": "Google Maps Reviews"
+    "emptyMessage": "No customer testimonials yet.",
+    "googleMapsLink": "View on Google Maps"
   },
   "seo": {
     "defaultDescription": "Official storefront of {name}. Discover our products, offers, and services here.",
     "jsonLdDescription": "Official storefront of {name}",
     "titleSuffix": "Official Website"
   },
+  "story": {
+    "defaultEyebrow": "Our Story",
+    "defaultTitle": "About Us"
+  },
   "validation": {
     "addressMinLength": "Complete delivery address is required",
+    "checkInOrDateRequired": "Check-in or reservation date is required",
+    "companyOrProjectRequired": "Company or project name is required",
     "customerNameRequired": "Customer name is required",
+    "guestCountMin": "Guest count must be at least 1",
+    "preferredDateRequired": "Preferred date is required",
+    "preferredTimeRequired": "Preferred time is required",
     "tableNumberRequired": "Table number is required"
   },
   "watermark": {
@@ -178,5 +240,31 @@
     "tableNumberLabel": "- Table No.: {tableNumber}",
     "totalLabel": "*Total: {total}*",
     "variantsLabel": "Options: {variants}"
+  },
+  "whatsappButton": {
+    "defaultGreeting": "Hello {name}, I would like to ask a question.",
+    "defaultLabel": "Chat on WhatsApp"
+  },
+  "whatsappIntents": {
+    "appointment_booking": {
+      "detailsHeading": "*Booking Details:*",
+      "greeting": "Hello {tenantName}, I would like to book an appointment:",
+      "notesLabel": "- Notes: {notes}",
+      "preferredDateLabel": "- Preferred Date: {preferredDate}",
+      "preferredTimeLabel": "- Preferred Time: {preferredTime}"
+    },
+    "inquiry_quote": {
+      "companyOrProjectLabel": "- Company / Project: {companyOrProject}",
+      "detailsHeading": "*Inquiry Details:*",
+      "greeting": "Hello {tenantName}, I would like to request a quote:",
+      "notesLabel": "- Notes: {notes}"
+    },
+    "reservation": {
+      "checkInOrDateLabel": "- Check-in / Date: {checkInOrDate}",
+      "detailsHeading": "*Reservation Details:*",
+      "greeting": "Hello {tenantName}, I would like to make a reservation:",
+      "guestCountLabel": "- Guests: {guestCount}",
+      "notesLabel": "- Notes: {notes}"
+    }
   }
 }

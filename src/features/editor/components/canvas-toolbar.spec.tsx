@@ -1,15 +1,19 @@
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { StorefrontBlock } from '@/features/storefront'
 
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
+
+import { ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
 
 import { StorefrontEditor } from './index'
 
 import '@/styles/globals.css'
 
 vi.mock('../actions', () => ({
+  discardStorefrontDraftAction: vi.fn(),
   publishStorefrontDraftAction: vi.fn(),
   saveStorefrontDraftAction: vi.fn(),
 }))
@@ -18,7 +22,7 @@ const mockTenant: Tenant = {
   id: 'tenant-canvas-test',
   name: 'Kopi Artisan Senopati',
   address: 'Jl. Senopati No. 12',
-  businessType: null,
+  businessType: 'fnb',
   category: 'Cafe & Coffee Shop',
   city: 'Jakarta Selatan',
   createdAt: new Date(),
@@ -40,14 +44,23 @@ const mockTenant: Tenant = {
   updatedAt: new Date(),
 }
 
-const mockSections: StorefrontSection[] = [
+const mockBlocks: StorefrontBlock[] = [
+  {
+    id: 'blk-header-nav',
+    type: 'header_nav',
+    content: { showSearch: true, showTray: true },
+    isVisible: true,
+    region: 'header',
+    sortOrder: 1,
+  },
   {
     id: 'sec-hero',
     type: 'hero',
     isVisible: true,
+    region: 'sections',
     sortOrder: 1,
     content: {
-      headline: 'Secangkir Cerita di Setiap Seduhan',
+      subtitle: 'Secangkir Cerita di Setiap Seduhan',
       title: 'Kopi Artisan Terbaik',
     },
   },
@@ -56,18 +69,18 @@ const mockSections: StorefrontSection[] = [
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-canvas-1',
   organizationId: mockTenant.id,
-  sections: mockSections,
+  sections: mockBlocks,
   status: 'draft',
   updatedAt: new Date(),
   theme: {
-    colorPalette: 'warm-amber',
-    fontFamily: 'plus-jakarta',
-    layoutId: 'warm-artisan',
+    fontFamily: 'font-sans',
+    layoutId: 'roast-craft',
+    themeColor: '#C6936B',
   },
 }
 
-describe('Responsive viewport canvas toolbar (Ticket 04)', () => {
-  it('defaults to 375px mobile view on initial load', async () => {
+describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
+  it('defaults to Desktop (100%) with a 2-option viewport switcher and no Tablet option', async () => {
     render(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
@@ -77,26 +90,24 @@ describe('Responsive viewport canvas toolbar (Ticket 04)', () => {
 
     const deviceFrame = page.getByTestId('canvas-device-frame')
     await expect.element(deviceFrame).toBeInTheDocument()
-    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'mobile')
-    await expect.element(deviceFrame).toHaveClass(/max-w-\[375px\]/)
-
-    // Mobile button in toolbar is marked as pressed
-    const mobileBtn = page.getByRole('button', { name: 'Mobile (375px)' })
-    await expect.element(mobileBtn).toBeInTheDocument()
-    await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'true')
-
-    const tabletBtn = page.getByRole('button', { name: 'Tablet (768px)' })
-    await expect.element(tabletBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'desktop')
+    await expect.element(deviceFrame).toHaveClass(/max-w-full/)
 
     const desktopBtn = page.getByRole('button', { name: 'Desktop (100%)' })
-    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(desktopBtn).toBeInTheDocument()
+    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'true')
 
-    // Canvas frame header shows mobile label
+    const mobileBtn = page.getByRole('button', { name: 'Mobile (375px)' })
+    await expect.element(mobileBtn).toBeInTheDocument()
+    await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'false')
+
+    await expect.element(page.getByRole('button', { name: /tablet/i })).not.toBeInTheDocument()
+
     const viewportLabel = page.getByTestId('canvas-viewport-label')
-    await expect.element(viewportLabel).toHaveTextContent('Mobile (375px)')
+    await expect.element(viewportLabel).toHaveTextContent('Desktop (100%)')
   })
 
-  it('allows selecting Mobile (375px), Tablet (768px), and Desktop (100%) via viewport switcher', async () => {
+  it('switches between Desktop (100%) and Mobile (375px) via viewport toggle', async () => {
     render(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
@@ -105,36 +116,49 @@ describe('Responsive viewport canvas toolbar (Ticket 04)', () => {
     )
 
     const deviceFrame = page.getByTestId('canvas-device-frame')
-    const mobileBtn = page.getByRole('button', { name: 'Mobile (375px)' })
-    const tabletBtn = page.getByRole('button', { name: 'Tablet (768px)' })
     const desktopBtn = page.getByRole('button', { name: 'Desktop (100%)' })
+    const mobileBtn = page.getByRole('button', { name: 'Mobile (375px)' })
     const viewportLabel = page.getByTestId('canvas-viewport-label')
 
-    // 1. Switch to Tablet (768px)
-    await tabletBtn.click()
-    await expect.element(tabletBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'false')
-    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'false')
-    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'tablet')
-    await expect.element(deviceFrame).toHaveClass(/max-w-\[768px\]/)
-    await expect.element(viewportLabel).toHaveTextContent('Tablet (768px)')
-
-    // 2. Switch to Desktop (100%)
-    await desktopBtn.click()
-    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(tabletBtn).toHaveAttribute('aria-pressed', 'false')
-    await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'false')
-    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'desktop')
-    await expect.element(deviceFrame).toHaveClass(/max-w-full/)
-    await expect.element(viewportLabel).toHaveTextContent('Desktop (100%)')
-
-    // 3. Switch back to Mobile (375px)
     await mobileBtn.click()
     await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'true')
     await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'false')
     await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'mobile')
     await expect.element(deviceFrame).toHaveClass(/max-w-\[375px\]/)
     await expect.element(viewportLabel).toHaveTextContent('Mobile (375px)')
+
+    await desktopBtn.click()
+    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'desktop')
+    await expect.element(deviceFrame).toHaveClass(/max-w-full/)
+    await expect.element(viewportLabel).toHaveTextContent('Desktop (100%)')
+  })
+
+  it('supports 2-option arrow-key navigation between Desktop and Mobile buttons', async () => {
+    render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Canvas />
+      </StorefrontEditor.Root>,
+    )
+
+    const deviceFrame = page.getByTestId('canvas-device-frame')
+    const desktopBtn = page.getByRole('button', { name: 'Desktop (100%)' })
+    const mobileBtn = page.getByRole('button', { name: 'Mobile (375px)' })
+
+    await expect.element(desktopBtn).toBeInTheDocument()
+    const desktopEl = desktopBtn.element() as HTMLButtonElement
+    desktopEl.focus()
+
+    desktopEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await expect.element(mobileBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'mobile')
+
+    const mobileEl = mobileBtn.element() as HTMLButtonElement
+    mobileEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'desktop')
   })
 
   it('scales and centers preview iframe container properly without layout overflow', async () => {
@@ -156,48 +180,114 @@ describe('Responsive viewport canvas toolbar (Ticket 04)', () => {
     await expect.element(deviceFrame).toHaveClass(/border/)
     await expect.element(deviceFrame).toHaveClass(/shadow-sm/)
 
-    // Preview iframe
     const iframeLocator = page.getByTitle('Storefront Preview')
     await expect.element(iframeLocator).toBeInTheDocument()
     const iframe = iframeLocator.element() as HTMLIFrameElement
-    expect(iframe).toBeInTheDocument()
     expect(iframe.src).toContain(`/preview/${mockTenant.slug}`)
     expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-forms')
   })
 
-  it('supports keyboard navigation with arrow keys between viewport switcher buttons', async () => {
+  it('renders Exit link (/dashboard), tenant context (/), Draft pill, and Undo/Redo controls', async () => {
+    const { rerender } = await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    const exitLink = page.getByRole('link', { name: /^exit$/i })
+    await expect.element(exitLink).toBeVisible()
+    expect(exitLink.element().getAttribute('href')).toBe('/dashboard')
+
+    await expect.element(page.getByText('Kopi Artisan Senopati')).toBeVisible()
+    await expect.element(page.getByTestId('toolbar-page-context')).toHaveTextContent('/')
+    await expect.element(page.getByTestId('draft-status-pill')).toHaveTextContent('Draft')
+
+    const undoBtn = page.getByRole('button', { name: /^undo$/i })
+    const redoBtn = page.getByRole('button', { name: /^redo$/i })
+    await expect.element(undoBtn).toBeDisabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    await expect.element(page.getByRole('button', { name: /discard changes/i })).toBeEnabled()
+    await expect.element(page.getByRole('button', { name: /publish/i })).toBeEnabled()
+
+    // Published tenant with no uncommitted edits hides Draft pill
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={publishedTenant}>
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+  })
+
+  it('opens Theme Switcher showing Roast Craft active, 7 Soon disabled cards, search filter, and zero Business category dropdown', async () => {
     render(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    const themeTrigger = page.getByRole('button', { name: /theme:\s*roast craft/i })
+    await expect.element(themeTrigger).toBeVisible()
+    await themeTrigger.click()
+
+    await expect
+      .element(page.getByRole('heading', { name: /switch storefront theme/i }))
+      .toBeVisible()
+
+    // Active Roast Craft card
+    const roastCraftCard = page.getByRole('button', {
+      name: new RegExp(ROAST_CRAFT_MANIFEST.name, 'i'),
+    })
+    await expect.element(roastCraftCard).toBeEnabled()
+    await expect.element(roastCraftCard).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(page.getByText('Active', { exact: true })).toBeVisible()
+
+    // All 7 UPCOMING_THEMES badged Soon and disabled
+    expect(UPCOMING_THEMES).toHaveLength(7)
+    for (const upcoming of UPCOMING_THEMES) {
+      const card = page.getByRole('button', { name: new RegExp(upcoming.name, 'i') })
+      await expect.element(card).toBeVisible()
+      await expect.element(card).toBeDisabled()
+    }
+    const soonBadges = page.getByText('Soon', { exact: true }).elements()
+    expect(soonBadges).toHaveLength(7)
+
+    // No Business category dropdown
+    await expect.element(page.getByText(/business category/i)).not.toBeInTheDocument()
+    await expect.element(page.getByRole('combobox')).not.toBeInTheDocument()
+
+    // Search filter narrows cards cleanly
+    const searchInput = page.getByPlaceholder('Search themes...')
+    await expect.element(searchInput).toBeVisible()
+    await searchInput.fill('Botanical')
+
+    await expect.element(page.getByRole('button', { name: /botanical brew/i })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: /roast craft/i })).not.toBeInTheDocument()
+    await expect
+      .element(page.getByRole('button', { name: /mono minimal/i }))
+      .not.toBeInTheDocument()
+  })
+
+  it('renders localized Platform UI labels when locale is Indonesian', async () => {
+    render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
       </StorefrontEditor.Root>,
     )
 
-    const deviceFrame = page.getByTestId('canvas-device-frame')
-    const mobileBtn = page.getByRole('button', { name: 'Mobile (375px)' })
-    const tabletBtn = page.getByRole('button', { name: 'Tablet (768px)' })
-    const desktopBtn = page.getByRole('button', { name: 'Desktop (100%)' })
+    await expect.element(page.getByRole('link', { name: /^keluar$/i })).toBeVisible()
+    await expect.element(page.getByTestId('draft-status-pill')).toHaveTextContent('Draf')
+    await expect.element(page.getByRole('button', { name: 'Seluler (375px)' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: /^urungkan$/i })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: /^ulangi$/i })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: /buang perubahan/i })).toBeEnabled()
+    await expect.element(page.getByRole('button', { name: /publikasikan/i })).toBeEnabled()
 
-    // Focus mobile button
-    await expect.element(mobileBtn).toBeInTheDocument()
-    const mobileEl = mobileBtn.element() as HTMLButtonElement
-    mobileEl.focus()
-
-    // Press ArrowRight to move to Tablet
-    mobileEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-    await expect.element(tabletBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'tablet')
-
-    // Press ArrowRight to move to Desktop
-    const tabletEl = tabletBtn.element() as HTMLButtonElement
-    tabletEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-    await expect.element(desktopBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'desktop')
-
-    // Press ArrowLeft to move back to Tablet
-    const desktopEl = desktopBtn.element() as HTMLButtonElement
-    desktopEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
-    await expect.element(tabletBtn).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(deviceFrame).toHaveAttribute('data-viewport', 'tablet')
+    await page.getByRole('button', { name: /tema:\s*roast craft/i }).click()
+    await expect.element(page.getByPlaceholder('Cari tema...')).toBeVisible()
+    await expect.element(page.getByText('Aktif', { exact: true })).toBeVisible()
+    expect(page.getByText('Segera', { exact: true }).elements()).toHaveLength(7)
   })
 })

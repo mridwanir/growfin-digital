@@ -1,7 +1,2 @@
 export { ExpiredSiteScreen } from './expired-screen'
-export { Footer } from './footer'
-export { Gallery } from './gallery'
-export { Hero } from './hero'
-export { OperatingHours } from './operating-hours'
-export { Reviews } from './reviews'
 export { MeracikWatermark } from './watermark'

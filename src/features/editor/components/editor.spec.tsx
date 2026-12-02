@@ -1,18 +1,31 @@
 import type { Tenant } from '@/db/schema/auth'
+import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 
+import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { MERACIK_PREVIEW_UPDATE } from '@/features/storefront'
+import {
+  MERACIK_PREVIEW_SELECT_BLOCK,
+  MERACIK_PREVIEW_UPDATE,
+  ROAST_CRAFT_MANIFEST,
+  StorefrontConfigSchema,
+} from '@/features/storefront'
+import idEditor from '@/lib/i18n/messages/id/editor.json'
 
-import { publishStorefrontDraftAction, saveStorefrontDraftAction } from '../actions'
+import {
+  discardStorefrontDraftAction,
+  publishStorefrontDraftAction,
+  saveStorefrontDraftAction,
+} from '../actions'
 import { StorefrontEditor, useStorefrontEditor } from './index'
 
 import '@/styles/globals.css'
 
 vi.mock('../actions', () => ({
+  discardStorefrontDraftAction: vi.fn(),
   publishStorefrontDraftAction: vi.fn(),
   saveStorefrontDraftAction: vi.fn(),
 }))
@@ -87,6 +100,23 @@ const mockInitialConfig: StorefrontConfig = {
   },
 }
 
+const mockCategories: Category[] = [
+  {
+    id: 'cat-coffee',
+    name: 'Signature Coffee',
+    organizationId: mockTenant.id,
+    slug: 'signature-coffee',
+    sortOrder: 1,
+  },
+  {
+    id: 'cat-pastry',
+    name: 'Artisan Pastry',
+    organizationId: mockTenant.id,
+    slug: 'artisan-pastry',
+    sortOrder: 2,
+  },
+]
+
 describe('StorefrontEditor compound components and context', () => {
   it('renders compound component tree and provides context via React 19 use()', async () => {
     function ContextProbe() {
@@ -115,20 +145,26 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     await expect.element(page.getByTestId('probe-slug')).toHaveTextContent('kopi-artisan-senopati')
-    await expect.element(page.getByTestId('probe-viewport')).toHaveTextContent('mobile')
+    await expect.element(page.getByTestId('probe-viewport')).toHaveTextContent('desktop')
     await expect.element(page.getByTestId('probe-status')).toHaveTextContent('saved')
     await expect.element(page.getByTestId('probe-selected')).toHaveTextContent('sec-hero')
-    await expect.element(page.getByTestId('probe-sections-count')).toHaveTextContent('3')
+    await expect.element(page.getByTestId('probe-sections-count')).toHaveTextContent('4')
 
     // Toolbar elements
+    await expect.element(page.getByRole('button', { name: /desktop/i })).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /mobile/i })).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /publish/i })).toBeInTheDocument()
 
-    // Sidebar section items
-    await expect.element(page.getByText('Hero')).toBeInTheDocument()
-    await expect.element(page.getByText('Catalog')).toBeInTheDocument()
+    // Sidebar 3 regions and block items
+    await expect.element(page.getByTestId('sidebar-region-header')).toBeInTheDocument()
+    await expect.element(page.getByTestId('sidebar-region-sections')).toBeInTheDocument()
+    await expect.element(page.getByTestId('sidebar-region-footer')).toBeInTheDocument()
+    await expect.element(page.getByText('Header nav')).toBeInTheDocument()
+    await expect
+      .element(page.getByTestId('region-list-sections').getByText('Hero banner'))
+      .toBeInTheDocument()
+    await expect.element(page.getByText('Catalog grid')).toBeInTheDocument()
     await expect.element(page.getByText('Reviews')).toBeInTheDocument()
-
     // Canvas iframe
     const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
     expect(iframe).toBeInTheDocument()
@@ -150,12 +186,14 @@ describe('StorefrontEditor compound components and context', () => {
       </StorefrontEditor.Root>,
     )
 
-    // Move first section (Hero) down
-    const moveHeroDownBtn = page.getByRole('button', { name: /move hero down/i })
+    // Move first section (Hero banner) down
+    const moveHeroDownBtn = page.getByRole('button', { name: /move hero banner down/i })
     await moveHeroDownBtn.click()
 
     expect(capturedDraft).not.toBeNull()
-    const updatedSections = (capturedDraft as unknown as StorefrontConfig).sections
+    const updatedSections = (capturedDraft as unknown as StorefrontConfig).sections.filter(
+      s => 'region' in s && s.region === 'sections',
+    )
     expect(updatedSections[0]?.id).toBe('sec-catalog')
     expect(updatedSections[0]?.sortOrder).toBe(1)
     expect(updatedSections[1]?.id).toBe('sec-hero')
@@ -179,7 +217,7 @@ describe('StorefrontEditor compound components and context', () => {
       </StorefrontEditor.Root>,
     )
 
-    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero visibility/i })
+    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero banner visibility/i })
     await expect.element(toggleHeroSwitch).toBeInTheDocument()
     await toggleHeroSwitch.click()
     expect(capturedDraft).not.toBeNull()
@@ -281,15 +319,15 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     const canvasContainer = page.getByTestId('canvas-device-frame')
-    // Default mobile viewport is 375px
+    // Default desktop viewport is 100%
+    await expect.element(canvasContainer).toHaveClass(/max-w-full/)
+
+    // Switch to Mobile
+    const mobileBtn = page.getByRole('button', { name: /mobile/i })
+    await mobileBtn.click()
     await expect.element(canvasContainer).toHaveClass(/max-w-\[375px\]/)
 
-    // Switch to Tablet
-    const tabletBtn = page.getByRole('button', { name: /tablet/i })
-    await tabletBtn.click()
-    await expect.element(canvasContainer).toHaveClass(/max-w-\[768px\]/)
-
-    // Switch to Desktop
+    // Switch back to Desktop
     const desktopBtn = page.getByRole('button', { name: /desktop/i })
     await desktopBtn.click()
     await expect.element(canvasContainer).toHaveClass(/max-w-full/)
@@ -454,18 +492,59 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(alert).toHaveTextContent('Network connection lost during publish')
   })
 
-  it('disables custom CTA label inputs with billing upgrade link on draft and Starter, and enables them on Growth', async () => {
+  it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on draft/Starter and enables on Growth', async () => {
+    const ctaBlocks = [
+      {
+        id: 'blk-ann',
+        type: 'announcement_bar' as const,
+        content: { linkHref: '#catalog', text: 'Promo' },
+        isVisible: true,
+        region: 'header' as const,
+        sortOrder: 1,
+      },
+      {
+        id: 'sec-hero',
+        type: 'hero' as const,
+        content: { title: 'Hero Title' },
+        isVisible: true,
+        region: 'sections' as const,
+        sortOrder: 1,
+      },
+      {
+        id: 'blk-wa',
+        type: 'whatsapp_button' as const,
+        content: { prefillMessage: 'Halo' },
+        isVisible: true,
+        region: 'footer' as const,
+        sortOrder: 1,
+      },
+    ]
+    const ctaConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: ctaBlocks as unknown as StorefrontSection[],
+    }
+
     const { rerender } = await render(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
+    // Hero CTA labels disabled on draft
     await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
-    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeDisabled()
     const upgradeLink = page.getByRole('link', { name: 'Available on Growth & above' })
     await expect.element(upgradeLink).toBeVisible()
     expect(upgradeLink.element().getAttribute('href')).toBe('/dashboard/settings?tab=billing')
+
+    // announcement_bar linkLabel disabled on draft
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/link label/i)).toBeDisabled()
+
+    // whatsapp_button label disabled on draft
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/button label/i)).toBeDisabled()
 
     const starterTenant: Tenant = {
       ...mockTenant,
@@ -473,13 +552,15 @@ describe('StorefrontEditor compound components and context', () => {
       status: 'published',
     }
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={starterTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={starterTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
+    await page.getByRole('button', { name: /^hero banner$/i }).click()
     await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
-    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeDisabled()
 
     const growthTenant: Tenant = {
       ...mockTenant,
@@ -487,19 +568,27 @@ describe('StorefrontEditor compound components and context', () => {
       status: 'published',
     }
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={growthTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={growthTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
     await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
-    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeEnabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeEnabled()
     await expect
       .element(page.getByRole('link', { name: 'Available on Growth & above' }))
       .not.toBeInTheDocument()
 
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/link label/i)).toBeEnabled()
+
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/button label/i)).toBeEnabled()
+
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={starterTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} locale="id" tenant={starterTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
@@ -507,5 +596,487 @@ describe('StorefrontEditor compound components and context', () => {
     await expect
       .element(page.getByRole('link', { name: 'Tersedia di paket Growth ke atas' }))
       .toBeVisible()
+  })
+
+  it('supports Undo/Redo via toolbar buttons and keyboard shortcuts, syncing iframe and triggering 800ms autosave', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    mockSave.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig, success: true })
+
+    await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframeLocator = page.getByTitle('Storefront Preview')
+    await expect.element(iframeLocator).toBeInTheDocument()
+    const iframe = iframeLocator.element() as HTMLIFrameElement
+    const postMessageSpy = vi.fn()
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = postMessageSpy
+    }
+
+    const undoBtn = page.getByRole('button', { name: /^undo$/i })
+    const redoBtn = page.getByRole('button', { name: /^redo$/i })
+    await expect.element(undoBtn).toBeDisabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.fill('Kopi Tubruk Spesial')
+
+    await expect.element(undoBtn).toBeEnabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    // Wait for initial edit autosave so we can verify undo triggers its own 800ms autosave
+    await vi.waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    mockSave.mockClear()
+    postMessageSpy.mockClear()
+
+    // Undo via toolbar button
+    await undoBtn.click()
+    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+    await expect.element(undoBtn).toBeDisabled()
+    await expect.element(redoBtn).toBeEnabled()
+
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Kopi Artisan Terbaik' }),
+            }),
+          ]),
+        }),
+      }),
+      window.location.origin,
+    )
+
+    await vi.waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1), { timeout: 2000 })
+
+    // Redo via toolbar button
+    await redoBtn.click()
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+    await expect.element(undoBtn).toBeEnabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    // Keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) work outside form inputs
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Z', bubbles: true, ctrlKey: true, shiftKey: true }),
+    )
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, metaKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true, ctrlKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    // Keyboard shortcuts are ignored when target is input, textarea, select, or contentEditable
+    const inputEl = titleInput.element() as HTMLInputElement
+    inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    const textareaEl = page.getByLabelText(/description/i).element() as HTMLTextAreaElement
+    textareaEl.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
+    )
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    const editableEl = document.createElement('div')
+    editableEl.contentEditable = 'true'
+    document.body.appendChild(editableEl)
+    try {
+      editableEl.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
+      )
+      await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+    } finally {
+      editableEl.remove()
+    }
+  })
+
+  it('discards draft changes back to normalized published snapshot, clears pending save timer, and surfaces discard errors', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    mockSave.mockReset()
+    mockDiscard.mockReset()
+
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+    const restoredConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: [
+        {
+          id: 'sec-hero',
+          type: 'hero',
+          isVisible: true,
+          sortOrder: 1,
+          content: {
+            subtitle: 'Published Subtitle',
+            title: 'Published Baseline Hero',
+          },
+        },
+      ],
+    }
+
+    const { promise: discardPromise, resolve: resolveDiscard } = Promise.withResolvers<{
+      data: StorefrontConfig
+      success: true
+    }>()
+    mockDiscard.mockReturnValueOnce(discardPromise)
+
+    await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={publishedTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframeLocator = page.getByTitle('Storefront Preview')
+    await expect.element(iframeLocator).toBeInTheDocument()
+    const iframe = iframeLocator.element() as HTMLIFrameElement
+    const postMessageSpy = vi.fn()
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = postMessageSpy
+    }
+
+    // Edit Hero title (starts 800ms autosave debounce and shows Draft pill)
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.fill('Unpublished Experiment')
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+
+    // Click Discard changes immediately before 800ms timer fires
+    const discardBtn = page.getByRole('button', { name: /discard changes/i })
+    await discardBtn.click()
+    await expect.element(page.getByRole('button', { name: /discarding/i })).toBeDisabled()
+    expect(mockDiscard).toHaveBeenCalledTimes(1)
+
+    resolveDiscard({ data: restoredConfig, success: true })
+
+    await expect.element(titleInput).toHaveValue('Published Baseline Hero')
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: /^redo$/i })).toBeDisabled()
+    expect(mockSave).not.toHaveBeenCalled()
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Published Baseline Hero' }),
+            }),
+          ]),
+        }),
+      }),
+      window.location.origin,
+    )
+
+    // Error path surfaces alert
+    mockDiscard.mockResolvedValueOnce({
+      error: 'No published configuration found to discard to',
+      success: false,
+    })
+    await discardBtn.click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('No published configuration found to discard to')
+  })
+
+  it('groups blocks into 3 collapsible regions, adds allowlisted blocks without newsletter_signup, scopes repeatable catalog_grid by category, and deletes blocks', async () => {
+    let capturedDraft: StorefrontConfig | null = null
+
+    await render(
+      <StorefrontEditor.Root
+        categories={mockCategories}
+        initialConfig={mockInitialConfig}
+        tenant={mockTenant}
+        onDraftChange={draft => {
+          capturedDraft = draft
+        }}
+      >
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    // Collapse and re-expand Sections region
+    const sectionsToggle = page.getByRole('button', { name: /sections/i }).first()
+    await sectionsToggle.click()
+    await expect.element(page.getByTestId('region-list-sections')).not.toBeInTheDocument()
+    await sectionsToggle.click()
+    await expect.element(page.getByTestId('region-list-sections')).toBeVisible()
+
+    // Open + Add popover for Sections region and verify allowlist excludes newsletter_signup
+    await page.getByRole('button', { name: /add block to sections/i }).click()
+    const sectionsPopover = page.getByTestId('add-block-popover-sections')
+    await expect.element(sectionsPopover).toBeVisible()
+    expect(sectionsPopover.element().textContent).not.toMatch(/newsletter/i)
+
+    // Add a second repeatable Catalog grid
+    await page.getByTestId('add-block-option-sections-catalog_grid').click()
+    expect(capturedDraft).not.toBeNull()
+    const addedGrid = (capturedDraft as unknown as StorefrontConfig).sections.filter(
+      s => s.type === 'catalog_grid',
+    )
+    expect(addedGrid).toHaveLength(2)
+
+    // Scope the newly selected Catalog grid to Signature Coffee via Inspector
+    await page.getByLabelText(/category scope/i).click()
+    await page.getByRole('option', { name: 'Signature Coffee' }).click()
+
+    await expect
+      .element(page.getByTestId('region-list-sections').getByText('Signature Coffee'))
+      .toBeVisible()
+
+    // Delete the newly added block
+    const deleteBtns = page.getByRole('button', { name: /delete catalog grid/i }).all()
+    await deleteBtns[1]!.click()
+
+    const remainingGrids = (capturedDraft as unknown as StorefrontConfig).sections.filter(
+      s => s.type === 'catalog_grid',
+    )
+    expect(remainingGrids).toHaveLength(1)
+  })
+
+  it('renders global Theme accent color picker and Reset to #C6936B even when no block is selected', async () => {
+    let capturedDraft: StorefrontConfig | null = null
+    const emptyConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: [],
+      theme: {
+        ...mockInitialConfig.theme,
+        themeColor: '#123456',
+      },
+    }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={emptyConfig}
+        tenant={mockTenant}
+        onDraftChange={draft => {
+          capturedDraft = draft
+        }}
+      >
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByText(/select a block on the left/i)).toBeVisible()
+    const hexInput = page.getByTestId('theme-accent-hex')
+    await expect.element(hexInput).toHaveValue('#123456')
+
+    await hexInput.fill('#2563EB')
+    expect((capturedDraft as unknown as StorefrontConfig).theme?.themeColor).toBe('#2563EB')
+
+    await page.getByTestId('reset-accent-button').click()
+    expect((capturedDraft as unknown as StorefrontConfig).theme?.themeColor).toBe(
+      ROAST_CRAFT_MANIFEST.defaultTokens.accent,
+    )
+    await expect.element(hexInput).toHaveValue('#C6936B')
+  })
+
+  it('synchronizes MERACIK_PREVIEW_SELECT_BLOCK bidirectionally between editor and canvas iframe', async () => {
+    await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+    const postMessageSpy = vi.fn()
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = postMessageSpy
+    }
+
+    // Click Reviews in Sidebar -> emits MERACIK_PREVIEW_SELECT_BLOCK to iframe
+    await page.getByRole('button', { name: /^reviews$/i }).click()
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: 'sec-reviews' },
+      },
+      window.location.origin,
+    )
+
+    // Inbound MERACIK_PREVIEW_SELECT_BLOCK from iframe -> switches selected block & Inspector
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: 'sec-hero' },
+      },
+      '*',
+    )
+
+    await expect.element(page.getByLabelText(/title/i).first()).toHaveValue('Kopi Artisan Terbaik')
+  })
+
+  it('renders typed Inspector forms for all 11 StorefrontBlockTypes with zero ratings in reviews', async () => {
+    const allElevenBlocks = ROAST_CRAFT_MANIFEST.defaultBlocks.map(block => ({
+      ...block,
+      content:
+        block.type === 'reviews'
+          ? { testimonials: [{ authorName: 'Rina', quote: 'Mantap!', roleOrSource: 'Pelanggan' }] }
+          : block.content,
+    }))
+    const allBlocksConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: allElevenBlocks,
+    }
+
+    await render(
+      <StorefrontEditor.Root
+        categories={mockCategories}
+        initialConfig={allBlocksConfig}
+        tenant={{ ...mockTenant, packageTier: 'growth', status: 'published' }}
+      >
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/announcement text/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^header nav$/i }).click()
+    await expect.element(page.getByLabelText(/logo url/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^hero banner$/i }).click()
+    await expect.element(page.getByLabelText(/hero image url/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^featured categories$/i }).click()
+    await expect.element(page.getByLabelText(/max categories/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^catalog grid$/i }).click()
+    await expect.element(page.getByLabelText(/grid columns/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^story$/i }).click()
+    await expect.element(page.getByLabelText(/story body/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^gallery$/i }).click()
+    await expect.element(page.getByRole('button', { name: /add image/i })).toBeVisible()
+
+    await page.getByRole('button', { name: /^operating hours$/i }).click()
+    await expect.element(page.getByRole('button', { name: /add day/i })).toBeVisible()
+
+    await page.getByRole('button', { name: /^reviews$/i }).click()
+    await expect.element(page.getByRole('button', { name: /add review/i })).toBeVisible()
+    expect(
+      document.querySelector('[data-slot="storefront-editor-inspector"]')?.textContent ?? '',
+    ).not.toMatch(/rating/i)
+
+    await page.getByRole('button', { name: /^footer$/i }).click()
+    await expect.element(page.getByLabelText(/instagram url/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/prefill message/i)).toBeVisible()
+  })
+
+  it('adds and edits operating_hours schedules with canonical weekday Select and isClosed passing StorefrontConfigSchema', async () => {
+    let capturedDraft: StorefrontConfig | null = null
+    const hoursConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: ROAST_CRAFT_MANIFEST.defaultBlocks,
+    }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={hoursConfig}
+        tenant={mockTenant}
+        onDraftChange={draft => {
+          capturedDraft = draft
+        }}
+      >
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /^operating hours$/i }).click()
+    await page.getByRole('button', { name: /add day/i }).click()
+
+    await page.getByLabelText(/^day 1$/i).click()
+    await page.getByRole('option', { name: 'Friday' }).click()
+    await page.getByRole('switch', { name: /^closed 1$/i }).click()
+
+    expect(capturedDraft).not.toBeNull()
+    const draft = capturedDraft as unknown as StorefrontConfig
+    const hoursBlock = draft.sections.find(s => s.type === 'operating_hours')
+    expect(hoursBlock?.content?.schedules).toEqual([
+      { close: '21:00', day: 'friday', isClosed: true, open: '08:00' },
+    ])
+    expect(
+      StorefrontConfigSchema.safeParse({ sections: draft.sections, theme: draft.theme }).success,
+    ).toBe(true)
+  })
+
+  it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on publish', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockResolvedValue({ data: mockInitialConfig, success: true })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig, success: true })
+
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={mockInitialConfig}
+        initialHasDraftChanges={true}
+        tenant={publishedTenant}
+      >
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+    await page.getByRole('button', { name: /publish/i }).click()
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+  })
+
+  it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on discard', async () => {
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    mockDiscard.mockResolvedValue({ data: mockInitialConfig, success: true })
+
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={mockInitialConfig}
+        initialHasDraftChanges={true}
+        tenant={publishedTenant}
+      >
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+    await page.getByRole('button', { name: /discard changes/i }).click()
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+  })
+
+  it('consumes scoped NextIntlClientProvider editor messages when provided', async () => {
+    await render(
+      <NextIntlClientProvider locale="id" messages={{ editor: idEditor }} timeZone="Asia/Jakarta">
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Sidebar />
+        </StorefrontEditor.Root>
+      </NextIntlClientProvider>,
+    )
+
+    await expect.element(page.getByTestId('draft-status-pill')).toHaveTextContent('Draf')
+    await expect.element(page.getByRole('button', { name: 'Publikasikan' })).toBeVisible()
+    await expect.element(page.getByText('Blok Etalase')).toBeVisible()
   })
 })

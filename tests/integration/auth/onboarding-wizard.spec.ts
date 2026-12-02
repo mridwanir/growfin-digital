@@ -575,11 +575,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           .from(storefrontConfigs)
           .where(eq(storefrontConfigs.organizationId, fallbackOrgId))
         expect(configs).toHaveLength(2)
+        const expectedEmptyDefaults = buildDefaultStorefrontConfigs()
         for (const config of configs) {
           expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-          for (const section of config.sections) {
-            expect(section.content).toEqual({})
-          }
+          const expectedForStatus = expectedEmptyDefaults.find(c => c.status === config.status)
+          expect(config.sections).toEqual(expectedForStatus?.sections)
         }
 
         // Now OpenAI recovers and merchant retries via POST /api/generate
@@ -657,11 +657,12 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           .from(storefrontConfigs)
           .where(eq(storefrontConfigs.organizationId, fallbackOrgId))
         for (const cfg of updatedConfigs) {
-          expect(cfg.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+          expect(cfg.sections.find(s => s.type === 'hero')?.content).toEqual({
+            showOperationalBadge: true,
             subtitle: 'Perawatan rambut profesional',
             title: 'Salon Fallback Cantik',
           })
-          expect(cfg.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+          expect(cfg.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({
             tagline: 'Tampil percaya diri setiap hari',
           })
         }

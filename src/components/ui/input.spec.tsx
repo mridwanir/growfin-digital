@@ -4,14 +4,15 @@ import { page, userEvent } from 'vitest/browser'
 
 import { getContrastRatio } from '../../../tests/fixtures/contrast'
 import { Field, FieldDescription, FieldError, FieldLabel } from './field'
-import { Input, InputGroup, InputPrefix } from './input'
+import { Input } from './input'
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from './input-group'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from './input-otp'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 import { Textarea } from './textarea'
 
 import '@/styles/globals.css'
 
-describe('Input, InputGroup, InputPrefix, Textarea, Select, Field, and InputOTP', () => {
+describe('Input, InputGroup, Textarea, Select, Field, and InputOTP', () => {
   it('renders Input at 44px height with 16px body text on mobile and desktop and >= 3.0:1 border contrast', async () => {
     await page.viewport(375, 812)
     try {
@@ -46,30 +47,36 @@ describe('Input, InputGroup, InputPrefix, Textarea, Select, Field, and InputOTP'
     }
   })
 
-  it('renders InputGroup with InputPrefix (+62, Rp, https://) and >= 3.0:1 border contrast on bg-page and bg-card', async () => {
+  it('renders InputGroup with InputGroupAddon (+62, Rp, https://) and >= 3.0:1 border contrast on bg-page and bg-card', async () => {
     render(
       <div className="bg-page flex flex-col gap-4 p-6" data-testid="page-surface">
         <Field>
           <FieldLabel htmlFor="wa-number">Nomor WhatsApp</FieldLabel>
           <InputGroup data-testid="wa-group">
-            <InputPrefix data-testid="wa-prefix">+62</InputPrefix>
-            <Input id="wa-number" inputMode="tel" placeholder="8123456789" />
+            <InputGroupAddon align="inline-start" data-testid="wa-prefix">
+              <InputGroupText>+62</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput id="wa-number" inputMode="tel" placeholder="8123456789" />
           </InputGroup>
         </Field>
         <div className="bg-card p-4" data-testid="card-surface">
           <Field>
             <FieldLabel htmlFor="price-input">Harga</FieldLabel>
             <InputGroup data-testid="price-group">
-              <InputPrefix data-testid="price-prefix">Rp</InputPrefix>
-              <Input id="price-input" inputMode="numeric" placeholder="25000" />
+              <InputGroupAddon align="inline-start" data-testid="price-prefix">
+                <InputGroupText>Rp</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput id="price-input" inputMode="numeric" placeholder="25000" />
             </InputGroup>
           </Field>
         </div>
         <Field>
           <FieldLabel htmlFor="url-input">Tautan</FieldLabel>
           <InputGroup data-testid="url-group">
-            <InputPrefix>https://</InputPrefix>
-            <Input id="url-input" placeholder="toko.meracik.id" />
+            <InputGroupAddon align="inline-start">
+              <InputGroupText>https://</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput id="url-input" placeholder="toko.meracik.id" />
           </InputGroup>
         </Field>
       </div>,

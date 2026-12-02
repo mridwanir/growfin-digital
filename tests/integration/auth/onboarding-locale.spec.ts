@@ -103,8 +103,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug,
     })
 
-    expect(result.success).toBe(true)
-    if (!result.success) return
+    expect(result.data).toBeDefined()
+    if (!result.data) return
     createdOrgIds.push(result.data.organizationId)
 
     expect(result.data.tenant.defaultLocale).toBe('id')
@@ -152,8 +152,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: fallbackSlug,
     })
     consoleErrorSpy.mockRestore()
-    expect(fallbackResult.success).toBe(true)
-    if (!fallbackResult.success) return
+    expect(fallbackResult.data).toBeDefined()
+    if (!fallbackResult.data) return
     createdOrgIds.push(fallbackResult.data.organizationId)
     expect(fallbackResult.data.aiSeedSucceeded).toBe(false)
 
@@ -185,8 +185,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug,
     })
 
-    expect(result.success).toBe(true)
-    if (!result.success) return
+    expect(result.data).toBeDefined()
+    if (!result.data) return
     createdOrgIds.push(result.data.organizationId)
 
     expect(result.data.tenant.defaultLocale).toBe('en')
@@ -212,8 +212,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: explicitEnSlug,
     })
 
-    expect(enResult.success).toBe(true)
-    if (!enResult.success) return
+    expect(enResult.data).toBeDefined()
+    if (!enResult.data) return
     createdOrgIds.push(enResult.data.organizationId)
     expect(enResult.data.tenant.defaultLocale).toBe('en')
 
@@ -229,8 +229,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: fallbackSlug,
     })
 
-    expect(fallbackResult.success).toBe(true)
-    if (!fallbackResult.success) return
+    expect(fallbackResult.data).toBeDefined()
+    if (!fallbackResult.data) return
     createdOrgIds.push(fallbackResult.data.organizationId)
     expect(fallbackResult.data.tenant.defaultLocale).toBe('id')
   })
@@ -300,8 +300,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: 'unauth-shop',
     })
     expect(enUnauth).toEqual({
-      error: 'Unauthorized. Please sign in first.',
-      success: false,
+      serverError: 'Your session has expired. Please sign in again.',
     })
 
     await createAuthenticatedUserSession()
@@ -316,12 +315,13 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: 'BAD SLUG!',
     })
     expect(idValidation).toMatchObject({
-      success: false,
-      fieldErrors: {
-        name: ['Nama usaha wajib diisi'],
-        category: ['Tipe usaha wajib dipilih'],
-        phone: ['Nomor WhatsApp wajib diisi'],
-        slug: ['Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)'],
+      validationErrors: {
+        fieldErrors: {
+          name: ['Nama usaha wajib diisi'],
+          category: ['Tipe usaha wajib dipilih'],
+          phone: ['Nomor WhatsApp wajib diisi'],
+          slug: ['Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)'],
+        },
       },
     })
 
@@ -334,12 +334,13 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: 'BAD SLUG!',
     })
     expect(enValidation).toMatchObject({
-      success: false,
-      fieldErrors: {
-        name: ['Business name is required'],
-        category: ['Business type is required'],
-        phone: ['WhatsApp number is required'],
-        slug: ['Invalid slug format (use lowercase letters, numbers, and hyphens)'],
+      validationErrors: {
+        fieldErrors: {
+          name: ['Business name is required'],
+          category: ['Business type is required'],
+          phone: ['WhatsApp number is required'],
+          slug: ['Invalid slug format (use lowercase letters, numbers, and hyphens)'],
+        },
       },
     })
 
@@ -352,8 +353,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       phone: '081234567894',
       slug: takenSlug,
     })
-    expect(created.success).toBe(true)
-    if (!created.success) return
+    expect(created.data).toBeDefined()
+    if (!created.data) return
     createdOrgIds.push(created.data.organizationId)
 
     const idSlugTaken = await createStoreOnboardingAction({
@@ -364,10 +365,11 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: takenSlug,
     })
     expect(idSlugTaken).toEqual({
-      error: 'Alamat link tersebut sudah digunakan. Pilih nama lain.',
-      success: false,
-      fieldErrors: {
-        slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+        },
       },
     })
 
@@ -379,10 +381,11 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: takenSlug,
     })
     expect(enSlugTaken).toEqual({
-      error: 'That link slug is already in use. Please choose another.',
-      success: false,
-      fieldErrors: {
-        slug: ['That link slug is already in use. Please choose another.'],
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          slug: ['That link slug is already in use. Please choose another.'],
+        },
       },
     })
   })

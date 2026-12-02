@@ -2,7 +2,7 @@
 
 import type { TenantSettingsData } from '../settings-client'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
-import type { ActionResult, TenantSettings } from '@/features/dashboard/types'
+import type { TenantSettings } from '@/features/dashboard/types'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Globe, Loader2, MapPin, Save, Store } from 'lucide-react'
@@ -20,7 +20,13 @@ import {
   SelectableCard,
 } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -152,12 +158,16 @@ export function GeneralSettingsTab({
     }
 
     startTransition(async () => {
-      const res: ActionResult<TenantSettings> = await updateTenantSettingsAction(payload)
-      if (!res.success) {
-        if (res.fieldErrors) {
-          setFieldErrors(res.fieldErrors)
-        }
-        onSaveError(res.error || t('errors.saveFailed'))
+      const res = await updateTenantSettingsAction(payload)
+      if (res.validationErrors) {
+        setFieldErrors(res.validationErrors.fieldErrors)
+        const firstFormError = res.validationErrors.formErrors[0]
+        const firstFieldError = Object.values(res.validationErrors.fieldErrors).flat()[0]
+        onSaveError(firstFormError ?? firstFieldError ?? t('errors.saveFailed'))
+        return
+      }
+      if (res.serverError || !res.data) {
+        onSaveError(res.serverError || t('errors.saveFailed'))
         return
       }
 
@@ -368,8 +378,10 @@ export function GeneralSettingsTab({
           <div className="flex flex-col gap-2">
             <Label htmlFor="phone">{t('settings.contact.phoneLabel')}</Label>
             <InputGroup>
-              <InputPrefix>+62</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>+62</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-describedby={phoneError || fieldErrors.phone ? 'phone-error' : 'phone-hint'}
                 aria-invalid={Boolean(phoneError || fieldErrors.phone)}
                 className="tabular-nums"

@@ -8,7 +8,13 @@ import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
@@ -377,8 +383,12 @@ export function VariantsBuilder({
                             {tCatalog('variantsBuilder.priceModifierLabel')}
                           </FieldLabel>
                           <InputGroup>
-                            <InputPrefix>{tCatalog('variantsBuilder.currencyPrefix')}</InputPrefix>
-                            <Input
+                            <InputGroupAddon align="inline-start">
+                              <InputGroupText>
+                                {tCatalog('variantsBuilder.currencyPrefix')}
+                              </InputGroupText>
+                            </InputGroupAddon>
+                            <InputGroupInput
                               className="tabular-nums"
                               disabled={disabled}
                               id={priceInputId}

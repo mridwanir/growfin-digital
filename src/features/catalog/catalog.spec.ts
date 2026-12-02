@@ -32,6 +32,7 @@ import {
   slugifyCategoryName,
   STOCK_ADJUSTMENT_MODES,
   updateProductCategorySchema,
+  updateProductFieldsSchema,
   updateProductSchema,
   updateStockSchema,
 } from './schemas'
@@ -154,10 +155,19 @@ describe('createProductSchema & updateProductSchema', () => {
 
     const untrackedUpdate = updateProductSchema.parse({
       lowStockThreshold: 10,
+      productId: SAMPLE_UUID_1,
       stock: null,
     })
+    expect(untrackedUpdate.productId).toBe(SAMPLE_UUID_1)
     expect(untrackedUpdate.stock).toBeNull()
     expect(untrackedUpdate.lowStockThreshold).toBeNull()
+    expect(updateProductSchema.safeParse({ name: 'Kopi', productId: 'not-a-uuid' }).success).toBe(
+      false,
+    )
+    expect(updateProductFieldsSchema.parse({ lowStockThreshold: 10, stock: null })).toEqual({
+      lowStockThreshold: null,
+      stock: null,
+    })
 
     expect(
       createProductSchema.safeParse({
@@ -219,15 +229,21 @@ describe('createProductSchema & updateProductSchema', () => {
 })
 
 describe('category, reorder, bulk, and stock schemas', () => {
-  it('validates category slug against CATEGORY_SLUG_REGEX and normalizes blank slug to undefined', () => {
+  it('validates category slug against CATEGORY_SLUG_REGEX, requires categoryId on update, and normalizes blank slug to undefined', () => {
     expect(createProductCategorySchema.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
       name: 'Kopi',
       slug: undefined,
     })
 
-    expect(updateProductCategorySchema.parse({ slug: '  kopi-dingin-2  ' })).toEqual({
+    expect(
+      updateProductCategorySchema.parse({ categoryId: SAMPLE_UUID_1, slug: '  kopi-dingin-2  ' }),
+    ).toEqual({
+      categoryId: SAMPLE_UUID_1,
       slug: 'kopi-dingin-2',
     })
+    expect(
+      updateProductCategorySchema.safeParse({ name: 'Kopi', categoryId: 'not-a-uuid' }).success,
+    ).toBe(false)
 
     const badSlug = createProductCategorySchema.safeParse(
       { name: 'Kopi', slug: 'Bad Slug!' },

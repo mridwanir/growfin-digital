@@ -48,9 +48,14 @@ function DeleteCategoryBody({ category, onClose, onDeleted }: DeleteCategoryBody
     const targetId = category.id
 
     startTransition(async () => {
-      const result = await deleteProductCategoryAction(targetId)
-      if (!result.success) {
-        setError(result.error || t('deleteFailedFallback'))
+      const result = await deleteProductCategoryAction({ categoryId: targetId })
+      if (result.data === undefined) {
+        setError(
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            result.validationErrors?.fieldErrors?.categoryId?.[0] ??
+            t('deleteFailedFallback'),
+        )
         return
       }
       onDeleted(targetId)

@@ -8,7 +8,7 @@ import { member } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { tenants } from '@/features/auth/server'
 
-import { serializeCategory, serializeProduct } from './serializers'
+import { toCatalogCategory, toCatalogProduct } from './serializers'
 
 import 'server-only'
 
@@ -80,7 +80,7 @@ export async function getTenantCategories(
   }
 
   return categoryRows.map(category =>
-    serializeCategory(category, countByCategoryId.get(category.id) ?? 0),
+    toCatalogCategory(category, countByCategoryId.get(category.id) ?? 0),
   )
 }
 
@@ -111,7 +111,7 @@ export async function getTenantProducts(
     orderBy: (table, { asc, desc }) => [asc(table.sortOrder), desc(table.createdAt)],
   })
 
-  return productRows.map(product => serializeProduct(product))
+  return productRows.map(product => toCatalogProduct(product))
 }
 
 /**
@@ -149,5 +149,5 @@ export async function getProductById(
     return null
   }
 
-  return serializeProduct(product)
+  return toCatalogProduct(product)
 }

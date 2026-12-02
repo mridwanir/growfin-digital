@@ -60,6 +60,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createProductAction, updateProductAction } from '../actions'
 import {
@@ -434,21 +435,6 @@ function validateVariantsFields(
   }
 
   return variantMessages.length > 0 ? { variants: variantMessages } : {}
-}
-
-function extractActionFieldErrors(
-  fieldErrors: Record<string, string[] | undefined> | undefined,
-): Record<string, string[]> {
-  const result: Record<string, string[]> = {}
-  if (!fieldErrors) {
-    return result
-  }
-  for (const [key, messages] of Object.entries(fieldErrors)) {
-    if (messages && messages.length > 0) {
-      result[key] = messages
-    }
-  }
-  return result
 }
 
 function collectCombinedSchemaErrors(
@@ -1565,18 +1551,18 @@ export function ProductForm({
       }
 
       if (result.data === undefined) {
-        const nextFieldErrors = extractActionFieldErrors(result.validationErrors?.fieldErrors)
+        const nextFieldErrors = getActionFieldErrors(result)
         if (Object.keys(nextFieldErrors).length > 0) {
           setFieldErrors(nextFieldErrors)
           requestAnimationFrame(() => focusFirstError(nextFieldErrors))
         }
         setServerError(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            Object.values(nextFieldErrors).flat()[0] ??
+          getActionErrorMessage(
+            result,
             tCatalog(
               mode === 'create' ? 'errors.createProductFailed' : 'errors.updateProductFailed',
             ),
+          ),
         )
         return
       }

@@ -31,7 +31,7 @@ export default async function MarketingLocaleLayout({ children }: MarketingLocal
   return (
     <html className={cn(rootFontClassName, 'scroll-smooth')} lang={rawLocale}>
       <body>
-        <NextIntlClientProvider locale={rawLocale} messages={null}>
+        <NextIntlClientProvider locale={rawLocale} messages={null} timeZone="Asia/Jakarta">
           {children}
         </NextIntlClientProvider>
       </body>

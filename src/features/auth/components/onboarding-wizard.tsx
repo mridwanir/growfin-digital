@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createStoreOnboardingAction } from '../actions'
 import { generateSlug } from '../utils'
@@ -96,18 +97,6 @@ function resolveLookupErrorText(t: LocaleTranslator<'auth'>, code?: unknown): st
     default:
       return t('onboarding.step1.errors.generic')
   }
-}
-
-function normalizeFieldErrors(
-  fieldErrors: Record<string, string[] | undefined>,
-): Record<string, string[]> {
-  const normalized: Record<string, string[]> = {}
-  for (const [key, messages] of Object.entries(fieldErrors)) {
-    if (messages && messages.length > 0) {
-      normalized[key] = messages
-    }
-  }
-  return normalized
 }
 
 function buildStep2Notices(params: {
@@ -511,18 +500,13 @@ export function OnboardingWizard({
         const result = await createStoreOnboardingAction(payload)
 
         if (result.validationErrors) {
-          const nextFieldErrors = normalizeFieldErrors(result.validationErrors.fieldErrors)
-          setFieldErrors(nextFieldErrors)
-          const firstFormError = result.validationErrors.formErrors[0]
-          const firstFieldError = Object.values(nextFieldErrors)[0]?.[0]
-          setSubmitError(
-            firstFormError ?? firstFieldError ?? t('onboarding.errors.validationFailed'),
-          )
+          setFieldErrors(getActionFieldErrors(result))
+          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.validationFailed')))
           return
         }
 
         if (result.serverError || !result.data) {
-          setSubmitError(result.serverError ?? t('onboarding.errors.unexpectedStep2'))
+          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.unexpectedStep2')))
           return
         }
 

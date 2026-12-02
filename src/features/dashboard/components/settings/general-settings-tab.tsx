@@ -46,6 +46,7 @@ import {
   OTHER_BUSINESS_CATEGORY,
 } from '@/lib/config/business-types'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
 import { TenantStatusBadge } from '../tenant-badges'
@@ -154,15 +155,11 @@ export function GeneralSettingsTab({
 
     startTransition(async () => {
       const res = await updateTenantSettingsAction(payload)
-      if (res.validationErrors) {
-        setFieldErrors(res.validationErrors.fieldErrors)
-        const firstFormError = res.validationErrors.formErrors[0]
-        const firstFieldError = Object.values(res.validationErrors.fieldErrors).flat()[0]
-        onSaveError(firstFormError ?? firstFieldError ?? t('errors.saveFailed'))
-        return
-      }
-      if (res.serverError || !res.data) {
-        onSaveError(res.serverError || t('errors.saveFailed'))
+      if (res.data === undefined) {
+        if (res.validationErrors) {
+          setFieldErrors(getActionFieldErrors(res))
+        }
+        onSaveError(getActionErrorMessage(res, t('errors.saveFailed')))
         return
       }
 

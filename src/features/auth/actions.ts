@@ -29,8 +29,11 @@ import {
 import { isReservedSlug } from '@/lib/config/routing'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import {
+  ActionAuthError,
   ActionServerError,
+  ActionTenantError,
   authActionClient,
+  extractPgErrorInfo,
   isNavigationError,
   localizeSchema,
   resolveActionLocale,
@@ -223,7 +226,26 @@ export const createStoreOnboardingAction = authActionClient
         tenantId: createdOrg.id,
       }
     } catch (err) {
-      if (isNavigationError(err)) {
+      const pgError = extractPgErrorInfo(err)
+      if (pgError.code === '23505') {
+        const constraintLower = pgError.constraint?.toLowerCase() ?? ''
+        const detailLower = pgError.detail?.toLowerCase() ?? ''
+        if (constraintLower.includes('slug') || detailLower.includes('slug')) {
+          console.error('Failed to create store onboarding (slug conflict):', err)
+          returnValidationErrors(createStoreOnboardingSchema, {
+            slug: { _errors: [t('onboarding.errors.slugTaken')] },
+          })
+        }
+        throw err
+      }
+      if (
+        isNavigationError(err) ||
+        err instanceof ActionAuthError ||
+        err instanceof ActionTenantError ||
+        err instanceof ActionServerError ||
+        pgError.code === '23503' ||
+        pgError.code === '22P02'
+      ) {
         throw err
       }
       console.error('Failed to create store onboarding:', err)

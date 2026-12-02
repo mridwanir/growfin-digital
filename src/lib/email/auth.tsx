@@ -11,6 +11,8 @@ import { renderEmailHtml } from './render'
 import { sendTransactionalEmail } from './resend'
 import { sanitizeEmailHref } from './sanitize'
 
+import 'server-only'
+
 export interface SendAuthActionEmailParams {
   actionUrl: string
   locale?: AppLocale

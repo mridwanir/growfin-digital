@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { deleteProductCategoryAction } from '../actions'
 
@@ -50,12 +51,7 @@ function DeleteCategoryBody({ category, onClose, onDeleted }: DeleteCategoryBody
     startTransition(async () => {
       const result = await deleteProductCategoryAction({ categoryId: targetId })
       if (result.data === undefined) {
-        setError(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            result.validationErrors?.fieldErrors?.categoryId?.[0] ??
-            t('deleteFailedFallback'),
-        )
+        setError(getActionErrorMessage(result, t('deleteFailedFallback')))
         return
       }
       onDeleted(targetId)

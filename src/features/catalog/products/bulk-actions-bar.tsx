@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { bulkUpdateProductsAction } from '../actions'
 
@@ -66,12 +67,7 @@ export function BulkActionsBar({
       })
 
       if (result.data === undefined) {
-        setErrorMessage(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
-            t('errors.bulkUpdateProductsFailed'),
-        )
+        setErrorMessage(getActionErrorMessage(result, t('errors.bulkUpdateProductsFailed')))
         return
       }
 
@@ -90,12 +86,7 @@ export function BulkActionsBar({
       })
 
       if (result.data === undefined) {
-        setErrorMessage(
-          result.serverError ??
-            result.validationErrors?.formErrors?.[0] ??
-            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
-            t('errors.bulkUpdateProductsFailed'),
-        )
+        setErrorMessage(getActionErrorMessage(result, t('errors.bulkUpdateProductsFailed')))
         return
       }
 

@@ -36,7 +36,7 @@ import {
   updateProductSchema,
   updateStockSchema,
 } from './schemas'
-import { serializeCategory, serializeProduct } from './serializers'
+import { toCatalogCategory, toCatalogProduct } from './serializers'
 
 const SAMPLE_UUID_1 = '11111111-1111-4111-8111-111111111111'
 const SAMPLE_UUID_2 = '22222222-2222-4222-8222-222222222222'
@@ -690,12 +690,12 @@ describe('serializeProductsToCsv', () => {
   })
 })
 
-describe('serializeProduct & serializeCategory', () => {
+describe('toCatalogProduct & toCatalogCategory', () => {
   it('preserves native Date timestamps and omits organizationId', () => {
     const createdAt = new Date('2026-11-30T08:15:30.000Z')
     const updatedAt = new Date('2026-11-30T09:45:00.000Z')
 
-    const product = serializeProduct({
+    const product = toCatalogProduct({
       id: SAMPLE_UUID_1,
       name: 'Kopi Tubruk',
       basePrice: 18000,
@@ -726,7 +726,7 @@ describe('serializeProduct & serializeCategory', () => {
     expect('organizationId' in product).toBe(false)
     expect('category' in product).toBe(false)
 
-    const category = serializeCategory(
+    const category = toCatalogCategory(
       {
         id: SAMPLE_UUID_1,
         name: 'Manual Brew',

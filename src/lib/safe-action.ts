@@ -108,7 +108,7 @@ export function localizeSchema<S extends z.ZodType>(
         return {
           issues: parsed.error.issues.map(issue => ({
             message: issue.message,
-            path: issue.path,
+            path: issue.path.length > 1 ? [issue.path[0]] : issue.path,
           })),
         }
       },

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sendPasswordResetEmail, sendVerificationEmail } from './auth'
 import { resend } from './resend'
 
+vi.mock('server-only', () => ({}))
+
 describe('Auth transactional email helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks()

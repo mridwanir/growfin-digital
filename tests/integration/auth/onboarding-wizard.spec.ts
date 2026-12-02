@@ -765,6 +765,85 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       )
       consoleErrorSpy.mockRestore()
     })
+
+    it('maps concurrent slug unique race (23505) to fieldErrors.slug and preserves DB 23503 SQLSTATE handling', async () => {
+      const raceSlug = `race-slug-${Date.now()}`
+      const raceUserId = `race-user-${Date.now()}`
+      await db.insert(user).values({
+        id: raceUserId,
+        name: 'Race Merchant',
+        email: `race-${Date.now()}@growfin.test`,
+        emailVerified: true,
+      })
+
+      const cleanupCallbacks: Array<() => Promise<void>> = []
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        // Simulate another request claiming raceSlug while OpenAI seed generation is in flight
+        server.use(
+          http.post(OPENAI_RESPONSES_API_URL, async () => {
+            const fixture = await createTestTenant({
+              name: 'Concurrent Winner Store',
+              slug: raceSlug,
+            })
+            cleanupCallbacks.push(fixture.cleanup)
+            return HttpResponse.json({ error: { message: 'Skip AI seed' } }, { status: 503 })
+          }),
+        )
+
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: raceUserId }),
+        )
+
+        const raceResult = await createStoreOnboardingAction({
+          name: 'Concurrent Loser Store',
+          category: 'Retail',
+          locale: 'id',
+          phone: '081234567890',
+          slug: raceSlug,
+        })
+
+        expect(raceResult).toEqual({
+          validationErrors: {
+            formErrors: [],
+            fieldErrors: {
+              slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+            },
+          },
+        })
+
+        // Verify SQLSTATE 23503 (missing user foreign key on member insert) is mapped by handleServerError
+        // rather than masked as onboarding.errors.createFailed
+        server.resetHandlers()
+        server.use(
+          http.post(OPENAI_RESPONSES_API_URL, () =>
+            HttpResponse.json({ error: { message: 'Skip AI seed' } }, { status: 503 }),
+          ),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: crypto.randomUUID() }),
+        )
+
+        const fkResult = await createStoreOnboardingAction({
+          name: 'Missing User FK Store',
+          category: 'Retail',
+          locale: 'en',
+          phone: '081234567890',
+          slug: `fk-slug-${Date.now()}`,
+        })
+
+        expect(fkResult).toEqual({
+          serverError: 'Referenced record not found',
+        })
+      } finally {
+        consoleErrorSpy.mockRestore()
+        for (const cleanup of cleanupCallbacks) {
+          await cleanup()
+        }
+        await db.delete(user).where(eq(user.id, raceUserId))
+      }
+    })
   })
 
   describe('onboarding route guard (DashboardGuard)', () => {

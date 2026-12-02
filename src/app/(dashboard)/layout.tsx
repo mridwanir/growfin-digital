@@ -20,7 +20,7 @@ export default async function DashboardRootLayout({ children }: { children: Reac
   return (
     <html className={rootFontClassName} lang={platformLocale}>
       <body>
-        <NextIntlClientProvider locale={platformLocale} messages={null}>
+        <NextIntlClientProvider locale={platformLocale} messages={null} timeZone="Asia/Jakarta">
           <DashboardGuard>{children}</DashboardGuard>
         </NextIntlClientProvider>
       </body>

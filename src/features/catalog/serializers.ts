@@ -1,7 +1,7 @@
 import type { CatalogCategory, CatalogProduct } from './types'
 import type { Category, Product, ProductVariant, VariantOption } from '@/db/schema/catalog'
 
-export interface ProductSerializationInput extends Product {
+export interface CatalogProductInput extends Product {
   category?: { name: string } | null
   categoryName?: string | null
   variants?: Array<
@@ -11,11 +11,11 @@ export interface ProductSerializationInput extends Product {
   >
 }
 
-export interface CategorySerializationInput extends Category {
+export interface CatalogCategoryInput extends Category {
   productCount?: number
 }
 
-export function serializeProduct(product: ProductSerializationInput): CatalogProduct {
+export function toCatalogProduct(product: CatalogProductInput): CatalogProduct {
   return {
     id: product.id,
     name: product.name,
@@ -55,8 +55,8 @@ export function serializeProduct(product: ProductSerializationInput): CatalogPro
   }
 }
 
-export function serializeCategory(
-  category: CategorySerializationInput,
+export function toCatalogCategory(
+  category: CatalogCategoryInput,
   productCount?: number,
 ): CatalogCategory {
   return {

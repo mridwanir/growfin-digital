@@ -49,27 +49,6 @@ const saveDraftSchema = z
   })
   .default({})
 
-function createLocalizedSaveDraftSchema(locale: AppLocale) {
-  const localized = localizeSchema(saveDraftSchema, createLocaleTranslator(locale))
-  return {
-    '~standard': {
-      ...localized['~standard'],
-      validate: async (value: unknown) => {
-        const result = await localized['~standard'].validate(value)
-        if (!result.issues) {
-          return result
-        }
-        return {
-          issues: result.issues.map(issue => ({
-            message: issue.message,
-            path: issue.path && issue.path.length > 1 ? [issue.path[0]] : issue.path,
-          })),
-        }
-      },
-    },
-  } satisfies typeof localized
-}
-
 function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): StorefrontBlock[] {
   return blocks.map(block => {
     if (block.type === 'hero') {
@@ -167,7 +146,9 @@ function resolveSanitizedSections(
 }
 
 export const saveStorefrontDraftAction = tenantActionClient
-  .inputSchema(async () => createLocalizedSaveDraftSchema(await resolveActionLocale()))
+  .inputSchema(async () =>
+    localizeSchema(saveDraftSchema, createLocaleTranslator(await resolveActionLocale())),
+  )
   .action(async ({ ctx, parsedInput }): Promise<StorefrontConfig> => {
     const entitlements = resolveTenantEntitlements(ctx.tenant)
     const sanitizedSections = resolveSanitizedSections(

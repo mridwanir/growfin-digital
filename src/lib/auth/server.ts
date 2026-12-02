@@ -14,7 +14,7 @@ import {
   extractHostnameWithoutPort,
   isLoopbackHost,
 } from '@/lib/config/routing'
-import { renderAuthEmailHtml, resend } from '@/lib/email/resend'
+import { sendPasswordResetEmail, sendVerificationEmail } from '@/lib/email/auth'
 import { env } from '@/lib/env'
 import {
   DEFAULT_LOCALE,
@@ -22,7 +22,6 @@ import {
   NEXT_LOCALE_COOKIE,
   resolveSupportedLocale,
 } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import 'server-only'
 
@@ -141,19 +140,10 @@ const baseAuth = betterAuth({
     enabled: true,
     sendResetPassword: async ({ user, url }, request) => {
       const locale = await resolveAuthEmailLocale(request)
-      const t = createLocaleTranslator(locale, 'auth')
-      await resend.emails.send({
-        from: env.EMAIL_FROM,
-        subject: t('emails.resetPassword.subject'),
+      await sendPasswordResetEmail({
+        actionUrl: url,
+        locale,
         to: user.email,
-        html: renderAuthEmailHtml({
-          cta: t('emails.resetPassword.cta'),
-          ctaUrl: url,
-          fallbackLabel: t('emails.resetPassword.fallback'),
-          footer: t('emails.resetPassword.footer'),
-          heading: t('emails.resetPassword.heading'),
-          intro: t('emails.resetPassword.intro'),
-        }),
       })
     },
   },
@@ -161,19 +151,10 @@ const baseAuth = betterAuth({
     sendOnSignUp: true,
     sendVerificationEmail: async ({ user, url }, request) => {
       const locale = await resolveAuthEmailLocale(request)
-      const t = createLocaleTranslator(locale, 'auth')
-      await resend.emails.send({
-        from: env.EMAIL_FROM,
-        subject: t('emails.verification.subject'),
+      await sendVerificationEmail({
+        actionUrl: url,
+        locale,
         to: user.email,
-        html: renderAuthEmailHtml({
-          cta: t('emails.verification.cta'),
-          ctaUrl: url,
-          fallbackLabel: t('emails.verification.fallback'),
-          footer: t('emails.verification.footer'),
-          heading: t('emails.verification.heading'),
-          intro: t('emails.verification.intro'),
-        }),
       })
     },
   },

@@ -22,8 +22,9 @@ Code is organized by vertical domain slices (`src/features/`), thin App Router s
 
 - **No cross-feature deep imports.** Features may only import another feature's explicit public entry points—never its internal `components/` or private helpers.
 - **Split client and server entry points.** Never mix `'use client'` exports and server-only (`@/db`, `next/headers`) exports in the same `index.ts` barrel. Expose `index.ts` for client/shared exports and `server.ts` (or `actions.ts` / `queries.ts`) for server-only code.
-- **Keep `src/components/ui/`, `src/components/brand/`, and `src/hooks/` truly shared.** Do not place feature-specific components in `src/components/`.
-- **Keep `src/lib/` for infrastructure adapters and shared utilities only.** (`auth/`, `email/`, `storage/`, `env.ts`, `utils.ts`). Feature-specific logic belongs in `src/features/<name>/`.
+- **Keep `src/components/ui/`, `src/components/shared/`, `src/components/brand/`, and `src/hooks/` truly shared.** Keep `src/components/ui/` strictly for pure `shadcn` (`base-nova`) primitives styled with FigCraft Tier 2 tokens, with zero imports from `@/features/*`, `@/db*`, `@/i18n/*`, or `next/*`. Place app-composed controls shared across features (such as `ChoiceCard` and `LocaleSwitcher`) in `src/components/shared/`. Do not place feature-specific components in `src/components/`.
+- **Keep `src/lib/` for infrastructure adapters and shared utilities only.** (`auth/`, `email/`, `storage/`, `csv.ts`, `csv-download.ts`, `safe-action.ts`, `env.ts`, `utils.ts`). Feature-specific logic belongs in `src/features/<name>/`.
+- **Isolate transactional email templates and delivery.** Author `react-email` JSX templates in `src/emails/` with `use-intl/core`, render HTML explicitly via `renderEmailHtml` in `src/lib/email/render.ts`, and dispatch through `sendTransactionalEmail` in `src/lib/email/resend.ts`.
 - **Contain Better Auth's `organization` at the boundary.** `Tenant` is the canonical domain term (`GLOSSARY.md`). Keep `organization` references inside `src/db/schema/auth.ts` and `src/lib/auth/`, and expose only `Tenant` types and helpers to `src/features/` and `src/app/`.
 - **Mirror features in tests.** Keep unit (`.spec.ts`) and component (`.spec.tsx`) tests colocated inside `src/features/<name>/`, and organize `tests/integration/<name>/` by feature.
 
@@ -35,23 +36,18 @@ Code is organized by vertical domain slices (`src/features/`), thin App Router s
 - **Client Components are isolated interactive islands.** Use `'use client'` only on interactive leaves, such as cart drawers, customization dialogs, and search inputs.
 - **Guard server modules with `import 'server-only'`.** Add `import 'server-only'` at the top of server-only modules (`src/db/index.ts`, `src/lib/auth/server.ts`, feature `server.ts` / `queries.ts` / `loader.ts`) so accidental imports into Client Components fail at build time.
 - **Never import database clients into Client Components.** Files containing `'use client'` must never import `@/db`, `drizzle-orm`, or server authentication modules.
-- **Props across the boundary are plain serialized records.** Pass normalized Drizzle records with prices as integer IDR. Never pass Date objects, classes, or unneeded database fields across the boundary.
+- **Pass native `Date` instances and minimal serialized records across boundaries.** Native `Date` objects pass across React Server Components, `'use cache'`, and Server Actions via React 19 Flight (`$D` encoding), with prices stored as integer IDR. Keep explicit minimal field projections that omit `organizationId` and sensitive columns, never pass custom class instances, `Symbol`s, or non-action functions across boundaries, pin client date formatters (`NextIntlClientProvider` and `createLocaleFormatter`) to `Asia/Jakarta`, and convert `Date` values to ISO-8601 strings at `JSON.stringify` boundaries (API Route Handlers, `localStorage` persistence, and CSV exports).
 
 ### Internal mutations run in Server Actions
 
-Internal state changes run through Server Actions in `src/features/<domain>/actions.ts`, not internal REST route handlers.
+Internal state changes run through `next-safe-action` Server Actions in `src/features/<domain>/actions.ts`, not internal REST route handlers.
 
-- **Return `ActionResult<T>` for every Server Action.** Never throw raw errors to the caller.
-
-```
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
-```
-
-- **Validate all inputs with Zod before database operations.** Return field errors when validation fails.
-- **Sanitize error messages.** Log detailed exceptions on the server and return safe error strings to the client.
-- **Verify authentication at the action entry point.** Reject unauthorized calls before running mutations.
+- **Centralize `createSafeActionClient` in `src/lib/safe-action.ts`.** Import `publicActionClient`, `authActionClient`, and `tenantActionClient` from `@/lib/safe-action` (`import 'server-only'`). Never call `createSafeActionClient` inside feature modules.
+- **Return native `SafeActionResult` directly.** Do not define feature-local `ActionResult<T>` types. `src/lib/safe-action.ts` configures `defaultValidationErrorsShape: 'flattened'`, and client callers consume `SafeActionResult` via `useTransition` or `next-safe-action` hooks (`useAction`, `useStateAction`).
+- **Validate inputs with async localized Zod v4 schemas.** Use `next-safe-action`'s `.inputSchema(async () => ...)` pattern with `localizeSchema` so validation errors resolve the current request locale (`NEXT_LOCALE` cookie or explicit input locale) per invocation.
+- **Use single-object payloads for entity updates.** Pass the target record ID inside the single validated input object so invalid identifier checks report structured `validationErrors.fieldErrors`.
+- **Enforce auth, `Tenant` scoping, and error mapping in shared middleware.** `authActionClient` and `tenantActionClient` verify sessions and active `Tenant` ownership before mutations run. `handleServerError` re-throws Next.js navigation control-flow errors, maps PostgreSQL SQLSTATE codes (`23505`, `23503`, `22P02`) to safe localized messages, and logs unexpected exceptions on the server.
+- **Keep internal database mutation helpers outside `'use server'` modules.** Place non-action mutation helpers (such as `updateTenantSettings` in `src/features/dashboard/mutations.ts`) in `server-only` `mutations.ts` modules so unauthenticated helpers are never exposed as callable Server Function endpoints.
 
 ### Route handlers serve external consumers only
 
@@ -65,6 +61,12 @@ Route handlers under `src/app/api/` exist strictly for external consumers:
 - AI generation: `api/generate`
 
 Validate request bodies with Zod, verify cryptographic signatures on webhooks, and return typed responses using `NextResponse.json`.
+
+### CSV exports and transactional email delivery
+
+- **Use shared CSV serialization and download utilities.** Serialize CSV exports through `@/lib/csv` (`serializeCsv`, `createCsvStream`, `sanitizeCsvCell`), which provides RFC 4180 quoting, UTF-8 BOM, CRLF line endings, finite `number` and `bigint` negative preservation, and OWASP CWE-1236 formula neutralization. Trigger browser downloads through `@/lib/csv-download` (`triggerCsvDownload`, `formatWibDateStamp`) with `Asia/Jakarta` (`UTC+7`) date-stamped filenames.
+- **Set hardened headers on streaming CSV Route Handlers.** Return `Content-Type: text/csv; charset=utf-8`, RFC 6266 `Content-Disposition: attachment; filename="..."`, `X-Content-Type-Options: nosniff`, and `Cache-Control: private, no-store`.
+- **Enforce transactional email runtime isolation and delivery checks.** Isolate `resend`, `react-email`, `@react-email/*`, and `react-dom/server` to `src/emails/` and `src/lib/email/`, backed by `serverExternalPackages` in `next.config.ts` and `oxlint` import restrictions. Validate dynamic URLs with `sanitizeEmailHref` (`http:`, `https:`, `mailto:` only), strip `\r` and `\n` from subjects with `sanitizeEmailSubject`, validate `Tenant` slugs against `^[a-z0-9-]+$` before building `Storefront` links, check `{ data, error }` in `sendTransactionalEmail`, and attach `idempotencyKey` (such as `invoice/${orderId}`) on invoice sends.
 
 ## State management
 

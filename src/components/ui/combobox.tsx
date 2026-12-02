@@ -273,6 +273,5 @@ export {
   ComboboxSeparator,
   ComboboxTrigger,
   ComboboxValue,
-  // oxlint-disable-next-line react/only-export-components -- shadcn UI component exports hook alongside components
   useComboboxAnchor,
 }

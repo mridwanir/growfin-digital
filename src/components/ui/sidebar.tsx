@@ -695,6 +695,5 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
-  // oxlint-disable-next-line react/only-export-components -- shadcn UI component exports useSidebar hook alongside components
   useSidebar,
 }

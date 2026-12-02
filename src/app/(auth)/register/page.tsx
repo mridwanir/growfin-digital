@@ -1,4 +1,3 @@
-/* oxlint-disable react/only-export-components -- Next.js route segment config */
 import type { Metadata } from 'next'
 
 import { redirect } from 'next/navigation'

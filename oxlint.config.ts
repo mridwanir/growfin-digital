@@ -58,6 +58,38 @@ const SAFE_ACTION_RESTRICTED_PATHS = [
   },
 ]
 
+const UI_RESTRICTED_PATHS = [
+  {
+    name: '@/db',
+    message: 'UI components in src/components/ui/ must not import database modules.',
+  },
+  {
+    name: 'next',
+    message:
+      'UI components in src/components/ui/ must stay framework-agnostic and must not import Next.js modules.',
+  },
+]
+
+const UI_RESTRICTED_PATTERNS = [
+  {
+    group: ['@/features/*'],
+    message: 'UI components in src/components/ui/ must not import feature modules.',
+  },
+  {
+    group: ['@/db/*'],
+    message: 'UI components in src/components/ui/ must not import database modules.',
+  },
+  {
+    group: ['@/i18n/*'],
+    message: 'UI components in src/components/ui/ must not import i18n runtime modules.',
+  },
+  {
+    group: ['next/*'],
+    message:
+      'UI components in src/components/ui/ must stay framework-agnostic and must not import Next.js modules.',
+  },
+]
+
 export default ashtrathLint(
   {
     type: 'app',
@@ -72,29 +104,22 @@ export default ashtrathLint(
       entryPoint: 'src/styles/globals.css',
     },
 
-    ignorePatterns: [
-      'migrations/**/*',
-      'src/db/migrations/**/*',
-      'src/components/demo/**/*',
-      'src/lib/themes.ts',
-      'src/lib/template-resolver.ts',
-      'src/lib/catalog.ts',
-      '**/*.d.json.ts',
-    ],
+    ignorePatterns: ['migrations/**/*', '**/*.d.json.ts'],
   },
   {
     overrides: [
       {
-        files: ['src/**/*.{ts,tsx}'],
+        files: ['**/src/**/*.{ts,tsx}'],
         excludeFiles: [
-          'src/db/**/*.{ts,tsx}',
-          'src/lib/auth/**/*.{ts,tsx}',
-          'src/features/auth/**/*.{ts,tsx}',
-          'src/lib/email/**/*.{ts,tsx}',
-          'src/emails/**/*.{ts,tsx}',
-          'src/lib/safe-action.ts',
-          'src/features/*/index.ts',
-          'src/**/*.spec.{ts,tsx}',
+          '**/src/db/**/*.{ts,tsx}',
+          '**/src/lib/auth/**/*.{ts,tsx}',
+          '**/src/features/auth/**/*.{ts,tsx}',
+          '**/src/lib/email/**/*.{ts,tsx}',
+          '**/src/emails/**/*.{ts,tsx}',
+          '**/src/lib/safe-action.ts',
+          '**/src/features/*/index.ts',
+          '**/src/components/ui/**/*.{ts,tsx}',
+          '**/src/**/*.spec.{ts,tsx}',
         ],
         rules: {
           'eslint/no-restricted-imports': [
@@ -111,11 +136,11 @@ export default ashtrathLint(
         },
       },
       {
-        excludeFiles: ['src/**/*.spec.{ts,tsx}'],
+        excludeFiles: ['**/src/**/*.spec.{ts,tsx}'],
         files: [
-          'src/db/**/*.{ts,tsx}',
-          'src/lib/auth/**/*.{ts,tsx}',
-          'src/features/auth/**/*.{ts,tsx}',
+          '**/src/db/**/*.{ts,tsx}',
+          '**/src/lib/auth/**/*.{ts,tsx}',
+          '**/src/features/auth/**/*.{ts,tsx}',
         ],
         rules: {
           'eslint/no-restricted-imports': [
@@ -128,7 +153,7 @@ export default ashtrathLint(
         },
       },
       {
-        files: ['src/features/*/index.ts'],
+        files: ['**/src/features/*/index.ts'],
         rules: {
           'eslint/no-restricted-imports': [
             'error',
@@ -155,9 +180,9 @@ export default ashtrathLint(
       },
       {
         files: [
-          'src/lib/email/**/*.{ts,tsx}',
-          'src/emails/**/*.{ts,tsx}',
-          'src/**/*.spec.{ts,tsx}',
+          '**/src/lib/email/**/*.{ts,tsx}',
+          '**/src/emails/**/*.{ts,tsx}',
+          '**/src/**/*.spec.{ts,tsx}',
         ],
         rules: {
           'eslint/no-restricted-imports': [
@@ -169,7 +194,7 @@ export default ashtrathLint(
         },
       },
       {
-        files: ['src/lib/safe-action.ts'],
+        files: ['**/src/lib/safe-action.ts'],
         rules: {
           'eslint/no-restricted-imports': [
             'error',
@@ -181,13 +206,84 @@ export default ashtrathLint(
         },
       },
       {
-        files: ['src/emails/**/*.{ts,tsx}'],
+        files: ['**/src/components/ui/**/*.{ts,tsx}'],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              patterns: [...EMAIL_RESTRICTED_PATTERNS, ...UI_RESTRICTED_PATTERNS],
+              paths: [
+                ...ORGANIZATION_RESTRICTED_PATHS,
+                ...EMAIL_RESTRICTED_PATHS,
+                ...SAFE_ACTION_RESTRICTED_PATHS,
+                ...UI_RESTRICTED_PATHS,
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ['**/src/app/**/*.{ts,tsx}'],
+        plugins: ['react'],
+        rules: {
+          'react/only-export-components': [
+            'error',
+            {
+              allowConstantExport: true,
+              allowExportNames: [
+                'dynamic',
+                'dynamicParams',
+                'revalidate',
+                'fetchCache',
+                'runtime',
+                'preferredRegion',
+                'maxDuration',
+                'generateStaticParams',
+                'metadata',
+                'generateMetadata',
+                'viewport',
+                'generateViewport',
+                'generateImageMetadata',
+                'generateSitemaps',
+                'instant',
+                'prefetch',
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ['**/src/components/ui/**/*.{ts,tsx}', '**/src/components/shared/**/*.{ts,tsx}'],
+        plugins: ['react'],
+        rules: {
+          'react/only-export-components': [
+            'error',
+            {
+              allowConstantExport: true,
+              allowExportNames: [
+                'badgeVariants',
+                'buttonVariants',
+                'tabsListVariants',
+                'toggleVariants',
+                'useSidebar',
+                'useComboboxAnchor',
+                'toast',
+                'createToastManager',
+                'useToastManager',
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ['**/src/emails/**/*.{ts,tsx}'],
+        plugins: ['react'],
         rules: {
           'react/only-export-components': ['error', { allowExportNames: ['PreviewProps'] }],
         },
       },
       {
-        files: ['tests/**/*.{ts,tsx}'],
+        files: ['**/tests/**/*.{ts,tsx}'],
         rules: {
           'eslint/no-restricted-imports': 'off',
         },

@@ -2,5 +2,6 @@
   "$schema": "./node_modules/knip/schema.json",
   "entry": ["src/**/*.{js,jsx,ts,tsx}"],
   "ignoreDependencies": ["@ashtrath/skills"],
+  "ignoreBinaries": ["playwright"],
   "treatConfigHintsAsErrors": true
 }

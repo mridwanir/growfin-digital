@@ -94,7 +94,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         userId,
       })
       activeFixtures.push(fixture)
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
         body: '{invalid-json',
@@ -126,7 +128,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         { packageTier: 'starter', user_id: 'attacker-id' },
         { package_tier: 'starter' },
       ]) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
         const req = new NextRequest('http://localhost:3000/api/checkout', {
           body: JSON.stringify(payload),
           headers: { 'Content-Type': 'application/json' },
@@ -165,7 +169,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         { packageTier: 'pro-basic' },
         { packageTier: 'pro-advanced' },
       ]) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
         const req = new NextRequest('http://localhost:3000/api/checkout', {
           body: JSON.stringify(payload),
           headers: { 'Content-Type': 'application/json' },
@@ -198,7 +204,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(fixture)
 
       for (const packageTier of ['growth', 'starter'] as const) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
         const req = new NextRequest('http://localhost:3000/api/checkout', {
           body: JSON.stringify({ packageTier }),
           headers: { 'Content-Type': 'application/json' },
@@ -252,7 +260,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         ['growth', 999000],
         ['scale', 2460000],
       ] as const) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
         const res = await checkoutHandler(
           new NextRequest('http://localhost:3000/api/checkout', {
             body: JSON.stringify({ packageTier }),
@@ -307,7 +317,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         ['scale', 2161000],
       ] as const) {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-          createMerchantSession({ userId: starterUserId }),
+          createMerchantSession({
+            activeOrganizationId: starterFixture.tenant.id,
+            userId: starterUserId,
+          }),
         )
         const res = await checkoutHandler(
           new NextRequest('http://localhost:3000/api/checkout', {
@@ -343,7 +356,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(growthFixture)
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: growthUserId }),
+        createMerchantSession({
+          activeOrganizationId: growthFixture.tenant.id,
+          userId: growthUserId,
+        }),
       )
       const growthUpgradeRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
@@ -375,7 +391,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(timedFixture)
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: timedUserId }),
+        createMerchantSession({
+          activeOrganizationId: timedFixture.tenant.id,
+          userId: timedUserId,
+        }),
       )
       const timedRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
@@ -931,7 +950,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(fixture)
 
       for (const query of ['', '?payment_id=not-a-uuid', '?order_id=not-a-uuid']) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
         const res = await verifyGetHandler(
           new NextRequest(`http://localhost:3000/api/checkout/verify${query}`),
         )
@@ -952,7 +973,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       })
       activeFixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
       const badJsonRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
           body: '{bad-json',
@@ -974,7 +997,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           paymentId: '00000000-0000-4000-8000-000000000000',
         },
       ]) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
         const res = await verifyPostHandler(
           new NextRequest('http://localhost:3000/api/checkout/verify', {
             body: JSON.stringify(payload),
@@ -998,7 +1023,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         userId,
       })
       activeFixtures.push(fixture)
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
 
       const req = new NextRequest(
         'http://localhost:3000/api/checkout/verify?payment_id=00000000-0000-4000-8000-000000000000',
@@ -1035,7 +1062,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .returning()
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: otherUserId }),
+        createMerchantSession({
+          activeOrganizationId: otherFixture.tenant.id,
+          userId: otherUserId,
+        }),
       )
       const getRes = await verifyGetHandler(
         new NextRequest(`http://localhost:3000/api/checkout/verify?payment_id=${ownerPayment.id}`),
@@ -1043,7 +1073,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(getRes.status).toBe(404)
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: otherUserId }),
+        createMerchantSession({
+          activeOrganizationId: otherFixture.tenant.id,
+          userId: otherUserId,
+        }),
       )
       const postRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
@@ -1093,7 +1126,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .returning()
 
       for (const queryParam of [`payment_id=${paidPayment.id}`, `order_id=${paidPayment.id}`]) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
         const res = await verifyGetHandler(
           new NextRequest(`http://localhost:3000/api/checkout/verify?${queryParam}`),
         )
@@ -1109,7 +1144,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         })
       }
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+      )
       const pendingRes = await verifyGetHandler(
         new NextRequest(
           `http://localhost:3000/api/checkout/verify?payment_id=${pendingPayment.id}`,
@@ -1167,7 +1204,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         ),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+      )
       const mismatchRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
           body: JSON.stringify({ paymentId: testPayment.id }),
@@ -1207,7 +1246,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         ),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+      )
       const missingRes = await verifyPostHandler(
         new NextRequest('http://localhost:3000/api/checkout/verify', {
           body: JSON.stringify({ paymentId: testPayment.id }),
@@ -1247,7 +1288,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         })
         .returning()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+      )
       const req = new NextRequest('http://localhost:3000/api/checkout/verify', {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',

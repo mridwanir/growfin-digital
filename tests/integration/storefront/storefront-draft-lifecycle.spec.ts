@@ -105,7 +105,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 1: autosave draft isolation', () => {
     it('verifies draft updates do not alter public storefront query results before publication', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       const modifiedTheme: StorefrontTheme = {
         fontFamily: 'font-serif',
@@ -184,7 +186,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('preserves existing draft sections when only updating draft theme', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       const [draftBefore] = await db
         .select()
@@ -214,7 +218,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('rejects invalid section schema inputs with validation error details', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       const invalidInput = {
         sections: [
@@ -255,7 +261,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('retains published sections and theme when creating draft if none exists and input sections are omitted', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       // 1. Temporarily delete draft config so none exists
       const [draft] = await db
@@ -313,7 +321,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 2: transactional publishing', () => {
     it('synchronizes draft payload to published record and updates public loader output immediately', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       const [draftBefore] = await db
         .select()
@@ -370,7 +380,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('returns error when attempting to publish when draft record is missing', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       // Temporarily remove draft config
       const [draft] = await db
@@ -403,7 +415,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 3: discard draft changes', () => {
     it('restores draft configuration to match published baseline and preserves live storefront', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       // 1. Stage an experimental draft update that merchant later wants to cancel
       const experimentalTheme: StorefrontTheme = {
@@ -475,7 +489,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('creates draft configuration from published record if draft config was absent before discard', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       // Temporarily delete draft config
       await db
@@ -521,7 +537,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('returns error when attempting to discard if no published configuration exists', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession({ userId: userAId }))
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
+      )
 
       // Temporarily delete published config
       const [published] = await db

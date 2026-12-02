@@ -10,8 +10,8 @@ import NextLink from 'next/link'
 import { useState } from 'react'
 
 import { MeracikWordmark } from '@/components/brand'
+import { LocaleSwitcher } from '@/components/shared/locale-switcher'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { LocaleSwitcher } from '@/components/ui/locale-switcher'
 import {
   Sheet,
   SheetBody,

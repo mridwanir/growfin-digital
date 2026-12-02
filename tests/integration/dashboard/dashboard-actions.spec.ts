@@ -85,8 +85,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Your session has expired. Please sign in again.',
-      success: false,
+      serverError: 'Your session has expired. Please sign in again.',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
@@ -99,8 +98,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Your session has expired. Please sign in again.',
-      success: false,
+      serverError: 'Your session has expired. Please sign in again.',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
@@ -115,13 +113,13 @@ describe('updateTenantSettingsAction seam', () => {
       operatingHours: {
         isOpen: 'not-a-boolean',
       },
-    }
+    } as never
 
     const result = await updateTenantSettingsAction(invalidInput)
 
-    expect(result).toMatchObject({
-      error: expect.any(String),
-      success: false,
+    expect(result.data).toBeUndefined()
+    expect(result.serverError).toBeUndefined()
+    expect(result.validationErrors).toMatchObject({
       fieldErrors: expect.objectContaining({
         address: expect.any(Array),
       }),
@@ -141,8 +139,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Tenant not found or forbidden',
-      success: false,
+      serverError: 'Tenant not found or forbidden',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
@@ -165,12 +162,12 @@ describe('updateTenantSettingsAction seam', () => {
     const payload = {
       name: 'Kopi Senopati',
       address: 'Jl. Senopati No. 42',
-      businessType: 'fnb',
+      businessType: 'fnb' as const,
       category: 'Coffee Shop & Roastery',
       city: 'Jakarta Selatan',
-      defaultLocale: 'en',
+      defaultLocale: 'en' as const,
       phone: '08123456789',
-      transactionIntent: 'appointment_booking',
+      transactionIntent: 'appointment_booking' as const,
       operatingHours: {
         isOpen: true,
         schedules: weeklySchedules,
@@ -185,8 +182,9 @@ describe('updateTenantSettingsAction seam', () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/preview/${tenantFixture.slug}`)
     expect(revalidatePath).toHaveBeenCalledWith('/site/teststore.meracik.example')
 
+    expect(result.serverError).toBeUndefined()
+    expect(result.validationErrors).toBeUndefined()
     expect(result).toMatchObject({
-      success: true,
       data: {
         id: mockTenantId,
         name: 'Kopi Senopati',
@@ -203,6 +201,7 @@ describe('updateTenantSettingsAction seam', () => {
         }),
       },
     })
+    expect(result.data?.updatedAt).toBeInstanceOf(Date)
 
     const [updated] = await db.select().from(tenants).where(eq(tenants.id, mockTenantId))
     expect(updated.name).toBe('Kopi Senopati')
@@ -228,7 +227,6 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toMatchObject({
-      success: true,
       data: {
         operatingHours: {
           isOpen: false,
@@ -243,7 +241,7 @@ describe('updateTenantSettingsAction seam', () => {
         },
       },
     })
-    if (!result.success) {
+    if (!result.data) {
       throw new Error('Expected updateTenantSettingsAction to succeed')
     }
     expect(result.data.operatingHours?.schedules).toHaveLength(7)
@@ -261,9 +259,10 @@ describe('updateTenantSettingsAction seam', () => {
       })
 
       expect(result).toMatchObject({
-        success: false,
-        fieldErrors: {
-          phone: expect.any(Array),
+        validationErrors: {
+          fieldErrors: {
+            phone: expect.any(Array),
+          },
         },
       })
       expect(revalidatePath).not.toHaveBeenCalled()
@@ -283,7 +282,6 @@ describe('updateTenantSettingsAction seam', () => {
     const result = await updateTenantSettingsAction(payload)
 
     expect(result).toMatchObject({
-      success: true,
       data: {
         id: mockTenantId,
         address: 'Jl. Melawai No. 12',
@@ -312,8 +310,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Tenant not found or forbidden',
-      success: false,
+      serverError: 'Tenant not found or forbidden',
     })
     expect(mockCookieStore.set).not.toHaveBeenCalled()
   })
@@ -332,13 +329,12 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     expect(result).toEqual({
-      error: 'Tenant not found or forbidden',
-      success: false,
+      serverError: 'Tenant not found or forbidden',
     })
     expect(mockCookieStore.set).not.toHaveBeenCalled()
   })
 
-  it('catches unexpected server errors during auth or revalidation and returns sanitized ActionResult', async () => {
+  it('catches unexpected server errors during auth or revalidation and returns sanitized SafeActionResult', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
@@ -348,8 +344,7 @@ describe('updateTenantSettingsAction seam', () => {
       const authErrResult = await updateTenantSettingsAction({ city: 'Bandung' })
 
       expect(authErrResult).toEqual({
-        error: 'Failed to update tenant settings',
-        success: false,
+        serverError: 'An error occurred',
       })
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -362,8 +357,7 @@ describe('updateTenantSettingsAction seam', () => {
       const revalErrResult = await updateTenantSettingsAction({ city: 'Surabaya' })
 
       expect(revalErrResult).toEqual({
-        error: 'Failed to update tenant settings',
-        success: false,
+        serverError: 'An error occurred',
       })
     } finally {
       consoleErrorSpy.mockRestore()
@@ -381,8 +375,7 @@ describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     const unauth = await updateTenantSettingsAction({ city: 'Bandung' })
     expect(unauth).toEqual({
-      error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-      success: false,
+      serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
     })
 
     vi.spyOn(auth, 'getSession').mockResolvedValue(
@@ -391,10 +384,10 @@ describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
 
     const settingsValidation = await updateTenantSettingsAction({ phone: '0215551234' })
     expect(settingsValidation).toMatchObject({
-      error: 'Nomor HP Indonesia tidak valid',
-      success: false,
-      fieldErrors: {
-        phone: ['Nomor HP Indonesia tidak valid'],
+      validationErrors: {
+        fieldErrors: {
+          phone: ['Nomor HP Indonesia tidak valid'],
+        },
       },
     })
   })

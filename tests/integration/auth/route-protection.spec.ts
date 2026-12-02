@@ -82,34 +82,31 @@ describe('Route Protection & Authorization Seam', () => {
       it('rejects updateTenantSettingsAction with Unauthorized error', async () => {
         const result = await updateTenantSettingsAction({ address: 'Jl. Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects createProductCategoryAction with Unauthorized error', async () => {
         const result = await createProductCategoryAction({ name: 'Kategori Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductCategoryAction with Unauthorized error', async () => {
-        const result = await updateProductCategoryAction(mockCategoryId, {
+        const result = await updateProductCategoryAction({
           name: 'Kategori Baru',
+          categoryId: mockCategoryId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductCategoryAction with Unauthorized error', async () => {
-        const result = await deleteProductCategoryAction(mockCategoryId)
+        const result = await deleteProductCategoryAction({ categoryId: mockCategoryId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
@@ -119,26 +116,24 @@ describe('Route Protection & Authorization Seam', () => {
           basePrice: 10000,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductAction with Unauthorized error', async () => {
-        const result = await updateProductAction(mockProductId, {
+        const result = await updateProductAction({
           name: 'Produk Edit',
+          productId: mockProductId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductAction with Unauthorized error', async () => {
-        const result = await deleteProductAction(mockProductId)
+        const result = await deleteProductAction({ productId: mockProductId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
     })
@@ -158,34 +153,31 @@ describe('Route Protection & Authorization Seam', () => {
       it('rejects updateTenantSettingsAction when user id is empty', async () => {
         const result = await updateTenantSettingsAction({ address: 'Jl. Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects createProductCategoryAction when user id is empty', async () => {
         const result = await createProductCategoryAction({ name: 'Kategori Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductCategoryAction when user id is empty', async () => {
-        const result = await updateProductCategoryAction(mockCategoryId, {
+        const result = await updateProductCategoryAction({
           name: 'Kategori Baru',
+          categoryId: mockCategoryId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductCategoryAction when user id is empty', async () => {
-        const result = await deleteProductCategoryAction(mockCategoryId)
+        const result = await deleteProductCategoryAction({ categoryId: mockCategoryId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
@@ -195,26 +187,24 @@ describe('Route Protection & Authorization Seam', () => {
           basePrice: 10000,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductAction when user id is empty', async () => {
-        const result = await updateProductAction(mockProductId, {
+        const result = await updateProductAction({
           name: 'Produk Edit',
+          productId: mockProductId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductAction when user id is empty', async () => {
-        const result = await deleteProductAction(mockProductId)
+        const result = await deleteProductAction({ productId: mockProductId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
     })
@@ -235,8 +225,7 @@ describe('Route Protection & Authorization Seam', () => {
           name: 'Toko Baru',
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
     })

@@ -102,7 +102,7 @@ describe('BulkActionsBar', () => {
 
   it('renders when products are selected and applies Set status and Set category (including Uncategorized)', async () => {
     const mockBulkUpdate = vi.mocked(bulkUpdateProductsAction)
-    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 2 }, success: true })
+    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 2 } })
 
     const onClearSelection = vi.fn()
     const onOpenUpdateStock = vi.fn()
@@ -162,7 +162,7 @@ describe('BulkActionsBar', () => {
 
   it('displays an alert error and preserves selection when bulk update fails', async () => {
     const mockBulkUpdate = vi.mocked(bulkUpdateProductsAction)
-    mockBulkUpdate.mockResolvedValue({ error: 'Database unavailable', success: false })
+    mockBulkUpdate.mockResolvedValue({ serverError: 'Database unavailable' })
     const onClearSelection = vi.fn()
 
     renderWithIntl(
@@ -184,7 +184,7 @@ describe('BulkActionsBar', () => {
 
   it('assigns a specific category and supports Clear selection button', async () => {
     const mockBulkUpdate = vi.mocked(bulkUpdateProductsAction)
-    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 1 }, success: true })
+    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 1 } })
     const onClearSelection = vi.fn()
 
     renderWithIntl(
@@ -224,7 +224,7 @@ describe('UpdateStockDialog', () => {
 
   it('shows live before/after preview for Set exact, Add stock, and Subtract clamped at zero', async () => {
     const mockUpdateStock = vi.mocked(updateStockAction)
-    mockUpdateStock.mockResolvedValue({ data: { updatedCount: 1 }, success: true })
+    mockUpdateStock.mockResolvedValue({ data: { updatedCount: 1 } })
     const onOpenChange = vi.fn()
     const onUpdated = vi.fn()
 
@@ -299,7 +299,7 @@ describe('UpdateStockDialog', () => {
 
   it('displays server alert on failure and renders Indonesian locale copy', async () => {
     const mockUpdateStock = vi.mocked(updateStockAction)
-    mockUpdateStock.mockResolvedValue({ error: 'Gagal memperbarui stok produk', success: false })
+    mockUpdateStock.mockResolvedValue({ serverError: 'Gagal memperbarui stok produk' })
     const onOpenChange = vi.fn()
 
     renderWithIntl(

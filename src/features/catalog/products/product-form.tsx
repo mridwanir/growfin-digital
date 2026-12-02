@@ -5,7 +5,7 @@ import type {
   CatalogProduct,
   CreateProductInput,
   ProductVariantInput,
-  UpdateProductInput,
+  UpdateProductFieldsInput,
 } from '../types'
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { ProductStatus, SpecificationItem } from '@/db/schema/catalog'
@@ -66,7 +66,7 @@ import {
   createProductSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
   PRODUCT_FIELD_MESSAGES,
-  updateProductSchema,
+  updateProductFieldsSchema,
 } from '../schemas'
 import { DeleteProductsDialog } from './delete-products-dialog'
 import { MediaGalleryField } from './media-gallery-field'
@@ -436,12 +436,45 @@ function validateVariantsFields(
   return variantMessages.length > 0 ? { variants: variantMessages } : {}
 }
 
+function extractActionFieldErrors(
+  fieldErrors: Record<string, string[] | undefined> | undefined,
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {}
+  if (!fieldErrors) {
+    return result
+  }
+  for (const [key, messages] of Object.entries(fieldErrors)) {
+    if (messages && messages.length > 0) {
+      result[key] = messages
+    }
+  }
+  return result
+}
+
+function collectCombinedSchemaErrors(
+  parsed: { error?: { issues: Parameters<typeof buildFieldErrorMap>[0] }; success: boolean },
+  preValidationErrors: Record<string, string[]>,
+  hasCustomVariantErrors: boolean,
+): Record<string, string[]> | null {
+  const schemaErrors =
+    parsed.success || !parsed.error ? {} : buildFieldErrorMap(parsed.error.issues)
+  if (hasCustomVariantErrors && schemaErrors.variants) {
+    delete schemaErrors.variants
+  }
+  const combinedErrors = mergeFieldErrors(preValidationErrors, schemaErrors)
+  if (Object.keys(combinedErrors).length > 0 || !parsed.success) {
+    return combinedErrors
+  }
+  return null
+}
+
 function validateAndBuildProductPayload(
   input: ProductSubmissionInput,
   tCatalog: CatalogTranslator,
   tCommon: CommonTranslator,
 ):
-  | { data: CreateProductInput | UpdateProductInput; success: true }
+  | { data: CreateProductInput; mode: 'create'; success: true }
+  | { data: UpdateProductFieldsInput; mode: 'edit'; success: true }
   | { errors: Record<string, string[]>; success: false } {
   const pricing = validatePricingFields(input.basePriceInput, input.originalPriceInput, tCatalog)
   const inventory = validateInventoryFields(
@@ -462,7 +495,7 @@ function validateAndBuildProductPayload(
     mergeFieldErrors(inventory.errors, mergeFieldErrors(additional.errors, variantsErrors)),
   )
 
-  const candidatePayload: CreateProductInput | UpdateProductInput = {
+  const candidatePayload: CreateProductInput | UpdateProductFieldsInput = {
     name: input.name.trim(),
     basePrice: pricing.basePrice,
     categoryId: input.categoryId,
@@ -512,22 +545,26 @@ function validateAndBuildProductPayload(
     return undefined
   }
 
-  const schema = input.mode === 'create' ? createProductSchema : updateProductSchema
-  const parsed = schema.safeParse(candidatePayload, {
+  const zodOptions = {
     error: createZodErrorMap(translateZodKey, { fieldMessages: PRODUCT_FIELD_MESSAGES }),
-  })
-
-  const schemaErrors = parsed.success ? {} : buildFieldErrorMap(parsed.error.issues)
-  if (variantsErrors.variants?.length && schemaErrors.variants) {
-    delete schemaErrors.variants
   }
-  const combinedErrors = mergeFieldErrors(preValidationErrors, schemaErrors)
+  const hasCustomVariantErrors = Boolean(variantsErrors.variants?.length)
 
-  if (Object.keys(combinedErrors).length > 0 || !parsed.success) {
-    return { errors: combinedErrors, success: false }
+  if (input.mode === 'create') {
+    const parsed = createProductSchema.safeParse(candidatePayload, zodOptions)
+    const errors = collectCombinedSchemaErrors(parsed, preValidationErrors, hasCustomVariantErrors)
+    if (errors || !parsed.success) {
+      return { errors: errors ?? preValidationErrors, success: false }
+    }
+    return { data: parsed.data, mode: 'create', success: true }
   }
 
-  return { data: parsed.data, success: true }
+  const parsed = updateProductFieldsSchema.safeParse(candidatePayload, zodOptions)
+  const errors = collectCombinedSchemaErrors(parsed, preValidationErrors, hasCustomVariantErrors)
+  if (errors || !parsed.success) {
+    return { errors: errors ?? preValidationErrors, success: false }
+  }
+  return { data: parsed.data, mode: 'edit', success: true }
 }
 
 function computeDiscountPercent(basePriceInput: string, originalPriceInput: string): number {
@@ -1516,10 +1553,10 @@ export function ProductForm({
 
     startTransition(async () => {
       const result =
-        mode === 'create'
+        validation.mode === 'create'
           ? await createProductAction(validation.data)
           : persistedProduct
-            ? await updateProductAction(persistedProduct.id, validation.data)
+            ? await updateProductAction({ productId: persistedProduct.id, ...validation.data })
             : null
 
       if (!result) {
@@ -1527,13 +1564,16 @@ export function ProductForm({
         return
       }
 
-      if (!result.success) {
-        if (result.fieldErrors) {
-          setFieldErrors(result.fieldErrors)
-          requestAnimationFrame(() => focusFirstError(result.fieldErrors ?? {}))
+      if (result.data === undefined) {
+        const nextFieldErrors = extractActionFieldErrors(result.validationErrors?.fieldErrors)
+        if (Object.keys(nextFieldErrors).length > 0) {
+          setFieldErrors(nextFieldErrors)
+          requestAnimationFrame(() => focusFirstError(nextFieldErrors))
         }
         setServerError(
-          result.error ||
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            Object.values(nextFieldErrors).flat()[0] ??
             tCatalog(
               mode === 'create' ? 'errors.createProductFailed' : 'errors.updateProductFailed',
             ),

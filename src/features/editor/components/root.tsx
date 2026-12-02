@@ -33,8 +33,28 @@ import {
   saveStorefrontDraftAction,
 } from '../actions'
 import { StorefrontEditorContext } from './context'
+import { useEditorTranslator } from './editor-i18n'
 import { createHistory, pushHistory, redoHistory, undoHistory } from './history'
 
+function extractSafeActionError(
+  result: {
+    serverError?: string
+    validationErrors?: { fieldErrors?: Record<string, string[] | undefined>; formErrors?: string[] }
+  },
+  fallback: string,
+): string {
+  if (result.serverError) {
+    return result.serverError
+  }
+  const formError = result.validationErrors?.formErrors?.[0]
+  if (formError) {
+    return formError
+  }
+  const fieldError = Object.values(result.validationErrors?.fieldErrors ?? {})
+    .flat()
+    .find(Boolean)
+  return fieldError ?? fallback
+}
 export interface StorefrontEditorRootProps {
   categories?: Category[]
   children: ReactNode
@@ -301,6 +321,7 @@ export function StorefrontEditorRoot({
   onDraftChange,
   tenant,
 }: StorefrontEditorRootProps) {
+  const t = useEditorTranslator(locale)
   const normalizedInitialSections = useMemo(
     () => normalizeStorefrontBlocks(initialConfig.sections),
     [initialConfig.sections],
@@ -479,7 +500,7 @@ export function StorefrontEditorRoot({
             sections: draft.sections,
             theme: draft.theme,
           })
-          if (res.success) {
+          if (res.data !== undefined) {
             setSaveStatus('saved')
           } else {
             setSaveStatus('error')
@@ -611,8 +632,8 @@ export function StorefrontEditorRoot({
     startDiscardTransition(async () => {
       try {
         const res = await discardStorefrontDraftAction()
-        if (!res.success) {
-          setDiscardError(res.error || 'Failed to discard draft changes')
+        if (res.data === undefined) {
+          setDiscardError(extractSafeActionError(res, t('errors.discardDraftFailed')))
           return
         }
 
@@ -643,11 +664,11 @@ export function StorefrontEditorRoot({
           )
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to discard draft changes'
+        const msg = err instanceof Error ? err.message : t('errors.discardDraftFailed')
         setDiscardError(msg)
       }
     })
-  }, [dispatchPreviewUpdate])
+  }, [dispatchPreviewUpdate, t])
 
   const publishDraft = useCallback(async () => {
     setPublishNotification(null)
@@ -665,25 +686,25 @@ export function StorefrontEditorRoot({
           sections: draftRef.current.sections,
           theme: draftRef.current.theme,
         })
-        if (!saveRes.success) {
+        if (saveRes.data === undefined) {
           setSaveStatus('error')
-          setPublishError(saveRes.error || 'Failed to save draft before publishing')
+          setPublishError(extractSafeActionError(saveRes, t('errors.saveBeforePublishFailed')))
           return
         }
         setSaveStatus('saved')
         const res = await publishStorefrontDraftAction()
-        if (res.success) {
+        if (res.data !== undefined) {
           dispatch({ type: 'MARK_PUBLISHED' })
-          setPublishNotification('Storefront published successfully')
+          setPublishNotification(t('toolbar.publishSuccess'))
         } else {
-          setPublishError(res.error || 'Failed to publish storefront')
+          setPublishError(extractSafeActionError(res, t('errors.publishDraftFailed')))
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed to publish storefront'
+        const msg = err instanceof Error ? err.message : t('errors.publishDraftFailed')
         setPublishError(msg)
       }
     })
-  }, [])
+  }, [t])
 
   const canUndo = draftState.history.past.length > 0
   const canRedo = draftState.history.future.length > 0

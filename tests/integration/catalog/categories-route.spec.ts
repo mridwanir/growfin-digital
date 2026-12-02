@@ -244,10 +244,12 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       }),
     )
 
-    const reorderResult = await reorderProductCategoriesAction([catB.id, catA.id])
-    expect(reorderResult.success).toBe(true)
-    if (!reorderResult.success) {
-      throw new Error(reorderResult.error)
+    const reorderResult = await reorderProductCategoriesAction({
+      orderedIds: [catB.id, catA.id],
+    })
+    expect(reorderResult.data).toBeDefined()
+    if (reorderResult.data === undefined) {
+      throw new Error(reorderResult.serverError ?? 'Expected category reorder to succeed')
     }
     expect(reorderResult.data.map(item => item.id)).toEqual([catB.id, catA.id])
     expect(reorderResult.data.map(item => item.sortOrder)).toEqual([0, 1])
@@ -255,9 +257,8 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fetchedAfterReorder = await getTenantCategories(fixture.tenantId, userId)
     expect(fetchedAfterReorder?.map(item => item.id)).toEqual([catB.id, catA.id])
 
-    const deleteResult = await deleteProductCategoryAction(catA.id)
-    expect(deleteResult).toEqual({ data: { success: true }, success: true })
-
+    const deleteResult = await deleteProductCategoryAction({ categoryId: catA.id })
+    expect(deleteResult).toEqual({ data: { success: true } })
     const [productAfterDelete] = await db
       .select()
       .from(products)

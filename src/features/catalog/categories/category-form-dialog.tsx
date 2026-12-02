@@ -40,6 +40,21 @@ interface CategoryFormBodyProps {
   sortOrder?: number
 }
 
+function extractValidationFieldErrors(
+  fieldErrors: Record<string, string[] | undefined> | undefined,
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {}
+  if (!fieldErrors) {
+    return result
+  }
+  for (const [key, messages] of Object.entries(fieldErrors)) {
+    if (messages && messages.length > 0) {
+      result[key] = messages
+    }
+  }
+  return result
+}
+
 function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: CategoryFormBodyProps) {
   const t = useTranslations('catalog.categoryFormDialog')
 
@@ -126,13 +141,21 @@ function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: Categ
 
       const result =
         mode === 'edit' && category
-          ? await updateProductCategoryAction(category.id, payload)
+          ? await updateProductCategoryAction({ categoryId: category.id, ...payload })
           : await createProductCategoryAction(payload)
 
-      if (!result.success) {
-        const nextFieldErrors = result.fieldErrors ?? {}
+      if (result.data === undefined) {
+        const nextFieldErrors = extractValidationFieldErrors(result.validationErrors?.fieldErrors)
         setFieldErrors(nextFieldErrors)
-        setFormError(result.error || t('saveFailedFallback'))
+        const hasVisibleFieldError = Boolean(
+          nextFieldErrors.name?.length || nextFieldErrors.slug?.length,
+        )
+        const firstFieldError = Object.values(nextFieldErrors).flat()[0]
+        setFormError(
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            (hasVisibleFieldError ? null : (firstFieldError ?? t('saveFailedFallback'))),
+        )
         focusFirstInvalidField(nextFieldErrors)
         return
       }

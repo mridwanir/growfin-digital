@@ -10,10 +10,6 @@ import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytic
 import type { MerchantTenantSummary } from '@/features/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
-
 export const SETTINGS_TABS = ['general', 'hours', 'billing', 'domain'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 

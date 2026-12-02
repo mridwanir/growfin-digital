@@ -44,7 +44,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -953,8 +959,10 @@ function StatusAndPricingCards({
           <Field data-invalid={Boolean(fieldErrors.basePrice?.length)}>
             <FieldLabel htmlFor="product-base-price">{tCatalog('form.basePriceLabel')}</FieldLabel>
             <InputGroup>
-              <InputPrefix>{tCatalog('form.currencyPrefix')}</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>{tCatalog('form.currencyPrefix')}</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 required
                 aria-invalid={Boolean(fieldErrors.basePrice?.length)}
                 className="tabular-nums"
@@ -992,8 +1000,10 @@ function StatusAndPricingCards({
               )}
             </div>
             <InputGroup>
-              <InputPrefix>{tCatalog('form.currencyPrefix')}</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>{tCatalog('form.currencyPrefix')}</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-invalid={Boolean(fieldErrors.originalPrice?.length)}
                 className="tabular-nums"
                 disabled={isPending}

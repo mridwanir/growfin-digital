@@ -20,7 +20,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { SelectableCard } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix, InputSuffix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
@@ -730,7 +736,7 @@ export function OnboardingStepTwo({
         <Field data-invalid={fieldErrors.slug ? true : undefined}>
           <FieldLabel htmlFor="store-slug">{t('onboarding.step2.slugLabel')}</FieldLabel>
           <InputGroup>
-            <Input
+            <InputGroupInput
               required
               autoComplete="off"
               className="font-mono"
@@ -743,9 +749,11 @@ export function OnboardingStepTwo({
               onChange={event => onSlugChange(event.target.value)}
               {...getFieldErrorProps(fieldErrors.slug, 'store-slug-error')}
             />
-            <InputSuffix className="font-mono">
-              {t('onboarding.step2.slugDomainSuffix')}
-            </InputSuffix>
+            <InputGroupAddon align="inline-end">
+              <InputGroupText className="font-mono">
+                {t('onboarding.step2.slugDomainSuffix')}
+              </InputGroupText>
+            </InputGroupAddon>
           </InputGroup>
           <SlugAvailabilityFeedback availability={slugAvailability} />
           <FieldError id="store-slug-error">{fieldErrors.slug?.join(', ')}</FieldError>
@@ -785,8 +793,10 @@ export function OnboardingStepTwo({
         <Field data-invalid={effectivePhoneErrors?.length ? true : undefined}>
           <FieldLabel htmlFor="store-phone">{t('onboarding.step2.phoneLabel')}</FieldLabel>
           <InputGroup>
-            <InputPrefix>+62</InputPrefix>
-            <Input
+            <InputGroupAddon align="inline-start">
+              <InputGroupText>+62</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
               required
               autoComplete="tel-national"
               className="tabular-nums"

@@ -7,13 +7,14 @@ import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db } from '@/db'
-import { organization as tenants, userInNeonAuth } from '@/db/schema/auth'
+import { organization as tenants, user } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import {
   discardStorefrontDraftAction,
   publishStorefrontDraftAction,
   saveStorefrontDraftAction,
 } from '@/features/editor/server'
+import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 
@@ -61,7 +62,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   ]
 
   beforeAll(async () => {
-    await db.insert(userInNeonAuth).values([
+    await db.insert(user).values([
       {
         id: userAId,
         name: 'Merchant A',
@@ -98,8 +99,8 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   afterAll(async () => {
     await tenantA?.cleanup()
     await tenantB?.cleanup()
-    await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, userAId))
-    await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, userBId))
+    await db.delete(user).where(eq(user.id, userAId))
+    await db.delete(user).where(eq(user.id, userBId))
   })
 
   describe('seam 1: autosave draft isolation', () => {
@@ -137,7 +138,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(saveResult).toMatchObject({
         success: true,
         data: {
-          sections: modifiedSections,
+          sections: normalizeStorefrontBlocks(modifiedSections),
           status: 'draft',
           theme: modifiedTheme,
         },
@@ -155,7 +156,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         )
       expect(draftRow).toBeDefined()
       expect(draftRow.theme).toEqual(modifiedTheme)
-      expect(draftRow.sections).toEqual(modifiedSections)
+      expect(draftRow.sections).toEqual(normalizeStorefrontBlocks(modifiedSections))
 
       // Assert published row in database remains at baseline
       const [publishedRow] = await db
@@ -176,7 +177,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(publicData).not.toBeNull()
       expect(publicData?.config.status).toBe('published')
       expect(publicData?.config.theme).toEqual(baselineTheme)
-      expect(publicData?.config.sections).toEqual(baselineSections)
+      expect(publicData?.config.sections).toEqual(normalizeStorefrontBlocks(baselineSections))
 
       // Verify editor revalidation was called
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
@@ -233,6 +234,24 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         success: false,
       })
       expect(revalidatePath).not.toHaveBeenCalled()
+
+      const newsletterResult = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'blk-newsletter',
+            type: 'newsletter_signup',
+            content: {},
+            isVisible: true,
+            region: 'footer',
+            sortOrder: 1,
+          },
+        ],
+      })
+      expect(newsletterResult).toMatchObject({
+        error: expect.any(String),
+        fieldErrors: expect.any(Object),
+        success: false,
+      })
     })
 
     it('retains published sections and theme when creating draft if none exists and input sections are omitted', async () => {
@@ -271,7 +290,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(saveRes).toMatchObject({
         success: true,
         data: {
-          sections: published.sections,
+          sections: normalizeStorefrontBlocks(published.sections),
           status: 'draft',
           theme: themeOnly,
         },
@@ -287,7 +306,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
             eq(storefrontConfigs.status, 'draft'),
           ),
         )
-      expect(newDraftInDb.sections).toEqual(published.sections)
+      expect(newDraftInDb.sections).toEqual(normalizeStorefrontBlocks(published.sections))
       expect(newDraftInDb.sections.length).toBeGreaterThan(0)
     })
   })
@@ -424,7 +443,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(discardResult).toMatchObject({
         success: true,
         data: {
-          sections: publishedBaseline.sections,
+          sections: normalizeStorefrontBlocks(publishedBaseline.sections),
           status: 'draft',
           theme: publishedBaseline.theme,
         },
@@ -447,7 +466,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       const publicData = await getStorefrontDataBySlug(tenantA.slug)
       expect(publicData).not.toBeNull()
       expect(publicData?.config.theme).toEqual(publishedBaseline.theme)
-      expect(publicData?.config.sections).toEqual(publishedBaseline.sections)
+      expect(publicData?.config.sections).toEqual(
+        normalizeStorefrontBlocks(publishedBaseline.sections),
+      )
 
       // Verify editor revalidation was called
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
@@ -480,7 +501,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(discardResult).toMatchObject({
         success: true,
         data: {
-          sections: published.sections,
+          sections: normalizeStorefrontBlocks(published.sections),
           status: 'draft',
           theme: published.theme,
         },

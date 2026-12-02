@@ -326,7 +326,7 @@ describe('ProductCatalog Compound Components Browser Mode Tests', () => {
             clearSearchLabel="Clear search"
             placeholder="Search products..."
           />
-          <ProductCatalog.CategoryBar />
+          <ProductCatalog.CategoryBar ariaLabel="Category Filter" />
           <ProductCatalog.Grid addLabel="Add" customizeLabel="Choose Options" />
           <ProductCatalog.Empty
             actionLabel="Reset Filters"
@@ -336,6 +336,7 @@ describe('ProductCatalog Compound Components Browser Mode Tests', () => {
         </ProductCatalog.Root>,
       )
 
+      await expect.element(page.getByRole('tablist', { name: 'Category Filter' })).toBeVisible()
       await expect.element(page.getByRole('tab', { name: 'All' })).toBeVisible()
       await expect.element(page.getByPlaceholder('Search products...')).toBeVisible()
       await expect

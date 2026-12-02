@@ -1,37 +1,51 @@
 import type { _Translator } from 'use-intl/core'
 
 import type { CartLineItem } from '../cart/domain'
+import type { StorefrontWhatsAppIntentsLabels } from '../i18n'
 import type {
+  AppointmentBookingIntake,
   BuildOrderSummaryParams,
   CartInput,
   FulfillmentData,
   FulfillmentInput,
+  InquiryQuoteIntake,
+  ParsedTransactionIntakeResult,
+  ReservationIntake,
   TenantContactInfo,
+  TransactionIntakePayload,
   WhatsAppOrderMessages,
 } from './whatsapp-client'
+import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createTranslator } from 'use-intl/core'
 
-import { formatCurrency } from '@/lib/i18n/format'
+import { createLocaleFormatter, formatCurrency } from '@/lib/i18n/format'
 import { DEFAULT_LOCALE, resolveSupportedLocale } from '@/lib/i18n/locales'
 import enStorefront from '@/lib/i18n/messages/en/storefront.json'
 import idStorefront from '@/lib/i18n/messages/id/storefront.json'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
 import {
+  AppointmentBookingIntakeSchema,
   buildOrderSummaryWithLabels,
   createFulfillmentValidationErrorMap,
   FulfillmentSchema,
   INDONESIAN_MOBILE_REGEX,
+  InquiryQuoteIntakeSchema,
   isIndonesianMobileNumber,
   normalizeWaNumber,
   parseFulfillmentWithLabels,
+  parseTransactionIntakeWithLabels,
+  ReservationIntakeSchema,
   resolveTenantWhatsAppNumber,
+  resolveTransactionIntentFromIntake,
   stripIndonesianPhonePrefix,
 } from './whatsapp-client'
 
 export {
+  type AppointmentBookingIntake,
+  AppointmentBookingIntakeSchema,
   type BuildOrderSummaryParams,
   buildOrderSummaryWithLabels,
   type CartInput,
@@ -40,12 +54,19 @@ export {
   type FulfillmentInput,
   FulfillmentSchema,
   INDONESIAN_MOBILE_REGEX,
+  type InquiryQuoteIntake,
+  InquiryQuoteIntakeSchema,
   isIndonesianMobileNumber,
   normalizeWaNumber,
+  type ParsedTransactionIntakeResult,
   parseFulfillmentWithLabels,
+  parseTransactionIntakeWithLabels,
+  type ReservationIntake,
+  ReservationIntakeSchema,
   resolveTenantWhatsAppNumber,
   stripIndonesianPhonePrefix,
   type TenantContactInfo,
+  type TransactionIntakePayload,
   type WhatsAppOrderMessages,
 }
 
@@ -62,8 +83,18 @@ export function createFulfillmentErrorMap(locale: AppLocale = DEFAULT_LOCALE) {
       switch (key) {
         case 'addressMinLength':
           return t('addressMinLength')
+        case 'checkInOrDateRequired':
+          return t('checkInOrDateRequired')
+        case 'companyOrProjectRequired':
+          return t('companyOrProjectRequired')
         case 'customerNameRequired':
           return t('customerNameRequired')
+        case 'guestCountMin':
+          return t('guestCountMin')
+        case 'preferredDateRequired':
+          return t('preferredDateRequired')
+        case 'preferredTimeRequired':
+          return t('preferredTimeRequired')
         case 'tableNumberRequired':
           return t('tableNumberRequired')
         default:
@@ -73,7 +104,12 @@ export function createFulfillmentErrorMap(locale: AppLocale = DEFAULT_LOCALE) {
     {
       fieldMessages: {
         address: 'addressMinLength',
+        checkInOrDate: 'checkInOrDateRequired',
+        companyOrProject: 'companyOrProjectRequired',
         customerName: 'customerNameRequired',
+        guestCount: 'guestCountMin',
+        preferredDate: 'preferredDateRequired',
+        preferredTime: 'preferredTimeRequired',
         tableNumber: 'tableNumberRequired',
       },
     },
@@ -84,6 +120,41 @@ export function parseFulfillment(input: unknown, locale: AppLocale = DEFAULT_LOC
   return FulfillmentSchema.safeParse(input, {
     error: createFulfillmentErrorMap(locale),
   })
+}
+
+export function parseTransactionIntake(
+  intent: TransactionIntent,
+  input: unknown,
+  locale: AppLocale = DEFAULT_LOCALE,
+): ParsedTransactionIntakeResult {
+  const error = createFulfillmentErrorMap(locale)
+  switch (intent) {
+    case 'appointment_booking': {
+      const parsed = AppointmentBookingIntakeSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'appointment_booking' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+    case 'inquiry_quote': {
+      const parsed = InquiryQuoteIntakeSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'inquiry_quote' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+    case 'reservation': {
+      const parsed = ReservationIntakeSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'reservation' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+    case 'direct_order':
+    default: {
+      const parsed = FulfillmentSchema.safeParse(input, { error })
+      return parsed.success
+        ? { data: { ...parsed.data, intent: 'direct_order' }, success: true }
+        : { error: parsed.error, success: false }
+    }
+  }
 }
 
 /**
@@ -97,24 +168,37 @@ export function buildOrderSummary(params: BuildOrderSummaryParams): {
 }
 export function buildOrderSummary(
   cart: CartInput,
-  fulfillment: FulfillmentInput,
+  fulfillment: TransactionIntakePayload,
   tenant: TenantContactInfo,
 ): { message: string; waUrl: string }
 export function buildOrderSummary(
   first: BuildOrderSummaryParams | CartInput,
-  second?: FulfillmentInput,
+  second?: TransactionIntakePayload,
   third?: TenantContactInfo,
 ): { message: string; waUrl: string } {
-  const { cartItems, formatPrice, fulfillment, locale, messages, tenant } = resolveOrderSummaryArgs(
-    first,
-    second,
-    third,
-  )
+  const {
+    cartItems,
+    formatPrice,
+    fulfillment,
+    locale,
+    messages,
+    tenant,
+    transactionIntent,
+    whatsappIntents,
+  } = resolveOrderSummaryArgs(first, second, third)
   const resolvedLocale = resolveSupportedLocale(locale)
   const t = createWhatsAppTranslator(resolvedLocale, messages)
+  const tIntent = createWhatsAppIntentsTranslator(resolvedLocale, whatsappIntents)
+  const formatter = createLocaleFormatter(resolvedLocale)
   const formatAmount = formatPrice ?? formatCurrency
 
-  const lines: string[] = [t('greeting', { tenantName: tenant.name }), '']
+  const resolvedIntent = resolveTransactionIntentFromIntake(fulfillment, transactionIntent)
+  const greeting =
+    resolvedIntent === 'direct_order'
+      ? t('greeting', { tenantName: tenant.name })
+      : resolveIntentGreeting(resolvedIntent, tIntent, tenant.name)
+
+  const lines: string[] = [greeting, '']
 
   let orderTotal = 0
 
@@ -146,7 +230,7 @@ export function buildOrderSummary(
   lines.push(
     t('totalLabel', { total: formatAmount(orderTotal) }),
     '',
-    ...formatFulfillmentLines(fulfillment, t),
+    ...formatIntakeLines(fulfillment, resolvedIntent, t, tIntent, formatter),
   )
 
   const message = lines.join('\n')
@@ -160,6 +244,10 @@ export function buildOrderSummary(
 }
 
 type WhatsAppTranslator = _Translator<{ whatsapp: WhatsAppOrderMessages }, 'whatsapp'>
+type WhatsAppIntentsTranslator = _Translator<
+  { whatsappIntents: StorefrontWhatsAppIntentsLabels },
+  'whatsappIntents'
+>
 
 function createWhatsAppTranslator(
   locale: AppLocale,
@@ -174,16 +262,62 @@ function createWhatsAppTranslator(
   })
 }
 
+function createWhatsAppIntentsTranslator(
+  locale: AppLocale,
+  customMessages?: Partial<StorefrontWhatsAppIntentsLabels>,
+): WhatsAppIntentsTranslator {
+  const storefrontCatalog = locale === 'en' ? enStorefront : idStorefront
+  const base = storefrontCatalog.whatsappIntents
+  const merged: StorefrontWhatsAppIntentsLabels = customMessages
+    ? {
+        appointment_booking: {
+          ...base.appointment_booking,
+          ...customMessages.appointment_booking,
+        },
+        inquiry_quote: {
+          ...base.inquiry_quote,
+          ...customMessages.inquiry_quote,
+        },
+        reservation: {
+          ...base.reservation,
+          ...customMessages.reservation,
+        },
+      }
+    : base
+  return createTranslator({
+    locale,
+    messages: { whatsappIntents: merged },
+    namespace: 'whatsappIntents',
+  })
+}
+
+function resolveIntentGreeting(
+  intent: Exclude<TransactionIntent, 'direct_order'>,
+  tIntent: WhatsAppIntentsTranslator,
+  tenantName: string,
+): string {
+  switch (intent) {
+    case 'appointment_booking':
+      return tIntent('appointment_booking.greeting', { tenantName })
+    case 'inquiry_quote':
+      return tIntent('inquiry_quote.greeting', { tenantName })
+    case 'reservation':
+      return tIntent('reservation.greeting', { tenantName })
+  }
+}
+
 function resolveOrderSummaryArgs(
   first: BuildOrderSummaryParams | CartInput,
-  second?: FulfillmentInput,
+  second?: TransactionIntakePayload,
   third?: TenantContactInfo,
 ): {
   cartItems: CartLineItem[]
-  fulfillment: FulfillmentInput
+  fulfillment: TransactionIntakePayload
   locale?: AppLocale
   messages?: WhatsAppOrderMessages
   tenant: TenantContactInfo
+  transactionIntent?: TransactionIntent
+  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
   formatPrice?: (amount: number) => string
 } {
   if (second !== undefined && third !== undefined) {
@@ -202,14 +336,85 @@ function resolveOrderSummaryArgs(
   }
 
   const obj = first as BuildOrderSummaryParams
+  const fulfillment = obj.intake ?? obj.fulfillment
+  if (!fulfillment) {
+    throw new Error('buildOrderSummary requires fulfillment or intake payload')
+  }
   return {
     cartItems: obj.cartItems ?? obj.items ?? [],
     formatPrice: obj.formatPrice,
-    fulfillment: obj.fulfillment,
+    fulfillment,
     locale: obj.locale,
     messages: obj.messages,
     tenant: obj.tenant,
+    transactionIntent: obj.transactionIntent,
+    whatsappIntents: obj.whatsappIntents,
   }
+}
+
+interface LocaleNumberFormatter {
+  number: (value: number) => string
+}
+
+function formatIntakeLines(
+  intake: TransactionIntakePayload,
+  resolvedIntent: TransactionIntent,
+  t: WhatsAppTranslator,
+  tIntent: WhatsAppIntentsTranslator,
+  formatter: LocaleNumberFormatter,
+): string[] {
+  if (resolvedIntent === 'appointment_booking') {
+    const booking = intake as AppointmentBookingIntake
+    const lines: string[] = [
+      tIntent('appointment_booking.detailsHeading'),
+      t('customerNameLabel', { customerName: booking.customerName }),
+      tIntent('appointment_booking.preferredDateLabel', {
+        preferredDate: booking.preferredDate,
+      }),
+      tIntent('appointment_booking.preferredTimeLabel', {
+        preferredTime: booking.preferredTime,
+      }),
+    ]
+    if (booking.notes && booking.notes.trim().length > 0) {
+      lines.push(tIntent('appointment_booking.notesLabel', { notes: booking.notes.trim() }))
+    }
+    return lines
+  }
+
+  if (resolvedIntent === 'inquiry_quote') {
+    const inquiry = intake as InquiryQuoteIntake
+    const lines: string[] = [
+      tIntent('inquiry_quote.detailsHeading'),
+      t('customerNameLabel', { customerName: inquiry.customerName }),
+      tIntent('inquiry_quote.companyOrProjectLabel', {
+        companyOrProject: inquiry.companyOrProject,
+      }),
+    ]
+    if (inquiry.notes && inquiry.notes.trim().length > 0) {
+      lines.push(tIntent('inquiry_quote.notesLabel', { notes: inquiry.notes.trim() }))
+    }
+    return lines
+  }
+
+  if (resolvedIntent === 'reservation') {
+    const reservation = intake as ReservationIntake
+    const lines: string[] = [
+      tIntent('reservation.detailsHeading'),
+      t('customerNameLabel', { customerName: reservation.customerName }),
+      tIntent('reservation.checkInOrDateLabel', {
+        checkInOrDate: reservation.checkInOrDate,
+      }),
+      tIntent('reservation.guestCountLabel', {
+        guestCount: formatter.number(reservation.guestCount),
+      }),
+    ]
+    if (reservation.notes && reservation.notes.trim().length > 0) {
+      lines.push(tIntent('reservation.notesLabel', { notes: reservation.notes.trim() }))
+    }
+    return lines
+  }
+
+  return formatFulfillmentLines(intake as FulfillmentInput, t)
 }
 
 function formatFulfillmentLines(fulfillment: FulfillmentInput, t: WhatsAppTranslator): string[] {

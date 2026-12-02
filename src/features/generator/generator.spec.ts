@@ -155,23 +155,33 @@ describe('Generator feature slice - domain unit logic', () => {
 
       for (const config of configs) {
         expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-        expect(config.sections.map(s => s.id)).toEqual([
-          'sec-hero',
-          'sec-catalog',
-          'sec-reviews',
-          'sec-gallery',
-          'sec-hours',
-          'sec-footer',
+        expect(config.sections.map(s => [s.region, s.type, s.sortOrder])).toEqual([
+          ['header', 'announcement_bar', 1],
+          ['header', 'header_nav', 2],
+          ['sections', 'hero', 1],
+          ['sections', 'featured_categories', 2],
+          ['sections', 'catalog_grid', 3],
+          ['sections', 'story', 4],
+          ['sections', 'gallery', 5],
+          ['sections', 'operating_hours', 6],
+          ['sections', 'reviews', 7],
+          ['footer', 'storefront_footer', 1],
+          ['footer', 'whatsapp_button', 2],
         ])
-        expect(config.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+        expect(config.sections.find(s => s.type === 'hero')?.content).toEqual({
+          showOperationalBadge: true,
           subtitle: 'Fresh single-origin brews',
           title: 'Kopi Senja',
         })
-        expect(config.sections.find(s => s.id === 'sec-catalog')?.content).toEqual({})
-        expect(config.sections.find(s => s.id === 'sec-reviews')?.content).toEqual({})
-        expect(config.sections.find(s => s.id === 'sec-gallery')?.content).toEqual({})
-        expect(config.sections.find(s => s.id === 'sec-hours')?.content).toEqual({})
-        expect(config.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+        expect(config.sections.find(s => s.type === 'catalog_grid')?.content).toEqual({
+          cols: 3,
+          showCategoryBar: true,
+          showSearch: true,
+        })
+        expect(config.sections.find(s => s.type === 'reviews')?.content).toEqual({})
+        expect(config.sections.find(s => s.type === 'gallery')?.content).toEqual({})
+        expect(config.sections.find(s => s.type === 'operating_hours')?.content).toEqual({})
+        expect(config.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({
           tagline: 'Roasted in Bandung',
         })
       }
@@ -180,8 +190,14 @@ describe('Generator feature slice - domain unit logic', () => {
     it('omits hero and footer copy cleanly when heroCopy is omitted', () => {
       const configs = buildDefaultStorefrontConfigs()
       for (const config of configs) {
+        expect(config.sections.find(s => s.type === 'hero')?.content).toEqual({
+          showOperationalBadge: true,
+        })
+        expect(config.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({})
         for (const section of config.sections) {
-          expect(section.content).toEqual({})
+          expect(section.content).not.toHaveProperty('title')
+          expect(section.content).not.toHaveProperty('subtitle')
+          expect(section.content).not.toHaveProperty('tagline')
         }
       }
     })

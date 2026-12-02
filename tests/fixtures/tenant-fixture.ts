@@ -9,6 +9,7 @@ import type {
 } from '@/db/schema/auth'
 import type {
   BrandingContent,
+  StorefrontBlock,
   StorefrontConfig,
   StorefrontSection,
   StorefrontTheme,
@@ -56,9 +57,9 @@ export interface CreateTestTenantOptions {
   userId?: string | null
   // Storefront config overrides
   theme?: StorefrontTheme
-  sections?: StorefrontSection[]
+  sections?: Array<StorefrontBlock | StorefrontSection>
   draftTheme?: StorefrontTheme
-  draftSections?: StorefrontSection[]
+  draftSections?: Array<StorefrontBlock | StorefrontSection>
 }
 
 export interface TestTenantFixture {

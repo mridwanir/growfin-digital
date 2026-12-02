@@ -2,21 +2,26 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
+import type { StorefrontBlockType } from '../types'
 import type { Serializable } from '../utils/serialization'
-import type { MeracikPreviewUpdateMessage } from './preview-protocol'
+import type {
+  MeracikPreviewSelectBlockMessage,
+  MeracikPreviewUpdateMessage,
+} from './preview-protocol'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { createElement, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 
-import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
-import { getStorefrontLayout } from '../layouts'
+import { hasVisibleHeaderNav, RoastCraftRenderer } from '../engine'
+import { StorefrontIntent } from '../intent'
 import { MeracikWatermark } from '../sections/watermark'
-import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
+import { serializeRecord } from '../utils/serialization'
+import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 export interface StorefrontPreviewClientProps {
   categories?: (Category | Serializable<Category>)[]
@@ -25,9 +30,11 @@ export interface StorefrontPreviewClientProps {
   tenant: Tenant | Serializable<Tenant>
   chrome?: StorefrontChromeLabels
   locale?: AppLocale
+  blockLabels?: Partial<Record<StorefrontBlockType, string>>
 }
 
 export function StorefrontPreviewClient({
+  blockLabels,
   categories = [],
   chrome,
   config: initialConfig,
@@ -42,6 +49,7 @@ export function StorefrontPreviewClient({
         ? initialConfig.updatedAt
         : new Date(initialConfig.updatedAt ?? 0),
   }))
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const isInIframe =
     typeof window === 'undefined'
       ? true
@@ -66,10 +74,21 @@ export function StorefrontPreviewClient({
       }
 
       if (!event.data || typeof event.data !== 'object') return
-      const message = event.data as Partial<MeracikPreviewUpdateMessage>
-      if (message.type !== MERACIK_PREVIEW_UPDATE) return
+      const rawMessage = event.data as { type?: unknown; payload?: unknown }
 
-      const payload = message.payload
+      if (rawMessage.type === MERACIK_PREVIEW_SELECT_BLOCK) {
+        const payload = rawMessage.payload as
+          | Partial<MeracikPreviewSelectBlockMessage['payload']>
+          | undefined
+        if (payload && typeof payload === 'object' && 'blockId' in payload) {
+          setSelectedBlockId(typeof payload.blockId === 'string' ? payload.blockId : null)
+        }
+        return
+      }
+
+      if (rawMessage.type !== MERACIK_PREVIEW_UPDATE) return
+
+      const payload = (rawMessage as Partial<MeracikPreviewUpdateMessage>).payload
       if (!payload || typeof payload !== 'object') return
 
       setConfig(prev => ({
@@ -92,36 +111,34 @@ export function StorefrontPreviewClient({
     }
   }, [])
 
-  const layoutId =
-    config?.theme?.layoutId ||
-    ('themeConfig' in tenant
-      ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
-      : undefined)
-  const LayoutComponent = getStorefrontLayout(layoutId)
+  function handleSelectBlock(blockId: string) {
+    setSelectedBlockId(blockId)
+    if (typeof window === 'undefined' || !window.parent) return
 
-  const normalizedTenant = {
-    ...tenant,
-    createdAt:
-      tenant.createdAt instanceof Date ? tenant.createdAt : new Date(tenant.createdAt ?? 0),
-    domainActiveUntil:
-      tenant.domainActiveUntil instanceof Date
-        ? tenant.domainActiveUntil
-        : tenant.domainActiveUntil
-          ? new Date(tenant.domainActiveUntil)
-          : null,
-    siteActiveUntil:
-      tenant.siteActiveUntil instanceof Date
-        ? tenant.siteActiveUntil
-        : tenant.siteActiveUntil
-          ? new Date(tenant.siteActiveUntil)
-          : null,
-    updatedAt:
-      tenant.updatedAt instanceof Date ? tenant.updatedAt : new Date(tenant.updatedAt ?? 0),
-  } as Tenant
+    const selectMessage: MeracikPreviewSelectBlockMessage = {
+      type: MERACIK_PREVIEW_SELECT_BLOCK,
+      payload: { blockId },
+    }
+    const targetOrigin =
+      window.location?.origin && window.location.origin !== 'null' ? window.location.origin : '*'
+    try {
+      window.parent.postMessage(selectMessage, targetOrigin)
+    } catch {
+      // Fallback for unexpected iframe messaging errors
+    }
+  }
+
+  const serializedTenant = serializeRecord(tenant)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+  const headerNavVisible = hasVisibleHeaderNav(config)
 
   return (
-    <StorefrontCartProvider tenantId={tenant.id}>
+    <StorefrontIntent.Root
+      chrome={chrome}
+      hasVisibleHeaderNav={headerNavVisible}
+      locale={locale}
+      tenant={serializedTenant}
+    >
       {!isInIframe && (
         <aside
           aria-label="Editor canvas preview notice"
@@ -131,21 +148,24 @@ export function StorefrontPreviewClient({
           Storefront preview is intended to be viewed within the editor canvas.
         </aside>
       )}
-      {createElement(
-        LayoutComponent,
-        {
-          categories: categories as Category[],
-          chrome,
-          config,
-          locale,
-          products: products as ProductWithVariants[],
-          tenant: normalizedTenant,
-        },
-        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={normalizedTenant} />,
-        !entitlements.capabilities.removeBranding && (
+      <RoastCraftRenderer
+        blockLabels={blockLabels}
+        categories={categories as Category[]}
+        chrome={chrome}
+        config={config}
+        locale={locale}
+        products={products as ProductWithVariants[]}
+        selectedBlockId={selectedBlockId}
+        tenant={serializedTenant}
+        onSelectBlock={handleSelectBlock}
+      >
+        <StorefrontIntent.FloatingSafetyTrigger />
+        <StorefrontIntent.CustomizationModal />
+        <StorefrontIntent.Sheet />
+        {!entitlements.capabilities.removeBranding && (
           <MeracikWatermark labels={chrome?.watermark} />
-        ),
-      )}
-    </StorefrontCartProvider>
+        )}
+      </RoastCraftRenderer>
+    </StorefrontIntent.Root>
   )
 }

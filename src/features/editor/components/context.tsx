@@ -4,19 +4,35 @@ import type { RefObject } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
-import type { MeracikPreviewUpdatePayload } from '@/features/storefront'
+import type {
+  MeracikPreviewUpdatePayload,
+  SerializedCategory,
+  StorefrontBlock,
+  StorefrontBlockType,
+  StorefrontRegion,
+} from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createContext, use } from 'react'
 
-export type ViewportMode = 'mobile' | 'tablet' | 'desktop'
+export type ViewportMode = 'desktop' | 'mobile'
 export type SaveStatus = 'idle' | 'saved' | 'saving' | 'error'
 
 export interface StorefrontEditorContextValue {
+  addBlock: (region: StorefrontRegion, type: StorefrontBlockType) => void
   activeViewport: ViewportMode
+  canRedo: boolean
+  canUndo: boolean
+  categories: SerializedCategory[]
+  deleteBlock: (blockId: string) => void
+  discardDraft: () => Promise<void>
+  discardError: string | null
   dispatchPreviewUpdate: (payload?: MeracikPreviewUpdatePayload) => void
+  dispatchPreviewSelectBlock: (blockId?: string | null) => void
   draft: StorefrontConfig
+  hasDraftChanges: boolean
   iframeRef: RefObject<HTMLIFrameElement | null>
+  isDiscarding: boolean
   isPending: boolean
   isPublishing: boolean
   locale: AppLocale
@@ -24,17 +40,21 @@ export interface StorefrontEditorContextValue {
   publishDraft: () => Promise<void>
   publishError: string | null
   publishNotification: string | null
-  reorderSections: (newSections: StorefrontSection[]) => void
+  redo: () => void
+  reorderSections: (newSections: Array<StorefrontBlock | StorefrontSection>) => void
   saveStatus: SaveStatus
-  sections: StorefrontSection[]
+  selectedBlockId: string | null
+  sections: StorefrontBlock[]
   selectedSectionId: string | null
   setActiveViewport: (viewport: ViewportMode) => void
-  setSaveStatus: (status: SaveStatus) => void
   setPublishNotification: (notification: string | null) => void
+  setSelectedBlockId: (id: string | null) => void
+  setSaveStatus: (status: SaveStatus) => void
   setSelectedSectionId: (id: string | null) => void
   tenant: Tenant
   theme: StorefrontTheme
   toggleSectionVisibility: (sectionId: string, isVisible?: boolean) => void
+  undo: () => void
   updateSectionContent: <T extends Record<string, unknown> = Record<string, unknown>>(
     sectionId: string,
     content: Partial<T> | ((prev: T) => T),

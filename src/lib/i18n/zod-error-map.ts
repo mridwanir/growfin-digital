@@ -161,8 +161,18 @@ function translateStorefrontKey(
   switch (normalized) {
     case 'validation.addressMinLength':
       return t('validation.addressMinLength')
+    case 'validation.checkInOrDateRequired':
+      return t('validation.checkInOrDateRequired')
+    case 'validation.companyOrProjectRequired':
+      return t('validation.companyOrProjectRequired')
     case 'validation.customerNameRequired':
       return t('validation.customerNameRequired')
+    case 'validation.guestCountMin':
+      return t('validation.guestCountMin')
+    case 'validation.preferredDateRequired':
+      return t('validation.preferredDateRequired')
+    case 'validation.preferredTimeRequired':
+      return t('validation.preferredTimeRequired')
     case 'validation.tableNumberRequired':
       return t('validation.tableNumberRequired')
     default:
@@ -283,8 +293,18 @@ function translateRootKey(
       return t('dashboard.errors.invalidPhone')
     case 'storefront.validation.addressMinLength':
       return t('storefront.validation.addressMinLength')
+    case 'storefront.validation.checkInOrDateRequired':
+      return t('storefront.validation.checkInOrDateRequired')
+    case 'storefront.validation.companyOrProjectRequired':
+      return t('storefront.validation.companyOrProjectRequired')
     case 'storefront.validation.customerNameRequired':
       return t('storefront.validation.customerNameRequired')
+    case 'storefront.validation.guestCountMin':
+      return t('storefront.validation.guestCountMin')
+    case 'storefront.validation.preferredDateRequired':
+      return t('storefront.validation.preferredDateRequired')
+    case 'storefront.validation.preferredTimeRequired':
+      return t('storefront.validation.preferredTimeRequired')
     case 'storefront.validation.tableNumberRequired':
       return t('storefront.validation.tableNumberRequired')
     default:

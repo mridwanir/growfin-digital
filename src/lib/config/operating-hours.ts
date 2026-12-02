@@ -29,6 +29,12 @@ const WEEKDAY_ALIAS_MAP: Record<string, WeekdayKey> = {
   wednesday: 'wednesday',
 }
 
+export function normalizeWeekdayKey(day: string | undefined): WeekdayKey | null {
+  if (!day) {
+    return null
+  }
+  return WEEKDAY_ALIAS_MAP[day.trim().toLowerCase()] ?? null
+}
 export interface NormalizedDailySchedule {
   close: string
   closed: boolean

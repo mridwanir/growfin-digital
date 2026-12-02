@@ -1,4 +1,5 @@
 import type { ProductWithVariants } from './catalog'
+import type { StorefrontBlock } from './types'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
@@ -15,13 +16,19 @@ import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
 import { DEFAULT_LOCALE, resolveTenantLocale } from '@/lib/i18n/locales'
 
-import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from './constants'
+import { DEFAULT_STOREFRONT_BLOCKS, DEFAULT_STOREFRONT_THEME } from './constants'
+import { normalizeStorefrontBlocks } from './engine/normalize'
 
 import 'server-only'
 
+export interface NormalizedStorefrontConfig extends Omit<StorefrontConfig, 'sections'> {
+  sections: StorefrontBlock[]
+}
+
 export interface StorefrontData {
   categories: Category[]
-  config: StorefrontConfig
+  config: NormalizedStorefrontConfig
+  hasPersistedDraftChanges?: boolean
   products: ProductWithVariants[]
   tenant: Tenant
 }
@@ -111,14 +118,23 @@ export const getStorefrontDataBySlug = cache(
         .limit(1),
     ])
 
-    const config: StorefrontConfig = publishedConfig ?? {
-      id: crypto.randomUUID(),
-      organizationId: tenant.id,
-      sections: DEFAULT_STOREFRONT_SECTIONS,
-      status: 'published',
-      theme: DEFAULT_STOREFRONT_THEME,
-      updatedAt: new Date(),
-    }
+    const normalizedBlocks = publishedConfig
+      ? normalizeStorefrontBlocks(publishedConfig.sections)
+      : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS)
+
+    const config: NormalizedStorefrontConfig = publishedConfig
+      ? {
+          ...publishedConfig,
+          sections: normalizedBlocks,
+        }
+      : {
+          id: crypto.randomUUID(),
+          organizationId: tenant.id,
+          sections: normalizedBlocks,
+          status: 'published',
+          theme: DEFAULT_STOREFRONT_THEME,
+          updatedAt: new Date(),
+        }
 
     const productsWithVariants = await loadProductsWithVariants(tenantProducts)
 
@@ -181,7 +197,38 @@ async function loadProductsWithVariants(
     variants: variantsByProductId.get(p.id) || [],
   }))
 }
+function canonicalizeJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeJsonValue)
+  }
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    const sorted: Record<string, unknown> = {}
+    for (const key of Object.keys(record).sort()) {
+      const entry = record[key]
+      if (entry !== undefined) {
+        sorted[key] = canonicalizeJsonValue(entry)
+      }
+    }
+    return sorted
+  }
+  return value
+}
 
+function areStorefrontConfigsEquivalent(
+  draftConfig: StorefrontConfig,
+  publishedConfig: StorefrontConfig,
+): boolean {
+  const normalizedDraft = canonicalizeJsonValue({
+    sections: normalizeStorefrontBlocks(draftConfig.sections),
+    theme: draftConfig.theme ?? {},
+  })
+  const normalizedPublished = canonicalizeJsonValue({
+    sections: normalizeStorefrontBlocks(publishedConfig.sections),
+    theme: publishedConfig.theme ?? {},
+  })
+  return JSON.stringify(normalizedDraft) === JSON.stringify(normalizedPublished)
+}
 /**
  * Loads relational tenant data with draft storefront configuration (falling back to published
  * config or default fallback) by slug or custom domain.
@@ -223,21 +270,37 @@ export const getStorefrontDraftDataBySlug = cache(
     const draftConfig = configs.find(c => c.status === 'draft')
     const publishedConfig = configs.find(c => c.status === 'published')
 
-    const config: StorefrontConfig = draftConfig ??
-      publishedConfig ?? {
-        id: crypto.randomUUID(),
-        organizationId: tenant.id,
-        sections: DEFAULT_STOREFRONT_SECTIONS,
-        status: 'draft',
-        theme: DEFAULT_STOREFRONT_THEME,
-        updatedAt: new Date(),
-      }
+    const activeConfig = draftConfig ?? publishedConfig
+    const normalizedBlocks = activeConfig
+      ? normalizeStorefrontBlocks(activeConfig.sections)
+      : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS)
+
+    const config: NormalizedStorefrontConfig = activeConfig
+      ? {
+          ...activeConfig,
+          sections: normalizedBlocks,
+        }
+      : {
+          id: crypto.randomUUID(),
+          organizationId: tenant.id,
+          sections: normalizedBlocks,
+          status: 'draft',
+          theme: DEFAULT_STOREFRONT_THEME,
+          updatedAt: new Date(),
+        }
+
+    const hasPersistedDraftChanges = !publishedConfig
+      ? true
+      : !draftConfig
+        ? false
+        : !areStorefrontConfigsEquivalent(draftConfig, publishedConfig)
 
     const productsWithVariants = await loadProductsWithVariants(tenantProducts)
 
     return {
       categories: tenantCategories,
       config,
+      hasPersistedDraftChanges,
       products: productsWithVariants,
       tenant,
     }

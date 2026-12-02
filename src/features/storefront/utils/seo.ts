@@ -303,7 +303,9 @@ export function buildSiteMetadata(
   const { ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
   const heroSection = config?.sections?.find(s => s.type === 'hero')
   const heroContent = heroSection?.content as HeroSectionContent | undefined
-  const footerSection = config?.sections?.find(s => s.type === 'footer')
+  const footerSection = config?.sections?.find(
+    s => s.type === 'storefront_footer' || s.type === 'footer',
+  )
   const footerContent = footerSection?.content as FooterSectionContent | undefined
 
   const clientName = tenant.name
@@ -358,7 +360,9 @@ export function buildLocalBusinessJsonLd(
   const { logoUrl, ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
   const heroSection = config?.sections?.find(s => s.type === 'hero')
   const heroContent = heroSection?.content as HeroSectionContent | undefined
-  const footerSection = config?.sections?.find(s => s.type === 'footer')
+  const footerSection = config?.sections?.find(
+    s => s.type === 'storefront_footer' || s.type === 'footer',
+  )
   const footerContent = footerSection?.content as FooterSectionContent | undefined
   const operatingHours = (tenant.operatingHours as OperatingHours | null) || {}
   const hoursSection = config?.sections?.find(s => s.type === 'operating_hours')

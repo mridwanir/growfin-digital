@@ -11,6 +11,30 @@ export type { OperatingHours }
 // ---------------------------------------------------------------------------
 export type StorefrontConfigStatus = 'draft' | 'published'
 
+export type StorefrontRegion = 'header' | 'sections' | 'footer'
+
+export type StorefrontBlockType =
+  | 'announcement_bar'
+  | 'header_nav'
+  | 'hero'
+  | 'featured_categories'
+  | 'catalog_grid'
+  | 'story'
+  | 'gallery'
+  | 'operating_hours'
+  | 'reviews'
+  | 'storefront_footer'
+  | 'whatsapp_button'
+
+export interface StorefrontBlock<T = Record<string, unknown>> {
+  id: string
+  region: StorefrontRegion
+  type: StorefrontBlockType
+  sortOrder: number
+  isVisible: boolean
+  content: T
+}
+
 export type SectionType = 'hero' | 'catalog' | 'reviews' | 'gallery' | 'operating_hours' | 'footer'
 
 export interface StorefrontSection<T = Record<string, unknown>> {
@@ -20,6 +44,8 @@ export interface StorefrontSection<T = Record<string, unknown>> {
   isVisible: boolean
   content: T
 }
+
+export type LegacyStorefrontSection<T = Record<string, unknown>> = StorefrontSection<T>
 
 export interface HeroSectionContent {
   title?: string
@@ -187,13 +213,16 @@ export const storefrontConfigs = pgTable(
   'storefront_configs',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    sections: jsonb('sections').$type<StorefrontSection[]>().notNull().default([]),
     status: text('status').$type<StorefrontConfigStatus>().notNull().default('draft'),
     theme: jsonb('theme').$type<StorefrontTheme>().notNull().default({}),
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
+    sections: jsonb('sections')
+      .$type<Array<StorefrontBlock | StorefrontSection>>()
+      .notNull()
+      .default([]),
   },
   table => [
     index('storefront_configs_organization_id_idx').on(table.organizationId),

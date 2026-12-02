@@ -2,6 +2,7 @@ import type { GeneratedSeed, GeneratedWebsiteData } from './schema'
 import type { Database } from '@/db'
 import type { Tenant } from '@/db/schema/auth'
 import type {
+  StorefrontBlock,
   StorefrontConfigStatus,
   StorefrontSection,
   StorefrontTheme,
@@ -14,6 +15,7 @@ import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
+import { DEFAULT_STOREFRONT_BLOCKS } from '@/features/storefront'
 import { resolveBusinessTypeForCategory } from '@/lib/config/business-types'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
@@ -43,7 +45,7 @@ export interface HeroCopyInput {
 }
 
 export interface DefaultStorefrontConfigRow {
-  sections: StorefrontSection[]
+  sections: StorefrontBlock[]
   status: StorefrontConfigStatus
   theme: StorefrontTheme
 }
@@ -52,56 +54,33 @@ function buildRoastCraftSections(
   heroTitle?: string,
   heroSubtitle?: string,
   tagline?: string,
-): StorefrontSection[] {
-  return [
-    {
-      id: 'sec-hero',
-      type: 'hero',
-      isVisible: true,
-      sortOrder: 1,
-      content: {
-        ...(heroTitle ? { title: heroTitle } : {}),
-        ...(heroSubtitle ? { subtitle: heroSubtitle } : {}),
-      },
-    },
-    {
-      id: 'sec-catalog',
-      type: 'catalog',
-      content: {},
-      isVisible: true,
-      sortOrder: 2,
-    },
-    {
-      id: 'sec-reviews',
-      type: 'reviews',
-      content: {},
-      isVisible: true,
-      sortOrder: 3,
-    },
-    {
-      id: 'sec-gallery',
-      type: 'gallery',
-      content: {},
-      isVisible: true,
-      sortOrder: 4,
-    },
-    {
-      id: 'sec-hours',
-      type: 'operating_hours',
-      content: {},
-      isVisible: true,
-      sortOrder: 5,
-    },
-    {
-      id: 'sec-footer',
-      type: 'footer',
-      isVisible: true,
-      sortOrder: 6,
-      content: {
-        ...(tagline ? { tagline } : {}),
-      },
-    },
-  ]
+): StorefrontBlock[] {
+  return DEFAULT_STOREFRONT_BLOCKS.map(block => {
+    const baseContent = { ...block.content }
+    if (block.type === 'hero') {
+      return {
+        ...block,
+        content: {
+          ...baseContent,
+          ...(heroTitle ? { title: heroTitle } : {}),
+          ...(heroSubtitle ? { subtitle: heroSubtitle } : {}),
+        },
+      }
+    }
+    if (block.type === 'storefront_footer') {
+      return {
+        ...block,
+        content: {
+          ...baseContent,
+          ...(tagline ? { tagline } : {}),
+        },
+      }
+    }
+    return {
+      ...block,
+      content: baseContent,
+    }
+  })
 }
 
 export function buildDefaultStorefrontConfigs(
@@ -343,11 +322,13 @@ export async function insertCatalogSeedForTenant(
   )
 }
 
+type EditableStorefrontEntry = StorefrontBlock | StorefrontSection
+
 function applySeedHeroSection(
-  section: StorefrontSection,
+  section: EditableStorefrontEntry,
   heroTitle: string,
   heroSubtitle: string,
-): { changed: boolean; section: StorefrontSection } {
+): { changed: boolean; section: EditableStorefrontEntry } {
   const currentTitle =
     typeof section.content?.title === 'string' ? section.content.title.trim() : ''
   const currentSubtitle =
@@ -370,9 +351,9 @@ function applySeedHeroSection(
 }
 
 function applySeedHeroCopyToSections(
-  existingSections: StorefrontSection[],
+  existingSections: EditableStorefrontEntry[],
   seed: GeneratedSeed,
-): { changed: boolean; sections: StorefrontSection[] } {
+): { changed: boolean; sections: EditableStorefrontEntry[] } {
   let changed = false
   const heroTitle = seed.heroTitle.trim()
   const heroSubtitle = seed.heroSubtitle.trim()
@@ -385,7 +366,7 @@ function applySeedHeroCopyToSections(
       return updatedHero.section
     }
 
-    if (section.type === 'footer') {
+    if (section.type === 'storefront_footer' || section.type === 'footer') {
       const currentTagline =
         typeof section.content?.tagline === 'string' ? section.content.tagline.trim() : ''
       if (!currentTagline && tagline) {
@@ -478,17 +459,17 @@ function mergeHeroBrandingContent(
 }
 
 function mergeSingleBrandingSection(
-  section: StorefrontSection,
+  section: EditableStorefrontEntry,
   branding: GeneratedWebsiteData['business']['brandingContent'],
   galleryImages: unknown,
   socialLinks:
     | { facebook?: string; instagram?: string; tiktok?: string; whatsapp?: string }
     | undefined,
-): StorefrontSection {
+): EditableStorefrontEntry {
   if (section.type === 'hero') {
     return { ...section, content: mergeHeroBrandingContent(section.content, branding) }
   }
-  if (section.type === 'catalog' && branding.menuDescription) {
+  if ((section.type === 'catalog_grid' || section.type === 'catalog') && branding.menuDescription) {
     return {
       ...section,
       content: { ...section.content, description: branding.menuDescription },
@@ -504,16 +485,16 @@ function mergeSingleBrandingSection(
       },
     }
   }
-  if (section.type === 'footer' && socialLinks) {
+  if ((section.type === 'storefront_footer' || section.type === 'footer') && socialLinks) {
     return { ...section, content: { ...section.content, socialLinks } }
   }
   return section
 }
 
 function mergeBrandingSections(
-  baseSections: StorefrontSection[],
+  baseSections: EditableStorefrontEntry[],
   branding: GeneratedWebsiteData['business']['brandingContent'],
-): StorefrontSection[] {
+): EditableStorefrontEntry[] {
   const galleryImages = branding.lookbook || branding.imageGallery || branding.images
   const socialLinks = branding.socialLinks
     ? {

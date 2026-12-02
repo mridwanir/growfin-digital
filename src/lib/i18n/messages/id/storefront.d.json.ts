@@ -15,6 +15,7 @@ declare const messages: {
     emptyTitle: 'Keranjang Belanja Kosong'
     fulfillmentModeLabel: 'Metode Pemesanan'
     increaseQuantityLabel: 'Tambah kuantitas'
+    invalidWhatsAppNotice: 'Nomor WhatsApp bisnis belum diatur atau tidak valid. Silakan hubungi pemilik bisnis langsung atau atur nomor WhatsApp di Pengaturan Dashboard.'
     modes: {
       DELIVERY: 'Delivery'
       DINE_IN: 'Dine In'
@@ -33,6 +34,7 @@ declare const messages: {
   catalog: {
     add: 'Tambah'
     allCategory: 'Semua'
+    categoryFilterAriaLabel: 'Filter Kategori'
     chooseOptions: 'Pilih Opsi'
     clearSearch: 'Hapus pencarian'
     defaultTitle: 'Katalog Produk'
@@ -61,6 +63,15 @@ declare const messages: {
     supportCta: 'Bantuan Layanan (WhatsApp)'
     supportWhatsAppGreeting: 'Halo MeracikWeb, saya ingin bertanya tentang perpanjangan website {businessName}'
   }
+  featuredCategories: {
+    browseLabel: 'Jelajahi'
+    defaultTitle: 'Kategori Pilihan'
+  }
+  floatingSafetyTrigger: {
+    ariaLabel: 'Buka keranjang belanja, {count} produk, total {total}'
+    itemCount: '{count} produk'
+    openLabel: 'Lihat Keranjang'
+  }
   footer: {
     contactTitle: 'Alamat & Kontak'
     copyright: '© {year} {name}. Seluruh hak cipta dilindungi.'
@@ -83,6 +94,13 @@ declare const messages: {
     defaultTitle: 'Galeri Foto'
     photoAlt: 'Foto galeri {index}'
   }
+  headerNav: {
+    closed: 'Sedang Tutup'
+    openMenuLabel: 'Buka menu navigasi'
+    openNow: 'Buka Sekarang'
+    searchPlaceholder: 'Cari produk...'
+    trayLabel: 'Keranjang'
+  }
   hero: {
     closed: 'Sedang Tutup'
     defaultTitle: 'Storefront'
@@ -90,6 +108,60 @@ declare const messages: {
     openNow: 'Buka Sekarang'
     primaryButtonText: 'Lihat Produk & Menu'
     whatsappButtonText: 'WhatsApp'
+  }
+  intake: {
+    checkInOrDateLabel: 'Tanggal Reservasi / Check-in'
+    checkInOrDatePlaceholder: 'Contoh: 2026-12-20'
+    companyOrProjectLabel: 'Perusahaan / Nama Proyek'
+    companyOrProjectPlaceholder: 'Contoh: PT Nusantara / Renovasi Kantor'
+    guestCountLabel: 'Jumlah Tamu'
+    guestCountPlaceholder: 'Contoh: 4'
+    notesLabel: 'Catatan Tambahan'
+    notesPlaceholder: 'Contoh: Permintaan khusus atau detail kebutuhan...'
+    preferredDateLabel: 'Tanggal Pilihan'
+    preferredTimeLabel: 'Waktu Pilihan'
+  }
+  intents: {
+    appointment_booking: {
+      actionLabel: 'Booking'
+      customizeActionLabel: 'Pilih Opsi'
+      emptyCta: 'Lihat Layanan'
+      emptyDescription: 'Belum ada layanan yang dipilih. Pilih layanan untuk membuat janji temu!'
+      emptyTitle: 'Daftar Booking Kosong'
+      sheetTitle: 'Detail Booking'
+      submitButton: 'Booking via WhatsApp'
+      trayLabel: 'Booking'
+    }
+    direct_order: {
+      actionLabel: 'Tambah'
+      customizeActionLabel: 'Pilih Opsi'
+      emptyCta: 'Mulai Belanja'
+      emptyDescription: 'Belum ada produk di keranjang Anda. Jelajahi menu dan tambahkan item favorit Anda!'
+      emptyTitle: 'Keranjang Belanja Kosong'
+      sheetTitle: 'Keranjang Belanja'
+      submitButton: 'Pesan via WhatsApp'
+      trayLabel: 'Keranjang'
+    }
+    inquiry_quote: {
+      actionLabel: 'Minta Penawaran'
+      customizeActionLabel: 'Pilih Opsi'
+      emptyCta: 'Lihat Penawaran'
+      emptyDescription: 'Belum ada layanan atau paket yang dipilih. Pilih item untuk meminta penawaran!'
+      emptyTitle: 'Daftar Penawaran Kosong'
+      sheetTitle: 'Permintaan Penawaran'
+      submitButton: 'Minta Penawaran via WhatsApp'
+      trayLabel: 'Penawaran'
+    }
+    reservation: {
+      actionLabel: 'Reservasi'
+      customizeActionLabel: 'Pilih Opsi'
+      emptyCta: 'Lihat Pilihan'
+      emptyDescription: 'Belum ada pilihan reservasi. Pilih meja atau kamar untuk melakukan reservasi!'
+      emptyTitle: 'Daftar Reservasi Kosong'
+      sheetTitle: 'Detail Reservasi'
+      submitButton: 'Reservasi via WhatsApp'
+      trayLabel: 'Reservasi'
+    }
   }
   mobileCartBar: {
     ariaLabel: 'Buka keranjang belanja, {count} produk, total {total}'
@@ -120,40 +192,30 @@ declare const messages: {
     weeklyScheduleTitle: 'Jadwal Mingguan'
   }
   reviews: {
-    badge: 'Testimoni & Pengalaman'
+    badge: 'Testimoni Pelanggan'
     defaultCustomerName: 'Pelanggan'
-    defaultReviews: [
-      {
-        authorName: 'Budi Santoso'
-        rating: 5
-        text: 'Pelayanan sangat ramah dan kualitas produk luar biasa memuaskan. Sangat direkomendasikan untuk siapa pun yang mencari kualitas terbaik!'
-        time: '1 minggu lalu'
-      },
-      {
-        authorName: 'Siti Rahmawati'
-        rating: 5
-        text: 'Tempatnya nyaman, suasananya asik, dan pesanan saya disiapkan dengan sangat cepat dan rapi. Pasti akan order lagi di sini.'
-        time: '2 minggu lalu'
-      },
-      {
-        authorName: 'Dimas Wicaksono'
-        rating: 5
-        text: 'Pengalaman belanja yang praktis langsung lewat WhatsApp. Barangnya sesuai ekspektasi dan respon dari admin sangat cepat.'
-        time: '1 bulan lalu'
-      },
-    ]
-    defaultDescription: 'Lihat kepuasan dan testimoni nyata dari para pelanggan setia kami.'
+    defaultDescription: 'Lihat cerita dan testimoni nyata dari para pelanggan setia kami.'
     defaultTitle: 'Ulasan Pelanggan'
-    googleMapsLink: 'Ulasan Google Maps'
+    emptyMessage: 'Belum ada testimoni pelanggan.'
+    googleMapsLink: 'Lihat di Google Maps'
   }
   seo: {
     defaultDescription: 'Website resmi {name}. Temukan informasi, produk, promo, dan layanan terbaik kami di sini.'
     jsonLdDescription: 'Website resmi {name}'
     titleSuffix: 'Website Resmi'
   }
+  story: {
+    defaultEyebrow: 'Cerita Kami'
+    defaultTitle: 'Tentang Kami'
+  }
   validation: {
     addressMinLength: 'Alamat pengiriman lengkap wajib diisi'
+    checkInOrDateRequired: 'Tanggal reservasi atau check-in wajib diisi'
+    companyOrProjectRequired: 'Nama perusahaan atau proyek wajib diisi'
     customerNameRequired: 'Nama pemesan wajib diisi'
+    guestCountMin: 'Jumlah tamu minimal 1 orang'
+    preferredDateRequired: 'Tanggal pilihan wajib diisi'
+    preferredTimeRequired: 'Waktu pilihan wajib diisi'
     tableNumberRequired: 'Nomor meja wajib diisi'
   }
   watermark: {
@@ -181,6 +243,32 @@ declare const messages: {
     tableNumberLabel: '- No. Meja: {tableNumber}'
     totalLabel: '*Total: {total}*'
     variantsLabel: 'Variasi: {variants}'
+  }
+  whatsappButton: {
+    defaultGreeting: 'Halo {name}, saya ingin bertanya lebih lanjut.'
+    defaultLabel: 'Chat WhatsApp'
+  }
+  whatsappIntents: {
+    appointment_booking: {
+      detailsHeading: '*Detail Booking:*'
+      greeting: 'Halo {tenantName}, saya ingin membuat booking:'
+      notesLabel: '- Catatan: {notes}'
+      preferredDateLabel: '- Tanggal Pilihan: {preferredDate}'
+      preferredTimeLabel: '- Waktu Pilihan: {preferredTime}'
+    }
+    inquiry_quote: {
+      companyOrProjectLabel: '- Perusahaan / Proyek: {companyOrProject}'
+      detailsHeading: '*Detail Permintaan Penawaran:*'
+      greeting: 'Halo {tenantName}, saya ingin meminta penawaran:'
+      notesLabel: '- Catatan: {notes}'
+    }
+    reservation: {
+      checkInOrDateLabel: '- Tanggal / Check-in: {checkInOrDate}'
+      detailsHeading: '*Detail Reservasi:*'
+      greeting: 'Halo {tenantName}, saya ingin melakukan reservasi:'
+      guestCountLabel: '- Jumlah Tamu: {guestCount}'
+      notesLabel: '- Catatan: {notes}'
+    }
   }
 }
 export default messages

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 import { notFound, redirect } from 'next/navigation'
-import { createElement } from 'react'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
@@ -9,10 +8,12 @@ import {
   buildSiteMetadata,
   ExpiredSiteScreen,
   formatChromeTemplate,
-  getStorefrontLayout,
+  hasVisibleHeaderNav,
   MeracikWatermark,
-  StorefrontCartProvider,
-  StorefrontClientIslands,
+  pickStorefrontIntentChrome,
+  RoastCraftRenderer,
+  serializeRecord,
+  StorefrontIntent,
 } from '@/features/storefront'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -92,23 +93,39 @@ export default async function SitePage({ params }: SitePageProps) {
   }
 
   const jsonLd = buildLocalBusinessJsonLd(tenant, config, { locale: tenantLocale })
+  const serializedTenant = serializeRecord(tenant)
+  const serializedConfig = serializeRecord(config)
+  const serializedCategories = serializeRecord(categories)
+  const serializedProducts = serializeRecord(products)
+  const headerNavVisible = hasVisibleHeaderNav(serializedConfig)
+  const intentChrome = pickStorefrontIntentChrome(chrome)
+
   return (
-    <StorefrontCartProvider tenantId={tenant.id}>
+    <StorefrontIntent.Root
+      chrome={intentChrome}
+      hasVisibleHeaderNav={headerNavVisible}
+      locale={tenantLocale}
+      tenant={serializedTenant}
+    >
       <script
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         type="application/ld+json"
       />
-      {createElement(
-        getStorefrontLayout(
-          config?.theme?.layoutId ||
-            ('themeConfig' in tenant
-              ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
-              : undefined),
-        ),
-        { categories, chrome, config, locale: tenantLocale, products, tenant },
-        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />,
-        !entitlements.capabilities.removeBranding && <MeracikWatermark labels={chrome.watermark} />,
-      )}
-    </StorefrontCartProvider>
+      <RoastCraftRenderer
+        categories={serializedCategories}
+        chrome={chrome}
+        config={serializedConfig}
+        locale={tenantLocale}
+        products={serializedProducts}
+        tenant={serializedTenant}
+      >
+        <StorefrontIntent.FloatingSafetyTrigger />
+        <StorefrontIntent.CustomizationModal />
+        <StorefrontIntent.Sheet />
+        {!entitlements.capabilities.removeBranding && (
+          <MeracikWatermark labels={chrome.watermark} />
+        )}
+      </RoastCraftRenderer>
+    </StorefrontIntent.Root>
   )
 }

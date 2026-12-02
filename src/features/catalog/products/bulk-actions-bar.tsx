@@ -65,8 +65,13 @@ export function BulkActionsBar({
         productIds: selectedIds,
       })
 
-      if (!result.success) {
-        setErrorMessage(result.error)
+      if (result.data === undefined) {
+        setErrorMessage(
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
+            t('errors.bulkUpdateProductsFailed'),
+        )
         return
       }
 
@@ -84,8 +89,13 @@ export function BulkActionsBar({
         productIds: selectedIds,
       })
 
-      if (!result.success) {
-        setErrorMessage(result.error)
+      if (result.data === undefined) {
+        setErrorMessage(
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
+            t('errors.bulkUpdateProductsFailed'),
+        )
         return
       }
 

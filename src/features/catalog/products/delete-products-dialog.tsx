@@ -66,12 +66,14 @@ export function DeleteProductsDialog({
 
     startTransition(async () => {
       const result = isSingle
-        ? await deleteProductAction(targetIds[0])
-        : await bulkDeleteProductsAction(targetIds)
+        ? await deleteProductAction({ productId: targetIds[0] })
+        : await bulkDeleteProductsAction({ productIds: targetIds })
 
-      if (!result.success) {
+      if (result.data === undefined) {
         setErrorMessage(
-          result.error ||
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
             tCatalog(isSingle ? 'errors.deleteProductFailed' : 'errors.bulkDeleteProductsFailed'),
         )
         return

@@ -7,10 +7,6 @@ import type {
   VariantOption,
 } from '@/db/schema/catalog'
 
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
-
 export type CatalogProductSort =
   | 'default'
   | 'newest'
@@ -65,7 +61,7 @@ export interface CreateProductInput {
   variants?: ProductVariantInput[]
 }
 
-export interface UpdateProductInput {
+export interface UpdateProductFieldsInput {
   basePrice?: number
   categoryId?: string | null
   description?: string | null
@@ -84,6 +80,10 @@ export interface UpdateProductInput {
   variants?: ProductVariantInput[]
 }
 
+export interface UpdateProductInput extends UpdateProductFieldsInput {
+  productId: string
+}
+
 export interface CreateCategoryInput {
   name: string
   slug?: string
@@ -91,6 +91,7 @@ export interface CreateCategoryInput {
 }
 
 export interface UpdateCategoryInput {
+  categoryId: string
   name?: string
   slug?: string
   sortOrder?: number

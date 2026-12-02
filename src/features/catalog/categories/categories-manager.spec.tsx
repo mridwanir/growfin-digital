@@ -116,7 +116,6 @@ describe('CategoriesManager component suite', () => {
 
   it('supports accessible Move up/down reordering with boundary disabled states and error rollback', async () => {
     vi.mocked(reorderProductCategoriesAction).mockResolvedValueOnce({
-      success: true,
       data: [
         { ...MOCK_CATEGORIES[1], sortOrder: 0 },
         { ...MOCK_CATEGORIES[0], sortOrder: 1 },
@@ -136,29 +135,33 @@ describe('CategoriesManager component suite', () => {
 
     await moveFirstDown.click()
 
-    expect(reorderProductCategoriesAction).toHaveBeenCalledWith(['cat-2', 'cat-1', 'cat-3'])
+    expect(reorderProductCategoriesAction).toHaveBeenCalledWith({
+      orderedIds: ['cat-2', 'cat-1', 'cat-3'],
+    })
     await expect.element(page.getByRole('button', { name: 'Move Cold Drinks up' })).toBeDisabled()
     await expect
       .element(page.getByRole('button', { name: 'Move Whole Bean Coffee up' }))
       .toBeEnabled()
 
     vi.mocked(reorderProductCategoriesAction).mockResolvedValueOnce({
-      error: 'Failed to reorder categories',
-      success: false,
+      serverError: 'Failed to reorder categories',
     })
 
     await page.getByRole('button', { name: 'Move Cold Drinks down' }).click()
 
-    expect(reorderProductCategoriesAction).toHaveBeenLastCalledWith(['cat-1', 'cat-2', 'cat-3'])
+    expect(reorderProductCategoriesAction).toHaveBeenLastCalledWith({
+      orderedIds: ['cat-1', 'cat-2', 'cat-3'],
+    })
     await expect.element(page.getByRole('alert')).toHaveTextContent('Failed to reorder categories')
     await expect.element(page.getByRole('button', { name: 'Move Cold Drinks up' })).toBeDisabled()
   })
 
   it('auto-syncs slug in CategoryFormDialog until manually edited, submits create/edit, and renders duplicate slug fieldErrors', async () => {
     vi.mocked(createProductCategoryAction).mockResolvedValueOnce({
-      error: 'Category slug already exists',
-      fieldErrors: { slug: ['Category slug already exists'] },
-      success: false,
+      validationErrors: {
+        fieldErrors: { slug: ['Category slug already exists'] },
+        formErrors: [],
+      },
     })
 
     await renderCategoriesManager(MOCK_CATEGORIES, 5)
@@ -188,7 +191,6 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByText('Category slug already exists').first()).toBeVisible()
 
     vi.mocked(createProductCategoryAction).mockResolvedValueOnce({
-      success: true,
       data: {
         id: 'cat-4',
         name: 'Iced Matcha Latte',
@@ -206,7 +208,6 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByText('iced-matcha-latte')).toBeVisible()
 
     vi.mocked(updateProductCategoryAction).mockResolvedValueOnce({
-      success: true,
       data: {
         id: 'cat-1',
         name: 'Single Origin Beans',
@@ -222,8 +223,9 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByLabelText('Slug')).toHaveValue('whole-bean-coffee')
     await page.getByRole('button', { name: 'Save changes' }).click()
 
-    expect(updateProductCategoryAction).toHaveBeenCalledWith('cat-1', {
+    expect(updateProductCategoryAction).toHaveBeenCalledWith({
       name: 'Single Origin Beans',
+      categoryId: 'cat-1',
       slug: 'whole-bean-coffee',
     })
     await expect.element(page.getByText('Single Origin Beans')).toBeVisible()
@@ -232,7 +234,6 @@ describe('CategoriesManager component suite', () => {
   it('warns with exact productCount (0 vs N > 0) in DeleteCategoryDialog and removes category on confirm', async () => {
     vi.mocked(deleteProductCategoryAction).mockResolvedValue({
       data: { success: true },
-      success: true,
     })
 
     await renderCategoriesManager(MOCK_CATEGORIES, 5)
@@ -251,7 +252,7 @@ describe('CategoriesManager component suite', () => {
 
     await page.getByRole('button', { name: 'Delete category' }).click()
 
-    expect(deleteProductCategoryAction).toHaveBeenCalledWith('cat-1')
+    expect(deleteProductCategoryAction).toHaveBeenCalledWith({ categoryId: 'cat-1' })
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
     await expect.element(page.getByText('Whole Bean Coffee')).not.toBeInTheDocument()
     await expect.element(page.getByText('Categories: 2 / 5')).toBeVisible()

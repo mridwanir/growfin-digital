@@ -115,9 +115,16 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
     startReorderTransition(async () => {
       applyOptimisticReorder(nextOrdered)
 
-      const result = await reorderProductCategoriesAction(nextOrdered.map(item => item.id))
-      if (!result.success) {
-        setReorderError(result.error || t('reorderErrorFallback'))
+      const result = await reorderProductCategoriesAction({
+        orderedIds: nextOrdered.map(item => item.id),
+      })
+      if (result.data === undefined) {
+        setReorderError(
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            result.validationErrors?.fieldErrors?.orderedIds?.[0] ??
+            t('reorderErrorFallback'),
+        )
         setStatusAnnouncement('')
         return
       }

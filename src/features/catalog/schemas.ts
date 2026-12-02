@@ -115,27 +115,39 @@ export const createProductSchema = z
   .superRefine(validateProductPricingAndInventory)
   .transform(normalizePairedInventory)
 
-export const updateProductSchema = z
-  .object({
-    name: z.string().trim().min(1).optional(),
-    basePrice: z.number().int().min(1).optional(),
-    categoryId: z.string().uuid().nullable().optional(),
-    description: z.string().nullable().optional(),
-    duration: z.number().int().min(1).nullable().optional(),
-    imageGallery: z.array(z.string()).max(MAX_PRODUCT_GALLERY_IMAGES).optional(),
-    imageStorageKey: z.string().nullable().optional(),
-    imageUrl: z.string().nullable().optional(),
-    lowStockThreshold: z.number().int().min(0).nullable().optional(),
-    originalPrice: z.number().int().min(1).nullable().optional(),
-    sku: skuSchema,
-    sortOrder: z.number().int().optional(),
-    specifications: z.array(specificationItemSchema).optional(),
-    status: z.enum(PRODUCT_STATUSES).optional(),
-    stock: z.number().int().min(0).nullable().optional(),
-    variants: z.array(variantSchema).optional(),
+const updateProductFieldsObjectSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  basePrice: z.number().int().min(1).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  description: z.string().nullable().optional(),
+  duration: z.number().int().min(1).nullable().optional(),
+  imageGallery: z.array(z.string()).max(MAX_PRODUCT_GALLERY_IMAGES).optional(),
+  imageStorageKey: z.string().nullable().optional(),
+  imageUrl: z.string().nullable().optional(),
+  lowStockThreshold: z.number().int().min(0).nullable().optional(),
+  originalPrice: z.number().int().min(1).nullable().optional(),
+  sku: skuSchema,
+  sortOrder: z.number().int().optional(),
+  specifications: z.array(specificationItemSchema).optional(),
+  status: z.enum(PRODUCT_STATUSES).optional(),
+  stock: z.number().int().min(0).nullable().optional(),
+  variants: z.array(variantSchema).optional(),
+})
+
+export const updateProductFieldsSchema = updateProductFieldsObjectSchema
+  .superRefine(validateProductPricingAndInventory)
+  .transform(normalizePairedInventory)
+
+export const updateProductSchema = updateProductFieldsObjectSchema
+  .extend({
+    productId: z.string().uuid(),
   })
   .superRefine(validateProductPricingAndInventory)
   .transform(normalizePairedInventory)
+
+export const deleteProductSchema = z.object({
+  productId: z.string().uuid(),
+})
 
 const optionalSlugSchema = z
   .string()
@@ -154,8 +166,13 @@ export const createProductCategorySchema = z.object({
 
 export const updateProductCategorySchema = z.object({
   name: z.string().trim().min(1).optional(),
+  categoryId: z.string().uuid(),
   slug: optionalSlugSchema,
   sortOrder: z.number().int().optional(),
+})
+
+export const deleteProductCategorySchema = z.object({
+  categoryId: z.string().uuid(),
 })
 
 export const reorderProductCategoriesSchema = z.object({

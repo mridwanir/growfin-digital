@@ -120,8 +120,13 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
         quantity: validQuantity,
       })
 
-      if (!result.success) {
-        setServerError(result.error)
+      if (result.data === undefined) {
+        setServerError(
+          result.serverError ??
+            result.validationErrors?.formErrors?.[0] ??
+            Object.values(result.validationErrors?.fieldErrors ?? {}).flat()[0] ??
+            t('errors.updateStockFailed'),
+        )
         return
       }
 

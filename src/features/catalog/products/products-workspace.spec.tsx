@@ -383,8 +383,8 @@ describe('ProductsWorkspace', () => {
   it('opens DeleteProductsDialog from BulkActionsBar and row Actions menu with warning copy', async () => {
     const mockDeleteSingle = vi.mocked(deleteProductAction)
     const mockBulkDelete = vi.mocked(bulkDeleteProductsAction)
-    mockDeleteSingle.mockResolvedValue({ data: { success: true }, success: true })
-    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 }, success: true })
+    mockDeleteSingle.mockResolvedValue({ data: { success: true } })
+    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 } })
 
     const productA = createProduct({
       id: '11111111-1111-4111-8111-111111111111',
@@ -415,7 +415,9 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('button', { name: 'Delete product' }).click()
 
     await vi.waitFor(() => {
-      expect(mockDeleteSingle).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111')
+      expect(mockDeleteSingle).toHaveBeenCalledWith({
+        productId: '11111111-1111-4111-8111-111111111111',
+      })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
 
@@ -435,10 +437,12 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('button', { name: 'Delete 2 products' }).click()
 
     await vi.waitFor(() => {
-      expect(mockBulkDelete).toHaveBeenCalledWith([
-        '11111111-1111-4111-8111-111111111111',
-        '22222222-2222-4222-8222-222222222222',
-      ])
+      expect(mockBulkDelete).toHaveBeenCalledWith({
+        productIds: [
+          '11111111-1111-4111-8111-111111111111',
+          '22222222-2222-4222-8222-222222222222',
+        ],
+      })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(2)
     await expect.element(page.getByText('2 selected')).not.toBeInTheDocument()

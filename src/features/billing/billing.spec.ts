@@ -912,8 +912,8 @@ describe('Billing feature slice - domain unit logic', () => {
   })
 
   describe('buildInvoiceEmailPayload', () => {
-    it('defaults to id locale with localized labels, canonical tier titles, Rp formatting, WIB time, and MeracikWeb branding', () => {
-      const payload = buildInvoiceEmailPayload(
+    it('defaults to id locale with localized labels, canonical tier titles, Rp formatting, WIB time, and MeracikWeb branding', async () => {
+      const payload = await buildInvoiceEmailPayload(
         {
           amount: 299000,
           businessName: 'Kopi Senja',
@@ -931,7 +931,7 @@ describe('Billing feature slice - domain unit logic', () => {
         subject: '[Lunas] Bukti Pembayaran Website Kopi Senja (ORD-ID-001)',
         to: 'owner@kopi.example.com',
       })
-      expect(payload.html).toContain('Pembayaran Berhasil & Website Aktif!')
+      expect(payload.html).toContain('Pembayaran Berhasil &amp; Website Aktif!')
       expect(payload.html).toContain('No. Transaksi / Order ID:')
       expect(payload.html).toContain('Paket Langganan:')
       expect(payload.html).toContain('Metode Pembayaran:')
@@ -948,8 +948,8 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(payload.html).not.toContain('Growfin')
     })
 
-    it('renders en locale invoice subject, labels, canonical tiers, Rp dot formatting, and WIB Jakarta time', () => {
-      const payload = buildInvoiceEmailPayload(
+    it('renders en locale invoice subject, labels, canonical tiers, Rp dot formatting, and WIB Jakarta time', async () => {
+      const payload = await buildInvoiceEmailPayload(
         {
           amount: 999000,
           businessName: 'Roast Craft',
@@ -967,7 +967,7 @@ describe('Billing feature slice - domain unit logic', () => {
         subject: '[Paid] Payment Receipt for Roast Craft (ORD-EN-002)',
         to: 'merchant@meracikweb.id',
       })
-      expect(payload.html).toContain('Payment Confirmed & Storefront Active!')
+      expect(payload.html).toContain('Payment Confirmed &amp; Storefront Active!')
       expect(payload.html).toContain('Transaction / Order ID:')
       expect(payload.html).toContain('Subscription Tier:')
       expect(payload.html).toContain('Payment Method:')
@@ -982,7 +982,7 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(payload.html).not.toContain('🎉')
     })
 
-    it('maps all canonical tiers and rejects legacy aliases by falling back to localized defaultTitle', () => {
+    it('maps all canonical tiers and rejects legacy aliases by falling back to localized defaultTitle', async () => {
       const cases = [
         { expected: 'Paket Starter', locale: 'id' as const, tier: 'starter' },
         { expected: 'Paket Growth', locale: 'id' as const, tier: 'growth' },
@@ -999,7 +999,7 @@ describe('Billing feature slice - domain unit logic', () => {
       ]
 
       for (const testCase of cases) {
-        const payload = buildInvoiceEmailPayload(
+        const payload = await buildInvoiceEmailPayload(
           {
             amount: 2460000,
             businessName: 'Tier Check',
@@ -1023,7 +1023,7 @@ describe('Billing feature slice - domain unit logic', () => {
       try {
         // Dynamic import required to evaluate env fallbacks after stubbing process.env.
         const { buildInvoiceEmailPayload: buildWithFallback } = await import('./invoice')
-        const payload = buildWithFallback(
+        const payload = await buildWithFallback(
           {
             amount: 299000,
             businessName: 'Kopi Meracik',
@@ -1044,32 +1044,54 @@ describe('Billing feature slice - domain unit logic', () => {
       }
     })
 
-    it('escapes interpolated dynamic HTML fields while keeping plain-text subject unescaped', () => {
-      const payload = buildInvoiceEmailPayload(
+    it('rejects invalid non-DNS-label tenant slugs before constructing storefront URLs', async () => {
+      for (const invalidSlug of [
+        'evil.com#@',
+        'kopi"onclick="alert(1)',
+        'Kopi-Senja',
+        '-kopi',
+        'kopi/senja',
+      ]) {
+        await expect(
+          buildInvoiceEmailPayload(
+            {
+              amount: 299000,
+              businessName: 'Kopi Senja',
+              orderId: 'ORD-BAD-SLUG',
+              packageTier: 'starter',
+              slug: invalidSlug,
+            },
+            'owner@example.com',
+          ),
+        ).rejects.toThrow()
+      }
+    })
+
+    it('escapes interpolated dynamic HTML fields once and strips subject newlines', async () => {
+      const payload = await buildInvoiceEmailPayload(
         {
           amount: 299000,
-          businessName: '<script>alert("xss")</script> & Kopi',
+          businessName: '<script>alert("xss")</script> & Kopi\r\nBcc: evil@attacker.test',
           locale: 'en',
           orderId: 'ORD-<123>&"',
           packageTier: 'starter',
           paymentMethod: '<img src=x onerror=alert(1)>',
-          slug: 'kopi"onclick="alert(1)',
+          slug: 'kopi-senja',
         },
         'xss@example.com',
       )
 
       expect(payload.subject).toBe(
-        '[Paid] Payment Receipt for <script>alert("xss")</script> & Kopi (ORD-<123>&")',
+        '[Paid] Payment Receipt for <script>alert("xss")</script> & KopiBcc: evil@attacker.test (ORD-<123>&")',
       )
       expect(payload.html).not.toContain('<script>')
       expect(payload.html).not.toContain('<img src=x')
-      expect(payload.html).not.toContain('href="https://kopi"onclick="')
+      expect(payload.html).not.toContain('&amp;amp;')
       expect(payload.html).toContain(
         '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; Kopi',
       )
       expect(payload.html).toContain('ORD-&lt;123&gt;&amp;&quot;')
       expect(payload.html).toContain('&lt;img src=x onerror=alert(1)&gt;')
-      expect(payload.html).toContain('https://kopi&quot;onclick=&quot;alert(1).')
     })
   })
 })

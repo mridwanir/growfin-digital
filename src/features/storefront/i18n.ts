@@ -1,3 +1,6 @@
+import type { AppLocale } from '@/lib/i18n/locales'
+
+import enStorefront from '@/lib/i18n/messages/en/storefront.json'
 import idStorefront from '@/lib/i18n/messages/id/storefront.json'
 
 export interface StorefrontAnnouncementBarLabels {
@@ -319,3 +322,49 @@ export const DEFAULT_MOBILE_CART_BAR_LABELS: StorefrontMobileCartBarLabels =
 export const DEFAULT_VALIDATION_LABELS: StorefrontValidationLabels =
   DEFAULT_CHROME_LABELS.validation
 export const DEFAULT_WHATSAPP_LABELS: StorefrontWhatsAppLabels = DEFAULT_CHROME_LABELS.whatsapp
+
+export function resolveStorefrontChromeLabels(
+  locale?: AppLocale | string | null,
+  chrome?: Partial<StorefrontChromeLabels>,
+): StorefrontChromeLabels {
+  const baseChrome =
+    locale === 'en' ? mapStorefrontMessagesToChromeLabels(enStorefront) : DEFAULT_CHROME_LABELS
+  if (!chrome) {
+    return baseChrome
+  }
+
+  return {
+    ...baseChrome,
+    ...chrome,
+    announcementBar: { ...baseChrome.announcementBar, ...chrome.announcementBar },
+    catalog: { ...baseChrome.catalog, ...chrome.catalog },
+    customization: { ...baseChrome.customization, ...chrome.customization },
+    expired: { ...baseChrome.expired, ...chrome.expired },
+    featuredCategories: { ...baseChrome.featuredCategories, ...chrome.featuredCategories },
+    gallery: { ...baseChrome.gallery, ...chrome.gallery },
+    headerNav: { ...baseChrome.headerNav, ...chrome.headerNav },
+    hero: { ...baseChrome.hero, ...chrome.hero },
+    mobileCartBar: { ...baseChrome.mobileCartBar, ...chrome.mobileCartBar },
+    operatingHours: { ...baseChrome.operatingHours, ...chrome.operatingHours },
+    reviews: { ...baseChrome.reviews, ...chrome.reviews },
+    story: { ...baseChrome.story, ...chrome.story },
+    validation: { ...baseChrome.validation, ...chrome.validation },
+    watermark: { ...baseChrome.watermark, ...chrome.watermark },
+    whatsappButton: { ...baseChrome.whatsappButton, ...chrome.whatsappButton },
+    cart: {
+      ...baseChrome.cart,
+      ...chrome.cart,
+      modes: { ...baseChrome.cart.modes, ...chrome.cart?.modes },
+    },
+    footer: {
+      ...baseChrome.footer,
+      ...chrome.footer,
+      navigation: { ...baseChrome.footer.navigation, ...chrome.footer?.navigation },
+    },
+    whatsapp: {
+      ...baseChrome.whatsapp,
+      ...chrome.whatsapp,
+      modes: { ...baseChrome.whatsapp.modes, ...chrome.whatsapp?.modes },
+    },
+  }
+}

@@ -1,4 +1,8 @@
 export { AnnouncementBarBlock, type AnnouncementBarBlockProps } from './announcement-bar'
+export { CatalogCard, type CatalogCardProps } from './catalog-card'
+export { CatalogGridBlock, type CatalogGridBlockProps } from './catalog-grid'
+export { FeaturedCategoriesBlock, type FeaturedCategoriesBlockProps } from './featured-categories'
+export { GalleryBlock, type GalleryBlockProps } from './gallery'
 export { HeaderNavBlock, type HeaderNavBlockProps } from './header-nav'
 export { HeroBlock, type HeroBlockProps } from './hero'
 export { OperatingHoursBlock, type OperatingHoursBlockProps } from './operating-hours'

@@ -602,16 +602,20 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect('defaultReviews' in idChrome.reviews).toBe(false)
     })
 
-    it('ships zero "use client" directives across all 8 Roast Craft shell block files', () => {
+    it('ships zero "use client" directives across all 11 Roast Craft pure RSC block files', () => {
       const blocksDir = path.resolve(process.cwd(), 'src/features/storefront/blocks')
       const pureBlockFiles = [
         'announcement-bar.tsx',
+        'catalog-card.tsx',
+        'catalog-grid.tsx',
+        'featured-categories.tsx',
+        'gallery.tsx',
         'header-nav.tsx',
         'hero.tsx',
-        'story.tsx',
         'operating-hours.tsx',
         'reviews.tsx',
         'storefront-footer.tsx',
+        'story.tsx',
         'whatsapp-button.tsx',
       ]
 
@@ -659,19 +663,43 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
           sortOrder: 1,
         },
         {
+          id: 'blk-categories',
+          type: 'featured_categories',
+          content: {},
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 2,
+        },
+        {
+          id: 'blk-catalog',
+          type: 'catalog_grid',
+          content: { cols: 3 },
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 3,
+        },
+        {
           id: 'blk-story',
           type: 'story',
           content: { body: 'Slow roasted in small batches.' },
           isVisible: true,
           region: 'sections',
-          sortOrder: 2,
+          sortOrder: 4,
+        },
+        {
+          id: 'blk-gallery',
+          type: 'gallery',
+          content: {},
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 5,
         },
         {
           id: 'blk-hours',
           type: 'operating_hours',
           isVisible: true,
           region: 'sections',
-          sortOrder: 3,
+          sortOrder: 6,
           content: {
             isOpen: false,
             schedules: [{ close: '20:00', day: 'monday', open: '08:00' }],
@@ -682,7 +710,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
           type: 'reviews',
           isVisible: true,
           region: 'sections',
-          sortOrder: 4,
+          sortOrder: 7,
           content: {
             testimonials: [
               {
@@ -730,6 +758,14 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
 
       expect(markup).toContain('Fresh roast today')
       expect(markup).toContain('Browse Products &amp; Menu')
+      expect(markup).toContain('data-slot="featured-categories-block"')
+      expect(markup).toContain('Featured Categories')
+      expect(markup).toContain('Espresso Based')
+      expect(markup).toContain('data-slot="catalog-grid-block"')
+      expect(markup).toContain('Product Catalog')
+      expect(markup).toContain('Kopi Susu Gula Aren')
+      expect(markup).toContain('data-slot="gallery-block"')
+      expect(markup).toContain('Photo Gallery')
       expect(markup).toContain('Slow roasted in small batches.')
       expect(markup).toContain('Monday')
       expect(markup).toContain('Closed')

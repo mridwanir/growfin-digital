@@ -11,3 +11,14 @@ export interface MeracikPreviewUpdateMessage {
   payload?: MeracikPreviewUpdatePayload
   type: typeof MERACIK_PREVIEW_UPDATE
 }
+
+export const MERACIK_PREVIEW_SELECT_BLOCK = 'MERACIK_PREVIEW_SELECT_BLOCK' as const
+
+export interface MeracikPreviewSelectBlockPayload {
+  blockId: string | null
+}
+
+export interface MeracikPreviewSelectBlockMessage {
+  payload: MeracikPreviewSelectBlockPayload
+  type: typeof MERACIK_PREVIEW_SELECT_BLOCK
+}

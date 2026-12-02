@@ -43,9 +43,11 @@ import {
   WhatsAppButtonBlock,
 } from '../blocks'
 import { resolveStorefrontChromeLabels } from '../i18n'
+import { PreviewBlockFrame } from '../preview/preview-block-frame'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { getThemeManifest } from '../theme/manifest'
 import { serializeRecord } from '../utils/serialization'
+import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface RoastCraftRendererProps {
   tenant: Tenant | SerializedTenant
@@ -57,8 +59,24 @@ export interface RoastCraftRendererProps {
   children?: ReactNode
   className?: string
   containerClassName?: string
+  selectedBlockId?: string | null
+  onSelectBlock?: (blockId: string) => void
+  blockLabels?: Partial<Record<StorefrontBlockType, string>>
 }
 
+const DEFAULT_BLOCK_LABELS: Record<StorefrontBlockType, string> = {
+  announcement_bar: 'Announcement bar',
+  catalog_grid: 'Catalog grid',
+  featured_categories: 'Featured categories',
+  gallery: 'Gallery',
+  header_nav: 'Header nav',
+  hero: 'Hero banner',
+  operating_hours: 'Operating hours',
+  reviews: 'Reviews',
+  storefront_footer: 'Footer',
+  story: 'Story',
+  whatsapp_button: 'WhatsApp button',
+}
 type RenderableEntry = StorefrontBlock | StorefrontSection
 
 function hasRegion(entry: RenderableEntry): entry is StorefrontBlock {
@@ -113,6 +131,9 @@ export function RoastCraftRenderer({
   products = [],
   chrome,
   locale,
+  selectedBlockId,
+  onSelectBlock,
+  blockLabels,
   children,
   className,
   containerClassName,
@@ -124,6 +145,8 @@ export function RoastCraftRenderer({
   const serializedTenant = serializeRecord(tenant)
   const serializedCategories = serializeRecord(categories) as SerializedCategory[]
   const serializedProducts = serializeRecord(products) as SerializedProduct[]
+  const isInteractivePreview = onSelectBlock !== undefined || selectedBlockId !== undefined
+  const resolvedBlockLabels = { ...DEFAULT_BLOCK_LABELS, ...blockLabels }
 
   const rawEntries: RenderableEntry[] =
     config?.sections && config.sections.length > 0
@@ -140,6 +163,28 @@ export function RoastCraftRenderer({
       !(entry.content as CatalogGridContent | undefined)?.categoryId,
   )
 
+  const wrapPreviewBlock = (
+    entryId: string,
+    blockType: StorefrontBlockType,
+    node: ReactNode,
+  ): ReactNode => {
+    if (!isInteractivePreview) {
+      return node
+    }
+    return (
+      <PreviewBlockFrame
+        key={entryId}
+        blockId={entryId}
+        blockType={blockType}
+        isSelected={selectedBlockId === entryId}
+        label={resolvedBlockLabels[blockType] ?? blockType}
+        onSelectBlock={onSelectBlock}
+      >
+        {node}
+      </PreviewBlockFrame>
+    )
+  }
+
   const renderEntry = (entry: RenderableEntry) => {
     if (!entry.isVisible) {
       return null
@@ -147,37 +192,46 @@ export function RoastCraftRenderer({
 
     switch (entry.type) {
       case 'announcement_bar':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'announcement_bar',
           <AnnouncementBarBlock
             key={entry.id}
             block={toTypedBlock<AnnouncementBarContent>(entry, 'header', 'announcement_bar')}
             labels={resolvedChrome.announcementBar}
-          />
+          />,
         )
 
       case 'header_nav':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'header_nav',
           <HeaderNavBlock
             key={entry.id}
             block={toTypedBlock<HeaderNavContent>(entry, 'header', 'header_nav')}
+            className={isInteractivePreview ? 'static' : undefined}
             labels={resolvedChrome.headerNav}
             navigationLabels={resolvedChrome.footer.navigation}
             tenant={serializedTenant}
-          />
+          />,
         )
 
       case 'hero':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'hero',
           <HeroBlock
             key={entry.id}
             block={toTypedBlock<HeroBlockContent>(entry, 'sections', 'hero')}
             labels={resolvedChrome.hero}
             tenant={serializedTenant}
-          />
+          />,
         )
 
       case 'featured_categories':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'featured_categories',
           <FeaturedCategoriesBlock
             key={entry.id}
             categories={serializedCategories}
@@ -188,17 +242,19 @@ export function RoastCraftRenderer({
               'sections',
               'featured_categories',
             )}
-          />
+          />,
         )
 
       case 'story':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'story',
           <StoryBlock
             key={entry.id}
             block={toTypedBlock<StoryContent>(entry, 'sections', 'story')}
             labels={resolvedChrome.story}
             tenant={serializedTenant}
-          />
+          />,
         )
 
       case 'catalog':
@@ -214,7 +270,9 @@ export function RoastCraftRenderer({
             cols,
           },
         }
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'catalog_grid',
           <CatalogGridBlock
             key={entry.id}
             anchorId={primaryCatalogBlock?.id === entry.id ? 'catalog' : undefined}
@@ -223,60 +281,75 @@ export function RoastCraftRenderer({
             labels={resolvedChrome.catalog}
             products={serializedProducts}
             tenantSlug={serializedTenant.slug}
-          />
+          />,
         )
       }
 
       case 'gallery':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'gallery',
           <GalleryBlock
             key={entry.id}
             block={toTypedBlock<GalleryBlockContent>(entry, 'sections', 'gallery')}
             labels={resolvedChrome.gallery}
             tenant={serializedTenant}
-          />
+          />,
         )
 
       case 'reviews':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'reviews',
           <ReviewsBlock
             key={entry.id}
             block={toTypedBlock<ReviewsBlockContent>(entry, 'sections', 'reviews')}
             labels={resolvedChrome.reviews}
             tenant={serializedTenant}
-          />
+          />,
         )
 
       case 'operating_hours':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'operating_hours',
           <OperatingHoursBlock
             key={entry.id}
             block={toTypedBlock<OperatingHoursBlockContent>(entry, 'sections', 'operating_hours')}
             labels={resolvedChrome.operatingHours}
             tenant={serializedTenant}
-          />
+          />,
         )
 
       case 'footer':
       case 'storefront_footer':
-        return (
+        return wrapPreviewBlock(
+          entry.id,
+          'storefront_footer',
           <StorefrontFooterBlock
             key={entry.id}
             block={toTypedBlock<StorefrontFooterContent>(entry, 'footer', 'storefront_footer')}
             labels={resolvedChrome.footer}
             tenant={serializedTenant}
-          />
+          />,
         )
 
-      case 'whatsapp_button':
-        return (
+      case 'whatsapp_button': {
+        if (!resolveTenantWhatsAppNumber(serializedTenant)) {
+          return null
+        }
+        return wrapPreviewBlock(
+          entry.id,
+          'whatsapp_button',
           <WhatsAppButtonBlock
             key={entry.id}
             block={toTypedBlock<WhatsAppButtonContent>(entry, 'footer', 'whatsapp_button')}
+            className={isInteractivePreview ? 'static' : undefined}
             labels={resolvedChrome.whatsappButton}
             tenant={serializedTenant}
-          />
+          />,
         )
+      }
 
       default:
         return null

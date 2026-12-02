@@ -4,7 +4,13 @@ import type { RefObject } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
-import type { MeracikPreviewUpdatePayload, StorefrontBlock } from '@/features/storefront'
+import type {
+  MeracikPreviewUpdatePayload,
+  SerializedCategory,
+  StorefrontBlock,
+  StorefrontBlockType,
+  StorefrontRegion,
+} from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createContext, use } from 'react'
@@ -13,12 +19,16 @@ export type ViewportMode = 'desktop' | 'mobile'
 export type SaveStatus = 'idle' | 'saved' | 'saving' | 'error'
 
 export interface StorefrontEditorContextValue {
+  addBlock: (region: StorefrontRegion, type: StorefrontBlockType) => void
   activeViewport: ViewportMode
   canRedo: boolean
   canUndo: boolean
+  categories: SerializedCategory[]
+  deleteBlock: (blockId: string) => void
   discardDraft: () => Promise<void>
   discardError: string | null
   dispatchPreviewUpdate: (payload?: MeracikPreviewUpdatePayload) => void
+  dispatchPreviewSelectBlock: (blockId?: string | null) => void
   draft: StorefrontConfig
   hasDraftChanges: boolean
   iframeRef: RefObject<HTMLIFrameElement | null>
@@ -33,10 +43,12 @@ export interface StorefrontEditorContextValue {
   redo: () => void
   reorderSections: (newSections: Array<StorefrontBlock | StorefrontSection>) => void
   saveStatus: SaveStatus
+  selectedBlockId: string | null
   sections: StorefrontBlock[]
   selectedSectionId: string | null
   setActiveViewport: (viewport: ViewportMode) => void
   setPublishNotification: (notification: string | null) => void
+  setSelectedBlockId: (id: string | null) => void
   setSaveStatus: (status: SaveStatus) => void
   setSelectedSectionId: (id: string | null) => void
   tenant: Tenant

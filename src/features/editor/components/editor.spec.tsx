@@ -1,11 +1,16 @@
 import type { Tenant } from '@/db/schema/auth'
+import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { MERACIK_PREVIEW_UPDATE } from '@/features/storefront'
+import {
+  MERACIK_PREVIEW_SELECT_BLOCK,
+  MERACIK_PREVIEW_UPDATE,
+  ROAST_CRAFT_MANIFEST,
+} from '@/features/storefront'
 
 import {
   discardStorefrontDraftAction,
@@ -92,6 +97,23 @@ const mockInitialConfig: StorefrontConfig = {
   },
 }
 
+const mockCategories: Category[] = [
+  {
+    id: 'cat-coffee',
+    name: 'Signature Coffee',
+    organizationId: mockTenant.id,
+    slug: 'signature-coffee',
+    sortOrder: 1,
+  },
+  {
+    id: 'cat-pastry',
+    name: 'Artisan Pastry',
+    organizationId: mockTenant.id,
+    slug: 'artisan-pastry',
+    sortOrder: 2,
+  },
+]
+
 describe('StorefrontEditor compound components and context', () => {
   it('renders compound component tree and provides context via React 19 use()', async () => {
     function ContextProbe() {
@@ -130,9 +152,14 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(page.getByRole('button', { name: /mobile/i })).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /publish/i })).toBeInTheDocument()
 
-    // Sidebar section items
+    // Sidebar 3 regions and block items
+    await expect.element(page.getByTestId('sidebar-region-header')).toBeInTheDocument()
+    await expect.element(page.getByTestId('sidebar-region-sections')).toBeInTheDocument()
+    await expect.element(page.getByTestId('sidebar-region-footer')).toBeInTheDocument()
     await expect.element(page.getByText('Header nav')).toBeInTheDocument()
-    await expect.element(page.getByText('Hero')).toBeInTheDocument()
+    await expect
+      .element(page.getByTestId('region-list-sections').getByText('Hero banner'))
+      .toBeInTheDocument()
     await expect.element(page.getByText('Catalog grid')).toBeInTheDocument()
     await expect.element(page.getByText('Reviews')).toBeInTheDocument()
     // Canvas iframe
@@ -156,8 +183,8 @@ describe('StorefrontEditor compound components and context', () => {
       </StorefrontEditor.Root>,
     )
 
-    // Move first section (Hero) down
-    const moveHeroDownBtn = page.getByRole('button', { name: /move hero down/i })
+    // Move first section (Hero banner) down
+    const moveHeroDownBtn = page.getByRole('button', { name: /move hero banner down/i })
     await moveHeroDownBtn.click()
 
     expect(capturedDraft).not.toBeNull()
@@ -187,7 +214,7 @@ describe('StorefrontEditor compound components and context', () => {
       </StorefrontEditor.Root>,
     )
 
-    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero visibility/i })
+    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero banner visibility/i })
     await expect.element(toggleHeroSwitch).toBeInTheDocument()
     await toggleHeroSwitch.click()
     expect(capturedDraft).not.toBeNull()
@@ -462,18 +489,59 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(alert).toHaveTextContent('Network connection lost during publish')
   })
 
-  it('disables custom CTA label inputs with billing upgrade link on draft and Starter, and enables them on Growth', async () => {
+  it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on draft/Starter and enables on Growth', async () => {
+    const ctaBlocks = [
+      {
+        id: 'blk-ann',
+        type: 'announcement_bar' as const,
+        content: { linkHref: '#catalog', text: 'Promo' },
+        isVisible: true,
+        region: 'header' as const,
+        sortOrder: 1,
+      },
+      {
+        id: 'sec-hero',
+        type: 'hero' as const,
+        content: { title: 'Hero Title' },
+        isVisible: true,
+        region: 'sections' as const,
+        sortOrder: 1,
+      },
+      {
+        id: 'blk-wa',
+        type: 'whatsapp_button' as const,
+        content: { prefillMessage: 'Halo' },
+        isVisible: true,
+        region: 'footer' as const,
+        sortOrder: 1,
+      },
+    ]
+    const ctaConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: ctaBlocks as unknown as StorefrontSection[],
+    }
+
     const { rerender } = await render(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
+    // Hero CTA labels disabled on draft
     await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
-    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeDisabled()
     const upgradeLink = page.getByRole('link', { name: 'Available on Growth & above' })
     await expect.element(upgradeLink).toBeVisible()
     expect(upgradeLink.element().getAttribute('href')).toBe('/dashboard/settings?tab=billing')
+
+    // announcement_bar linkLabel disabled on draft
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/link label/i)).toBeDisabled()
+
+    // whatsapp_button label disabled on draft
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/button label/i)).toBeDisabled()
 
     const starterTenant: Tenant = {
       ...mockTenant,
@@ -481,13 +549,15 @@ describe('StorefrontEditor compound components and context', () => {
       status: 'published',
     }
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={starterTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={starterTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
+    await page.getByRole('button', { name: /^hero banner$/i }).click()
     await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
-    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeDisabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeDisabled()
 
     const growthTenant: Tenant = {
       ...mockTenant,
@@ -495,19 +565,27 @@ describe('StorefrontEditor compound components and context', () => {
       status: 'published',
     }
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={growthTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={growthTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
     await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
-    await expect.element(page.getByLabelText(/whatsapp button text/i)).toBeEnabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeEnabled()
     await expect
       .element(page.getByRole('link', { name: 'Available on Growth & above' }))
       .not.toBeInTheDocument()
 
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/link label/i)).toBeEnabled()
+
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/button label/i)).toBeEnabled()
+
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={starterTenant}>
+      <StorefrontEditor.Root initialConfig={ctaConfig} locale="id" tenant={starterTenant}>
+        <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
@@ -709,5 +787,196 @@ describe('StorefrontEditor compound components and context', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent('No published configuration found to discard to')
+  })
+
+  it('groups blocks into 3 collapsible regions, adds allowlisted blocks without newsletter_signup, scopes repeatable catalog_grid by category, and deletes blocks', async () => {
+    let capturedDraft: StorefrontConfig | null = null
+
+    await render(
+      <StorefrontEditor.Root
+        categories={mockCategories}
+        initialConfig={mockInitialConfig}
+        tenant={mockTenant}
+        onDraftChange={draft => {
+          capturedDraft = draft
+        }}
+      >
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    // Collapse and re-expand Sections region
+    const sectionsToggle = page.getByRole('button', { name: /sections/i }).first()
+    await sectionsToggle.click()
+    await expect.element(page.getByTestId('region-list-sections')).not.toBeInTheDocument()
+    await sectionsToggle.click()
+    await expect.element(page.getByTestId('region-list-sections')).toBeVisible()
+
+    // Open + Add popover for Sections region and verify allowlist excludes newsletter_signup
+    await page.getByRole('button', { name: /add block to sections/i }).click()
+    const sectionsPopover = page.getByTestId('add-block-popover-sections')
+    await expect.element(sectionsPopover).toBeVisible()
+    expect(sectionsPopover.element().textContent).not.toMatch(/newsletter/i)
+
+    // Add a second repeatable Catalog grid
+    await page.getByTestId('add-block-option-sections-catalog_grid').click()
+    expect(capturedDraft).not.toBeNull()
+    const addedGrid = (capturedDraft as unknown as StorefrontConfig).sections.filter(
+      s => s.type === 'catalog_grid',
+    )
+    expect(addedGrid).toHaveLength(2)
+
+    // Scope the newly selected Catalog grid to Signature Coffee via Inspector
+    await page.getByLabelText(/category scope/i).click()
+    await page.getByRole('option', { name: 'Signature Coffee' }).click()
+
+    await expect
+      .element(page.getByTestId('region-list-sections').getByText('Signature Coffee'))
+      .toBeVisible()
+
+    // Delete the newly added block
+    const deleteBtns = page.getByRole('button', { name: /delete catalog grid/i }).all()
+    await deleteBtns[1]!.click()
+
+    const remainingGrids = (capturedDraft as unknown as StorefrontConfig).sections.filter(
+      s => s.type === 'catalog_grid',
+    )
+    expect(remainingGrids).toHaveLength(1)
+  })
+
+  it('renders global Theme accent color picker and Reset to #C6936B even when no block is selected', async () => {
+    let capturedDraft: StorefrontConfig | null = null
+    const emptyConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: [],
+      theme: {
+        ...mockInitialConfig.theme,
+        themeColor: '#123456',
+      },
+    }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={emptyConfig}
+        tenant={mockTenant}
+        onDraftChange={draft => {
+          capturedDraft = draft
+        }}
+      >
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByText(/select a block on the left/i)).toBeVisible()
+    const hexInput = page.getByTestId('theme-accent-hex')
+    await expect.element(hexInput).toHaveValue('#123456')
+
+    await hexInput.fill('#2563EB')
+    expect((capturedDraft as unknown as StorefrontConfig).theme?.themeColor).toBe('#2563EB')
+
+    await page.getByTestId('reset-accent-button').click()
+    expect((capturedDraft as unknown as StorefrontConfig).theme?.themeColor).toBe(
+      ROAST_CRAFT_MANIFEST.defaultTokens.accent,
+    )
+    await expect.element(hexInput).toHaveValue('#C6936B')
+  })
+
+  it('synchronizes MERACIK_PREVIEW_SELECT_BLOCK bidirectionally between editor and canvas iframe', async () => {
+    await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+    const postMessageSpy = vi.fn()
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = postMessageSpy
+    }
+
+    // Click Reviews in Sidebar -> emits MERACIK_PREVIEW_SELECT_BLOCK to iframe
+    await page.getByRole('button', { name: /^reviews$/i }).click()
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: 'sec-reviews' },
+      },
+      window.location.origin,
+    )
+
+    // Inbound MERACIK_PREVIEW_SELECT_BLOCK from iframe -> switches selected block & Inspector
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: 'sec-hero' },
+      },
+      '*',
+    )
+
+    await expect.element(page.getByLabelText(/title/i).first()).toHaveValue('Kopi Artisan Terbaik')
+  })
+
+  it('renders typed Inspector forms for all 11 StorefrontBlockTypes with zero ratings in reviews', async () => {
+    const allElevenBlocks = ROAST_CRAFT_MANIFEST.defaultBlocks.map(block => ({
+      ...block,
+      content:
+        block.type === 'reviews'
+          ? { testimonials: [{ authorName: 'Rina', quote: 'Mantap!', roleOrSource: 'Pelanggan' }] }
+          : block.content,
+    }))
+    const allBlocksConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: allElevenBlocks,
+    }
+
+    await render(
+      <StorefrontEditor.Root
+        categories={mockCategories}
+        initialConfig={allBlocksConfig}
+        tenant={{ ...mockTenant, packageTier: 'growth', status: 'published' }}
+      >
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/announcement text/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^header nav$/i }).click()
+    await expect.element(page.getByLabelText(/logo url/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^hero banner$/i }).click()
+    await expect.element(page.getByLabelText(/hero image url/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^featured categories$/i }).click()
+    await expect.element(page.getByLabelText(/max categories/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^catalog grid$/i }).click()
+    await expect.element(page.getByLabelText(/grid columns/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^story$/i }).click()
+    await expect.element(page.getByLabelText(/story body/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^gallery$/i }).click()
+    await expect.element(page.getByRole('button', { name: /add image/i })).toBeVisible()
+
+    await page.getByRole('button', { name: /^operating hours$/i }).click()
+    await expect.element(page.getByRole('button', { name: /add day/i })).toBeVisible()
+
+    await page.getByRole('button', { name: /^reviews$/i }).click()
+    await expect.element(page.getByRole('button', { name: /add review/i })).toBeVisible()
+    expect(
+      document.querySelector('[data-slot="storefront-editor-inspector"]')?.textContent ?? '',
+    ).not.toMatch(/rating/i)
+
+    await page.getByRole('button', { name: /^footer$/i }).click()
+    await expect.element(page.getByLabelText(/instagram url/i)).toBeVisible()
+
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/prefill message/i)).toBeVisible()
   })
 })

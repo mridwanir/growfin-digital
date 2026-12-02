@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db } from '@/db'
-import { organization as tenants, userInNeonAuth } from '@/db/schema/auth'
+import { organization as tenants, user } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import {
   discardStorefrontDraftAction,
@@ -81,7 +81,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
   ]
 
   beforeAll(async () => {
-    await db.insert(userInNeonAuth).values([
+    await db.insert(user).values([
       {
         id: merchantUserId,
         name: 'Merchant Test Owner',
@@ -113,8 +113,8 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
   afterAll(async () => {
     await fixture?.cleanup()
-    await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, merchantUserId))
-    await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, otherUserId))
+    await db.delete(user).where(eq(user.id, merchantUserId))
+    await db.delete(user).where(eq(user.id, otherUserId))
   })
 
   it('mutates draft record with reordered sections and updated content via saveStorefrontDraftAction without touching published config', async () => {
@@ -474,7 +474,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
   it('strips unauthorized custom CTA overrides on draft and Starter tenants in saveStorefrontDraftAction', async () => {
     const starterOwnerId = crypto.randomUUID()
-    await db.insert(userInNeonAuth).values({
+    await db.insert(user).values({
       id: starterOwnerId,
       name: 'Starter Owner',
       email: `starter-${Date.now()}@growfin.test`,
@@ -591,7 +591,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       })
     } finally {
       await starterFixture.cleanup()
-      await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, starterOwnerId))
+      await db.delete(user).where(eq(user.id, starterOwnerId))
     }
   })
 })

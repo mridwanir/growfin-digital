@@ -7,7 +7,7 @@ import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db } from '@/db'
-import { organization as tenants, userInNeonAuth } from '@/db/schema/auth'
+import { organization as tenants, user } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import {
   discardStorefrontDraftAction,
@@ -62,7 +62,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   ]
 
   beforeAll(async () => {
-    await db.insert(userInNeonAuth).values([
+    await db.insert(user).values([
       {
         id: userAId,
         name: 'Merchant A',
@@ -99,8 +99,8 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   afterAll(async () => {
     await tenantA?.cleanup()
     await tenantB?.cleanup()
-    await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, userAId))
-    await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, userBId))
+    await db.delete(user).where(eq(user.id, userAId))
+    await db.delete(user).where(eq(user.id, userBId))
   })
 
   describe('seam 1: autosave draft isolation', () => {

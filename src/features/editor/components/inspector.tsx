@@ -1,91 +1,132 @@
 'use client'
 
+import type { DailySchedule } from '@/db/schema/auth'
 import type {
-  CatalogSectionContent,
-  FooterSectionContent,
-  GallerySectionContent,
-  HeroSectionContent,
-  OperatingHoursSectionContent,
-  ReviewsSectionContent,
-  SectionType,
+  AnnouncementBarContent,
+  CatalogGridContent,
+  FeaturedCategoriesContent,
+  GalleryBlockContent,
+  GalleryBlockImage,
+  HeaderNavContent,
+  HeaderNavLink,
+  HeroBlockContent,
+  OperatingHoursBlockContent,
+  ReviewsBlockContent,
+  SerializedTestimonial,
   StorefrontBlockType,
-} from '@/db/schema/storefront'
+  StorefrontFooterContent,
+  StoryContent,
+  WhatsAppButtonContent,
+} from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
+import { Plus, RotateCcw, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { useStorefrontEditor } from './context'
 
-const SECTION_TITLES: Partial<Record<StorefrontBlockType | SectionType, string>> = {
-  announcement_bar: 'Announcement bar',
-  catalog: 'Catalog section',
-  catalog_grid: 'Catalog grid',
-  featured_categories: 'Featured categories',
-  footer: 'Footer section',
-  gallery: 'Gallery section',
-  header_nav: 'Header nav',
-  hero: 'Hero section',
-  operating_hours: 'Operating hours section',
-  reviews: 'Reviews section',
-  storefront_footer: 'Footer section',
-  story: 'Story',
-  whatsapp_button: 'WhatsApp button',
-}
-function isHeroSectionContent(content: unknown): content is HeroSectionContent {
-  return typeof content === 'object' && content !== null && !Array.isArray(content)
+type SectionTitleKey =
+  | 'sections.announcement_bar'
+  | 'sections.catalog_grid'
+  | 'sections.featured_categories'
+  | 'sections.gallery'
+  | 'sections.header_nav'
+  | 'sections.hero'
+  | 'sections.operating_hours'
+  | 'sections.reviews'
+  | 'sections.storefront_footer'
+  | 'sections.story'
+  | 'sections.whatsapp_button'
+
+const SECTION_TITLE_KEYS: Record<StorefrontBlockType, SectionTitleKey> = {
+  announcement_bar: 'sections.announcement_bar',
+  catalog_grid: 'sections.catalog_grid',
+  featured_categories: 'sections.featured_categories',
+  gallery: 'sections.gallery',
+  header_nav: 'sections.header_nav',
+  hero: 'sections.hero',
+  operating_hours: 'sections.operating_hours',
+  reviews: 'sections.reviews',
+  storefront_footer: 'sections.storefront_footer',
+  story: 'sections.story',
+  whatsapp_button: 'sections.whatsapp_button',
 }
 
-function isCatalogSectionContent(content: unknown): content is CatalogSectionContent {
-  return typeof content === 'object' && content !== null && !Array.isArray(content)
+const ALL_CATEGORIES_VALUE = '__all__'
+
+function asObject<T extends Record<string, unknown>>(content: unknown): T {
+  return (
+    typeof content === 'object' && content !== null && !Array.isArray(content) ? content : {}
+  ) as T
 }
 
-function isReviewsSectionContent(content: unknown): content is ReviewsSectionContent {
-  return typeof content === 'object' && content !== null && !Array.isArray(content)
+function normalizeHexForColorInput(value: string | undefined, fallback: string): string {
+  if (!value) return fallback
+  const trimmed = value.trim()
+  return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed : fallback
 }
 
-function isGallerySectionContent(content: unknown): content is GallerySectionContent {
-  return typeof content === 'object' && content !== null && !Array.isArray(content)
+function normalizeGalleryImages(raw: GalleryBlockContent['images']): GalleryBlockImage[] {
+  if (!Array.isArray(raw)) return []
+  const result: GalleryBlockImage[] = []
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      result.push({ caption: '', imageUrl: item })
+    } else if (item && typeof item === 'object') {
+      result.push({
+        caption: typeof item.caption === 'string' ? item.caption : '',
+        imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
+      })
+    }
+  }
+  return result
 }
 
-function isOperatingHoursSectionContent(content: unknown): content is OperatingHoursSectionContent {
-  return typeof content === 'object' && content !== null && !Array.isArray(content)
+function normalizeNavLinks(raw: HeaderNavLink[] | undefined): HeaderNavLink[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map(item => ({
+    href: typeof item?.href === 'string' ? item.href : '',
+    label: typeof item?.label === 'string' ? item.label : '',
+  }))
 }
 
-function isFooterSectionContent(content: unknown): content is FooterSectionContent {
-  return typeof content === 'object' && content !== null && !Array.isArray(content)
+function normalizeTestimonials(raw: SerializedTestimonial[] | undefined): SerializedTestimonial[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map(item => ({
+    authorName: typeof item?.authorName === 'string' ? item.authorName : '',
+    quote: typeof item?.quote === 'string' ? item.quote : '',
+    roleOrSource: typeof item?.roleOrSource === 'string' ? item.roleOrSource : '',
+  }))
 }
 
-function getHeroContent(content: unknown): HeroSectionContent {
-  return isHeroSectionContent(content) ? content : {}
-}
-
-function getCatalogContent(content: unknown): CatalogSectionContent {
-  return isCatalogSectionContent(content) ? content : {}
-}
-
-function getReviewsContent(content: unknown): ReviewsSectionContent {
-  return isReviewsSectionContent(content) ? content : {}
-}
-
-function getGalleryContent(content: unknown): GallerySectionContent {
-  return isGallerySectionContent(content) ? content : {}
-}
-
-function getOperatingHoursContent(content: unknown): OperatingHoursSectionContent {
-  return isOperatingHoursSectionContent(content) ? content : {}
-}
-
-function getFooterContent(content: unknown): FooterSectionContent {
-  return isFooterSectionContent(content) ? content : {}
+function normalizeSchedules(raw: DailySchedule[] | undefined): DailySchedule[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map(item => ({
+    close: typeof item?.close === 'string' ? item.close : '21:00',
+    closed: Boolean(item?.closed),
+    day: typeof item?.day === 'string' ? item.day : '',
+    open: typeof item?.open === 'string' ? item.open : '08:00',
+  }))
 }
 
 export interface StorefrontEditorInspectorProps {
@@ -95,314 +136,1203 @@ export interface StorefrontEditorInspectorProps {
 
 export function StorefrontEditorInspector({ className, locale }: StorefrontEditorInspectorProps) {
   const {
+    categories,
     locale: editorLocale,
     sections,
     selectedSectionId,
     tenant,
+    theme,
     updateSectionContent,
+    updateTheme,
   } = useStorefrontEditor()
+
   const t = createLocaleTranslator(resolveSupportedLocale(locale ?? editorLocale), 'editor')
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
-  const selectedSection = sections.find(s => s.id === selectedSectionId)
+  const manifest = getThemeManifest(theme.layoutId)
+  const defaultAccent = manifest.defaultTokens.accent || ROAST_CRAFT_MANIFEST.defaultTokens.accent
+  const currentAccent = theme.themeColor ?? defaultAccent
+  const colorPickerValue = normalizeHexForColorInput(currentAccent, defaultAccent)
 
-  if (!selectedSection) {
+  const selectedBlock = sections.find(s => s.id === selectedSectionId)
+
+  const renderCtaUpgradeHint = (hintId: string) =>
+    !canCustomizeCtaLabels ? (
+      <p className="text-secondary text-xs" id={hintId}>
+        {t('inspector.customCtaLabelPrefix')}{' '}
+        <Link
+          className="text-accent-text font-medium underline underline-offset-2"
+          href="/dashboard/settings?tab=billing"
+        >
+          {t('inspector.customCtaUpgradeHint')}
+        </Link>
+      </p>
+    ) : null
+
+  const renderThemeAccentPanel = () => (
+    <div className="border-separator border-b px-4 py-3" data-slot="inspector-theme-accent">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-primary text-xs font-semibold tracking-wide uppercase">
+          {t('theme.label')}
+        </span>
+        <Button
+          aria-label={t('theme.resetAccentAria')}
+          className="h-7 gap-1 px-2 text-xs"
+          data-testid="reset-accent-button"
+          size="sm"
+          type="button"
+          variant="outline"
+          onClick={() => updateTheme({ themeColor: defaultAccent })}
+        >
+          <RotateCcw aria-hidden="true" className="size-3" />
+          <span>{t('theme.resetAccent')}</span>
+        </Button>
+      </div>
+      <Field>
+        <FieldLabel htmlFor="theme-accent-hex">{t('theme.accentColor')}</FieldLabel>
+        <div className="flex items-center gap-2">
+          <input
+            aria-label={t('theme.accentPickerLabel')}
+            className="border-control bg-card h-9 w-11 shrink-0 cursor-pointer rounded-md border p-1"
+            data-testid="theme-accent-picker"
+            type="color"
+            value={colorPickerValue}
+            onChange={e => updateTheme({ themeColor: e.target.value.toUpperCase() })}
+          />
+          <Input
+            aria-label={t('theme.accentHexLabel')}
+            className="font-mono text-xs"
+            data-testid="theme-accent-hex"
+            id="theme-accent-hex"
+            value={currentAccent}
+            onChange={e => updateTheme({ themeColor: e.target.value })}
+          />
+        </div>
+      </Field>
+    </div>
+  )
+
+  if (!selectedBlock) {
     return (
       <aside
-        aria-label="Section inspector"
+        aria-label={t('inspector.title')}
+        className={cn('border-separator bg-card flex w-80 shrink-0 flex-col border-l', className)}
         data-slot="storefront-editor-inspector"
-        className={cn(
-          'border-separator bg-card flex w-80 shrink-0 flex-col border-l p-4',
-          className,
-        )}
       >
-        <p className="text-secondary text-center text-sm">Select a section to edit its content.</p>
+        {renderThemeAccentPanel()}
+        <div className="p-4">
+          <p className="text-secondary text-center text-sm">{t('inspector.empty')}</p>
+        </div>
       </aside>
     )
   }
 
-  const sectionTitle = SECTION_TITLES[selectedSection.type] ?? 'Section settings'
-  const rawContent = selectedSection.content
-  const heroContent = getHeroContent(rawContent)
-  const catalogContent = getCatalogContent(rawContent)
-  const reviewsContent = getReviewsContent(rawContent)
-  const galleryContent = getGalleryContent(rawContent)
-  const hoursContent = getOperatingHoursContent(rawContent)
-  const footerContent = getFooterContent(rawContent)
-  return (
-    <aside
-      aria-label="Section inspector"
-      className={cn('border-separator bg-card flex w-80 shrink-0 flex-col border-l', className)}
-      data-slot="storefront-editor-inspector"
-    >
-      <div className="border-separator border-b px-4 py-3">
-        <h2 className="text-primary text-sm font-semibold">{sectionTitle}</h2>
-        <p className="text-secondary text-xs">
-          Edit text, copywriting, and options for this section.
-        </p>
+  const blockTitle = SECTION_TITLE_KEYS[selectedBlock.type]
+    ? t(SECTION_TITLE_KEYS[selectedBlock.type])
+    : t('inspector.title')
+
+  const renderNavLinkListEditor = (
+    blockId: string,
+    links: HeaderNavLink[],
+    fieldKey: 'navigation',
+    idPrefix: string,
+  ) => (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-primary text-xs font-medium">
+          {t('inspector.navigationLinksLabel')}
+        </span>
+        <Button
+          className="h-7 gap-1 px-2 text-xs"
+          size="sm"
+          type="button"
+          variant="outline"
+          onClick={() =>
+            updateSectionContent<Record<string, unknown>>(blockId, {
+              [fieldKey]: [...links, { href: '#catalog', label: '' }],
+            })
+          }
+        >
+          <Plus aria-hidden="true" className="size-3" />
+          <span>{t('inspector.addNavLink')}</span>
+        </Button>
       </div>
+      {links.map((link, index) => (
+        <div
+          // oxlint-disable-next-line react/no-array-index-key -- editable link rows lack stable IDs and must preserve input focus
+          key={`${idPrefix}-${index}`}
+          className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+        >
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label={`${t('inspector.linkLabel')} ${index + 1}`}
+              placeholder={t('inspector.linkLabel')}
+              value={link.label}
+              onChange={e => {
+                const next = [...links]
+                next[index] = { ...link, label: e.target.value }
+                updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
+              }}
+            />
+            <IconButton
+              aria-label={`${t('inspector.removeItem')} ${index + 1}`}
+              size="sm"
+              tone="subtle"
+              type="button"
+              onClick={() => {
+                const next = links.filter((_, idx) => idx !== index)
+                updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
+              }}
+            >
+              <Trash2 />
+            </IconButton>
+          </div>
+          <Input
+            aria-label={`${t('inspector.linkHref')} ${index + 1}`}
+            placeholder={t('inspector.linkHref')}
+            value={link.href}
+            onChange={e => {
+              const next = [...links]
+              next[index] = { ...link, href: e.target.value }
+              updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
+            }}
+          />
+        </div>
+      ))}
+    </div>
+  )
 
-      <div className="flex-1 overflow-y-auto p-4">
-        <FieldGroup>
-          {selectedSection.type === 'hero' && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="hero-title">Title</FieldLabel>
-                <Input
-                  id="hero-title"
-                  value={heroContent.title ?? ''}
-                  onChange={e =>
-                    updateSectionContent<HeroSectionContent>(selectedSection.id, {
-                      title: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="hero-subtitle">Subtitle</FieldLabel>
-                <Input
-                  id="hero-subtitle"
-                  value={heroContent.subtitle ?? ''}
-                  onChange={e =>
-                    updateSectionContent<HeroSectionContent>(selectedSection.id, {
-                      subtitle: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="hero-description">Description</FieldLabel>
-                <Textarea
-                  id="hero-description"
-                  value={heroContent.description ?? ''}
-                  onChange={e =>
-                    updateSectionContent<HeroSectionContent>(selectedSection.id, {
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="hero-primary-button">Primary button text</FieldLabel>
-                <Input
-                  aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
-                  disabled={!canCustomizeCtaLabels}
-                  id="hero-primary-button"
-                  value={heroContent.primaryButtonText ?? ''}
-                  onChange={e =>
-                    updateSectionContent<HeroSectionContent>(selectedSection.id, {
-                      primaryButtonText: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="hero-whatsapp-button">WhatsApp button text</FieldLabel>
-                <Input
-                  aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
-                  disabled={!canCustomizeCtaLabels}
-                  id="hero-whatsapp-button"
-                  value={heroContent.whatsappButtonText ?? ''}
-                  onChange={e =>
-                    updateSectionContent<HeroSectionContent>(selectedSection.id, {
-                      whatsappButtonText: e.target.value,
-                    })
-                  }
-                />
-                {!canCustomizeCtaLabels && (
-                  <p className="text-secondary text-xs" id="hero-cta-upgrade-hint">
-                    {t('inspector.customCtaLabelPrefix')}{' '}
-                    <Link
-                      className="text-accent-text font-medium underline underline-offset-2"
-                      href="/dashboard/settings?tab=billing"
-                    >
-                      {t('inspector.customCtaUpgradeHint')}
-                    </Link>
-                  </p>
-                )}
-              </Field>
-
-              <Field className="flex items-center justify-between" orientation="horizontal">
-                <FieldLabel htmlFor="hero-badge">Show operational badge</FieldLabel>
-                <Switch
-                  checked={Boolean(heroContent.showOperationalBadge)}
-                  id="hero-badge"
-                  size="sm"
-                  onCheckedChange={checked =>
-                    updateSectionContent<HeroSectionContent>(selectedSection.id, {
-                      showOperationalBadge: checked,
-                    })
-                  }
-                />
-              </Field>
-            </>
-          )}
-
-          {selectedSection.type === 'catalog_grid' && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="catalog-title">Title</FieldLabel>
-                <Input
-                  id="catalog-title"
-                  value={catalogContent.title ?? ''}
-                  onChange={e =>
-                    updateSectionContent<CatalogSectionContent>(selectedSection.id, {
-                      title: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="catalog-description">Description</FieldLabel>
-                <Textarea
-                  id="catalog-description"
-                  value={catalogContent.description ?? ''}
-                  onChange={e =>
-                    updateSectionContent<CatalogSectionContent>(selectedSection.id, {
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="catalog-search">Search placeholder</FieldLabel>
-                <Input
-                  id="catalog-search"
-                  value={catalogContent.searchPlaceholder ?? ''}
-                  onChange={e =>
-                    updateSectionContent<CatalogSectionContent>(selectedSection.id, {
-                      searchPlaceholder: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-            </>
-          )}
-
-          {selectedSection.type === 'reviews' && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="reviews-title">Title</FieldLabel>
-                <Input
-                  id="reviews-title"
-                  value={reviewsContent.title ?? ''}
-                  onChange={e =>
-                    updateSectionContent<ReviewsSectionContent>(selectedSection.id, {
-                      title: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="reviews-description">Description</FieldLabel>
-                <Textarea
-                  id="reviews-description"
-                  value={reviewsContent.description ?? ''}
-                  onChange={e =>
-                    updateSectionContent<ReviewsSectionContent>(selectedSection.id, {
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="reviews-gmaps">Google Maps review link</FieldLabel>
-                <Input
-                  id="reviews-gmaps"
-                  value={reviewsContent.googleMapsUrl ?? ''}
-                  onChange={e =>
-                    updateSectionContent<ReviewsSectionContent>(selectedSection.id, {
-                      googleMapsUrl: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-            </>
-          )}
-
-          {selectedSection.type === 'gallery' && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="gallery-title">Title</FieldLabel>
-                <Input
-                  id="gallery-title"
-                  value={galleryContent.title ?? ''}
-                  onChange={e =>
-                    updateSectionContent<GallerySectionContent>(selectedSection.id, {
-                      title: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="gallery-description">Description</FieldLabel>
-                <Textarea
-                  id="gallery-description"
-                  value={galleryContent.description ?? ''}
-                  onChange={e =>
-                    updateSectionContent<GallerySectionContent>(selectedSection.id, {
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-            </>
-          )}
-
-          {selectedSection.type === 'operating_hours' && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="hours-title">Title</FieldLabel>
-                <Input
-                  id="hours-title"
-                  value={hoursContent.title ?? ''}
-                  onChange={e =>
-                    updateSectionContent<OperatingHoursSectionContent>(selectedSection.id, {
-                      title: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="hours-description">Description</FieldLabel>
-                <Textarea
-                  id="hours-description"
-                  value={hoursContent.description ?? ''}
-                  onChange={e =>
-                    updateSectionContent<OperatingHoursSectionContent>(selectedSection.id, {
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </Field>
-            </>
-          )}
-
-          {selectedSection.type === 'storefront_footer' && (
+  const renderBlockFields = () => {
+    switch (selectedBlock.type) {
+      case 'announcement_bar': {
+        const content = asObject<AnnouncementBarContent>(selectedBlock.content)
+        return (
+          <>
             <Field>
-              <FieldLabel htmlFor="footer-tagline">Tagline</FieldLabel>
+              <FieldLabel htmlFor="announcement-text">{t('inspector.announcementText')}</FieldLabel>
+              <Input
+                id="announcement-text"
+                value={content.text ?? ''}
+                onChange={e =>
+                  updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
+                    text: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="announcement-link-label">
+                {t('inspector.announcementLinkLabel')}
+              </FieldLabel>
+              <Input
+                disabled={!canCustomizeCtaLabels}
+                id="announcement-link-label"
+                value={content.linkLabel ?? ''}
+                onChange={e =>
+                  updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
+                    linkLabel: e.target.value,
+                  })
+                }
+                aria-describedby={
+                  !canCustomizeCtaLabels ? 'announcement-cta-upgrade-hint' : undefined
+                }
+              />
+              {renderCtaUpgradeHint('announcement-cta-upgrade-hint')}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="announcement-link-href">
+                {t('inspector.announcementLinkHref')}
+              </FieldLabel>
+              <Input
+                id="announcement-link-href"
+                value={content.linkHref ?? ''}
+                onChange={e =>
+                  updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
+                    linkHref: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )
+      }
+
+      case 'header_nav': {
+        const content = asObject<HeaderNavContent>(selectedBlock.content)
+        const navLinks = normalizeNavLinks(content.navigation)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="header-logo-url">{t('inspector.logoUrl')}</FieldLabel>
+              <Input
+                id="header-logo-url"
+                value={content.logoUrl ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeaderNavContent>(selectedBlock.id, {
+                    logoUrl: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field className="flex items-center justify-between" orientation="horizontal">
+              <FieldLabel htmlFor="header-show-search">{t('inspector.showSearch')}</FieldLabel>
+              <Switch
+                checked={content.showSearch !== false}
+                id="header-show-search"
+                size="sm"
+                onCheckedChange={checked =>
+                  updateSectionContent<HeaderNavContent>(selectedBlock.id, {
+                    showSearch: checked,
+                  })
+                }
+              />
+            </Field>
+            <Field className="flex items-center justify-between" orientation="horizontal">
+              <FieldLabel htmlFor="header-show-tray">{t('inspector.showTray')}</FieldLabel>
+              <Switch
+                checked={content.showTray !== false}
+                id="header-show-tray"
+                size="sm"
+                onCheckedChange={checked =>
+                  updateSectionContent<HeaderNavContent>(selectedBlock.id, {
+                    showTray: checked,
+                  })
+                }
+              />
+            </Field>
+            {renderNavLinkListEditor(selectedBlock.id, navLinks, 'navigation', 'header-nav')}
+          </>
+        )
+      }
+
+      case 'hero': {
+        const content = asObject<HeroBlockContent>(selectedBlock.content)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="hero-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="hero-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hero-subtitle">{t('inspector.subtitleLabel')}</FieldLabel>
+              <Input
+                id="hero-subtitle"
+                value={content.subtitle ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    subtitle: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hero-description">{t('inspector.descriptionLabel')}</FieldLabel>
+              <Textarea
+                id="hero-description"
+                value={content.description ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    description: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hero-image-url">{t('inspector.heroImageUrl')}</FieldLabel>
+              <Input
+                id="hero-image-url"
+                value={content.heroImageUrl ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    heroImageUrl: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hero-primary-button">
+                {t('inspector.primaryButtonLabel')}
+              </FieldLabel>
+              <Input
+                aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
+                disabled={!canCustomizeCtaLabels}
+                id="hero-primary-button"
+                value={content.primaryButtonText ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    primaryButtonText: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hero-secondary-button">
+                {t('inspector.secondaryButtonLabel')}
+              </FieldLabel>
+              <Input
+                aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
+                disabled={!canCustomizeCtaLabels}
+                id="hero-secondary-button"
+                value={content.secondaryButtonText ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    secondaryButtonText: e.target.value,
+                  })
+                }
+              />
+              {renderCtaUpgradeHint('hero-cta-upgrade-hint')}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hero-catalog-anchor">
+                {t('inspector.catalogAnchorId')}
+              </FieldLabel>
+              <Input
+                id="hero-catalog-anchor"
+                value={content.catalogAnchorId ?? ''}
+                onChange={e =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    catalogAnchorId: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field className="flex items-center justify-between" orientation="horizontal">
+              <FieldLabel htmlFor="hero-badge">{t('inspector.showOperationalBadge')}</FieldLabel>
+              <Switch
+                checked={content.showOperationalBadge ?? true}
+                id="hero-badge"
+                size="sm"
+                onCheckedChange={checked =>
+                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                    showOperationalBadge: checked,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )
+      }
+
+      case 'featured_categories': {
+        const content = asObject<FeaturedCategoriesContent>(selectedBlock.content)
+        const selectedCategoryIds = Array.isArray(content.categoryIds) ? content.categoryIds : []
+
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="featured-cat-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="featured-cat-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="featured-cat-description">
+                {t('inspector.descriptionLabel')}
+              </FieldLabel>
+              <Textarea
+                id="featured-cat-description"
+                value={content.description ?? ''}
+                onChange={e =>
+                  updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
+                    description: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="featured-cat-max-items">
+                {t('inspector.maxItemsLabel')}
+              </FieldLabel>
+              <Input
+                id="featured-cat-max-items"
+                min={1}
+                type="number"
+                value={content.maxItems ?? ''}
+                onChange={e => {
+                  const parsed = Number.parseInt(e.target.value, 10)
+                  updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
+                    maxItems: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
+                  })
+                }}
+              />
+            </Field>
+            <div className="space-y-2">
+              <span className="text-primary block text-xs font-medium">
+                {t('inspector.categoryIdsLabel')}
+              </span>
+              {categories.length === 0 ? (
+                <p className="text-secondary text-xs">{t('inspector.noCategoriesHint')}</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {categories.map(category => {
+                    const isChecked = selectedCategoryIds.includes(category.id)
+                    const checkboxId = `featured-cat-item-${category.id}`
+                    return (
+                      <label
+                        key={category.id}
+                        className="flex cursor-pointer items-center gap-2 text-xs"
+                        htmlFor={checkboxId}
+                      >
+                        <Checkbox
+                          checked={isChecked}
+                          id={checkboxId}
+                          onCheckedChange={checked => {
+                            const nextIds = checked
+                              ? [...selectedCategoryIds, category.id]
+                              : selectedCategoryIds.filter(id => id !== category.id)
+                            updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
+                              categoryIds: nextIds,
+                            })
+                          }}
+                        />
+                        <span className="text-primary">{category.name}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        )
+      }
+
+      case 'catalog_grid': {
+        const content = asObject<CatalogGridContent>(selectedBlock.content)
+        const categoryItems: Record<string, string> = {
+          [ALL_CATEGORIES_VALUE]: t('inspector.allCategories'),
+        }
+        for (const category of categories) {
+          categoryItems[category.id] = category.name
+        }
+        const selectedCategoryValue = content.categoryId?.trim() || ALL_CATEGORIES_VALUE
+        const colsValue = String(content.cols ?? 3)
+        const colsItems: Record<string, string> = {
+          '1': '1',
+          '2': '2',
+          '3': '3',
+          '4': '4',
+        }
+
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="catalog-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="catalog-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="catalog-description">
+                {t('inspector.descriptionLabel')}
+              </FieldLabel>
+              <Textarea
+                id="catalog-description"
+                value={content.description ?? ''}
+                onChange={e =>
+                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                    description: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="catalog-category-scope">
+                {t('inspector.categoryScopeLabel')}
+              </FieldLabel>
+              <Select
+                items={categoryItems}
+                value={selectedCategoryValue}
+                onValueChange={value => {
+                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                    categoryId: !value || value === ALL_CATEGORIES_VALUE ? null : value,
+                  })
+                }}
+              >
+                <SelectTrigger className="w-full" id="catalog-category-scope" size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_CATEGORIES_VALUE}>
+                    {t('inspector.allCategories')}
+                  </SelectItem>
+                  {categories.map(category => (
+                    <SelectItem key={category.id} value={category.id}>
+                      {category.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="catalog-search">
+                {t('inspector.searchPlaceholderLabel')}
+              </FieldLabel>
+              <Input
+                id="catalog-search"
+                value={content.searchPlaceholder ?? ''}
+                onChange={e =>
+                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                    searchPlaceholder: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="catalog-cols">{t('inspector.colsLabel')}</FieldLabel>
+              <Select
+                items={colsItems}
+                value={colsValue}
+                onValueChange={value => {
+                  const num = Number(value)
+                  if (num === 1 || num === 2 || num === 3 || num === 4) {
+                    updateSectionContent<CatalogGridContent>(selectedBlock.id, { cols: num })
+                  }
+                }}
+              >
+                <SelectTrigger className="w-full" id="catalog-cols" size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1</SelectItem>
+                  <SelectItem value="2">2</SelectItem>
+                  <SelectItem value="3">3</SelectItem>
+                  <SelectItem value="4">4</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Field className="flex items-center justify-between" orientation="horizontal">
+              <FieldLabel htmlFor="catalog-show-search">{t('inspector.showSearch')}</FieldLabel>
+              <Switch
+                checked={content.showSearch !== false}
+                id="catalog-show-search"
+                size="sm"
+                onCheckedChange={checked =>
+                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                    showSearch: checked,
+                  })
+                }
+              />
+            </Field>
+            <Field className="flex items-center justify-between" orientation="horizontal">
+              <FieldLabel htmlFor="catalog-show-category-bar">
+                {t('inspector.showCategoryBar')}
+              </FieldLabel>
+              <Switch
+                checked={content.showCategoryBar !== false}
+                id="catalog-show-category-bar"
+                size="sm"
+                onCheckedChange={checked =>
+                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                    showCategoryBar: checked,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )
+      }
+
+      case 'story': {
+        const content = asObject<StoryContent>(selectedBlock.content)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="story-eyebrow">{t('inspector.eyebrowLabel')}</FieldLabel>
+              <Input
+                id="story-eyebrow"
+                value={content.eyebrow ?? ''}
+                onChange={e =>
+                  updateSectionContent<StoryContent>(selectedBlock.id, {
+                    eyebrow: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="story-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="story-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<StoryContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="story-body">{t('inspector.storyBodyLabel')}</FieldLabel>
+              <Textarea
+                id="story-body"
+                value={content.body ?? ''}
+                onChange={e =>
+                  updateSectionContent<StoryContent>(selectedBlock.id, {
+                    body: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="story-cta-label">{t('inspector.storyCtaLabel')}</FieldLabel>
+              <Input
+                id="story-cta-label"
+                value={content.ctaLabel ?? ''}
+                onChange={e =>
+                  updateSectionContent<StoryContent>(selectedBlock.id, {
+                    ctaLabel: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="story-cta-href">{t('inspector.storyCtaHrefLabel')}</FieldLabel>
+              <Input
+                id="story-cta-href"
+                value={content.ctaHref ?? ''}
+                onChange={e =>
+                  updateSectionContent<StoryContent>(selectedBlock.id, {
+                    ctaHref: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )
+      }
+
+      case 'gallery': {
+        const content = asObject<GalleryBlockContent>(selectedBlock.content)
+        const images = normalizeGalleryImages(content.images)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="gallery-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="gallery-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="gallery-description">
+                {t('inspector.descriptionLabel')}
+              </FieldLabel>
+              <Textarea
+                id="gallery-description"
+                value={content.description ?? ''}
+                onChange={e =>
+                  updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                    description: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-primary text-xs font-medium">
+                  {t('inspector.galleryImagesLabel')}
+                </span>
+                <Button
+                  className="h-7 gap-1 px-2 text-xs"
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                      images: [...images, { caption: '', imageUrl: '' }],
+                    })
+                  }
+                >
+                  <Plus aria-hidden="true" className="size-3" />
+                  <span>{t('inspector.addGalleryImage')}</span>
+                </Button>
+              </div>
+              {images.map((image, index) => (
+                <div
+                  // oxlint-disable-next-line react/no-array-index-key -- editable gallery rows lack stable IDs and must preserve input focus
+                  key={`gallery-img-${index}`}
+                  className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <Input
+                      aria-label={`${t('inspector.imageUrl')} ${index + 1}`}
+                      placeholder={t('inspector.imageUrl')}
+                      value={image.imageUrl}
+                      onChange={e => {
+                        const next = [...images]
+                        next[index] = { ...image, imageUrl: e.target.value }
+                        updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                          images: next,
+                        })
+                      }}
+                    />
+                    <IconButton
+                      aria-label={`${t('inspector.removeItem')} ${index + 1}`}
+                      size="sm"
+                      tone="subtle"
+                      type="button"
+                      onClick={() => {
+                        const next = images.filter((_, idx) => idx !== index)
+                        updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                          images: next,
+                        })
+                      }}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                  <Input
+                    aria-label={`${t('inspector.caption')} ${index + 1}`}
+                    placeholder={t('inspector.caption')}
+                    value={image.caption ?? ''}
+                    onChange={e => {
+                      const next = [...images]
+                      next[index] = { ...image, caption: e.target.value }
+                      updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                        images: next,
+                      })
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </>
+        )
+      }
+
+      case 'operating_hours': {
+        const content = asObject<OperatingHoursBlockContent>(selectedBlock.content)
+        const schedules = normalizeSchedules(content.schedules)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="hours-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="hours-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="hours-description">{t('inspector.descriptionLabel')}</FieldLabel>
+              <Textarea
+                id="hours-description"
+                value={content.description ?? ''}
+                onChange={e =>
+                  updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                    description: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-primary text-xs font-medium">
+                  {t('inspector.schedulesLabel')}
+                </span>
+                <Button
+                  className="h-7 gap-1 px-2 text-xs"
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                      schedules: [
+                        ...schedules,
+                        { close: '21:00', closed: false, day: '', open: '08:00' },
+                      ],
+                    })
+                  }
+                >
+                  <Plus aria-hidden="true" className="size-3" />
+                  <span>{t('inspector.addSchedule')}</span>
+                </Button>
+              </div>
+              {schedules.map((schedule, index) => (
+                <div
+                  // oxlint-disable-next-line react/no-array-index-key -- editable schedule rows lack stable IDs and must preserve input focus
+                  key={`schedule-${index}`}
+                  className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <Input
+                      aria-label={`${t('inspector.dayLabel')} ${index + 1}`}
+                      placeholder={t('inspector.dayLabel')}
+                      value={schedule.day ?? ''}
+                      onChange={e => {
+                        const next = [...schedules]
+                        next[index] = { ...schedule, day: e.target.value }
+                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                          schedules: next,
+                        })
+                      }}
+                    />
+                    <IconButton
+                      aria-label={`${t('inspector.removeItem')} ${index + 1}`}
+                      size="sm"
+                      tone="subtle"
+                      type="button"
+                      onClick={() => {
+                        const next = schedules.filter((_, idx) => idx !== index)
+                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                          schedules: next,
+                        })
+                      }}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      aria-label={`${t('inspector.openTime')} ${index + 1}`}
+                      disabled={Boolean(schedule.closed)}
+                      placeholder="08:00"
+                      value={schedule.open}
+                      onChange={e => {
+                        const next = [...schedules]
+                        next[index] = { ...schedule, open: e.target.value }
+                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                          schedules: next,
+                        })
+                      }}
+                    />
+                    <Input
+                      aria-label={`${t('inspector.closeTime')} ${index + 1}`}
+                      disabled={Boolean(schedule.closed)}
+                      placeholder="21:00"
+                      value={schedule.close}
+                      onChange={e => {
+                        const next = [...schedules]
+                        next[index] = { ...schedule, close: e.target.value }
+                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                          schedules: next,
+                        })
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-secondary text-xs">{t('inspector.closedLabel')}</span>
+                    <Switch
+                      aria-label={`${t('inspector.closedLabel')} ${index + 1}`}
+                      checked={Boolean(schedule.closed)}
+                      size="sm"
+                      onCheckedChange={checked => {
+                        const next = [...schedules]
+                        next[index] = { ...schedule, closed: checked }
+                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                          schedules: next,
+                        })
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+              <p className="text-secondary text-xs">
+                {t('inspector.operatingHoursSettingsHint')}{' '}
+                <Link
+                  className="text-accent-text font-medium underline underline-offset-2"
+                  href="/dashboard/settings"
+                >
+                  {t('inspector.operatingHoursSettingsLink')}
+                </Link>
+              </p>
+            </div>
+          </>
+        )
+      }
+
+      case 'reviews': {
+        const content = asObject<ReviewsBlockContent>(selectedBlock.content)
+        const testimonials = normalizeTestimonials(content.testimonials)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="reviews-title">{t('inspector.titleLabel')}</FieldLabel>
+              <Input
+                id="reviews-title"
+                value={content.title ?? ''}
+                onChange={e =>
+                  updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                    title: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="reviews-description">
+                {t('inspector.descriptionLabel')}
+              </FieldLabel>
+              <Textarea
+                id="reviews-description"
+                value={content.description ?? ''}
+                onChange={e =>
+                  updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                    description: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-primary text-xs font-medium">
+                  {t('inspector.testimonialsLabel')}
+                </span>
+                <Button
+                  className="h-7 gap-1 px-2 text-xs"
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                      testimonials: [
+                        ...testimonials,
+                        { authorName: '', quote: '', roleOrSource: '' },
+                      ],
+                    })
+                  }
+                >
+                  <Plus aria-hidden="true" className="size-3" />
+                  <span>{t('inspector.addTestimonial')}</span>
+                </Button>
+              </div>
+              {testimonials.map((item, index) => (
+                <div
+                  // oxlint-disable-next-line react/no-array-index-key -- editable testimonial rows lack stable IDs and must preserve input focus
+                  key={`testimonial-${index}`}
+                  className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <Input
+                      aria-label={`${t('inspector.authorName')} ${index + 1}`}
+                      placeholder={t('inspector.authorName')}
+                      value={item.authorName}
+                      onChange={e => {
+                        const next = [...testimonials]
+                        next[index] = { ...item, authorName: e.target.value }
+                        updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                          testimonials: next,
+                        })
+                      }}
+                    />
+                    <IconButton
+                      aria-label={`${t('inspector.removeItem')} ${index + 1}`}
+                      size="sm"
+                      tone="subtle"
+                      type="button"
+                      onClick={() => {
+                        const next = testimonials.filter((_, idx) => idx !== index)
+                        updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                          testimonials: next,
+                        })
+                      }}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                  <Input
+                    aria-label={`${t('inspector.roleOrSource')} ${index + 1}`}
+                    placeholder={t('inspector.roleOrSource')}
+                    value={item.roleOrSource ?? ''}
+                    onChange={e => {
+                      const next = [...testimonials]
+                      next[index] = { ...item, roleOrSource: e.target.value }
+                      updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                        testimonials: next,
+                      })
+                    }}
+                  />
+                  <Textarea
+                    aria-label={`${t('inspector.quote')} ${index + 1}`}
+                    placeholder={t('inspector.quote')}
+                    value={item.quote}
+                    onChange={e => {
+                      const next = [...testimonials]
+                      next[index] = { ...item, quote: e.target.value }
+                      updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                        testimonials: next,
+                      })
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+            <Field>
+              <FieldLabel htmlFor="reviews-gmaps">{t('inspector.googleMapsUrl')}</FieldLabel>
+              <Input
+                id="reviews-gmaps"
+                value={content.googleMapsUrl ?? ''}
+                onChange={e =>
+                  updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                    googleMapsUrl: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )
+      }
+
+      case 'storefront_footer': {
+        const content = asObject<StorefrontFooterContent>(selectedBlock.content)
+        const socialLinks = content.socialLinks ?? {}
+        const navLinks = normalizeNavLinks(content.navigation)
+
+        const updateSocialLink = (
+          key: 'facebook' | 'instagram' | 'tiktok' | 'whatsapp',
+          value: string,
+        ) => {
+          updateSectionContent<StorefrontFooterContent>(selectedBlock.id, prev => ({
+            ...prev,
+            socialLinks: {
+              ...(prev.socialLinks ?? {}),
+              [key]: value,
+            },
+          }))
+        }
+
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="footer-tagline">{t('inspector.taglineLabel')}</FieldLabel>
               <Input
                 id="footer-tagline"
-                value={footerContent.tagline ?? ''}
+                value={content.tagline ?? ''}
                 onChange={e =>
-                  updateSectionContent<FooterSectionContent>(selectedSection.id, {
+                  updateSectionContent<StorefrontFooterContent>(selectedBlock.id, {
                     tagline: e.target.value,
                   })
                 }
               />
             </Field>
-          )}
-        </FieldGroup>
+            <div className="space-y-2">
+              <span className="text-primary block text-xs font-medium">
+                {t('inspector.socialLinksLabel')}
+              </span>
+              <Field>
+                <FieldLabel htmlFor="footer-social-instagram">
+                  {t('inspector.instagramUrl')}
+                </FieldLabel>
+                <Input
+                  id="footer-social-instagram"
+                  value={socialLinks.instagram ?? ''}
+                  onChange={e => updateSocialLink('instagram', e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="footer-social-facebook">
+                  {t('inspector.facebookUrl')}
+                </FieldLabel>
+                <Input
+                  id="footer-social-facebook"
+                  value={socialLinks.facebook ?? ''}
+                  onChange={e => updateSocialLink('facebook', e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="footer-social-tiktok">{t('inspector.tiktokUrl')}</FieldLabel>
+                <Input
+                  id="footer-social-tiktok"
+                  value={socialLinks.tiktok ?? ''}
+                  onChange={e => updateSocialLink('tiktok', e.target.value)}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="footer-social-whatsapp">
+                  {t('inspector.whatsappUrl')}
+                </FieldLabel>
+                <Input
+                  id="footer-social-whatsapp"
+                  value={socialLinks.whatsapp ?? ''}
+                  onChange={e => updateSocialLink('whatsapp', e.target.value)}
+                />
+              </Field>
+            </div>
+            {renderNavLinkListEditor(selectedBlock.id, navLinks, 'navigation', 'footer-nav')}
+          </>
+        )
+      }
+
+      case 'whatsapp_button': {
+        const content = asObject<WhatsAppButtonContent>(selectedBlock.content)
+        return (
+          <>
+            <Field>
+              <FieldLabel htmlFor="wa-button-label">
+                {t('inspector.whatsappButtonLabel')}
+              </FieldLabel>
+              <Input
+                aria-describedby={!canCustomizeCtaLabels ? 'wa-cta-upgrade-hint' : undefined}
+                disabled={!canCustomizeCtaLabels}
+                id="wa-button-label"
+                value={content.label ?? ''}
+                onChange={e =>
+                  updateSectionContent<WhatsAppButtonContent>(selectedBlock.id, {
+                    label: e.target.value,
+                  })
+                }
+              />
+              {renderCtaUpgradeHint('wa-cta-upgrade-hint')}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="wa-prefill-message">{t('inspector.prefillMessage')}</FieldLabel>
+              <Textarea
+                id="wa-prefill-message"
+                value={content.prefillMessage ?? ''}
+                onChange={e =>
+                  updateSectionContent<WhatsAppButtonContent>(selectedBlock.id, {
+                    prefillMessage: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </>
+        )
+      }
+    }
+  }
+
+  return (
+    <aside
+      aria-label={t('inspector.title')}
+      className={cn('border-separator bg-card flex w-80 shrink-0 flex-col border-l', className)}
+      data-slot="storefront-editor-inspector"
+    >
+      {renderThemeAccentPanel()}
+
+      <div className="border-separator border-b px-4 py-3">
+        <h2 className="text-primary text-sm font-semibold">{blockTitle}</h2>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4">
+        <FieldGroup>{renderBlockFields()}</FieldGroup>
       </div>
     </aside>
   )

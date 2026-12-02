@@ -1,6 +1,9 @@
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
-import type { MeracikPreviewUpdateMessage } from '@/features/storefront'
+import type {
+  MeracikPreviewSelectBlockMessage,
+  MeracikPreviewUpdateMessage,
+} from '@/features/storefront'
 
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -319,8 +322,8 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     const heroSection1 = getDraft().sections.find(s => s.id === 'sec-hero')
     expect(heroSection1?.content.title).toBe('Seduhan Kopi Istimewa')
 
-    // Step 2: Reorder sections in Sidebar - Move Hero down
-    const moveHeroDownBtn = page.getByRole('button', { name: /move hero down/i })
+    // Step 2: Reorder sections in Sidebar - Move Hero banner down
+    const moveHeroDownBtn = page.getByRole('button', { name: /move hero banner down/i })
     await moveHeroDownBtn.click()
 
     const reorderedSections = getDraft().sections.filter(
@@ -454,8 +457,8 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(page.getByText('Live Synchronized Artisan Coffee')).toBeVisible()
     await expect.element(page.getByText('Kopi Artisan Terbaik')).not.toBeInTheDocument()
 
-    // 2. Toggle Hero visibility in Sidebar -> Preview hides Hero section
-    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero visibility/i })
+    // 2. Toggle Hero banner visibility in Sidebar -> Preview hides Hero section
+    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero banner visibility/i })
     await toggleHeroSwitch.click()
 
     await expect.element(page.getByText('Live Synchronized Artisan Coffee')).not.toBeInTheDocument()
@@ -535,5 +538,86 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('Storefront published successfully')
+  })
+
+  it('synchronizes block selection pill and accent reset between StorefrontEditor and StorefrontPreviewClient', async () => {
+    const parentPostMessageSpy = vi
+      .spyOn(window.parent, 'postMessage')
+      .mockImplementation((message: unknown) => {
+        window.postMessage(message, '*')
+      })
+
+    try {
+      await render(
+        <div className="flex flex-col gap-4">
+          <StorefrontEditor.Root
+            categories={mockFnbCategories}
+            initialConfig={initialConfig}
+            tenant={mockTenant}
+          >
+            <StorefrontEditor.Toolbar />
+            <div className="flex">
+              <StorefrontEditor.Sidebar />
+              <StorefrontEditor.Canvas />
+              <StorefrontEditor.Inspector />
+            </div>
+          </StorefrontEditor.Root>
+          <div data-testid="live-preview-container">
+            <StorefrontPreviewClient
+              categories={mockFnbCategories}
+              config={initialConfig}
+              products={[mockFnbProduct]}
+              tenant={mockTenant}
+            />
+          </div>
+        </div>,
+      )
+
+      const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage = (
+          message: MeracikPreviewSelectBlockMessage | MeracikPreviewUpdateMessage | unknown,
+        ) => {
+          window.postMessage(message, '*')
+        }
+      }
+
+      // Select Reviews in Sidebar -> Preview shows #0D65E9 pill on Reviews block
+      await page.getByRole('button', { name: /^reviews$/i }).click()
+      await expect
+        .poll(
+          () => document.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+        )
+        .toBe('Reviews')
+
+      // Click Hero block inside Preview -> Preview updates pill to Hero banner & Inspector shows Hero title
+      const previewHero = document.querySelector(
+        '[data-preview-block-id="sec-hero"]',
+      ) as HTMLElement
+      expect(previewHero).not.toBeNull()
+      previewHero.click()
+
+      await expect
+        .poll(
+          () => document.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+        )
+        .toBe('Hero banner')
+      await expect
+        .element(page.getByLabelText(/title/i).first())
+        .toHaveValue('Kopi Artisan Terbaik')
+
+      // Reset accent color in Inspector -> Preview updates --storefront-accent to #C6936B
+      await page.getByTestId('reset-accent-button').click()
+      await expect
+        .poll(() => {
+          const themedEl = document.querySelector(
+            '[data-testid="live-preview-container"] [style*="--storefront-accent"]',
+          )
+          return themedEl?.getAttribute('style') ?? ''
+        })
+        .toContain('#C6936B')
+    } finally {
+      parentPostMessageSpy.mockRestore()
+    }
   })
 })

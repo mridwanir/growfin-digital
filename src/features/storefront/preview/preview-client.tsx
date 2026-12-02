@@ -2,8 +2,12 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
+import type { StorefrontBlockType } from '../types'
 import type { Serializable } from '../utils/serialization'
-import type { MeracikPreviewUpdateMessage } from './preview-protocol'
+import type {
+  MeracikPreviewSelectBlockMessage,
+  MeracikPreviewUpdateMessage,
+} from './preview-protocol'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
@@ -17,7 +21,7 @@ import { hasVisibleHeaderNav, RoastCraftRenderer } from '../engine'
 import { StorefrontIntent } from '../intent'
 import { MeracikWatermark } from '../sections/watermark'
 import { serializeRecord } from '../utils/serialization'
-import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
+import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 export interface StorefrontPreviewClientProps {
   categories?: (Category | Serializable<Category>)[]
@@ -26,9 +30,11 @@ export interface StorefrontPreviewClientProps {
   tenant: Tenant | Serializable<Tenant>
   chrome?: StorefrontChromeLabels
   locale?: AppLocale
+  blockLabels?: Partial<Record<StorefrontBlockType, string>>
 }
 
 export function StorefrontPreviewClient({
+  blockLabels,
   categories = [],
   chrome,
   config: initialConfig,
@@ -43,6 +49,7 @@ export function StorefrontPreviewClient({
         ? initialConfig.updatedAt
         : new Date(initialConfig.updatedAt ?? 0),
   }))
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const isInIframe =
     typeof window === 'undefined'
       ? true
@@ -67,10 +74,21 @@ export function StorefrontPreviewClient({
       }
 
       if (!event.data || typeof event.data !== 'object') return
-      const message = event.data as Partial<MeracikPreviewUpdateMessage>
-      if (message.type !== MERACIK_PREVIEW_UPDATE) return
+      const rawMessage = event.data as { type?: unknown; payload?: unknown }
 
-      const payload = message.payload
+      if (rawMessage.type === MERACIK_PREVIEW_SELECT_BLOCK) {
+        const payload = rawMessage.payload as
+          | Partial<MeracikPreviewSelectBlockMessage['payload']>
+          | undefined
+        if (payload && typeof payload === 'object' && 'blockId' in payload) {
+          setSelectedBlockId(typeof payload.blockId === 'string' ? payload.blockId : null)
+        }
+        return
+      }
+
+      if (rawMessage.type !== MERACIK_PREVIEW_UPDATE) return
+
+      const payload = (rawMessage as Partial<MeracikPreviewUpdateMessage>).payload
       if (!payload || typeof payload !== 'object') return
 
       setConfig(prev => ({
@@ -93,6 +111,23 @@ export function StorefrontPreviewClient({
     }
   }, [])
 
+  function handleSelectBlock(blockId: string) {
+    setSelectedBlockId(blockId)
+    if (typeof window === 'undefined' || !window.parent) return
+
+    const selectMessage: MeracikPreviewSelectBlockMessage = {
+      type: MERACIK_PREVIEW_SELECT_BLOCK,
+      payload: { blockId },
+    }
+    const targetOrigin =
+      window.location?.origin && window.location.origin !== 'null' ? window.location.origin : '*'
+    try {
+      window.parent.postMessage(selectMessage, targetOrigin)
+    } catch {
+      // Fallback for unexpected iframe messaging errors
+    }
+  }
+
   const serializedTenant = serializeRecord(tenant)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const headerNavVisible = hasVisibleHeaderNav(config)
@@ -114,12 +149,15 @@ export function StorefrontPreviewClient({
         </aside>
       )}
       <RoastCraftRenderer
+        blockLabels={blockLabels}
         categories={categories as Category[]}
         chrome={chrome}
         config={config}
         locale={locale}
         products={products as ProductWithVariants[]}
+        selectedBlockId={selectedBlockId}
         tenant={serializedTenant}
+        onSelectBlock={handleSelectBlock}
       >
         <StorefrontIntent.FloatingSafetyTrigger />
         <StorefrontIntent.CustomizationModal />

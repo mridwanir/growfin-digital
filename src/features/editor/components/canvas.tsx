@@ -31,7 +31,14 @@ export interface StorefrontEditorCanvasProps {
 }
 
 export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProps) {
-  const { activeViewport, dispatchPreviewUpdate, iframeRef, locale, tenant } = useStorefrontEditor()
+  const {
+    activeViewport,
+    dispatchPreviewSelectBlock,
+    dispatchPreviewUpdate,
+    iframeRef,
+    locale,
+    tenant,
+  } = useStorefrontEditor()
   const t = createLocaleTranslator(resolveSupportedLocale(locale), 'editor')
   const currentViewport = VIEWPORT_CONFIG[activeViewport]
 
@@ -64,7 +71,10 @@ export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProp
           sandbox="allow-scripts allow-same-origin allow-forms"
           src={`/preview/${tenant.slug}`}
           title="Storefront Preview"
-          onLoad={() => dispatchPreviewUpdate()}
+          onLoad={() => {
+            dispatchPreviewUpdate()
+            dispatchPreviewSelectBlock()
+          }}
         />
       </div>
     </main>

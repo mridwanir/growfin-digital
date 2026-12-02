@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { db } from '@/db'
-import { organization as tenants, userInNeonAuth } from '@/db/schema/auth'
+import { organization as tenants, user } from '@/db/schema/auth'
 import { updateTenantSettingsAction } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
@@ -35,7 +35,7 @@ const mockTenantId = crypto.randomUUID()
 let tenantFixture: TestTenantFixture
 
 beforeAll(async () => {
-  await db.insert(userInNeonAuth).values({
+  await db.insert(user).values({
     id: mockUserId,
     name: 'Merchant Test',
     email: `merchant-actions-${Date.now()}@example.com`,
@@ -66,7 +66,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await tenantFixture?.cleanup()
-  await db.delete(userInNeonAuth).where(eq(userInNeonAuth.id, mockUserId))
+  await db.delete(user).where(eq(user.id, mockUserId))
 })
 
 describe('updateTenantSettingsAction seam', () => {

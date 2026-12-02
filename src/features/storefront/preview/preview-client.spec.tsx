@@ -1,7 +1,7 @@
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
@@ -12,7 +12,7 @@ import {
   mockStorefrontTenant,
 } from '../__fixtures__/storefront-fixtures'
 import { StorefrontPreviewClient } from './preview-client'
-import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
+import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 describe('StorefrontPreviewClient (Browser Mode)', () => {
   const initialSections: StorefrontSection[] = [
@@ -315,5 +315,90 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
       .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
       .toBeNull()
     window.localStorage.clear()
+  })
+
+  it('highlights selected block with ring-focus and bg-accent-solid pill on inbound MERACIK_PREVIEW_SELECT_BLOCK', async () => {
+    const { container } = await render(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={initialConfig}
+        products={[mockFnbProduct]}
+        tenant={tenant}
+      />,
+    )
+
+    expect(container.querySelector('[data-slot="preview-block-selection-pill"]')).toBeNull()
+
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: 'sec-hero' },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(
+        () => container.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+      )
+      .toBe('Hero banner')
+
+    const pill = container.querySelector(
+      '[data-slot="preview-block-selection-pill"]',
+    ) as HTMLElement
+    const ring = container.querySelector(
+      '[data-slot="preview-block-selection-ring"]',
+    ) as HTMLElement
+    expect(pill.className).toContain('bg-accent-solid')
+    expect(pill.className).toContain('text-on-accent')
+    expect(ring.className).toContain('ring-focus')
+    expect(ring.className).toContain('ring-inset')
+
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_SELECT_BLOCK,
+        payload: { blockId: null },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(() => container.querySelector('[data-slot="preview-block-selection-pill"]'))
+      .toBeNull()
+  })
+
+  it('emits outbound MERACIK_PREVIEW_SELECT_BLOCK to window.parent when clicking a block and prevents anchor navigation', async () => {
+    const postMessageSpy = vi.spyOn(window.parent, 'postMessage')
+
+    try {
+      const { container } = await render(
+        <StorefrontPreviewClient
+          categories={mockFnbCategories}
+          config={initialConfig}
+          products={[mockFnbProduct]}
+          tenant={tenant}
+        />,
+      )
+
+      const heroBlock = container.querySelector('[data-preview-block-id="sec-hero"]') as HTMLElement
+      expect(heroBlock).not.toBeNull()
+      heroBlock.click()
+
+      await expect
+        .poll(
+          () => container.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+        )
+        .toBe('Hero banner')
+
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        {
+          type: MERACIK_PREVIEW_SELECT_BLOCK,
+          payload: { blockId: 'sec-hero' },
+        },
+        expect.any(String),
+      )
+    } finally {
+      postMessageSpy.mockRestore()
+    }
   })
 })

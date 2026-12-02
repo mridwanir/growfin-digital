@@ -14,11 +14,12 @@ export default async function StorefrontEditorPage() {
     notFound()
   }
 
-  const { config, tenant } = draftData
+  const { categories, config, tenant } = draftData
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <StorefrontEditor.Root
+        categories={serializeRecord(categories)}
         className="flex h-full flex-col"
         initialConfig={serializeRecord(config)}
         locale={platformLocale}

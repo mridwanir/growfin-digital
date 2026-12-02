@@ -5,12 +5,16 @@ import type { ReactNode } from 'react'
 import type { SaveStatus, StorefrontEditorContextValue, ViewportMode } from './context'
 import type { EditorHistoryState, EditorSnapshot } from './history'
 import type { Tenant } from '@/db/schema/auth'
+import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 import type {
+  MeracikPreviewSelectBlockMessage,
   MeracikPreviewUpdateMessage,
   MeracikPreviewUpdatePayload,
   Serializable,
+  SerializedCategory,
   StorefrontBlock,
+  StorefrontBlockType,
   StorefrontRegion,
 } from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -18,8 +22,11 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from 'react'
 
 import {
+  getThemeManifest,
+  MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
   normalizeStorefrontBlocks,
+  serializeRecord,
   STOREFRONT_REGIONS,
 } from '@/features/storefront'
 
@@ -32,6 +39,7 @@ import { StorefrontEditorContext } from './context'
 import { createHistory, pushHistory, redoHistory, undoHistory } from './history'
 
 export interface StorefrontEditorRootProps {
+  categories?: (Category | SerializedCategory)[]
   children: ReactNode
   className?: string
   initialConfig: StorefrontConfig | Serializable<StorefrontConfig>
@@ -47,6 +55,8 @@ interface EditorDraftState {
 }
 
 type EditorDraftAction =
+  | { type: 'ADD_BLOCK'; blockId: string; blockType: StorefrontBlockType; region: StorefrontRegion }
+  | { type: 'DELETE_BLOCK'; blockId: string }
   | { type: 'MARK_PUBLISHED' }
   | { type: 'MOVE_SECTION'; direction: 'up' | 'down'; sectionId: string }
   | { type: 'RESET_FROM_DISCARD'; snapshot: EditorSnapshot; updatedAt: Date }
@@ -109,7 +119,9 @@ function moveBlockInRegion(
   const targetBlock = sections.find(s => s.id === sectionId)
   if (!targetBlock) return null
 
-  const regionBlocks = sections.filter(s => s.region === targetBlock.region)
+  const regionBlocks = sections
+    .filter(s => s.region === targetBlock.region)
+    .toSorted((a, b) => a.sortOrder - b.sortOrder)
   const currentRegionIdx = regionBlocks.findIndex(s => s.id === sectionId)
   if (currentRegionIdx === -1) return null
 
@@ -140,6 +152,43 @@ function editorDraftReducer(state: EditorDraftState, action: EditorDraftAction):
   const current = state.history.present
 
   switch (action.type) {
+    case 'ADD_BLOCK': {
+      const manifest = getThemeManifest(current.theme.layoutId)
+      if (!manifest.allowedBlocks[action.region].includes(action.blockType)) {
+        return state
+      }
+      const templateBlock = manifest.defaultBlocks.find(b => b.type === action.blockType)
+      const clonedContent = templateBlock?.content
+        ? (structuredClone(templateBlock.content) as Record<string, unknown>)
+        : {}
+      const regionLength = current.sections.filter(s => s.region === action.region).length
+      const newBlock: StorefrontBlock = {
+        id: action.blockId,
+        type: action.blockType,
+        content: clonedContent,
+        isVisible: true,
+        region: action.region,
+        sortOrder: regionLength + 1,
+      }
+      const updatedSections = reindexBlocksByRegion([...current.sections, newBlock])
+      return applySnapshotMutation(state, {
+        sections: updatedSections,
+        theme: current.theme,
+      })
+    }
+
+    case 'DELETE_BLOCK': {
+      const remaining = current.sections.filter(s => s.id !== action.blockId)
+      if (remaining.length === current.sections.length) {
+        return state
+      }
+      const updatedSections = reindexBlocksByRegion(remaining)
+      return applySnapshotMutation(state, {
+        sections: updatedSections,
+        theme: current.theme,
+      })
+    }
+
     case 'MOVE_SECTION': {
       const updatedSections = moveBlockInRegion(
         current.sections,
@@ -245,6 +294,7 @@ function editorDraftReducer(state: EditorDraftState, action: EditorDraftAction):
 }
 
 export function StorefrontEditorRoot({
+  categories = [],
   children,
   className,
   initialConfig,
@@ -311,6 +361,10 @@ export function StorefrontEditorRoot({
       }) as Tenant,
     [tenant],
   )
+  const serializedCategories = useMemo(
+    () => serializeRecord(categories) as SerializedCategory[],
+    [categories],
+  )
 
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(() => {
     return (
@@ -333,9 +387,15 @@ export function StorefrontEditorRoot({
   const saveTimeoutRef = useRef<number | null>(null)
   const draftRef = useRef(draft)
   draftRef.current = draft
-  const selectedSectionIdRef = useRef(selectedSectionId)
-  selectedSectionIdRef.current = selectedSectionId
-
+  const currentSections = draftState.history.present.sections
+  const effectiveSelectedSectionId =
+    selectedSectionId === null || currentSections.some(section => section.id === selectedSectionId)
+      ? selectedSectionId
+      : ((currentSections.find(s => s.region === 'sections') ?? currentSections[0])?.id ?? null)
+  const selectedSectionIdRef = useRef(effectiveSelectedSectionId)
+  selectedSectionIdRef.current = effectiveSelectedSectionId
+  const currentSectionsRef = useRef(currentSections)
+  currentSectionsRef.current = currentSections
   const dispatchPreviewUpdate = useCallback(
     (payload?: MeracikPreviewUpdatePayload) => {
       const targetWindow = iframeRef.current?.contentWindow
@@ -366,6 +426,65 @@ export function StorefrontEditorRoot({
     },
     [draft.sections, draft.theme],
   )
+
+  const dispatchPreviewSelectBlock = useCallback((blockId?: string | null) => {
+    const targetWindow = iframeRef.current?.contentWindow
+    if (!targetWindow) return
+
+    const message: MeracikPreviewSelectBlockMessage = {
+      type: MERACIK_PREVIEW_SELECT_BLOCK,
+      payload: {
+        blockId: blockId !== undefined ? blockId : selectedSectionIdRef.current,
+      },
+    }
+
+    const targetOrigin =
+      typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : '*'
+
+    try {
+      targetWindow.postMessage(message, targetOrigin)
+    } catch {
+      // Fallback for unexpected iframe messaging errors
+    }
+  }, [])
+
+  useEffect(() => {
+    dispatchPreviewSelectBlock(effectiveSelectedSectionId)
+  }, [dispatchPreviewSelectBlock, effectiveSelectedSectionId])
+
+  useEffect(() => {
+    function handleMessage(event: MessageEvent<unknown>) {
+      if (
+        event.origin &&
+        typeof window !== 'undefined' &&
+        window.location?.origin &&
+        event.origin !== window.location.origin &&
+        event.origin !== '*'
+      ) {
+        return
+      }
+      if (!event.data || typeof event.data !== 'object') return
+      const message = event.data as Partial<MeracikPreviewSelectBlockMessage>
+      if (message.type !== MERACIK_PREVIEW_SELECT_BLOCK) return
+      const payload = message.payload
+      if (!payload || typeof payload !== 'object' || !('blockId' in payload)) return
+
+      const nextId = typeof payload.blockId === 'string' ? payload.blockId : null
+      if (nextId && !draftRef.current.sections.some(s => s.id === nextId)) {
+        return
+      }
+      if (nextId !== selectedSectionIdRef.current) {
+        setSelectedSectionId(nextId)
+      }
+    }
+
+    window.addEventListener('message', handleMessage)
+    return () => {
+      window.removeEventListener('message', handleMessage)
+    }
+  }, [])
 
   useEffect(() => {
     if (isInitialMount.current) {
@@ -448,6 +567,36 @@ export function StorefrontEditorRoot({
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [redo, undo])
+
+  const addBlock = useCallback((region: StorefrontRegion, blockType: StorefrontBlockType) => {
+    const manifest = getThemeManifest(draftRef.current.theme.layoutId)
+    if (!manifest.allowedBlocks[region].includes(blockType)) {
+      return
+    }
+    const blockId = `blk-${blockType.replace(/_/g, '-')}-${crypto.randomUUID().slice(0, 8)}`
+    dispatch({ type: 'ADD_BLOCK', blockId, blockType, region })
+    setSelectedSectionId(blockId)
+  }, [])
+
+  const deleteBlock = useCallback((blockId: string) => {
+    const sectionsList = currentSectionsRef.current
+    const target = sectionsList.find(s => s.id === blockId)
+    if (!target) return
+
+    if (selectedSectionIdRef.current === blockId) {
+      const remaining = sectionsList.filter(s => s.id !== blockId)
+      const sameRegionRemaining = remaining.filter(s => s.region === target.region)
+      const targetRegionList = sectionsList.filter(s => s.region === target.region)
+      const oldIdx = targetRegionList.findIndex(s => s.id === blockId)
+      const nextInRegion =
+        sameRegionRemaining[oldIdx] ?? sameRegionRemaining[oldIdx - 1] ?? sameRegionRemaining[0]
+      const nextFallback =
+        nextInRegion ?? remaining.find(s => s.region === 'sections') ?? remaining[0] ?? null
+      setSelectedSectionId(nextFallback ? nextFallback.id : null)
+    }
+
+    dispatch({ type: 'DELETE_BLOCK', blockId })
+  }, [])
 
   const moveSection = useCallback((sectionId: string, direction: 'up' | 'down') => {
     dispatch({ type: 'MOVE_SECTION', direction, sectionId })
@@ -578,10 +727,14 @@ export function StorefrontEditorRoot({
   const contextValue: StorefrontEditorContextValue = useMemo(
     () => ({
       activeViewport,
+      addBlock,
       canRedo,
       canUndo,
+      categories: serializedCategories,
+      deleteBlock,
       discardDraft,
       discardError,
+      dispatchPreviewSelectBlock,
       dispatchPreviewUpdate,
       draft,
       hasDraftChanges,
@@ -598,10 +751,12 @@ export function StorefrontEditorRoot({
       reorderSections,
       saveStatus,
       sections: draftState.history.present.sections,
-      selectedSectionId,
+      selectedBlockId: effectiveSelectedSectionId,
+      selectedSectionId: effectiveSelectedSectionId,
       setActiveViewport,
       setPublishNotification,
       setSaveStatus,
+      setSelectedBlockId: setSelectedSectionId,
       setSelectedSectionId,
       tenant: normalizedTenant,
       theme: draftState.history.present.theme,
@@ -612,10 +767,13 @@ export function StorefrontEditorRoot({
     }),
     [
       activeViewport,
+      addBlock,
       canRedo,
       canUndo,
+      deleteBlock,
       discardDraft,
       discardError,
+      dispatchPreviewSelectBlock,
       dispatchPreviewUpdate,
       draft,
       draftState.history.present.sections,
@@ -633,7 +791,8 @@ export function StorefrontEditorRoot({
       redo,
       reorderSections,
       saveStatus,
-      selectedSectionId,
+      effectiveSelectedSectionId,
+      serializedCategories,
       toggleSectionVisibility,
       undo,
       updateSectionContent,

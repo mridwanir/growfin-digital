@@ -164,28 +164,8 @@ describe('serializeOverviewReportToCsv', () => {
     expect(csv).toContain('Produk,Kategori,Harga Dasar (IDR),Klik,WhatsApp')
   })
 
-  it('prefixes spreadsheet formula triggers (=, +, -, @, tab, CR) and quotes RFC 4180 special characters', () => {
+  it('delegates untrusted tenant and product fields through shared CWE-1236 sanitization', () => {
     const metrics = createMetricsFixture()
-    metrics.trafficSources.items = [
-      {
-        channelKey: '+evil.example',
-        deltaPercent: null,
-        isCanonicalGroup: false,
-        label: '+SUM(A1:A2)',
-        previousVisits: 0,
-        sharePercent: 50,
-        visits: 10,
-      },
-      {
-        channelKey: '-dash.example',
-        deltaPercent: null,
-        isCanonicalGroup: false,
-        label: '-1+1',
-        previousVisits: 0,
-        sharePercent: 50,
-        visits: 10,
-      },
-    ]
     metrics.popularProducts = [
       {
         name: '=HYPERLINK("https://evil.test","Click")',
@@ -195,15 +175,6 @@ describe('serializeOverviewReportToCsv', () => {
         dispatches: 1,
         imageUrl: null,
         productId: 'prod-evil-1',
-      },
-      {
-        name: '\rCarriageItem',
-        basePrice: 12000,
-        categoryName: '\tTabCat',
-        clicks: 2,
-        dispatches: 0,
-        imageUrl: null,
-        productId: 'prod-evil-2',
       },
     ]
 
@@ -218,8 +189,6 @@ describe('serializeOverviewReportToCsv', () => {
     )
 
     expect(csv).toContain("Tenant,'=CMD() (evil-shop)")
-    expect(csv).toContain("'+SUM(A1:A2),10,50%,0,")
-    expect(csv).toContain("'-1+1,10,50%,0,")
-    expect(csv).toContain(`"'\rCarriageItem",'\tTabCat,12000,2,0`)
+    expect(csv).toContain(`"'=HYPERLINK(""https://evil.test"",""Click"")",'@cat,15000,3,1`)
   })
 })

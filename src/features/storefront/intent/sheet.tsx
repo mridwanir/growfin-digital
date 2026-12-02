@@ -1,6 +1,7 @@
 'use client'
 
 import type { StorefrontCartLabels, StorefrontValidationLabels } from '../i18n'
+import type { FulfillmentMode } from '../utils/fulfillment'
 import type { WhatsAppOrderMessages } from '../utils/whatsapp-client'
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -25,89 +26,130 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
 
-import { DEFAULT_CART_LABELS } from '../i18n'
-import { buildOrderSummaryWithLabels, parseFulfillmentWithLabels } from '../utils/whatsapp-client'
 import {
   formatCurrency,
   useCartActions,
   useCartItems,
   useCartStoreApi,
   useCartTotal,
-} from './index'
+} from '../cart'
+import { DEFAULT_CART_LABELS } from '../i18n'
+import {
+  buildOrderSummaryWithLabels,
+  parseFulfillmentWithLabels,
+  resolveTenantWhatsAppNumber,
+} from '../utils/whatsapp-client'
+import { useOptionalStorefrontIntent } from './context'
 
-export interface StorefrontCartDrawerProps {
+export interface StorefrontIntentSheetTenant {
+  brandingContent?: unknown
+  fulfillmentModes?: ReadonlyArray<FulfillmentMode>
+  name: string
+  phone?: string | null
+  slug?: string
+  transactionIntent?: TransactionIntent | null
+  waNumber?: string | null
+}
+
+export interface StorefrontIntentSheetProps {
   initialAddress?: string
   initialCustomerName?: string
   initialErrors?: Record<string, string>
   initialFulfillmentMode?: string
   initialPickupPreferences?: string
-  onOpenChange: (open: boolean) => void
   initialTableNumber?: string
   labels?: Partial<StorefrontCartLabels>
   locale?: AppLocale
-  open: boolean
+  onOpenChange?: (open: boolean) => void
+  open?: boolean
+  tenant?: StorefrontIntentSheetTenant
   validationLabels?: Partial<StorefrontValidationLabels>
   whatsappLabels?: Partial<WhatsAppOrderMessages>
-  tenant: {
-    name: string
-    fulfillmentModes?: ReadonlyArray<'DELIVERY' | 'DINE_IN' | 'PICKUP' | 'TAKEAWAY'>
-    phone?: string | null
-    slug?: string
-    transactionIntent?: TransactionIntent | null
-    waNumber?: string | null
-  }
 }
 
-export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
-  const {
-    initialAddress,
-    initialCustomerName,
-    initialErrors,
-    initialFulfillmentMode,
-    initialPickupPreferences,
-    initialTableNumber,
-    labels,
-    onOpenChange,
-    open,
-    tenant,
-    validationLabels,
-    whatsappLabels,
-  } = props
+export function StorefrontIntentSheet({
+  initialAddress,
+  initialCustomerName,
+  initialErrors,
+  initialFulfillmentMode,
+  initialPickupPreferences,
+  initialTableNumber,
+  labels,
+  onOpenChange,
+  open,
+  tenant,
+  validationLabels,
+  whatsappLabels,
+}: StorefrontIntentSheetProps) {
+  const intent = useOptionalStorefrontIntent()
+
+  const resolvedOpen = open !== undefined ? open : (intent?.isSheetOpen ?? false)
+  const resolvedTenant: StorefrontIntentSheetTenant = tenant ?? {
+    name: intent?.tenant.name ?? '',
+    brandingContent: intent?.tenant.brandingContent,
+    fulfillmentModes: intent?.fulfillmentModes,
+    phone: intent?.tenant.phone,
+    slug: intent?.tenant.slug,
+    transactionIntent: intent?.transactionIntent,
+    waNumber: intent?.waNumber,
+  }
+
+  const baseCartLabels = intent?.chrome.cart ?? DEFAULT_CART_LABELS
   const resolvedLabels: StorefrontCartLabels = {
-    ...DEFAULT_CART_LABELS,
+    ...baseCartLabels,
     ...labels,
     modes: {
-      ...DEFAULT_CART_LABELS.modes,
+      ...baseCartLabels.modes,
       ...labels?.modes,
     },
   }
+  const resolvedValidationLabels = validationLabels ?? intent?.chrome.validation
+  const resolvedWhatsappLabels = whatsappLabels ?? intent?.chrome.whatsapp
+
+  const whatsappValid = tenant
+    ? Boolean(resolveTenantWhatsAppNumber(tenant))
+    : (intent?.whatsappValid ?? Boolean(resolveTenantWhatsAppNumber(resolvedTenant)))
+
   const items = useCartItems()
   const total = useCartTotal()
   const store = useCartStoreApi()
   const { removeItem, updateQuantity } = useCartActions()
 
   const availableModes = useMemo(() => {
-    if (tenant.fulfillmentModes && tenant.fulfillmentModes.length > 0) {
-      return tenant.fulfillmentModes
+    if (resolvedTenant.fulfillmentModes && resolvedTenant.fulfillmentModes.length > 0) {
+      return resolvedTenant.fulfillmentModes
     }
     return ['DINE_IN', 'TAKEAWAY', 'PICKUP', 'DELIVERY'] as const
-  }, [tenant.fulfillmentModes])
+  }, [resolvedTenant.fulfillmentModes])
 
   const [fulfillmentMode, setFulfillmentMode] = useState<string>(
     () => initialFulfillmentMode ?? availableModes[0] ?? 'DINE_IN',
   )
+  const activeMode = availableModes.includes(fulfillmentMode as FulfillmentMode)
+    ? fulfillmentMode
+    : (availableModes[0] ?? 'DINE_IN')
+
   const [customerName, setCustomerName] = useState(() => initialCustomerName ?? '')
   const [tableNumber, setTableNumber] = useState(() => initialTableNumber ?? '')
   const [pickupPreferences, setPickupPreferences] = useState(() => initialPickupPreferences ?? '')
   const [address, setAddress] = useState(() => initialAddress ?? '')
   const [errors, setErrors] = useState<Record<string, string>>(() => initialErrors ?? {})
+
   const wasOpenRef = useRef(false)
   useEffect(() => {
-    if (open && !wasOpenRef.current && items.length > 0) {
-      trackEvent('checkout_start', undefined, tenant.slug)
+    if (resolvedOpen && !wasOpenRef.current && items.length > 0) {
+      trackEvent('checkout_start', undefined, resolvedTenant.slug)
     }
-    wasOpenRef.current = open
-  }, [open, items.length, tenant.slug])
+    wasOpenRef.current = resolvedOpen
+  }, [resolvedOpen, items.length, resolvedTenant.slug])
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (onOpenChange) {
+      onOpenChange(nextOpen)
+    } else {
+      intent?.setSheetOpen(nextOpen)
+    }
+  }
 
   const handleIncrement = (itemKey: string, fallbackQty: number) => {
     const currentItem = store
@@ -127,9 +169,12 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
 
   const handleCheckout = (event?: { preventDefault?: () => void }) => {
     event?.preventDefault?.()
+    if (!whatsappValid) {
+      return
+    }
 
     let fulfillmentPayload: unknown
-    switch (fulfillmentMode) {
+    switch (activeMode) {
       case 'DINE_IN':
         fulfillmentPayload = { customerName, mode: 'DINE_IN', tableNumber }
         break
@@ -151,10 +196,10 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
         fulfillmentPayload = { address, customerName, mode: 'DELIVERY' }
         break
       default:
-        fulfillmentPayload = { customerName, mode: fulfillmentMode }
+        fulfillmentPayload = { customerName, mode: activeMode }
     }
 
-    const parseResult = parseFulfillmentWithLabels(fulfillmentPayload, validationLabels)
+    const parseResult = parseFulfillmentWithLabels(fulfillmentPayload, resolvedValidationLabels)
     if (!parseResult.success) {
       const fieldErrors: Record<string, string> = {}
       for (const issue of parseResult.error.issues) {
@@ -171,21 +216,21 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
     const { waUrl } = buildOrderSummaryWithLabels({
       cartItems: items,
       fulfillment: parseResult.data,
-      messages: whatsappLabels,
-      tenant,
+      messages: resolvedWhatsappLabels,
+      tenant: resolvedTenant,
     })
     trackEvent(
       'checkout_complete',
       {
         fulfillmentMode: parseResult.data.mode,
         itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
-        transactionIntent: tenant.transactionIntent ?? 'direct_order',
+        transactionIntent: resolvedTenant.transactionIntent ?? 'direct_order',
         items: items.slice(0, 100).map(item => ({
           productId: item.productId,
           quantity: item.quantity,
         })),
       },
-      tenant.slug,
+      resolvedTenant.slug,
     )
 
     if (typeof window !== 'undefined' && window.open) {
@@ -194,7 +239,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
   }
 
   return (
-    <Sheet open={open} onOpenChange={nextOpen => onOpenChange(nextOpen)}>
+    <Sheet open={resolvedOpen} onOpenChange={handleOpenChange}>
       <SheetContent
         className="w-full max-w-md sm:max-w-md"
         data-slot="cart-drawer"
@@ -239,7 +284,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
               data-slot="cart-empty-close"
               type="button"
               variant="primary"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
             >
               {resolvedLabels.emptyCta}
             </Button>
@@ -247,7 +292,6 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
         ) : (
           <>
             <SheetBody className="flex flex-col gap-4">
-              {/* Line items list */}
               <div className="flex flex-col gap-3">
                 {items.map(item => {
                   const itemKey = item.hash || item.id
@@ -272,7 +316,6 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                         </button>
                       </div>
 
-                      {/* Variants */}
                       {item.selectedVariants && Object.keys(item.selectedVariants).length > 0 && (
                         <div className="text-secondary flex flex-col gap-0.5 text-xs">
                           {Object.entries(item.selectedVariants).map(([varName, optLabel]) => (
@@ -281,7 +324,6 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                         </div>
                       )}
 
-                      {/* Addons */}
                       {item.selectedAddons && item.selectedAddons.length > 0 && (
                         <div className="text-secondary flex flex-col gap-0.5 text-xs">
                           {item.selectedAddons.map(addon => (
@@ -290,12 +332,10 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                         </div>
                       )}
 
-                      {/* Notes */}
                       {item.notes && (
                         <div className="text-secondary text-xs italic">{item.notes}</div>
                       )}
 
-                      {/* Quantity controls and subtotal */}
                       <div className="border-separator flex items-center justify-between border-t pt-2">
                         <div
                           className="flex items-center gap-2"
@@ -332,16 +372,14 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                 })}
               </div>
 
-              {/* Fulfillment form section */}
               <div className="border-separator flex flex-col gap-3 border-t pt-4">
-                {/* Fulfillment mode selector */}
                 <div className="flex flex-col gap-1.5" data-slot="cart-fulfillment-mode-selector">
                   <label className="text-primary text-xs font-semibold">
                     {resolvedLabels.fulfillmentModeLabel}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     {availableModes.map(mode => {
-                      const isSelected = fulfillmentMode === mode
+                      const isSelected = activeMode === mode
                       const modeLabel =
                         mode === 'DINE_IN'
                           ? resolvedLabels.modes.DINE_IN
@@ -372,7 +410,6 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                   </div>
                 </div>
 
-                {/* Customer Name input */}
                 <div className="flex flex-col gap-1">
                   <label
                     className="text-primary text-xs font-semibold"
@@ -400,8 +437,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                   <FieldError id="cart-customer-name-error">{errors.customerName}</FieldError>
                 </div>
 
-                {/* Table number for DINE_IN */}
-                {fulfillmentMode === 'DINE_IN' && (
+                {activeMode === 'DINE_IN' && (
                   <div className="flex flex-col gap-1">
                     <label
                       className="text-primary text-xs font-semibold"
@@ -430,8 +466,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                   </div>
                 )}
 
-                {/* Pickup Preferences for TAKEAWAY and PICKUP */}
-                {(fulfillmentMode === 'TAKEAWAY' || fulfillmentMode === 'PICKUP') && (
+                {(activeMode === 'TAKEAWAY' || activeMode === 'PICKUP') && (
                   <div className="flex flex-col gap-1">
                     <label
                       className="text-primary text-xs font-semibold"
@@ -451,8 +486,7 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                   </div>
                 )}
 
-                {/* Address for DELIVERY */}
-                {fulfillmentMode === 'DELIVERY' && (
+                {activeMode === 'DELIVERY' && (
                   <div className="flex flex-col gap-1">
                     <label
                       className="text-primary text-xs font-semibold"
@@ -494,9 +528,21 @@ export function StorefrontCartDrawer(props: StorefrontCartDrawerProps) {
                   {formatCurrency(total)}
                 </span>
               </div>
+
+              {!whatsappValid && (
+                <div
+                  className="border-warning-border bg-warning-subtle text-warning-text rounded-md border px-3 py-2 text-xs leading-relaxed"
+                  data-slot="intent-invalid-whatsapp-notice"
+                  role="status"
+                >
+                  {resolvedLabels.invalidWhatsAppNotice}
+                </div>
+              )}
+
               <Button
                 className="w-full"
                 data-slot="cart-checkout-button"
+                disabled={!whatsappValid}
                 size="lg"
                 type="button"
                 variant="primary"

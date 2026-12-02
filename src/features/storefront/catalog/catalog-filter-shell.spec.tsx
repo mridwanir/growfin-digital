@@ -8,7 +8,8 @@ import {
   mockSimpleProduct,
 } from '../__fixtures__/storefront-fixtures'
 import { StorefrontCartProvider, useCartItemCount } from '../cart'
-import { CatalogCardActionLeaf, CatalogFilterShell, FeaturedCategoryTrigger } from './index'
+import { StorefrontIntent } from '../intent'
+import { CatalogFilterShell, FeaturedCategoryTrigger } from './index'
 
 import '@/styles/globals.css'
 
@@ -167,12 +168,12 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
       render(
         <div>
           <div data-testid="outside-provider">
-            <CatalogCardActionLeaf
+            <StorefrontIntent.ActionTrigger
               addLabel="Add"
               customizeLabel="Choose Options"
               product={serializedSimple}
             />
-            <CatalogCardActionLeaf
+            <StorefrontIntent.ActionTrigger
               addLabel="Add"
               customizeLabel="Choose Options"
               product={serializedCustom}
@@ -181,7 +182,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
 
           <StorefrontCartProvider tenantId="tenant-leaf-test">
             <CartCountProbe />
-            <CatalogCardActionLeaf
+            <StorefrontIntent.ActionTrigger
               addLabel="Tambah"
               customizeLabel="Pilih Opsi"
               product={serializedSimple}

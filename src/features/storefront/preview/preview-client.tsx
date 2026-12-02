@@ -13,8 +13,8 @@ import { useEffect, useState } from 'react'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 
-import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
-import { RoastCraftRenderer } from '../engine'
+import { hasVisibleHeaderNav, RoastCraftRenderer } from '../engine'
+import { StorefrontIntent } from '../intent'
 import { MeracikWatermark } from '../sections/watermark'
 import { serializeRecord } from '../utils/serialization'
 import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
@@ -95,9 +95,15 @@ export function StorefrontPreviewClient({
 
   const serializedTenant = serializeRecord(tenant)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+  const headerNavVisible = hasVisibleHeaderNav(config)
 
   return (
-    <StorefrontCartProvider tenantId={serializedTenant.id}>
+    <StorefrontIntent.Root
+      chrome={chrome}
+      hasVisibleHeaderNav={headerNavVisible}
+      locale={locale}
+      tenant={serializedTenant}
+    >
       {!isInIframe && (
         <aside
           aria-label="Editor canvas preview notice"
@@ -115,11 +121,13 @@ export function StorefrontPreviewClient({
         products={products as ProductWithVariants[]}
         tenant={serializedTenant}
       >
-        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={serializedTenant} />
+        <StorefrontIntent.FloatingSafetyTrigger />
+        <StorefrontIntent.CustomizationModal />
+        <StorefrontIntent.Sheet />
         {!entitlements.capabilities.removeBranding && (
           <MeracikWatermark labels={chrome?.watermark} />
         )}
       </RoastCraftRenderer>
-    </StorefrontCartProvider>
+    </StorefrontIntent.Root>
   )
 }

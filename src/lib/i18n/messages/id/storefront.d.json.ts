@@ -18,6 +18,7 @@ declare const messages: {
     emptyTitle: 'Keranjang Belanja Kosong'
     fulfillmentModeLabel: 'Metode Pemesanan'
     increaseQuantityLabel: 'Tambah kuantitas'
+    invalidWhatsAppNotice: 'Nomor WhatsApp bisnis belum diatur atau tidak valid. Silakan hubungi pemilik bisnis langsung atau atur nomor WhatsApp di Pengaturan Dashboard.'
     modes: {
       DELIVERY: 'Delivery'
       DINE_IN: 'Dine In'
@@ -67,6 +68,11 @@ declare const messages: {
   featuredCategories: {
     browseLabel: 'Jelajahi'
     defaultTitle: 'Kategori Pilihan'
+  }
+  floatingSafetyTrigger: {
+    ariaLabel: 'Buka keranjang belanja, {count} produk, total {total}'
+    itemCount: '{count} produk'
+    openLabel: 'Lihat Keranjang'
   }
   footer: {
     contactTitle: 'Alamat & Kontak'

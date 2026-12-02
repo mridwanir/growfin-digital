@@ -11,6 +11,7 @@ export type {
   StorefrontCustomizationLabels,
   StorefrontExpiredLabels,
   StorefrontFeaturedCategoriesLabels,
+  StorefrontFloatingSafetyTriggerLabels,
   StorefrontFooterLabels,
   StorefrontGalleryLabels,
   StorefrontHeaderNavLabels,
@@ -25,6 +26,7 @@ export type {
   StorefrontWhatsAppLabels,
 } from './i18n'
 export { formatChromeTemplate } from './i18n'
+export * from './intent'
 export * from './preview'
 export * from './sections'
 export * from './theme'

@@ -1,8 +1,9 @@
 'use client'
-/* oxlint-disable tailwindcss/no-hardcoded-colors -- Roast Craft Variant B theme palette */
+/* oxlint-disable tailwindcss/no-hardcoded-colors -- Roast Craft Variant B catalog card action palette */
 
 import type { MouseEvent } from 'react'
 
+import type { ProductWithVariants } from '../catalog'
 import type { SerializedProduct } from '../types'
 
 import { cn } from 'cn'
@@ -11,27 +12,37 @@ import { PlusIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { trackEvent } from '@/features/analytics'
 
 import { useOptionalCartActions } from '../cart'
+import { hasProductCustomizations } from '../catalog/helpers'
 import { DEFAULT_CATALOG_LABELS } from '../i18n'
-import { hasProductCustomizations } from './helpers'
+import { useOptionalStorefrontIntent } from './context'
 
-export interface CatalogCardActionLeafProps {
-  product: SerializedProduct
+export interface StorefrontIntentActionTriggerProps {
   addLabel?: string
-  customizeLabel?: string
-  tenantSlug?: string
   className?: string
+  customizeLabel?: string
+  onAddToCart?: (product: SerializedProduct | ProductWithVariants) => void
+  onSelect?: (product: SerializedProduct | ProductWithVariants) => void
+  product: SerializedProduct | ProductWithVariants
+  tenantSlug?: string
 }
 
-export function CatalogCardActionLeaf({
-  product,
-  addLabel = DEFAULT_CATALOG_LABELS.add,
-  customizeLabel = DEFAULT_CATALOG_LABELS.chooseOptions,
-  tenantSlug,
+export function StorefrontIntentActionTrigger({
+  addLabel,
   className,
-}: CatalogCardActionLeafProps) {
+  customizeLabel,
+  onAddToCart,
+  onSelect,
+  product,
+  tenantSlug,
+}: StorefrontIntentActionTriggerProps) {
+  const intent = useOptionalStorefrontIntent()
   const cartActions = useOptionalCartActions()
   const isCustomizable = hasProductCustomizations(product)
-  const actionText = isCustomizable ? customizeLabel : addLabel
+  const resolvedAddLabel = addLabel ?? intent?.chrome.catalog.add ?? DEFAULT_CATALOG_LABELS.add
+  const resolvedCustomizeLabel =
+    customizeLabel ?? intent?.chrome.catalog.chooseOptions ?? DEFAULT_CATALOG_LABELS.chooseOptions
+  const actionText = isCustomizable ? resolvedCustomizeLabel : resolvedAddLabel
+  const resolvedTenantSlug = tenantSlug ?? intent?.tenant.slug
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault()
@@ -43,11 +54,15 @@ export function CatalogCardActionLeaf({
         categoryId: product.categoryId ?? null,
         productId: product.id,
       },
-      tenantSlug,
+      resolvedTenantSlug,
     )
 
     if (isCustomizable) {
-      if (typeof window !== 'undefined') {
+      if (onSelect) {
+        onSelect(product)
+      } else if (intent) {
+        intent.setCustomizingProduct(product)
+      } else if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('growfin:select-product', { detail: product }))
       }
       return
@@ -60,10 +75,12 @@ export function CatalogCardActionLeaf({
         productId: product.id,
         quantity: 1,
       },
-      tenantSlug,
+      resolvedTenantSlug,
     )
 
-    if (cartActions) {
+    if (onAddToCart) {
+      onAddToCart(product)
+    } else if (cartActions) {
       cartActions.addItem({
         name: product.name,
         basePrice: product.basePrice,

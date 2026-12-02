@@ -1,12 +1,7 @@
 'use client'
 
-import type { CartStore } from '../cart/store'
-
-import { Search, ShoppingBag } from 'lucide-react'
-import { useContext, useState } from 'react'
-import { useStore } from 'zustand'
-
-import { CartStoreContext } from '../cart/context'
+import { Search } from 'lucide-react'
+import { useState } from 'react'
 
 export interface HeaderNavSearchTriggerProps {
   placeholder: string
@@ -47,47 +42,5 @@ export function HeaderNavSearchTrigger({ placeholder }: HeaderNavSearchTriggerPr
         }}
       />
     </form>
-  )
-}
-
-function ConnectedTrayCount({ store }: { store: CartStore }) {
-  const count = useStore(store, state =>
-    state.items.reduce((totalCount, item) => totalCount + item.quantity, 0),
-  )
-
-  if (count <= 0) {
-    return null
-  }
-
-  return (
-    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-(--rc-espresso,#110D0A) px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
-      {count}
-    </span>
-  )
-}
-
-export interface HeaderNavTrayTriggerProps {
-  label: string
-}
-
-export function HeaderNavTrayTrigger({ label }: HeaderNavTrayTriggerProps) {
-  const store = useContext(CartStoreContext)
-
-  return (
-    <button
-      aria-label={label}
-      className="relative inline-flex shrink-0 items-center gap-2 rounded-full bg-(--storefront-accent,#C6936B) px-4 py-2 text-xs font-semibold text-(--rc-espresso,#110D0A) transition-colors hover:bg-(--storefront-accent-hover,#D4A37D) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--storefront-accent-hover,#D4A37D)"
-      data-action="open-cart"
-      type="button"
-      onClick={() => {
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('growfin:open-cart'))
-        }
-      }}
-    >
-      <ShoppingBag aria-hidden="true" className="size-3.5" />
-      <span>{label}</span>
-      {store ? <ConnectedTrayCount store={store} /> : null}
-    </button>
   )
 }

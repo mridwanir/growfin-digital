@@ -15,6 +15,7 @@
     "emptyTitle": "Your Cart is Empty",
     "fulfillmentModeLabel": "Fulfillment Mode",
     "increaseQuantityLabel": "Increase quantity",
+    "invalidWhatsAppNotice": "Business WhatsApp number is not configured or invalid. Please contact the merchant directly or set a valid WhatsApp number in Dashboard Settings.",
     "modes": {
       "DELIVERY": "Delivery",
       "DINE_IN": "Dine In",
@@ -64,6 +65,11 @@
   "featuredCategories": {
     "browseLabel": "Browse",
     "defaultTitle": "Featured Categories"
+  },
+  "floatingSafetyTrigger": {
+    "ariaLabel": "Open shopping cart, {count} items, total {total}",
+    "itemCount": "{count} items",
+    "openLabel": "View Cart"
   },
   "footer": {
     "contactTitle": "Address & Contact",

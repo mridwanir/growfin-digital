@@ -130,6 +130,7 @@ export interface StorefrontCartLabels {
   emptyTitle: string
   fulfillmentModeLabel: string
   increaseQuantityLabel: string
+  invalidWhatsAppNotice: string
   modes: {
     DELIVERY: string
     DINE_IN: string
@@ -162,6 +163,12 @@ export interface StorefrontMobileCartBarLabels {
   ariaLabel: string
   itemCount: string
   viewCart: string
+}
+
+export interface StorefrontFloatingSafetyTriggerLabels {
+  ariaLabel: string
+  itemCount: string
+  openLabel: string
 }
 
 export interface StorefrontValidationLabels {
@@ -198,6 +205,7 @@ export interface StorefrontChromeLabels {
   customization: StorefrontCustomizationLabels
   expired: StorefrontExpiredLabels
   featuredCategories: StorefrontFeaturedCategoriesLabels
+  floatingSafetyTrigger: StorefrontFloatingSafetyTriggerLabels
   footer: StorefrontFooterLabels
   gallery: StorefrontGalleryLabels
   headerNav: StorefrontHeaderNavLabels
@@ -228,6 +236,7 @@ export interface StorefrontCatalogMessages {
   readonly customization: StorefrontCustomizationLabels
   readonly expired: StorefrontExpiredLabels
   readonly featuredCategories: StorefrontFeaturedCategoriesLabels
+  readonly floatingSafetyTrigger: StorefrontFloatingSafetyTriggerLabels
   readonly footer: StorefrontFooterLabels
   readonly gallery: StorefrontGalleryLabels
   readonly headerNav: StorefrontHeaderNavLabels
@@ -261,6 +270,7 @@ export function mapStorefrontMessagesToChromeLabels(
     customization: { ...storefront.customization },
     expired: { ...storefront.expired },
     featuredCategories: { ...storefront.featuredCategories },
+    floatingSafetyTrigger: { ...storefront.floatingSafetyTrigger },
     gallery: { ...storefront.gallery },
     headerNav: { ...storefront.headerNav },
     hero: { ...storefront.hero },
@@ -319,6 +329,8 @@ export const DEFAULT_CUSTOMIZATION_LABELS: StorefrontCustomizationLabels =
   DEFAULT_CHROME_LABELS.customization
 export const DEFAULT_MOBILE_CART_BAR_LABELS: StorefrontMobileCartBarLabels =
   DEFAULT_CHROME_LABELS.mobileCartBar
+export const DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS: StorefrontFloatingSafetyTriggerLabels =
+  DEFAULT_CHROME_LABELS.floatingSafetyTrigger
 export const DEFAULT_VALIDATION_LABELS: StorefrontValidationLabels =
   DEFAULT_CHROME_LABELS.validation
 export const DEFAULT_WHATSAPP_LABELS: StorefrontWhatsAppLabels = DEFAULT_CHROME_LABELS.whatsapp
@@ -341,6 +353,7 @@ export function resolveStorefrontChromeLabels(
     customization: { ...baseChrome.customization, ...chrome.customization },
     expired: { ...baseChrome.expired, ...chrome.expired },
     featuredCategories: { ...baseChrome.featuredCategories, ...chrome.featuredCategories },
+    floatingSafetyTrigger: { ...baseChrome.floatingSafetyTrigger, ...chrome.floatingSafetyTrigger },
     gallery: { ...baseChrome.gallery, ...chrome.gallery },
     headerNav: { ...baseChrome.headerNav, ...chrome.headerNav },
     hero: { ...baseChrome.hero, ...chrome.hero },

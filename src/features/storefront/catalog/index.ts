@@ -17,7 +17,6 @@ export const ProductCatalog = {
 }
 
 export { formatCurrency, getDiscountPercentage, hasValidDiscount, useProductCatalog }
-export { CatalogCardActionLeaf, type CatalogCardActionLeafProps } from './card-action-leaf'
 export {
   FeaturedCategoryTrigger,
   type FeaturedCategoryTriggerProps,

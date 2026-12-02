@@ -1,4 +1,4 @@
-export { getRegionBlocks, normalizeStorefrontBlocks } from './normalize'
+export { getRegionBlocks, hasVisibleHeaderNav, normalizeStorefrontBlocks } from './normalize'
 export { RoastCraftRenderer, type RoastCraftRendererProps } from './renderer'
 export {
   AnnouncementBarContentSchema,

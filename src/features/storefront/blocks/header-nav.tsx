@@ -8,7 +8,8 @@ import { cn } from 'cn'
 import { Clock } from 'lucide-react'
 
 import { DEFAULT_FOOTER_LABELS, DEFAULT_HEADER_NAV_LABELS } from '../i18n'
-import { HeaderNavSearchTrigger, HeaderNavTrayTrigger } from './header-nav-triggers'
+import { StorefrontIntent } from '../intent'
+import { HeaderNavSearchTrigger } from './header-nav-triggers'
 
 export interface HeaderNavBlockProps {
   block: StorefrontBlock<HeaderNavContent>
@@ -87,7 +88,7 @@ export function HeaderNavBlock({
             />
             <span>{statusText}</span>
           </span>
-          {showTray && <HeaderNavTrayTrigger label={resolvedLabels.trayLabel} />}
+          {showTray && <StorefrontIntent.TrayTrigger label={resolvedLabels.trayLabel} />}
         </div>
       </div>
 

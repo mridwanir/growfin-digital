@@ -1,6 +1,12 @@
-import type { StorefrontBlock, StorefrontBlockType, StorefrontRegion } from '../types'
+import type {
+  HeaderNavContent,
+  StorefrontBlock,
+  StorefrontBlockType,
+  StorefrontRegion,
+} from '../types'
 import type { StorefrontSection } from '@/db/schema/storefront'
 
+import { getThemeManifest } from '../theme/manifest'
 import {
   LEGACY_SECTION_TYPES,
   STOREFRONT_BLOCK_TYPES,
@@ -236,4 +242,21 @@ export function getRegionBlocks(
   region: StorefrontRegion,
 ): StorefrontBlock[] {
   return blocks.filter(block => block.region === region).sort((a, b) => a.sortOrder - b.sortOrder)
+}
+
+export function hasVisibleHeaderNav(
+  config?: {
+    sections?: ReadonlyArray<StorefrontBlock | StorefrontSection> | null
+    theme?: { layoutId?: string | null } | null
+  } | null,
+): boolean {
+  const manifest = getThemeManifest(config?.theme?.layoutId)
+  const entries: ReadonlyArray<StorefrontBlock | StorefrontSection> =
+    config?.sections && config.sections.length > 0 ? config.sections : manifest.defaultBlocks
+  return entries.some(
+    entry =>
+      entry.isVisible &&
+      entry.type === 'header_nav' &&
+      (entry.content as HeaderNavContent | undefined)?.showTray !== false,
+  )
 }

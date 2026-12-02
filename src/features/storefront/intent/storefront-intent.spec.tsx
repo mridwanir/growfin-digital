@@ -1,0 +1,490 @@
+import type { CartStore } from '../cart'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page, userEvent } from 'vitest/browser'
+
+import {
+  mockFnbProduct,
+  mockSimpleProduct,
+  mockStorefrontTenant,
+} from '../__fixtures__/storefront-fixtures'
+import { WhatsAppButtonBlock } from '../blocks/whatsapp-button'
+import { createCartStore, useCartItemCount } from '../cart'
+import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
+import { StorefrontIntent } from './index'
+
+import '@/styles/globals.css'
+
+function CartCountBadge() {
+  const count = useCartItemCount()
+  return <output data-testid="intent-cart-count">{count}</output>
+}
+
+describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
+  let cartStore: CartStore
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    cartStore = createCartStore('tenant-intent-test')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.localStorage.clear()
+  })
+
+  describe('root, ActionTrigger, and CustomizationModal', () => {
+    it('adds simple product directly to tenant cart and emits product_click + cart_add analytics', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        await render(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            tenant={{ ...mockStorefrontTenant, slug: 'kopi-senja' }}
+          >
+            <CartCountBadge />
+            <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+            <StorefrontIntent.CustomizationModal />
+          </StorefrontIntent.Root>,
+        )
+
+        await page.getByRole('button', { name: 'Tambah: Donat Cokelat' }).click()
+
+        await expect.element(page.getByTestId('intent-cart-count')).toHaveTextContent('1')
+        await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+        expect(cartStore.getState().items[0]).toMatchObject({
+          name: 'Donat Cokelat',
+          productId: mockSimpleProduct.id,
+          quantity: 1,
+          subtotal: 12000,
+        })
+
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        expect(JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)).toEqual({
+          event: 'product_click',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockSimpleProduct.categoryId,
+            productId: mockSimpleProduct.id,
+          },
+        })
+        expect(JSON.parse(fetchSpy.mock.calls[1][1]?.body as string)).toEqual({
+          event: 'cart_add',
+          slug: 'kopi-senja',
+          metadata: {
+            categoryId: mockSimpleProduct.categoryId,
+            productId: mockSimpleProduct.id,
+            quantity: 1,
+          },
+        })
+      } finally {
+        window.history.pushState({}, '', originalPath)
+      }
+    })
+
+    it('opens CustomizationModal for customizable products, computes live IDR subtotal, and resets state across products', async () => {
+      const secondCustomProduct = {
+        ...mockFnbProduct,
+        id: 'prod-matcha-2',
+        name: 'Matcha Latte',
+        addons: [],
+        basePrice: 24000,
+        originalPrice: null,
+        variants: [
+          {
+            id: 'var-milk',
+            name: 'Susu',
+            required: true,
+            options: [
+              { id: 'opt-dairy', label: 'Fresh Milk', priceModifier: 0 },
+              { id: 'opt-oat', label: 'Oat Milk', priceModifier: 6000 },
+            ],
+          },
+        ],
+      }
+
+      await render(
+        <StorefrontIntent.Root initialStore={cartStore} tenant={mockStorefrontTenant}>
+          <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
+          <StorefrontIntent.ActionTrigger product={secondCustomProduct} />
+          <StorefrontIntent.CustomizationModal />
+        </StorefrontIntent.Root>,
+      )
+
+      await page.getByRole('button', { name: 'Pilih Opsi: Kopi Susu Gula Aren' }).click()
+      await expect.element(page.getByRole('dialog')).toBeVisible()
+      await expect.element(page.getByRole('heading', { name: 'Kopi Susu Gula Aren' })).toBeVisible()
+
+      // Large (+5000) + Ekstra Shot (+4000) + qty 2 => 58000
+      await page.getByRole('button', { name: /Large/i }).click()
+      await page.getByRole('button', { name: /Ekstra Shot/i }).click()
+      await page.getByRole('button', { name: 'Tambah jumlah' }).click()
+      await page.getByPlaceholder('Contoh: Kurangi gula, sedikit es batu...').fill('Kurangi es')
+      await expect.element(page.getByText('Rp 58.000')).toBeVisible()
+
+      await page.getByRole('button', { name: 'Tambahkan ke Keranjang' }).click()
+      await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+
+      expect(cartStore.getState().items).toHaveLength(1)
+      expect(cartStore.getState().items[0]).toMatchObject({
+        name: 'Kopi Susu Gula Aren',
+        notes: 'Kurangi es',
+        quantity: 2,
+        selectedAddons: ['Ekstra Shot'],
+        selectedVariants: { Suhu: 'Dingin', Ukuran: 'Large' },
+        subtotal: 58000,
+      })
+
+      // Open second customizable product and confirm quantity & notes reset cleanly
+      await page.getByRole('button', { name: 'Pilih Opsi: Matcha Latte' }).click()
+      await expect.element(page.getByRole('heading', { name: 'Matcha Latte' })).toBeVisible()
+      await expect.element(page.getByText('Rp 24.000').last()).toBeVisible()
+      await expect
+        .element(page.getByPlaceholder('Contoh: Kurangi gula, sedikit es batu...'))
+        .toHaveValue('')
+    })
+
+    it('keeps Base UI Dialog accessibility and insulates MeracikWeb chrome tokens from custom --storefront-accent', async () => {
+      await render(
+        <StorefrontIntent.Root initialStore={cartStore} tenant={mockStorefrontTenant}>
+          <DynamicThemeProvider themeColor="#ec4899">
+            <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
+            <StorefrontIntent.CustomizationModal />
+          </DynamicThemeProvider>
+        </StorefrontIntent.Root>,
+      )
+
+      const trigger = page.getByRole('button', { name: 'Pilih Opsi: Kopi Susu Gula Aren' })
+      await trigger.click()
+
+      const dialog = page.getByRole('dialog')
+      await expect.element(dialog).toBeVisible()
+      await expect.element(dialog).toHaveAttribute('data-slot', 'customization-dialog')
+      await expect
+        .element(dialog)
+        .toHaveClass('bg-raised', 'rounded-lg', 'border-subtle', 'shadow-floating')
+
+      const backdrop = document.querySelector('[data-slot="dialog-overlay"]')
+      expect(backdrop).not.toBeNull()
+      expect(backdrop?.className).toContain('bg-scrim')
+
+      const submitBtn = document.querySelector(
+        '[data-slot="customization-submit-button"]',
+      ) as HTMLElement | null
+      expect(submitBtn).not.toBeNull()
+      expect(submitBtn?.className).toContain('bg-accent-solid')
+      expect(submitBtn?.className).toContain('text-on-accent')
+      // Must NOT inherit merchant custom pink #ec4899 = rgb(236, 72, 153)
+      expect(window.getComputedStyle(submitBtn!).backgroundColor).not.toBe('rgb(236, 72, 153)')
+      expect(window.getComputedStyle(dialog.element()).backgroundColor).not.toBe(
+        'rgb(236, 72, 153)',
+      )
+
+      const closeBtn = page.getByRole('button', { name: 'Tutup dialog kustomisasi' })
+      await expect.element(closeBtn).toHaveAttribute('data-slot', 'customization-close-button')
+      await vi.waitFor(() => {
+        const afterStyle = window.getComputedStyle(closeBtn.element(), '::after')
+        expect(Number.parseFloat(afterStyle.width)).toBe(44)
+        expect(Number.parseFloat(afterStyle.height)).toBe(44)
+      })
+
+      const dialogEl = dialog.element()
+      expect(dialogEl.contains(document.activeElement)).toBe(true)
+      for (let i = 0; i < 6; i++) {
+        await userEvent.tab()
+        expect(dialogEl.contains(document.activeElement)).toBe(true)
+      }
+
+      await userEvent.keyboard('{Escape}')
+      await expect.element(dialog).not.toBeInTheDocument()
+      await expect.element(trigger).toHaveFocus()
+    })
+
+    it('renders English Storefront Chrome labels when locale="en"', async () => {
+      await render(
+        <StorefrontIntent.Root initialStore={cartStore} locale="en" tenant={mockStorefrontTenant}>
+          <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+          <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
+          <StorefrontIntent.CustomizationModal />
+        </StorefrontIntent.Root>,
+      )
+
+      await expect.element(page.getByRole('button', { name: 'Add: Donat Cokelat' })).toBeVisible()
+      await page.getByRole('button', { name: 'Choose Options: Kopi Susu Gula Aren' }).click()
+      await expect.element(page.getByText('Add-ons (Optional)')).toBeVisible()
+      await expect.element(page.getByText('Special Notes (Optional)')).toBeVisible()
+      await expect.element(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
+    })
+  })
+
+  describe('trayTrigger, FloatingSafetyTrigger, and Sheet', () => {
+    it('updates TrayTrigger live item count and opens Sheet on click', async () => {
+      await render(
+        <StorefrontIntent.Root initialStore={cartStore} tenant={mockStorefrontTenant}>
+          <StorefrontIntent.TrayTrigger />
+          <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+          <StorefrontIntent.Sheet />
+        </StorefrontIntent.Root>,
+      )
+
+      const trayButton = page.getByRole('button', { name: 'Keranjang' })
+      await expect.element(trayButton).toBeVisible()
+      expect(document.querySelector('[data-slot="tray-trigger-count"]')).toBeNull()
+
+      await page.getByRole('button', { name: 'Tambah: Donat Cokelat' }).click()
+      await expect.element(page.getByText('1', { exact: true })).toBeVisible()
+
+      await trayButton.click()
+      await expect.element(page.getByRole('dialog')).toBeVisible()
+      await expect.element(page.getByText('Keranjang Belanja')).toBeVisible()
+    })
+
+    it('renders FloatingSafetyTrigger ONLY when !hasVisibleHeaderNav && trayCount > 0 with safe-area padding', async () => {
+      const { rerender } = await render(
+        <StorefrontIntent.Root
+          hasVisibleHeaderNav={true}
+          initialStore={cartStore}
+          tenant={mockStorefrontTenant}
+        >
+          <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+          <StorefrontIntent.FloatingSafetyTrigger />
+          <StorefrontIntent.Sheet />
+        </StorefrontIntent.Root>,
+      )
+
+      // Add item while header_nav is visible -> FloatingSafetyTrigger stays hidden
+      await page.getByRole('button', { name: 'Tambah: Donat Cokelat' }).click()
+      expect(document.querySelector('[data-slot="floating-safety-trigger"]')).toBeNull()
+
+      // Hide header_nav with non-empty tray -> FloatingSafetyTrigger appears with safe-area clearance
+      await rerender(
+        <StorefrontIntent.Root
+          hasVisibleHeaderNav={false}
+          initialStore={cartStore}
+          tenant={mockStorefrontTenant}
+        >
+          <DynamicThemeProvider themeColor="#ec4899">
+            <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+            <StorefrontIntent.FloatingSafetyTrigger />
+            <StorefrontIntent.Sheet />
+          </DynamicThemeProvider>
+        </StorefrontIntent.Root>,
+      )
+
+      const wrapper = document.querySelector('[data-slot="floating-safety-trigger"]')
+      expect(wrapper).not.toBeNull()
+      expect(wrapper?.className).toContain('pb-[calc(1rem+env(safe-area-inset-bottom))]')
+
+      const triggerBtn = document.querySelector(
+        '[data-slot="floating-safety-trigger-button"]',
+      ) as HTMLElement | null
+      expect(triggerBtn).not.toBeNull()
+      expect(triggerBtn?.className).toContain('bg-accent-solid')
+      expect(triggerBtn?.className).toContain('text-on-accent')
+      expect(window.getComputedStyle(triggerBtn!).backgroundColor).not.toBe('rgb(236, 72, 153)')
+
+      await expect.element(page.getByText('1 produk')).toBeVisible()
+      await expect.element(page.getByText('Rp 12.000')).toBeVisible()
+      await page.getByRole('button', { name: /Buka keranjang belanja/i }).click()
+
+      await expect.element(page.getByRole('dialog')).toBeVisible()
+      // Remove item -> trayCount becomes 0 -> FloatingSafetyTrigger disappears
+      await page.getByRole('button', { name: 'Hapus item' }).click()
+      await expect.element(page.getByText('Keranjang Belanja Kosong')).toBeVisible()
+      expect(document.querySelector('[data-slot="floating-safety-trigger"]')).toBeNull()
+    })
+
+    it('hides WhatsAppButtonBlock when !whatsappValid while keeping Sheet inspectable with disabled submit and inline notice', async () => {
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const landlineTenant = {
+        ...mockStorefrontTenant,
+        brandingContent: {},
+        phone: '0215551234',
+        waNumber: '',
+      }
+
+      cartStore.getState().addItem({
+        name: 'Kopi Susu Gula Aren',
+        basePrice: 20000,
+        productId: 'prod-coffee-1',
+        quantity: 2,
+        subtotal: 40000,
+        unitPrice: 20000,
+      })
+
+      const { rerender } = await render(
+        <StorefrontIntent.Root initialStore={cartStore} tenant={landlineTenant}>
+          <WhatsAppButtonBlock
+            tenant={landlineTenant as never}
+            block={{
+              id: 'blk-wa',
+              type: 'whatsapp_button',
+              content: {},
+              isVisible: true,
+              region: 'footer',
+              sortOrder: 1,
+            }}
+          />
+          <StorefrontIntent.TrayTrigger />
+          <StorefrontIntent.Sheet />
+        </StorefrontIntent.Root>,
+      )
+
+      expect(document.querySelector('[data-slot="whatsapp-button"]')).toBeNull()
+
+      await page.getByRole('button', { name: 'Keranjang' }).click()
+      await expect.element(page.getByRole('dialog')).toBeVisible()
+      await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+      await expect.element(page.getByText('Rp 40.000').last()).toBeVisible()
+
+      const notice = document.querySelector('[data-slot="intent-invalid-whatsapp-notice"]')
+      expect(notice).not.toBeNull()
+      await expect
+        .element(page.getByText(/Nomor WhatsApp bisnis belum diatur atau tidak valid/i))
+        .toBeVisible()
+
+      const submitButton = page.getByRole('button', { name: 'Pesan via WhatsApp' })
+      await expect.element(submitButton).toBeDisabled()
+      expect(windowOpenSpy).not.toHaveBeenCalled()
+
+      // Verify English notice when locale="en"
+      await rerender(
+        <StorefrontIntent.Root initialStore={cartStore} locale="en" tenant={landlineTenant}>
+          <StorefrontIntent.TrayTrigger />
+          <StorefrontIntent.Sheet />
+        </StorefrontIntent.Root>,
+      )
+      await expect
+        .element(page.getByText(/Business WhatsApp number is not configured or invalid/i))
+        .toBeVisible()
+      await expect.element(page.getByRole('button', { name: 'Order via WhatsApp' })).toBeDisabled()
+    })
+
+    it('handles Sheet empty state, item steppers, validation errors, WhatsApp dispatch, analytics, accessibility, and token insulation', async () => {
+      const fetchSpy = vi
+        .spyOn(window, 'fetch')
+        .mockResolvedValue(new Response(null, { status: 204 }))
+      const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+      const originalPath = window.location.pathname
+      window.history.pushState({}, '', '/')
+
+      try {
+        await render(
+          <StorefrontIntent.Root
+            initialStore={cartStore}
+            tenant={{
+              ...mockStorefrontTenant,
+              slug: 'kopi-senja',
+              transactionIntent: 'direct_order',
+            }}
+          >
+            <DynamicThemeProvider themeColor="#ec4899">
+              <StorefrontIntent.TrayTrigger />
+              <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
+              <StorefrontIntent.Sheet />
+            </DynamicThemeProvider>
+          </StorefrontIntent.Root>,
+        )
+
+        const trayTrigger = page.getByRole('button', { name: 'Keranjang' })
+        await trayTrigger.click()
+
+        // Empty state does not emit checkout_start
+        await expect.element(page.getByText('Keranjang Belanja Kosong')).toBeVisible()
+        expect(fetchSpy).not.toHaveBeenCalled()
+        await page.getByRole('button', { name: 'Mulai Belanja' }).click()
+        await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+
+        // Add simple product and open Sheet
+        await page.getByRole('button', { name: 'Tambah: Donat Cokelat' }).click()
+        expect(fetchSpy).toHaveBeenCalledTimes(2) // product_click + cart_add
+
+        await trayTrigger.click()
+        const drawer = page.getByRole('dialog')
+        await expect.element(drawer).toBeVisible()
+        await expect.element(drawer).toHaveAttribute('data-slot', 'cart-drawer')
+        await expect.element(drawer).toHaveAttribute('data-side', 'right')
+        await expect.element(drawer).toHaveClass('bg-raised', 'border-subtle', 'shadow-floating')
+
+        // checkout_start fired
+        expect(fetchSpy).toHaveBeenCalledTimes(3)
+        expect(JSON.parse(fetchSpy.mock.calls[2][1]?.body as string)).toEqual({
+          event: 'checkout_start',
+          metadata: undefined,
+          slug: 'kopi-senja',
+        })
+
+        // Token insulation check inside DynamicThemeProvider
+        const backdrop = document.querySelector('[data-slot="sheet-overlay"]')
+        expect(backdrop?.className).toContain('bg-scrim')
+        const checkoutBtn = document.querySelector(
+          '[data-slot="cart-checkout-button"]',
+        ) as HTMLElement | null
+        expect(checkoutBtn?.className).toContain('bg-accent-solid')
+        expect(checkoutBtn?.className).toContain('text-on-accent')
+        expect(window.getComputedStyle(checkoutBtn!).backgroundColor).not.toBe('rgb(236, 72, 153)')
+
+        // Close button 44px hit target + overscroll-contain + focus trap
+        const body = document.querySelector('[data-slot="sheet-body"]') as HTMLElement | null
+        expect(body?.className).toContain('overscroll-contain')
+        const closeBtn = page.getByRole('button', { name: 'Tutup keranjang belanja' })
+        await expect.element(closeBtn).toHaveAttribute('data-slot', 'cart-close-button')
+        await vi.waitFor(() => {
+          const afterStyle = window.getComputedStyle(closeBtn.element(), '::after')
+          expect(Number.parseFloat(afterStyle.width)).toBe(44)
+          expect(Number.parseFloat(afterStyle.height)).toBe(44)
+        })
+
+        // Increment quantity via stepper
+        await page.getByRole('button', { name: 'Tambah kuantitas' }).click()
+        await expect.element(page.getByText('Rp 24.000').last()).toBeVisible()
+
+        // Validation errors on incomplete DINE_IN fields
+        await page.getByRole('button', { name: 'Pesan via WhatsApp' }).click()
+        await expect.element(page.getByText('Nama pemesan wajib diisi')).toBeVisible()
+        await expect.element(page.getByText('Nomor meja wajib diisi')).toBeVisible()
+
+        // Fill valid details and submit
+        await page.getByLabelText(/Nama Pemesan/i).fill('Ahmad Reza')
+        await page.getByLabelText(/Nomor Meja/i).fill('Meja 12')
+        await page.getByRole('button', { name: 'Pesan via WhatsApp' }).click()
+
+        expect(windowOpenSpy).toHaveBeenCalledTimes(1)
+        const calledUrl = windowOpenSpy.mock.calls[0][0] as string
+        expect(calledUrl).toContain('https://wa.me/6281234567890?text=')
+        const decodedText = decodeURIComponent(calledUrl.split('?text=')[1])
+        expect(decodedText).toContain('*Donat Cokelat* (x2)')
+        expect(decodedText).toContain('Total: Rp 24.000')
+        expect(decodedText).toContain('No. Meja: Meja 12')
+
+        // checkout_complete fired without monetary or PII fields
+        expect(fetchSpy).toHaveBeenCalledTimes(4)
+        const completePayload = JSON.parse(fetchSpy.mock.calls[3][1]?.body as string)
+        expect(completePayload).toEqual({
+          event: 'checkout_complete',
+          slug: 'kopi-senja',
+          metadata: {
+            fulfillmentMode: 'DINE_IN',
+            itemCount: 2,
+            items: [{ productId: mockSimpleProduct.id, quantity: 2 }],
+            transactionIntent: 'direct_order',
+          },
+        })
+        expect(completePayload.metadata.total).toBeUndefined()
+
+        // Escape closes and restores focus
+        await userEvent.keyboard('{Escape}')
+        await expect.element(drawer).not.toBeInTheDocument()
+        await expect.element(trayTrigger).toHaveFocus()
+      } finally {
+        window.history.pushState({}, '', originalPath)
+      }
+    })
+  })
+})

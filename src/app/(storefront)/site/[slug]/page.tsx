@@ -8,11 +8,11 @@ import {
   buildSiteMetadata,
   ExpiredSiteScreen,
   formatChromeTemplate,
+  hasVisibleHeaderNav,
   MeracikWatermark,
   RoastCraftRenderer,
   serializeRecord,
-  StorefrontCartProvider,
-  StorefrontClientIslands,
+  StorefrontIntent,
 } from '@/features/storefront'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -96,9 +96,15 @@ export default async function SitePage({ params }: SitePageProps) {
   const serializedConfig = serializeRecord(config)
   const serializedCategories = serializeRecord(categories)
   const serializedProducts = serializeRecord(products)
+  const headerNavVisible = hasVisibleHeaderNav(serializedConfig)
 
   return (
-    <StorefrontCartProvider tenantId={serializedTenant.id}>
+    <StorefrontIntent.Root
+      chrome={chrome}
+      hasVisibleHeaderNav={headerNavVisible}
+      locale={tenantLocale}
+      tenant={serializedTenant}
+    >
       <script
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         type="application/ld+json"
@@ -111,11 +117,13 @@ export default async function SitePage({ params }: SitePageProps) {
         products={serializedProducts}
         tenant={serializedTenant}
       >
-        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={serializedTenant} />
+        <StorefrontIntent.FloatingSafetyTrigger />
+        <StorefrontIntent.CustomizationModal />
+        <StorefrontIntent.Sheet />
         {!entitlements.capabilities.removeBranding && (
           <MeracikWatermark labels={chrome.watermark} />
         )}
       </RoastCraftRenderer>
-    </StorefrontCartProvider>
+    </StorefrontIntent.Root>
   )
 }

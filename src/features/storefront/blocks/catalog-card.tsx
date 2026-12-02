@@ -3,8 +3,8 @@ import type { SerializedProduct } from '../types'
 
 import { cn } from 'cn'
 
-import { CatalogCardActionLeaf } from '../catalog/card-action-leaf'
 import { DEFAULT_CATALOG_LABELS } from '../i18n'
+import { StorefrontIntent } from '../intent'
 import { formatCurrency, getDiscountPercentage, hasValidDiscount } from '../utils/currency'
 
 export interface CatalogCardProps {
@@ -114,7 +114,7 @@ export function CatalogCard({
           )}
         </div>
 
-        <CatalogCardActionLeaf
+        <StorefrontIntent.ActionTrigger
           addLabel={addLabel}
           customizeLabel={customizeLabel}
           product={product}

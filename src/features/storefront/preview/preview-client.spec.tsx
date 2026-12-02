@@ -8,6 +8,7 @@ import { page } from 'vitest/browser'
 import {
   mockFnbCategories,
   mockFnbProduct,
+  mockSimpleProduct,
   mockStorefrontTenant,
 } from '../__fixtures__/storefront-fixtures'
 import { StorefrontPreviewClient } from './preview-client'
@@ -248,5 +249,71 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     )
 
     await expect.element(page.getByText('Buat Web Gratis')).not.toBeInTheDocument()
+  })
+
+  it('shows FloatingSafetyTrigger dynamically when header_nav is hidden via MERACIK_PREVIEW_UPDATE and trayCount > 0', async () => {
+    window.localStorage.clear()
+    const blocksWithHeader = [
+      {
+        id: 'blk-header',
+        type: 'header_nav' as const,
+        content: { showSearch: false, showTray: true },
+        isVisible: true,
+        region: 'header' as const,
+        sortOrder: 1,
+      },
+      {
+        id: 'blk-catalog',
+        type: 'catalog_grid' as const,
+        content: {},
+        isVisible: true,
+        region: 'sections' as const,
+        sortOrder: 1,
+      },
+    ]
+
+    await render(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        config={{ ...initialConfig, sections: blocksWithHeader as unknown as StorefrontSection[] }}
+        products={[mockSimpleProduct]}
+        tenant={tenant}
+      />,
+    )
+
+    // Add simple product while header_nav is visible
+    await page.getByRole('button', { name: 'Tambah: Donat Cokelat' }).click()
+    expect(document.querySelector('[data-slot="floating-safety-trigger"]')).toBeNull()
+
+    // Hide header_nav via MERACIK_PREVIEW_UPDATE
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: {
+          sections: [{ ...blocksWithHeader[0], isVisible: false }, blocksWithHeader[1]],
+        },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
+      .not.toBeNull()
+
+    // Restore header_nav via MERACIK_PREVIEW_UPDATE
+    window.postMessage(
+      {
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: {
+          sections: blocksWithHeader,
+        },
+      },
+      '*',
+    )
+
+    await expect
+      .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
+      .toBeNull()
+    window.localStorage.clear()
   })
 })

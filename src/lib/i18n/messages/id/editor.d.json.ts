@@ -36,18 +36,38 @@ declare const messages: {
     radius: 'Kelengkungan Sudut'
   }
   toolbar: {
+    ariaLabel: 'Bilah alat editor etalase'
     discardChanges: 'Buang Perubahan'
     discardConfirm: 'Buang semua perubahan draf yang belum dipublikasikan?'
+    discardError: 'Gagal membuang perubahan draf'
+    discarding: 'Membuang...'
+    draft: 'Draf'
+    exit: 'Keluar'
+    pageContext: '/'
     publish: 'Publikasikan'
     publishSuccess: 'Perubahan etalase berhasil dipublikasikan.'
     publishing: 'Memublikasikan...'
-    saveError: 'Gagal menyimpan draf'
+    redo: 'Ulangi'
+    saveError: 'Gagal menyimpan'
     saved: 'Tersimpan'
     saving: 'Menyimpan...'
+    themeSwitcher: {
+      activeBadge: 'Aktif'
+      close: 'Tutup'
+      description: 'Pilih tema visual etalase Anda. Tema tambahan segera hadir.'
+      noResults: 'Tema tidak ditemukan.'
+      searchPlaceholder: 'Cari tema...'
+      soonBadge: 'Segera'
+      title: 'Ganti tema etalase'
+      triggerLabel: 'Tema: {theme}'
+    }
+    undo: 'Urungkan'
     viewport: {
+      ariaLabel: 'Viewport perangkat'
       desktop: 'Desktop'
+      desktopLabel: 'Desktop (100%)'
       mobile: 'Seluler'
-      tablet: 'Tablet'
+      mobileLabel: 'Seluler (375px)'
     }
   }
 }

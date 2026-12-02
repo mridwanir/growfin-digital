@@ -3,26 +3,33 @@
 import type { ReactNode } from 'react'
 
 import type { SaveStatus, StorefrontEditorContextValue, ViewportMode } from './context'
+import type { EditorHistoryState, EditorSnapshot } from './history'
 import type { Tenant } from '@/db/schema/auth'
-import type {
-  StorefrontBlock,
-  StorefrontConfig,
-  StorefrontSection,
-  StorefrontTheme,
-} from '@/db/schema/storefront'
+import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 import type {
   MeracikPreviewUpdateMessage,
   MeracikPreviewUpdatePayload,
   Serializable,
+  StorefrontBlock,
+  StorefrontRegion,
 } from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTransition } from 'react'
 
-import { MERACIK_PREVIEW_UPDATE } from '@/features/storefront'
+import {
+  MERACIK_PREVIEW_UPDATE,
+  normalizeStorefrontBlocks,
+  STOREFRONT_REGIONS,
+} from '@/features/storefront'
 
-import { publishStorefrontDraftAction, saveStorefrontDraftAction } from '../actions'
+import {
+  discardStorefrontDraftAction,
+  publishStorefrontDraftAction,
+  saveStorefrontDraftAction,
+} from '../actions'
 import { StorefrontEditorContext } from './context'
+import { createHistory, pushHistory, redoHistory, undoHistory } from './history'
 
 export interface StorefrontEditorRootProps {
   children: ReactNode
@@ -33,6 +40,210 @@ export interface StorefrontEditorRootProps {
   tenant: Tenant | Serializable<Tenant>
 }
 
+interface EditorDraftState {
+  hasUnpublishedEdits: boolean
+  history: EditorHistoryState
+  updatedAt: Date
+}
+
+type EditorDraftAction =
+  | { type: 'MARK_PUBLISHED' }
+  | { type: 'MOVE_SECTION'; direction: 'up' | 'down'; sectionId: string }
+  | { type: 'RESET_FROM_DISCARD'; snapshot: EditorSnapshot; updatedAt: Date }
+  | { type: 'REORDER_SECTIONS'; sections: Array<StorefrontBlock | StorefrontSection> }
+  | { type: 'REDO' }
+  | { type: 'TOGGLE_VISIBILITY'; isVisible?: boolean; sectionId: string }
+  | { type: 'UNDO' }
+  | {
+      type: 'UPDATE_SECTION_CONTENT'
+      sectionId: string
+      contentUpdate:
+        | Partial<Record<string, unknown>>
+        | ((prev: Record<string, unknown>) => Record<string, unknown>)
+    }
+  | { type: 'UPDATE_THEME'; themeUpdate: Partial<StorefrontTheme> }
+
+function reindexBlocksByRegion(blocks: StorefrontBlock[]): StorefrontBlock[] {
+  const byRegion: Record<StorefrontRegion, StorefrontBlock[]> = {
+    footer: [],
+    header: [],
+    sections: [],
+  }
+
+  for (const block of blocks) {
+    byRegion[block.region].push(block)
+  }
+
+  const result: StorefrontBlock[] = []
+  for (const region of STOREFRONT_REGIONS) {
+    byRegion[region].forEach((block, index) => {
+      result.push({
+        ...block,
+        sortOrder: index + 1,
+      })
+    })
+  }
+  return result
+}
+
+function applySnapshotMutation(
+  state: EditorDraftState,
+  nextSnapshot: EditorSnapshot,
+): EditorDraftState {
+  const nextHistory = pushHistory(state.history, nextSnapshot)
+  if (nextHistory === state.history) {
+    return state
+  }
+  return {
+    hasUnpublishedEdits: true,
+    history: nextHistory,
+    updatedAt: new Date(),
+  }
+}
+
+function moveBlockInRegion(
+  sections: StorefrontBlock[],
+  sectionId: string,
+  direction: 'up' | 'down',
+): StorefrontBlock[] | null {
+  const targetBlock = sections.find(s => s.id === sectionId)
+  if (!targetBlock) return null
+
+  const regionBlocks = sections.filter(s => s.region === targetBlock.region)
+  const currentRegionIdx = regionBlocks.findIndex(s => s.id === sectionId)
+  if (currentRegionIdx === -1) return null
+
+  const targetRegionIdx = direction === 'up' ? currentRegionIdx - 1 : currentRegionIdx + 1
+  const movingItem = regionBlocks[currentRegionIdx]
+  const displacedItem = regionBlocks[targetRegionIdx]
+  if (!movingItem || !displacedItem) return null
+
+  const swapped = [...regionBlocks]
+  swapped[currentRegionIdx] = displacedItem
+  swapped[targetRegionIdx] = movingItem
+
+  const updatedSections: StorefrontBlock[] = []
+  for (const region of STOREFRONT_REGIONS) {
+    const items =
+      region === targetBlock.region ? swapped : sections.filter(s => s.region === region)
+    items.forEach((item, index) => {
+      updatedSections.push({
+        ...item,
+        sortOrder: index + 1,
+      })
+    })
+  }
+  return updatedSections
+}
+
+function editorDraftReducer(state: EditorDraftState, action: EditorDraftAction): EditorDraftState {
+  const current = state.history.present
+
+  switch (action.type) {
+    case 'MOVE_SECTION': {
+      const updatedSections = moveBlockInRegion(
+        current.sections,
+        action.sectionId,
+        action.direction,
+      )
+      if (!updatedSections) return state
+
+      return applySnapshotMutation(state, {
+        sections: updatedSections,
+        theme: current.theme,
+      })
+    }
+
+    case 'REORDER_SECTIONS': {
+      const normalizedInput = normalizeStorefrontBlocks(action.sections)
+      const reindexed = reindexBlocksByRegion(normalizedInput)
+      return applySnapshotMutation(state, {
+        sections: reindexed,
+        theme: current.theme,
+      })
+    }
+
+    case 'TOGGLE_VISIBILITY': {
+      const updatedSections = current.sections.map(section => {
+        if (section.id !== action.sectionId) return section
+        return {
+          ...section,
+          isVisible: action.isVisible !== undefined ? action.isVisible : !section.isVisible,
+        }
+      })
+      return applySnapshotMutation(state, {
+        sections: updatedSections,
+        theme: current.theme,
+      })
+    }
+
+    case 'UPDATE_SECTION_CONTENT': {
+      const updatedSections = current.sections.map(section => {
+        if (section.id !== action.sectionId) return section
+        const prevContent = (section.content ?? {}) as Record<string, unknown>
+        const nextContent =
+          typeof action.contentUpdate === 'function'
+            ? action.contentUpdate(prevContent)
+            : { ...prevContent, ...action.contentUpdate }
+        return {
+          ...section,
+          content: nextContent,
+        }
+      })
+      return applySnapshotMutation(state, {
+        sections: updatedSections,
+        theme: current.theme,
+      })
+    }
+
+    case 'UPDATE_THEME': {
+      return applySnapshotMutation(state, {
+        sections: current.sections,
+        theme: {
+          ...current.theme,
+          ...action.themeUpdate,
+        },
+      })
+    }
+
+    case 'UNDO': {
+      const nextHistory = undoHistory(state.history)
+      if (nextHistory === state.history) return state
+      return {
+        hasUnpublishedEdits: true,
+        history: nextHistory,
+        updatedAt: new Date(),
+      }
+    }
+
+    case 'REDO': {
+      const nextHistory = redoHistory(state.history)
+      if (nextHistory === state.history) return state
+      return {
+        hasUnpublishedEdits: true,
+        history: nextHistory,
+        updatedAt: new Date(),
+      }
+    }
+
+    case 'RESET_FROM_DISCARD': {
+      return {
+        hasUnpublishedEdits: false,
+        history: createHistory(action.snapshot),
+        updatedAt: action.updatedAt,
+      }
+    }
+
+    case 'MARK_PUBLISHED': {
+      if (!state.hasUnpublishedEdits) return state
+      return {
+        ...state,
+        hasUnpublishedEdits: false,
+      }
+    }
+  }
+}
+
 export function StorefrontEditorRoot({
   children,
   className,
@@ -41,19 +252,41 @@ export function StorefrontEditorRoot({
   onDraftChange,
   tenant,
 }: StorefrontEditorRootProps) {
-  const [draft, setDraft] = useState<StorefrontConfig>(() => {
-    const sortedSections = [...(initialConfig.sections ?? [])].sort(
-      (a, b) => a.sortOrder - b.sortOrder,
-    )
-    return {
-      ...initialConfig,
-      sections: sortedSections,
-      updatedAt:
-        initialConfig.updatedAt instanceof Date
-          ? initialConfig.updatedAt
-          : new Date(initialConfig.updatedAt ?? 0),
-    }
-  })
+  const normalizedInitialSections = useMemo(
+    () => normalizeStorefrontBlocks(initialConfig.sections),
+    [initialConfig.sections],
+  )
+
+  const [draftState, dispatch] = useReducer(editorDraftReducer, undefined, () => ({
+    hasUnpublishedEdits: false,
+    history: createHistory({
+      sections: normalizedInitialSections,
+      theme: initialConfig.theme ?? {},
+    }),
+    updatedAt:
+      initialConfig.updatedAt instanceof Date
+        ? initialConfig.updatedAt
+        : new Date(initialConfig.updatedAt ?? 0),
+  }))
+
+  const draft: StorefrontConfig = useMemo(
+    () => ({
+      id: initialConfig.id,
+      organizationId: initialConfig.organizationId,
+      sections: draftState.history.present.sections,
+      status: initialConfig.status,
+      theme: draftState.history.present.theme,
+      updatedAt: draftState.updatedAt,
+    }),
+    [
+      draftState.history.present.sections,
+      draftState.history.present.theme,
+      draftState.updatedAt,
+      initialConfig.id,
+      initialConfig.organizationId,
+      initialConfig.status,
+    ],
+  )
 
   const normalizedTenant = useMemo(
     () =>
@@ -80,21 +313,28 @@ export function StorefrontEditorRoot({
   )
 
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(() => {
-    const initialSections = initialConfig.sections ?? []
-    return initialSections[0]?.id ?? null
+    return (
+      (normalizedInitialSections.find(s => s.region === 'sections') ?? normalizedInitialSections[0])
+        ?.id ?? null
+    )
   })
 
-  const [activeViewport, setActiveViewport] = useState<ViewportMode>('mobile')
+  const [activeViewport, setActiveViewport] = useState<ViewportMode>('desktop')
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [isPending, startTransition] = useTransition()
   const [isPublishing, startPublishTransition] = useTransition()
+  const [isDiscarding, startDiscardTransition] = useTransition()
   const [publishNotification, setPublishNotification] = useState<string | null>(null)
   const [publishError, setPublishError] = useState<string | null>(null)
+  const [discardError, setDiscardError] = useState<string | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const isInitialMount = useRef(true)
+  const skipNextAutosaveRef = useRef(false)
   const saveTimeoutRef = useRef<number | null>(null)
   const draftRef = useRef(draft)
   draftRef.current = draft
+  const selectedSectionIdRef = useRef(selectedSectionId)
+  selectedSectionIdRef.current = selectedSectionId
 
   const dispatchPreviewUpdate = useCallback(
     (payload?: MeracikPreviewUpdatePayload) => {
@@ -136,6 +376,11 @@ export function StorefrontEditorRoot({
     dispatchPreviewUpdate()
     onDraftChange?.(draft)
 
+    if (skipNextAutosaveRef.current) {
+      skipNextAutosaveRef.current = false
+      return
+    }
+
     clearTimeout(saveTimeoutRef.current ?? undefined)
 
     saveTimeoutRef.current = window.setTimeout(() => {
@@ -164,62 +409,56 @@ export function StorefrontEditorRoot({
     }
   }, [draft, dispatchPreviewUpdate, onDraftChange, tenant.id])
 
-  const moveSection = useCallback((sectionId: string, direction: 'up' | 'down') => {
-    setDraft(prev => {
-      const sections = [...prev.sections]
-      const currentIndex = sections.findIndex(s => s.id === sectionId)
-      if (currentIndex === -1) return prev
+  const undo = useCallback(() => {
+    dispatch({ type: 'UNDO' })
+  }, [])
 
-      const targetIndex = direction === 'up' ? currentIndex - 1 : currentIndex + 1
-      if (targetIndex < 0 || targetIndex >= sections.length) return prev
+  const redo = useCallback(() => {
+    dispatch({ type: 'REDO' })
+  }, [])
 
-      const currentSection = sections[currentIndex]
-      const targetSection = sections[targetIndex]
-      if (!currentSection || !targetSection) return prev
-
-      sections[currentIndex] = targetSection
-      sections[targetIndex] = currentSection
-
-      const normalizedSections = sections.map((section, idx) => ({
-        ...section,
-        sortOrder: idx + 1,
-      }))
-
-      return {
-        ...prev,
-        sections: normalizedSections,
-        updatedAt: new Date(),
+  useEffect(() => {
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      const target = event.target
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return
       }
-    })
+
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) {
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault()
+        undo()
+      } else if ((key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey)) {
+        event.preventDefault()
+        redo()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [redo, undo])
+
+  const moveSection = useCallback((sectionId: string, direction: 'up' | 'down') => {
+    dispatch({ type: 'MOVE_SECTION', direction, sectionId })
   }, [])
 
   const reorderSections = useCallback((newSections: Array<StorefrontBlock | StorefrontSection>) => {
-    const normalized = newSections.map((section, idx) => ({
-      ...section,
-      sortOrder: idx + 1,
-    }))
-    setDraft(prev => ({
-      ...prev,
-      sections: normalized,
-      updatedAt: new Date(),
-    }))
+    dispatch({ type: 'REORDER_SECTIONS', sections: newSections })
   }, [])
 
   const toggleSectionVisibility = useCallback((sectionId: string, isVisible?: boolean) => {
-    setDraft(prev => {
-      const updated = prev.sections.map(section => {
-        if (section.id !== sectionId) return section
-        return {
-          ...section,
-          isVisible: isVisible !== undefined ? isVisible : !section.isVisible,
-        }
-      })
-      return {
-        ...prev,
-        sections: updated,
-        updatedAt: new Date(),
-      }
-    })
+    dispatch({ type: 'TOGGLE_VISIBILITY', isVisible, sectionId })
   }, [])
 
   const updateSectionContent = useCallback(
@@ -227,44 +466,79 @@ export function StorefrontEditorRoot({
       sectionId: string,
       contentUpdate: Partial<T> | ((prev: T) => T),
     ) => {
-      setDraft(prev => {
-        const updated = prev.sections.map(section => {
-          if (section.id !== sectionId) return section
-          const prevContent = (section.content ?? {}) as T
-          const nextContent =
-            typeof contentUpdate === 'function'
-              ? contentUpdate(prevContent)
-              : { ...prevContent, ...contentUpdate }
-
-          return {
-            ...section,
-            content: nextContent,
-          }
-        })
-        return {
-          ...prev,
-          sections: updated,
-          updatedAt: new Date(),
-        }
+      dispatch({
+        type: 'UPDATE_SECTION_CONTENT',
+        sectionId,
+        contentUpdate: contentUpdate as
+          | Partial<Record<string, unknown>>
+          | ((prev: Record<string, unknown>) => Record<string, unknown>),
       })
     },
     [],
   )
 
   const updateTheme = useCallback((themeUpdate: Partial<StorefrontTheme>) => {
-    setDraft(prev => ({
-      ...prev,
-      updatedAt: new Date(),
-      theme: {
-        ...prev.theme,
-        ...themeUpdate,
-      },
-    }))
+    dispatch({ type: 'UPDATE_THEME', themeUpdate })
   }, [])
+
+  const discardDraft = useCallback(async () => {
+    setDiscardError(null)
+    setPublishError(null)
+    setPublishNotification(null)
+
+    if (saveTimeoutRef.current !== null) {
+      clearTimeout(saveTimeoutRef.current)
+      saveTimeoutRef.current = null
+    }
+
+    startDiscardTransition(async () => {
+      try {
+        const res = await discardStorefrontDraftAction()
+        if (!res.success) {
+          setDiscardError(res.error || 'Failed to discard draft changes')
+          return
+        }
+
+        const restoredSections = normalizeStorefrontBlocks(res.data.sections)
+        const restoredTheme = res.data.theme ?? {}
+        const restoredUpdatedAt =
+          res.data.updatedAt instanceof Date
+            ? res.data.updatedAt
+            : new Date(res.data.updatedAt ?? Date.now())
+
+        skipNextAutosaveRef.current = true
+        dispatch({
+          type: 'RESET_FROM_DISCARD',
+          updatedAt: restoredUpdatedAt,
+          snapshot: {
+            sections: restoredSections,
+            theme: restoredTheme,
+          },
+        })
+        setSaveStatus('saved')
+        dispatchPreviewUpdate({
+          sections: restoredSections,
+          theme: restoredTheme,
+        })
+
+        const currentSelected = selectedSectionIdRef.current
+        if (!currentSelected || !restoredSections.some(s => s.id === currentSelected)) {
+          setSelectedSectionId(
+            (restoredSections.find(s => s.region === 'sections') ?? restoredSections[0])?.id ??
+              null,
+          )
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to discard draft changes'
+        setDiscardError(msg)
+      }
+    })
+  }, [dispatchPreviewUpdate])
 
   const publishDraft = useCallback(async () => {
     setPublishNotification(null)
     setPublishError(null)
+    setDiscardError(null)
 
     startPublishTransition(async () => {
       try {
@@ -285,6 +559,7 @@ export function StorefrontEditorRoot({
         setSaveStatus('saved')
         const res = await publishStorefrontDraftAction()
         if (res.success) {
+          dispatch({ type: 'MARK_PUBLISHED' })
           setPublishNotification('Storefront published successfully')
         } else {
           setPublishError(res.error || 'Failed to publish storefront')
@@ -296,12 +571,22 @@ export function StorefrontEditorRoot({
     })
   }, [])
 
+  const canUndo = draftState.history.past.length > 0
+  const canRedo = draftState.history.future.length > 0
+  const hasDraftChanges = normalizedTenant.status === 'draft' || draftState.hasUnpublishedEdits
+
   const contextValue: StorefrontEditorContextValue = useMemo(
     () => ({
       activeViewport,
+      canRedo,
+      canUndo,
+      discardDraft,
+      discardError,
       dispatchPreviewUpdate,
       draft,
+      hasDraftChanges,
       iframeRef,
+      isDiscarding,
       isPending,
       isPublishing,
       locale,
@@ -309,36 +594,48 @@ export function StorefrontEditorRoot({
       publishDraft,
       publishError,
       publishNotification,
+      redo,
       reorderSections,
       saveStatus,
-      sections: draft.sections,
+      sections: draftState.history.present.sections,
       selectedSectionId,
       setActiveViewport,
       setPublishNotification,
       setSaveStatus,
       setSelectedSectionId,
       tenant: normalizedTenant,
-      theme: draft.theme,
+      theme: draftState.history.present.theme,
       toggleSectionVisibility,
+      undo,
       updateSectionContent,
       updateTheme,
     }),
     [
       activeViewport,
+      canRedo,
+      canUndo,
+      discardDraft,
+      discardError,
       dispatchPreviewUpdate,
       draft,
+      draftState.history.present.sections,
+      draftState.history.present.theme,
+      hasDraftChanges,
+      isDiscarding,
       isPending,
       isPublishing,
       locale,
       moveSection,
+      normalizedTenant,
       publishDraft,
       publishError,
       publishNotification,
+      redo,
       reorderSections,
       saveStatus,
       selectedSectionId,
-      normalizedTenant,
       toggleSectionVisibility,
+      undo,
       updateSectionContent,
       updateTheme,
     ],

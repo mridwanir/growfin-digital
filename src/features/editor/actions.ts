@@ -391,7 +391,13 @@ export async function discardStorefrontDraftAction(): Promise<ActionResult<Store
 
     revalidatePath('/dashboard')
     revalidatePath('/dashboard/editor')
-    return { data: draftRecord, success: true }
+    return {
+      success: true,
+      data: {
+        ...draftRecord,
+        sections: normalizeStorefrontBlocks(draftRecord.sections),
+      },
+    }
   } catch (error) {
     return handleEditorActionError(
       'discardStorefrontDraftAction',

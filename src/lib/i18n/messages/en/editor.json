@@ -33,18 +33,38 @@
     "radius": "Border Radius"
   },
   "toolbar": {
-    "discardChanges": "Discard Changes",
+    "ariaLabel": "Storefront editor toolbar",
+    "discardChanges": "Discard changes",
     "discardConfirm": "Discard all unpublished draft changes?",
+    "discardError": "Failed to discard draft changes",
+    "discarding": "Discarding...",
+    "draft": "Draft",
+    "exit": "Exit",
+    "pageContext": "/",
     "publish": "Publish",
-    "publishSuccess": "Storefront changes published successfully.",
+    "publishSuccess": "Storefront published successfully",
     "publishing": "Publishing...",
-    "saveError": "Failed to save draft",
+    "redo": "Redo",
+    "saveError": "Save error",
     "saved": "Saved",
     "saving": "Saving...",
+    "themeSwitcher": {
+      "activeBadge": "Active",
+      "close": "Close",
+      "description": "Choose the visual theme for your storefront. Additional themes are coming soon.",
+      "noResults": "No themes match your search.",
+      "searchPlaceholder": "Search themes...",
+      "soonBadge": "Soon",
+      "title": "Switch storefront theme",
+      "triggerLabel": "Theme: {theme}"
+    },
+    "undo": "Undo",
     "viewport": {
+      "ariaLabel": "Device viewport",
       "desktop": "Desktop",
+      "desktopLabel": "Desktop (100%)",
       "mobile": "Mobile",
-      "tablet": "Tablet"
+      "mobileLabel": "Mobile (375px)"
     }
   }
 }

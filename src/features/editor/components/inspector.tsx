@@ -242,7 +242,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             </>
           )}
 
-          {selectedSection.type === 'catalog' && (
+          {selectedSection.type === 'catalog_grid' && (
             <>
               <Field>
                 <FieldLabel htmlFor="catalog-title">Title</FieldLabel>
@@ -388,7 +388,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             </>
           )}
 
-          {selectedSection.type === 'footer' && (
+          {selectedSection.type === 'storefront_footer' && (
             <Field>
               <FieldLabel htmlFor="footer-tagline">Tagline</FieldLabel>
               <Input

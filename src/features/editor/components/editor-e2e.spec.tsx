@@ -8,15 +8,20 @@ import { page } from 'vitest/browser'
 
 import { MERACIK_PREVIEW_UPDATE, StorefrontPreviewClient } from '@/features/storefront'
 
+import {
+  discardStorefrontDraftAction,
+  publishStorefrontDraftAction,
+  saveStorefrontDraftAction,
+} from '../actions'
 import { StorefrontEditor } from './index'
 
 import '@/styles/globals.css'
 
 vi.mock('../actions', () => ({
+  discardStorefrontDraftAction: vi.fn(),
   publishStorefrontDraftAction: vi.fn(),
   saveStorefrontDraftAction: vi.fn(),
 }))
-
 const mockTenant: Tenant = {
   id: 'fnb-tenant-123',
   name: 'Kopi Artisan Senopati',
@@ -229,10 +234,9 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       window.location.origin,
     )
 
-    // 4. Switch to Catalog section in Sidebar and edit Catalog Title
-    const catalogSidebarBtn = page.getByRole('button', { name: /^catalog$/i })
+    // 4. Switch to Catalog grid section in Sidebar and edit Catalog Title
+    const catalogSidebarBtn = page.getByRole('button', { name: /^catalog grid$/i })
     await catalogSidebarBtn.click()
-
     const catalogTitleInput = page.getByLabelText(/title/i).first()
     await catalogTitleInput.fill('Daftar Kopi & Minuman')
 
@@ -319,7 +323,9 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     const moveHeroDownBtn = page.getByRole('button', { name: /move hero down/i })
     await moveHeroDownBtn.click()
 
-    const reorderedSections = getDraft().sections
+    const reorderedSections = getDraft().sections.filter(
+      s => 'region' in s && s.region === 'sections',
+    )
     expect(reorderedSections[0]?.id).toBe('sec-catalog')
     expect(reorderedSections[0]?.sortOrder).toBe(1)
     expect(reorderedSections[1]?.id).toBe('sec-hero')
@@ -331,7 +337,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: [
+          sections: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-catalog', sortOrder: 1 }),
             expect.objectContaining({
               id: 'sec-hero',
@@ -339,7 +345,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
               sortOrder: 2,
             }),
             expect.objectContaining({ id: 'sec-reviews', sortOrder: 3 }),
-          ],
+          ]),
         }),
       }),
       window.location.origin,
@@ -364,10 +370,9 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       window.location.origin,
     )
 
-    // Step 4: Select Catalog in Sidebar, Inspector switches and updates description
-    const catalogSidebarBtn = page.getByRole('button', { name: /^catalog$/i })
+    // Step 4: Select Catalog grid in Sidebar, Inspector switches and updates description
+    const catalogSidebarBtn = page.getByRole('button', { name: /^catalog grid$/i })
     await catalogSidebarBtn.click()
-
     const catalogDescTextarea = page.getByLabelText(/description/i)
     await catalogDescTextarea.fill('Pilihan biji kopi arabika pilihan dari petani lokal')
 
@@ -458,5 +463,77 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     // 3. Toggle Hero visibility back on -> Preview restores Hero section
     await toggleHeroSwitch.click()
     await expect.element(page.getByText('Live Synchronized Artisan Coffee')).toBeVisible()
+  })
+
+  it('synchronizes Undo/Redo, Discard changes, and Publish across editor toolbar and live preview DOM', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
+    mockDiscard.mockReset()
+    mockPublish.mockReset()
+
+    mockSave.mockResolvedValue({ data: initialConfig, success: true })
+    mockDiscard.mockResolvedValue({ data: initialConfig, success: true })
+    mockPublish.mockResolvedValue({ data: initialConfig, success: true })
+
+    await render(
+      <div className="flex flex-col gap-4">
+        <StorefrontEditor.Root initialConfig={initialConfig} tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <div className="flex">
+            <StorefrontEditor.Sidebar />
+            <StorefrontEditor.Canvas />
+            <StorefrontEditor.Inspector />
+          </div>
+        </StorefrontEditor.Root>
+        <div data-testid="live-preview-container">
+          <StorefrontPreviewClient
+            categories={mockFnbCategories}
+            config={initialConfig}
+            products={[mockFnbProduct]}
+            tenant={mockTenant}
+          />
+        </div>
+      </div>,
+    )
+
+    const iframeLocator = page.getByTitle('Storefront Preview')
+    await expect.element(iframeLocator).toBeInTheDocument()
+    const iframe = iframeLocator.element() as HTMLIFrameElement
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = (message: unknown) => {
+        window.postMessage(message as MeracikPreviewUpdateMessage, '*')
+      }
+    }
+
+    await expect.element(page.getByText('Kopi Artisan Terbaik')).toBeVisible()
+
+    // 1. Edit Hero Title -> Preview updates
+    const heroTitleInput = page.getByLabelText(/title/i).first()
+    await heroTitleInput.fill('Kopi Roastery Terbaru')
+    await expect.element(page.getByText('Kopi Roastery Terbaru')).toBeVisible()
+
+    // 2. Undo via Ctrl+Z -> Preview reverts to original Hero title
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
+    await expect.element(page.getByText('Kopi Artisan Terbaik')).toBeVisible()
+    await expect.element(page.getByText('Kopi Roastery Terbaru')).not.toBeInTheDocument()
+
+    // 3. Redo via Ctrl+Y -> Preview restores edited Hero title
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true, ctrlKey: true }))
+    await expect.element(page.getByText('Kopi Roastery Terbaru')).toBeVisible()
+
+    // 4. Discard changes -> Resets preview DOM to published baseline and clears history
+    await page.getByRole('button', { name: /discard changes/i }).click()
+    expect(mockDiscard).toHaveBeenCalledTimes(1)
+    await expect.element(page.getByText('Kopi Artisan Terbaik')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
+
+    // 5. Publish -> Calls saveStorefrontDraftAction + publishStorefrontDraftAction and shows status
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockPublish).toHaveBeenCalledTimes(1)
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Storefront published successfully')
   })
 })

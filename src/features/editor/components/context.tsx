@@ -3,25 +3,26 @@
 import type { RefObject } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
-import type {
-  StorefrontBlock,
-  StorefrontConfig,
-  StorefrontSection,
-  StorefrontTheme,
-} from '@/db/schema/storefront'
-import type { MeracikPreviewUpdatePayload } from '@/features/storefront'
+import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type { MeracikPreviewUpdatePayload, StorefrontBlock } from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createContext, use } from 'react'
 
-export type ViewportMode = 'mobile' | 'tablet' | 'desktop'
+export type ViewportMode = 'desktop' | 'mobile'
 export type SaveStatus = 'idle' | 'saved' | 'saving' | 'error'
 
 export interface StorefrontEditorContextValue {
   activeViewport: ViewportMode
+  canRedo: boolean
+  canUndo: boolean
+  discardDraft: () => Promise<void>
+  discardError: string | null
   dispatchPreviewUpdate: (payload?: MeracikPreviewUpdatePayload) => void
   draft: StorefrontConfig
+  hasDraftChanges: boolean
   iframeRef: RefObject<HTMLIFrameElement | null>
+  isDiscarding: boolean
   isPending: boolean
   isPublishing: boolean
   locale: AppLocale
@@ -29,17 +30,19 @@ export interface StorefrontEditorContextValue {
   publishDraft: () => Promise<void>
   publishError: string | null
   publishNotification: string | null
+  redo: () => void
   reorderSections: (newSections: Array<StorefrontBlock | StorefrontSection>) => void
   saveStatus: SaveStatus
-  sections: Array<StorefrontBlock | StorefrontSection>
+  sections: StorefrontBlock[]
   selectedSectionId: string | null
   setActiveViewport: (viewport: ViewportMode) => void
-  setSaveStatus: (status: SaveStatus) => void
   setPublishNotification: (notification: string | null) => void
+  setSaveStatus: (status: SaveStatus) => void
   setSelectedSectionId: (id: string | null) => void
   tenant: Tenant
   theme: StorefrontTheme
   toggleSectionVisibility: (sectionId: string, isVisible?: boolean) => void
+  undo: () => void
   updateSectionContent: <T extends Record<string, unknown> = Record<string, unknown>>(
     sectionId: string,
     content: Partial<T> | ((prev: T) => T),

@@ -5,33 +5,34 @@ import type { ViewportMode } from './context'
 
 import { cn } from 'cn'
 
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { createLocaleTranslator } from '@/lib/i18n/messages'
+
 import { useStorefrontEditor } from './context'
 
 interface ViewportConfiguration {
   containerClass: string
-  label: string
+  labelKey: 'toolbar.viewport.desktopLabel' | 'toolbar.viewport.mobileLabel'
 }
 
 const VIEWPORT_CONFIG: Record<ViewportMode, ViewportConfiguration> = {
   desktop: {
     containerClass: 'w-full max-w-full h-full',
-    label: 'Desktop (100%)',
+    labelKey: 'toolbar.viewport.desktopLabel',
   },
   mobile: {
     containerClass: 'w-full max-w-[375px] h-[780px] max-h-full',
-    label: 'Mobile (375px)',
-  },
-  tablet: {
-    containerClass: 'w-full max-w-[768px] h-[780px] max-h-full',
-    label: 'Tablet (768px)',
+    labelKey: 'toolbar.viewport.mobileLabel',
   },
 }
+
 export interface StorefrontEditorCanvasProps {
   className?: string
 }
 
 export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProps) {
-  const { activeViewport, dispatchPreviewUpdate, iframeRef, tenant } = useStorefrontEditor()
+  const { activeViewport, dispatchPreviewUpdate, iframeRef, locale, tenant } = useStorefrontEditor()
+  const t = createLocaleTranslator(resolveSupportedLocale(locale), 'editor')
   const currentViewport = VIEWPORT_CONFIG[activeViewport]
 
   return (
@@ -54,7 +55,7 @@ export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProp
         <div className="border-separator bg-sunken text-secondary flex h-7 shrink-0 items-center justify-between border-b px-3 text-[11px] select-none">
           <span className="truncate font-mono">/preview/{tenant.slug}</span>
           <span className="font-medium" data-testid="canvas-viewport-label">
-            {currentViewport.label}
+            {t(currentViewport.labelKey)}
           </span>
         </div>
         <iframe

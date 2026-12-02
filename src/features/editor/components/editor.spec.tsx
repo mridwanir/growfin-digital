@@ -7,12 +7,17 @@ import { page } from 'vitest/browser'
 
 import { MERACIK_PREVIEW_UPDATE } from '@/features/storefront'
 
-import { publishStorefrontDraftAction, saveStorefrontDraftAction } from '../actions'
+import {
+  discardStorefrontDraftAction,
+  publishStorefrontDraftAction,
+  saveStorefrontDraftAction,
+} from '../actions'
 import { StorefrontEditor, useStorefrontEditor } from './index'
 
 import '@/styles/globals.css'
 
 vi.mock('../actions', () => ({
+  discardStorefrontDraftAction: vi.fn(),
   publishStorefrontDraftAction: vi.fn(),
   saveStorefrontDraftAction: vi.fn(),
 }))
@@ -115,20 +120,21 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     await expect.element(page.getByTestId('probe-slug')).toHaveTextContent('kopi-artisan-senopati')
-    await expect.element(page.getByTestId('probe-viewport')).toHaveTextContent('mobile')
+    await expect.element(page.getByTestId('probe-viewport')).toHaveTextContent('desktop')
     await expect.element(page.getByTestId('probe-status')).toHaveTextContent('saved')
     await expect.element(page.getByTestId('probe-selected')).toHaveTextContent('sec-hero')
-    await expect.element(page.getByTestId('probe-sections-count')).toHaveTextContent('3')
+    await expect.element(page.getByTestId('probe-sections-count')).toHaveTextContent('4')
 
     // Toolbar elements
+    await expect.element(page.getByRole('button', { name: /desktop/i })).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /mobile/i })).toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: /publish/i })).toBeInTheDocument()
 
     // Sidebar section items
+    await expect.element(page.getByText('Header nav')).toBeInTheDocument()
     await expect.element(page.getByText('Hero')).toBeInTheDocument()
-    await expect.element(page.getByText('Catalog')).toBeInTheDocument()
+    await expect.element(page.getByText('Catalog grid')).toBeInTheDocument()
     await expect.element(page.getByText('Reviews')).toBeInTheDocument()
-
     // Canvas iframe
     const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
     expect(iframe).toBeInTheDocument()
@@ -155,7 +161,9 @@ describe('StorefrontEditor compound components and context', () => {
     await moveHeroDownBtn.click()
 
     expect(capturedDraft).not.toBeNull()
-    const updatedSections = (capturedDraft as unknown as StorefrontConfig).sections
+    const updatedSections = (capturedDraft as unknown as StorefrontConfig).sections.filter(
+      s => 'region' in s && s.region === 'sections',
+    )
     expect(updatedSections[0]?.id).toBe('sec-catalog')
     expect(updatedSections[0]?.sortOrder).toBe(1)
     expect(updatedSections[1]?.id).toBe('sec-hero')
@@ -281,15 +289,15 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     const canvasContainer = page.getByTestId('canvas-device-frame')
-    // Default mobile viewport is 375px
+    // Default desktop viewport is 100%
+    await expect.element(canvasContainer).toHaveClass(/max-w-full/)
+
+    // Switch to Mobile
+    const mobileBtn = page.getByRole('button', { name: /mobile/i })
+    await mobileBtn.click()
     await expect.element(canvasContainer).toHaveClass(/max-w-\[375px\]/)
 
-    // Switch to Tablet
-    const tabletBtn = page.getByRole('button', { name: /tablet/i })
-    await tabletBtn.click()
-    await expect.element(canvasContainer).toHaveClass(/max-w-\[768px\]/)
-
-    // Switch to Desktop
+    // Switch back to Desktop
     const desktopBtn = page.getByRole('button', { name: /desktop/i })
     await desktopBtn.click()
     await expect.element(canvasContainer).toHaveClass(/max-w-full/)
@@ -507,5 +515,199 @@ describe('StorefrontEditor compound components and context', () => {
     await expect
       .element(page.getByRole('link', { name: 'Tersedia di paket Growth ke atas' }))
       .toBeVisible()
+  })
+
+  it('supports Undo/Redo via toolbar buttons and keyboard shortcuts, syncing iframe and triggering 800ms autosave', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    mockSave.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig, success: true })
+
+    await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframeLocator = page.getByTitle('Storefront Preview')
+    await expect.element(iframeLocator).toBeInTheDocument()
+    const iframe = iframeLocator.element() as HTMLIFrameElement
+    const postMessageSpy = vi.fn()
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = postMessageSpy
+    }
+
+    const undoBtn = page.getByRole('button', { name: /^undo$/i })
+    const redoBtn = page.getByRole('button', { name: /^redo$/i })
+    await expect.element(undoBtn).toBeDisabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.fill('Kopi Tubruk Spesial')
+
+    await expect.element(undoBtn).toBeEnabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    // Wait for initial edit autosave so we can verify undo triggers its own 800ms autosave
+    await vi.waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    mockSave.mockClear()
+    postMessageSpy.mockClear()
+
+    // Undo via toolbar button
+    await undoBtn.click()
+    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+    await expect.element(undoBtn).toBeDisabled()
+    await expect.element(redoBtn).toBeEnabled()
+
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Kopi Artisan Terbaik' }),
+            }),
+          ]),
+        }),
+      }),
+      window.location.origin,
+    )
+
+    await vi.waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1), { timeout: 2000 })
+
+    // Redo via toolbar button
+    await redoBtn.click()
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+    await expect.element(undoBtn).toBeEnabled()
+    await expect.element(redoBtn).toBeDisabled()
+
+    // Keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) work outside form inputs
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Z', bubbles: true, ctrlKey: true, shiftKey: true }),
+    )
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, metaKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true, ctrlKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    // Keyboard shortcuts are ignored when target is input, textarea, select, or contentEditable
+    const inputEl = titleInput.element() as HTMLInputElement
+    inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    const textareaEl = page.getByLabelText(/description/i).element() as HTMLTextAreaElement
+    textareaEl.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
+    )
+    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+    const editableEl = document.createElement('div')
+    editableEl.contentEditable = 'true'
+    document.body.appendChild(editableEl)
+    try {
+      editableEl.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
+      )
+      await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+    } finally {
+      editableEl.remove()
+    }
+  })
+
+  it('discards draft changes back to normalized published snapshot, clears pending save timer, and surfaces discard errors', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    mockSave.mockReset()
+    mockDiscard.mockReset()
+
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+    const restoredConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: [
+        {
+          id: 'sec-hero',
+          type: 'hero',
+          isVisible: true,
+          sortOrder: 1,
+          content: {
+            subtitle: 'Published Subtitle',
+            title: 'Published Baseline Hero',
+          },
+        },
+      ],
+    }
+
+    const { promise: discardPromise, resolve: resolveDiscard } = Promise.withResolvers<{
+      data: StorefrontConfig
+      success: true
+    }>()
+    mockDiscard.mockReturnValueOnce(discardPromise)
+
+    await render(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={publishedTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframeLocator = page.getByTitle('Storefront Preview')
+    await expect.element(iframeLocator).toBeInTheDocument()
+    const iframe = iframeLocator.element() as HTMLIFrameElement
+    const postMessageSpy = vi.fn()
+    if (iframe.contentWindow) {
+      iframe.contentWindow.postMessage = postMessageSpy
+    }
+
+    // Edit Hero title (starts 800ms autosave debounce and shows Draft pill)
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.fill('Unpublished Experiment')
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+
+    // Click Discard changes immediately before 800ms timer fires
+    const discardBtn = page.getByRole('button', { name: /discard changes/i })
+    await discardBtn.click()
+    await expect.element(page.getByRole('button', { name: /discarding/i })).toBeDisabled()
+    expect(mockDiscard).toHaveBeenCalledTimes(1)
+
+    resolveDiscard({ data: restoredConfig, success: true })
+
+    await expect.element(titleInput).toHaveValue('Published Baseline Hero')
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: /^redo$/i })).toBeDisabled()
+    expect(mockSave).not.toHaveBeenCalled()
+    expect(postMessageSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Published Baseline Hero' }),
+            }),
+          ]),
+        }),
+      }),
+      window.location.origin,
+    )
+
+    // Error path surfaces alert
+    mockDiscard.mockResolvedValueOnce({
+      error: 'No published configuration found to discard to',
+      success: false,
+    })
+    await discardBtn.click()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('No published configuration found to discard to')
   })
 })

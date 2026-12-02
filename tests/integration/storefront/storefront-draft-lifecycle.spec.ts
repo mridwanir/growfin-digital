@@ -443,7 +443,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(discardResult).toMatchObject({
         success: true,
         data: {
-          sections: publishedBaseline.sections,
+          sections: normalizeStorefrontBlocks(publishedBaseline.sections),
           status: 'draft',
           theme: publishedBaseline.theme,
         },
@@ -501,7 +501,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(discardResult).toMatchObject({
         success: true,
         data: {
-          sections: published.sections,
+          sections: normalizeStorefrontBlocks(published.sections),
           status: 'draft',
           theme: published.theme,
         },

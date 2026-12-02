@@ -1,6 +1,8 @@
 import type { SerializedProduct, SerializedProductVariant } from './types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
+import { serializeCsv } from '@/lib/csv'
+
 export type CatalogCsvColumnGroup = 'sku_pricing' | 'inventory_variants' | 'category_status'
 
 export type ExportCatalogScope = 'all' | 'low_stock' | 'filtered'
@@ -10,26 +12,6 @@ export const DEFAULT_CSV_COLUMN_GROUPS: readonly CatalogCsvColumnGroup[] = [
   'inventory_variants',
   'category_status',
 ]
-
-const FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/
-const NEEDS_QUOTING_REGEX = /[",\n\r]/
-
-export function sanitizeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) {
-    return ''
-  }
-
-  let text = String(value)
-  if (FORMULA_PREFIX_REGEX.test(text)) {
-    text = `'${text}`
-  }
-
-  if (NEEDS_QUOTING_REGEX.test(text)) {
-    return `"${text.replaceAll('"', '""')}"`
-  }
-
-  return text
-}
 
 function formatPriceModifier(priceModifier: number): string {
   return priceModifier >= 0 ? `+Rp ${priceModifier}` : `-Rp ${Math.abs(priceModifier)}`
@@ -79,7 +61,7 @@ export function serializeProductsToCsv(
     headers.push('Category', 'Status', 'Duration (min)')
   }
 
-  const rows: string[] = [headers.map(sanitizeCsvCell).join(',')]
+  const rows: unknown[][] = [headers]
 
   for (const product of products) {
     const cells: unknown[] = [product.name]
@@ -100,8 +82,8 @@ export function serializeProductsToCsv(
       )
     }
 
-    rows.push(cells.map(sanitizeCsvCell).join(','))
+    rows.push(cells)
   }
 
-  return `\uFEFF${rows.join('\r\n')}`
+  return serializeCsv(rows)
 }

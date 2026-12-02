@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
 import { NextResponse } from 'next/server'
 
-import { getSession, isOrganizationSlugTaken } from '@/features/auth/server'
+import { getSession, isTenantSlugTaken } from '@/features/auth/server'
 import { slugAvailabilityQuerySchema } from '@/features/generator'
 import { isReservedSlug } from '@/lib/config/routing'
 
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const isTaken = await isOrganizationSlugTaken(slug)
+    const isTaken = await isTenantSlugTaken(slug)
 
     return NextResponse.json({
       available: !isTaken,

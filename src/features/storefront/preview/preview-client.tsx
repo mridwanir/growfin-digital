@@ -3,7 +3,6 @@
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
 import type { StorefrontBlockType } from '../types'
-import type { Serializable } from '../utils/serialization'
 import type {
   MeracikPreviewSelectBlockMessage,
   MeracikPreviewUpdateMessage,
@@ -20,14 +19,13 @@ import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/
 import { hasVisibleHeaderNav, RoastCraftRenderer } from '../engine'
 import { StorefrontIntent } from '../intent'
 import { MeracikWatermark } from '../sections/watermark'
-import { serializeRecord } from '../utils/serialization'
 import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 export interface StorefrontPreviewClientProps {
-  categories?: (Category | Serializable<Category>)[]
-  config: StorefrontConfig | Serializable<StorefrontConfig>
-  products?: (ProductWithVariants | Serializable<ProductWithVariants>)[]
-  tenant: Tenant | Serializable<Tenant>
+  categories?: Category[]
+  config: StorefrontConfig
+  products?: ProductWithVariants[]
+  tenant: Tenant
   chrome?: StorefrontChromeLabels
   locale?: AppLocale
   blockLabels?: Partial<Record<StorefrontBlockType, string>>
@@ -42,13 +40,7 @@ export function StorefrontPreviewClient({
   products = [],
   tenant,
 }: StorefrontPreviewClientProps) {
-  const [config, setConfig] = useState<StorefrontConfig>(() => ({
-    ...initialConfig,
-    updatedAt:
-      initialConfig.updatedAt instanceof Date
-        ? initialConfig.updatedAt
-        : new Date(initialConfig.updatedAt ?? 0),
-  }))
+  const [config, setConfig] = useState<StorefrontConfig>(() => initialConfig)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const isInIframe =
     typeof window === 'undefined'
@@ -128,7 +120,6 @@ export function StorefrontPreviewClient({
     }
   }
 
-  const serializedTenant = serializeRecord(tenant)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const headerNavVisible = hasVisibleHeaderNav(config)
 
@@ -137,7 +128,7 @@ export function StorefrontPreviewClient({
       chrome={chrome}
       hasVisibleHeaderNav={headerNavVisible}
       locale={locale}
-      tenant={serializedTenant}
+      tenant={tenant}
     >
       {!isInIframe && (
         <aside
@@ -150,13 +141,13 @@ export function StorefrontPreviewClient({
       )}
       <RoastCraftRenderer
         blockLabels={blockLabels}
-        categories={categories as Category[]}
+        categories={categories}
         chrome={chrome}
         config={config}
         locale={locale}
-        products={products as ProductWithVariants[]}
+        products={products}
         selectedBlockId={selectedBlockId}
-        tenant={serializedTenant}
+        tenant={tenant}
         onSelectBlock={handleSelectBlock}
       >
         <StorefrontIntent.FloatingSafetyTrigger />

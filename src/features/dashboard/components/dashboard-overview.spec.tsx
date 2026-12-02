@@ -703,23 +703,31 @@ describe('DashboardOverview browser mode component', () => {
       />,
     )
 
-    const exportButton = page.getByRole('button', { name: 'Export CSV' })
-    await expect.element(exportButton).toBeVisible()
-    await userEvent.click(exportButton)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T20:00:00.000Z'))
 
-    expect(createObjectUrlSpy).toHaveBeenCalledTimes(1)
-    expect(anchorClickSpy).toHaveBeenCalledTimes(1)
-    expect(capturedFilename).toMatch(/^overview-kopi-senja-7d-\d{4}-\d{2}-\d{2}\.csv$/)
-    expect(capturedBlob).toBeInstanceOf(Blob)
+    try {
+      const exportButton = page.getByRole('button', { name: 'Export CSV' })
+      await expect.element(exportButton).toBeVisible()
+      await userEvent.click(exportButton)
 
-    const blob = capturedBlob!
-    const bomBytes = new Uint8Array(await blob.slice(0, 3).arrayBuffer())
-    expect(Array.from(bomBytes)).toEqual([0xef, 0xbb, 0xbf])
+      expect(createObjectUrlSpy).toHaveBeenCalledTimes(1)
+      expect(anchorClickSpy).toHaveBeenCalledTimes(1)
+      expect(capturedFilename).toBe('overview-kopi-senja-7d-2026-12-02.csv')
+      expect(capturedBlob).toBeInstanceOf(Blob)
 
-    const csvContent = await blob.text()
-    expect(csvContent).toContain('Range,Last 7 days')
-    expect(csvContent).toContain("'=Es Kopi Awan,Coffee,28000,32,6")
-    expect(csvContent).not.toContain('Total Revenue')
+      const blob = capturedBlob!
+      expect(blob.type).toBe('text/csv;charset=utf-8')
+      const bomBytes = new Uint8Array(await blob.slice(0, 3).arrayBuffer())
+      expect(Array.from(bomBytes)).toEqual([0xef, 0xbb, 0xbf])
+
+      const csvContent = await blob.text()
+      expect(csvContent).toContain('Range,Last 7 days')
+      expect(csvContent).toContain("'=Es Kopi Awan,Coffee,28000,32,6")
+      expect(csvContent).not.toContain('Total Revenue')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('preserves CatalogRetryBanner when productCount is 0', async () => {

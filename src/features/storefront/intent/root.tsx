@@ -5,7 +5,6 @@ import type { ReactNode } from 'react'
 import type { CartStore } from '../cart'
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontChromeLabels } from '../i18n'
-import type { SerializedProduct } from '../types'
 import type { StorefrontIntentContextValue, StorefrontIntentTenant } from './context'
 import type { ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -37,9 +36,7 @@ export function StorefrontIntentRoot({
   tenant,
 }: StorefrontIntentRootProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
-  const [customizingProduct, setCustomizingProduct] = useState<
-    SerializedProduct | ProductWithVariants | null
-  >(null)
+  const [customizingProduct, setCustomizingProduct] = useState<ProductWithVariants | null>(null)
 
   const tenantId = tenant.id || 'default'
   const waNumber = resolveTenantWhatsAppNumber(tenant)

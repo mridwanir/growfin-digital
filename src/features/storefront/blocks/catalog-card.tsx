@@ -1,5 +1,5 @@
 /* oxlint-disable next/no-img-element, tailwindcss/no-hardcoded-colors -- Dynamic CDN images and Roast Craft Variant B theme palette */
-import type { SerializedProduct } from '../types'
+import type { ProductWithVariants } from '../catalog'
 
 import { cn } from 'cn'
 
@@ -8,7 +8,7 @@ import { StorefrontIntent } from '../intent'
 import { formatCurrency, getDiscountPercentage, hasValidDiscount } from '../utils/currency'
 
 export interface CatalogCardProps {
-  product: SerializedProduct
+  product: ProductWithVariants
   addLabel?: string
   customizeLabel?: string
   fallbackAddLabel?: string

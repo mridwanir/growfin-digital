@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 
 import { StorefrontEditor } from '@/features/editor'
 import { getStorefrontEditorDraftData } from '@/features/editor/server'
-import { serializeRecord } from '@/features/storefront'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
@@ -27,12 +26,12 @@ export default async function StorefrontEditorPage() {
     >
       <div className="flex h-dvh flex-col overflow-hidden">
         <StorefrontEditor.Root
-          categories={serializeRecord(categories)}
+          categories={categories}
           className="flex h-full flex-col"
-          initialConfig={serializeRecord(config)}
+          initialConfig={config}
           initialHasDraftChanges={Boolean(hasPersistedDraftChanges)}
           locale={platformLocale}
-          tenant={serializeRecord(tenant)}
+          tenant={tenant}
         >
           <StorefrontEditor.Toolbar />
           <div className="flex flex-1 overflow-hidden">

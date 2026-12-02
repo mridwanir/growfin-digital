@@ -440,6 +440,7 @@ describe('Route Protection & Authorization Seam', () => {
     it('renders layout shell wrapping children for authorized merchant', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
+          activeOrganizationId: ownerFixture.tenantId,
           userId: ownerUserId,
         }),
       )
@@ -469,8 +470,18 @@ describe('Route Protection & Authorization Seam', () => {
       expect(redirect).toHaveBeenCalledWith('/login')
 
       vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ userId: ownerUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ userId: ownerUserId }))
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: ownerFixture.tenantId,
+            userId: ownerUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: ownerFixture.tenantId,
+            userId: ownerUserId,
+          }),
+        )
 
       const guarded = await DashboardGuard({
         children: await StorefrontEditorPage(),
@@ -562,6 +573,7 @@ describe('Route Protection & Authorization Seam', () => {
     it('renders store overview without redirecting to slug for single-tenant merchant', async () => {
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
           userId: singleTenantUserId,
         }),
       )
@@ -728,6 +740,7 @@ describe('Route Protection & Authorization Seam', () => {
       it('renders tenant overview with analytics metrics and quick store links', async () => {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
           }),
         )
@@ -770,6 +783,7 @@ describe('Route Protection & Authorization Seam', () => {
       it('loads settings for active tenant', async () => {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
           }),
         )
@@ -809,6 +823,7 @@ describe('Route Protection & Authorization Seam', () => {
       it('loads categories and products for active tenant', async () => {
         vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
           }),
         )

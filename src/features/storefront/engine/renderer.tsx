@@ -11,9 +11,6 @@ import type {
   HeroBlockContent,
   OperatingHoursBlockContent,
   ReviewsBlockContent,
-  SerializedCategory,
-  SerializedProduct,
-  SerializedTenant,
   StorefrontBlock,
   StorefrontBlockType,
   StorefrontFooterContent,
@@ -21,7 +18,6 @@ import type {
   StoryContent,
   WhatsAppButtonContent,
 } from '../types'
-import type { Serializable } from '../utils/serialization'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
@@ -46,14 +42,13 @@ import { mergeStorefrontChromeLabels } from '../i18n'
 import { PreviewBlockFrame } from '../preview/preview-block-frame'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { getThemeManifest } from '../theme/manifest'
-import { serializeRecord } from '../utils/serialization'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface RoastCraftRendererProps {
-  tenant: Tenant | SerializedTenant
-  config?: StorefrontConfig | Serializable<StorefrontConfig>
-  categories?: (Category | SerializedCategory)[]
-  products?: (ProductWithVariants | SerializedProduct)[]
+  tenant: Tenant
+  config?: StorefrontConfig
+  categories?: Category[]
+  products?: ProductWithVariants[]
   chrome?: Partial<StorefrontChromeLabels>
   locale?: AppLocale
   children?: ReactNode
@@ -148,9 +143,6 @@ export function RoastCraftRenderer({
   const resolvedFontFamily = config?.theme?.fontFamily || 'font-sans'
   const resolvedThemeColor = config?.theme?.themeColor || manifest.defaultTokens.accent
   const resolvedChrome = mergeStorefrontChromeLabels(chrome)
-  const serializedTenant = serializeRecord(tenant)
-  const serializedCategories = serializeRecord(categories) as SerializedCategory[]
-  const serializedProducts = serializeRecord(products) as SerializedProduct[]
   const isInteractivePreview = onSelectBlock !== undefined || selectedBlockId !== undefined
   const resolvedBlockLabels = { ...DEFAULT_BLOCK_LABELS, ...blockLabels }
 
@@ -218,7 +210,7 @@ export function RoastCraftRenderer({
             className={isInteractivePreview ? 'static' : undefined}
             labels={resolvedChrome.headerNav}
             navigationLabels={resolvedChrome.footer.navigation}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
@@ -230,7 +222,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<HeroBlockContent>(entry, 'sections', 'hero')}
             labels={resolvedChrome.hero}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
@@ -240,7 +232,7 @@ export function RoastCraftRenderer({
           'featured_categories',
           <FeaturedCategoriesBlock
             key={entry.id}
-            categories={serializedCategories}
+            categories={categories}
             defaultTitle={resolvedChrome.featuredCategories.defaultTitle}
             targetCatalogId={primaryCatalogBlock ? 'catalog' : undefined}
             block={toTypedBlock<FeaturedCategoriesContent>(
@@ -259,7 +251,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<StoryContent>(entry, 'sections', 'story')}
             labels={resolvedChrome.story}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
@@ -283,10 +275,10 @@ export function RoastCraftRenderer({
             key={entry.id}
             anchorId={primaryCatalogBlock?.id === entry.id ? 'catalog' : undefined}
             block={typedBlock}
-            categories={serializedCategories}
+            categories={categories}
             labels={resolvedChrome.catalog}
-            products={serializedProducts}
-            tenantSlug={serializedTenant.slug}
+            products={products}
+            tenantSlug={tenant.slug}
           />,
         )
       }
@@ -299,7 +291,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<GalleryBlockContent>(entry, 'sections', 'gallery')}
             labels={resolvedChrome.gallery}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
@@ -311,7 +303,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<ReviewsBlockContent>(entry, 'sections', 'reviews')}
             labels={resolvedChrome.reviews}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
@@ -323,7 +315,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<OperatingHoursBlockContent>(entry, 'sections', 'operating_hours')}
             labels={resolvedChrome.operatingHours}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
@@ -336,12 +328,12 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<StorefrontFooterContent>(entry, 'footer', 'storefront_footer')}
             labels={resolvedChrome.footer}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
 
       case 'whatsapp_button': {
-        if (!resolveTenantWhatsAppNumber(serializedTenant)) {
+        if (!resolveTenantWhatsAppNumber(tenant)) {
           return null
         }
         return wrapPreviewBlock(
@@ -352,7 +344,7 @@ export function RoastCraftRenderer({
             block={toTypedBlock<WhatsAppButtonContent>(entry, 'footer', 'whatsapp_button')}
             className={isInteractivePreview ? 'static' : undefined}
             labels={resolvedChrome.whatsappButton}
-            tenant={serializedTenant}
+            tenant={tenant}
           />,
         )
       }

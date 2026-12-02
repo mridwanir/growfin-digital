@@ -20,7 +20,13 @@ import {
   SelectableCard,
 } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -372,8 +378,10 @@ export function GeneralSettingsTab({
           <div className="flex flex-col gap-2">
             <Label htmlFor="phone">{t('settings.contact.phoneLabel')}</Label>
             <InputGroup>
-              <InputPrefix>+62</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>+62</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-describedby={phoneError || fieldErrors.phone ? 'phone-error' : 'phone-hint'}
                 aria-invalid={Boolean(phoneError || fieldErrors.phone)}
                 className="tabular-nums"

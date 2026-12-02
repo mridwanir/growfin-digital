@@ -1,5 +1,6 @@
 import { eq, inArray } from 'drizzle-orm'
 import { http, HttpResponse } from 'msw'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import React from 'react'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -66,6 +67,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(headers).mockResolvedValue(new Headers())
   })
 
   afterAll(async () => {
@@ -120,8 +122,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(result).toEqual({
-        error: 'Akses ditolak. Silakan masuk terlebih dahulu.',
-        success: false,
+        serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
     })
 
@@ -137,16 +138,16 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: 'INVALID SLUG WITH SPACES',
       })
 
-      expect(result.success).toBe(false)
-      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
-      expect(failure.fieldErrors).toBeDefined()
-      expect(failure.fieldErrors?.name).toBeDefined()
-      expect(failure.fieldErrors?.slug).toBeDefined()
-      expect(failure.fieldErrors?.category).toBeDefined()
-      expect(failure.fieldErrors?.phone).toBeDefined()
+      expect(result.data).toBeUndefined()
+      expect(result.serverError).toBeUndefined()
+      expect(result.validationErrors?.fieldErrors).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.name).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.slug).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.category).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.phone).toBeDefined()
     })
 
-    it('rejects malformed operatingHours payloads structurally with fieldErrors.operatingHours', async () => {
+    it('rejects malformed operatingHours payloads structurally with validationErrors', async () => {
       const invalidSlug = `invalid-hours-${Date.now()}`
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
@@ -158,13 +159,13 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         phone: '081234567890',
         slug: invalidSlug,
         operatingHours: {
-          schedules: [{ close: '22:00', day: 'monday', open: 800 }],
+          schedules: [{ close: '22:00', day: 'monday', open: 800 as never }],
         },
       })
 
-      expect(result.success).toBe(false)
-      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
-      expect(failure.fieldErrors?.operatingHours).toBeDefined()
+      expect(result.data).toBeUndefined()
+      expect(result.serverError).toBeUndefined()
+      expect(result.validationErrors).toBeDefined()
 
       const inserted = await db
         .select({ id: organization.id })
@@ -191,10 +192,9 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: existingSlug,
       })
 
-      expect(result.success).toBe(false)
-      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
-      expect(failure.fieldErrors?.slug).toBeDefined()
-      expect(failure.fieldErrors?.slug?.[0]).toContain('sudah digunakan')
+      expect(result.data).toBeUndefined()
+      expect(result.validationErrors?.fieldErrors.slug).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.slug?.[0]).toContain('sudah digunakan')
 
       await existingFixture.cleanup()
     })
@@ -214,12 +214,12 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           slug: reservedSlug,
         })
 
-        expect(result.success).toBe(false)
         expect(result).toEqual({
-          error: 'Alamat link ini tidak dapat digunakan karena dipesan sistem.',
-          success: false,
-          fieldErrors: {
-            slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+          validationErrors: {
+            formErrors: [],
+            fieldErrors: {
+              slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+            },
           },
         })
       }
@@ -235,10 +235,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: 'admin',
       })
       expect(englishResult).toEqual({
-        error: 'This link slug is reserved by the system and cannot be used.',
-        success: false,
-        fieldErrors: {
-          slug: ['This link slug is reserved by the system and cannot be used.'],
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            slug: ['This link slug is reserved by the system and cannot be used.'],
+          },
         },
       })
 
@@ -271,9 +272,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(idLandline).toMatchObject({
-        success: false,
-        fieldErrors: {
-          phone: [expect.stringContaining('nomor HP')],
+        validationErrors: {
+          fieldErrors: {
+            phone: [expect.stringContaining('nomor HP')],
+          },
         },
       })
 
@@ -290,9 +292,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(enLandline).toMatchObject({
-        success: false,
-        fieldErrors: {
-          phone: [expect.stringContaining('Indonesian mobile')],
+        validationErrors: {
+          fieldErrors: {
+            phone: [expect.stringContaining('Indonesian mobile')],
+          },
         },
       })
 
@@ -411,9 +414,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(orgVisibleDuringOpenAi).toBe(false)
-      expect(result.success).toBe(true)
-      if (!result.success) return
-
+      expect(result).not.toHaveProperty('redirect')
+      expect(result.serverError).toBeUndefined()
+      expect(result.validationErrors).toBeUndefined()
+      expect(result.data).toBeDefined()
+      if (!result.data) return
       expect(result.data.redirectUrl).toBe('/dashboard')
       expect(result.data.aiSeedSucceeded).toBe(true)
       expect(result.data.organizationId).toBeDefined()
@@ -536,19 +541,17 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
         const cookie = (signUpRes.headers.get('set-cookie') || '').split(';')[0]
         const liveHeaders = new Headers({ cookie })
+        vi.mocked(headers).mockResolvedValue(liveHeaders)
 
-        const result = await createStoreOnboardingAction(
-          {
-            name: 'Live Cookie Coffee',
-            category: 'Coffee Shop & Roastery',
-            phone: '081234567890',
-            slug: `live-cookie-${Date.now()}`,
-          },
-          liveHeaders,
-        )
+        const result = await createStoreOnboardingAction({
+          name: 'Live Cookie Coffee',
+          category: 'Coffee Shop & Roastery',
+          phone: '081234567890',
+          slug: `live-cookie-${Date.now()}`,
+        })
 
-        expect(result.success).toBe(true)
-        if (!result.success) return
+        expect(result.data).toBeDefined()
+        if (!result.data) return
         liveOrgId = result.data.tenantId
 
         const refreshedSession = await auth.getSession(liveHeaders)
@@ -602,8 +605,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         transactionIntent: 'appointment_booking',
       })
 
-      expect(result.success).toBe(true)
-      if (!result.success) return
+      expect(result.data).toBeDefined()
+      if (!result.data) return
 
       expect(result.data.aiSeedSucceeded).toBe(false)
       expect(result.data.redirectUrl).toBe('/dashboard')
@@ -754,8 +757,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(result).toEqual({
-        error: 'Gagal membuat etalase. Silakan coba lagi.',
-        success: false,
+        serverError: 'Gagal membuat etalase. Silakan coba lagi.',
       })
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         'Failed to create store onboarding:',

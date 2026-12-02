@@ -82,8 +82,7 @@ describe('Route Protection & Authorization Seam', () => {
       it('rejects updateTenantSettingsAction with Unauthorized error', async () => {
         const result = await updateTenantSettingsAction({ address: 'Jl. Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
@@ -158,8 +157,7 @@ describe('Route Protection & Authorization Seam', () => {
       it('rejects updateTenantSettingsAction when user id is empty', async () => {
         const result = await updateTenantSettingsAction({ address: 'Jl. Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
@@ -235,8 +233,7 @@ describe('Route Protection & Authorization Seam', () => {
           name: 'Toko Baru',
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
     })

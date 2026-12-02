@@ -1,6 +1,11 @@
 'use client'
 
-import type { SectionType, StorefrontSection } from '@/db/schema/storefront'
+import type {
+  SectionType,
+  StorefrontBlock,
+  StorefrontBlockType,
+  StorefrontSection,
+} from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -10,13 +15,20 @@ import { Switch } from '@/components/ui/switch'
 
 import { useStorefrontEditor } from './context'
 
-const SECTION_LABELS: Record<SectionType, string> = {
+const SECTION_LABELS: Partial<Record<StorefrontBlockType | SectionType, string>> = {
+  announcement_bar: 'Announcement bar',
   catalog: 'Catalog',
+  catalog_grid: 'Catalog grid',
+  featured_categories: 'Featured categories',
   footer: 'Footer',
   gallery: 'Gallery',
+  header_nav: 'Header nav',
   hero: 'Hero',
   operating_hours: 'Operating hours',
   reviews: 'Reviews',
+  storefront_footer: 'Footer',
+  story: 'Story',
+  whatsapp_button: 'WhatsApp button',
 }
 
 export interface StorefrontEditorSidebarProps {
@@ -44,7 +56,7 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
       </div>
 
       <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-2">
-        {sections.map((section: StorefrontSection, index: number) => {
+        {sections.map((section: StorefrontBlock | StorefrontSection, index: number) => {
           const label = SECTION_LABELS[section.type] ?? section.type
           const isSelected = selectedSectionId === section.id
           const isFirst = index === 0

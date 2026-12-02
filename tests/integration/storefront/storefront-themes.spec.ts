@@ -15,10 +15,12 @@ import {
   formatCurrency,
   FulfillmentSchema,
   getThemeManifest,
+  normalizeStorefrontBlocks,
   normalizeWaNumber,
   ROAST_CRAFT_MANIFEST,
   RoastCraftRenderer,
   StorefrontCartProvider,
+  StorefrontConfigSchema,
 } from '@/features/storefront'
 
 // ---------------------------------------------------------------------------
@@ -262,6 +264,64 @@ describe('storefront engine rendering, theme manifest & cart domain (seam 3)', (
       expect(markup).toContain('data-slot="storefront-layout-shell"')
       expect(markup).toContain('data-theme="roast-craft"')
     })
+  })
+
+  it('normalizes legacy 6-section configs cleanly via normalizeStorefrontBlocks and StorefrontConfigSchema before rendering', () => {
+    const legacySections = [
+      {
+        id: 'sec-hero',
+        type: 'hero' as const,
+        content: { subtitle: 'Sejak 2019', title: 'Legacy Coffee Roasters' },
+        isVisible: true,
+        sortOrder: 1,
+      },
+      {
+        id: 'sec-catalog',
+        type: 'catalog' as const,
+        content: { searchPlaceholder: 'Cari kopi...' },
+        isVisible: true,
+        sortOrder: 2,
+      },
+      {
+        id: 'sec-footer',
+        type: 'footer' as const,
+        content: { tagline: 'Bandung Origin' },
+        isVisible: true,
+        sortOrder: 3,
+      },
+    ]
+
+    const normalized = normalizeStorefrontBlocks(legacySections)
+    const validated = StorefrontConfigSchema.parse({
+      sections: normalized,
+      theme: { layoutId: 'modern', themeColor: '#C6936B' },
+    })
+
+    const legacyConfig: StorefrontConfig = {
+      id: 'cfg-legacy-1',
+      organizationId: mockFnbTenant.id,
+      sections: validated.sections as StorefrontBlock[],
+      status: 'published',
+      theme: validated.theme,
+      updatedAt: new Date(),
+    }
+
+    const markup = renderToStaticMarkup(
+      React.createElement(
+        StorefrontCartProvider,
+        { tenantId: mockFnbTenant.id },
+        React.createElement(RoastCraftRenderer, {
+          categories: mockFnbCategories,
+          config: legacyConfig,
+          products: mockFnbProducts,
+          tenant: mockFnbTenant,
+        }),
+      ),
+    )
+
+    expect(markup).toContain('Legacy Coffee Roasters')
+    expect(markup).toContain('Bandung Origin')
+    expect(markup).toContain('Kopi Susu Aren')
   })
 
   describe('theme manifest registry resolution', () => {

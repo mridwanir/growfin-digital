@@ -1,7 +1,7 @@
 'use server'
 
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -11,7 +11,16 @@ import { db } from '@/db'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { resolveActiveTenantContext, tenants } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
-import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
+import {
+  DEFAULT_STOREFRONT_BLOCKS,
+  DEFAULT_STOREFRONT_THEME,
+  LegacySectionTypeSchema,
+  normalizeStorefrontBlocks,
+  StorefrontBlockTypeSchema,
+  StorefrontConfigSchema,
+  StorefrontRegionSchema,
+  StorefrontThemeSchema,
+} from '@/features/storefront'
 
 import 'server-only'
 
@@ -67,64 +76,68 @@ function handleEditorActionError<T>(
   return { error: fallbackMessage, success: false }
 }
 
-const sectionTypeSchema = z.enum([
-  'hero',
-  'catalog',
-  'reviews',
-  'gallery',
-  'operating_hours',
-  'footer',
-])
-
-const storefrontSectionSchema = z.object({
+const rawSectionInputSchema = z.object({
   id: z.string().min(1),
-  type: sectionTypeSchema,
+  type: z.union([StorefrontBlockTypeSchema, LegacySectionTypeSchema]),
   content: z.record(z.string(), z.unknown()).default({}),
-  isVisible: z.boolean(),
+  isVisible: z.boolean().default(true),
+  region: StorefrontRegionSchema.optional(),
   sortOrder: z.number().int(),
 })
 
-const storefrontThemeSchema = z
-  .object({
-    colorPalette: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
-    fbType: z.enum(['DINE_IN', 'QUICK_SERVICE', 'PRE_ORDER']).optional(),
-    fontFamily: z.string().optional(),
-    fulfillmentModes: z.array(z.string()).optional(),
-    heroSecondaryAction: z.enum(['whatsapp', 'cart', 'gallery']).optional(),
-    layoutId: z.string().optional(),
-    themeColor: z.string().optional(),
-  })
-  .passthrough()
-
 const saveDraftSchema = z.object({
-  sections: z.array(storefrontSectionSchema).optional(),
-  theme: storefrontThemeSchema.optional(),
+  sections: z.array(rawSectionInputSchema).optional(),
+  theme: StorefrontThemeSchema.optional(),
 })
 
-function stripUnauthorizedCustomCtaOverrides(
-  sections: z.infer<typeof storefrontSectionSchema>[],
-): z.infer<typeof storefrontSectionSchema>[] {
-  return sections.map(section => {
-    const sectionType: string = section.type
-    if (sectionType === 'hero') {
-      const nextContent = { ...section.content }
+function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): StorefrontBlock[] {
+  return blocks.map(block => {
+    if (block.type === 'hero') {
+      const nextContent = { ...block.content }
       delete nextContent.primaryButtonText
       delete nextContent.secondaryButtonText
       delete nextContent.whatsappButtonText
-      return { ...section, content: nextContent }
+      return { ...block, content: nextContent }
     }
-    if (sectionType === 'announcement_bar') {
-      const nextContent = { ...section.content }
+    if (block.type === 'announcement_bar') {
+      const nextContent = { ...block.content }
       delete nextContent.linkLabel
-      return { ...section, content: nextContent }
+      return { ...block, content: nextContent }
     }
-    if (sectionType === 'whatsapp_button') {
-      const nextContent = { ...section.content }
+    if (block.type === 'whatsapp_button') {
+      const nextContent = { ...block.content }
       delete nextContent.label
-      return { ...section, content: nextContent }
+      return { ...block, content: nextContent }
     }
-    return section
+    return block
   })
+}
+
+function resolveSanitizedSections(
+  rawSections: z.infer<typeof rawSectionInputSchema>[] | undefined,
+  theme: z.infer<typeof StorefrontThemeSchema> | undefined,
+  customCtaLabels: boolean,
+):
+  | { data: StorefrontBlock[] | undefined; success: true }
+  | { error: string; fieldErrors: Record<string, string[]>; success: false } {
+  if (rawSections === undefined) {
+    return { data: undefined, success: true }
+  }
+
+  const normalizedBlocks = normalizeStorefrontBlocks(rawSections)
+  const configValidation = validateInput(StorefrontConfigSchema, {
+    sections: normalizedBlocks,
+    theme,
+  })
+  if (!configValidation.success) {
+    return configValidation
+  }
+
+  const validatedBlocks = configValidation.data.sections as StorefrontBlock[]
+  return {
+    data: customCtaLabels ? validatedBlocks : stripUnauthorizedCustomCtaOverrides(validatedBlocks),
+    success: true,
+  }
 }
 
 export async function saveStorefrontDraftAction(
@@ -142,12 +155,15 @@ export async function saveStorefrontDraftAction(
     }
 
     const entitlements = resolveTenantEntitlements(auth.tenant)
-    const sanitizedSections =
-      validation.data.sections !== undefined
-        ? entitlements.capabilities.customCtaLabels
-          ? validation.data.sections
-          : stripUnauthorizedCustomCtaOverrides(validation.data.sections)
-        : undefined
+    const sectionResolution = resolveSanitizedSections(
+      validation.data.sections,
+      validation.data.theme,
+      entitlements.capabilities.customCtaLabels,
+    )
+    if (!sectionResolution.success) {
+      return sectionResolution
+    }
+    const sanitizedSections = sectionResolution.data
     const [existingDraft] = await db
       .select()
       .from(storefrontConfigs)
@@ -192,7 +208,10 @@ export async function saveStorefrontDraftAction(
         .limit(1)
 
       const initialSections =
-        sanitizedSections ?? published?.sections ?? DEFAULT_STOREFRONT_SECTIONS
+        sanitizedSections ??
+        (published?.sections
+          ? normalizeStorefrontBlocks(published.sections)
+          : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS))
       const initialTheme = validation.data.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
 
       const [inserted] = await db

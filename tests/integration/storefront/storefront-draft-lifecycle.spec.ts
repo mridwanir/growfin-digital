@@ -14,6 +14,7 @@ import {
   publishStorefrontDraftAction,
   saveStorefrontDraftAction,
 } from '@/features/editor/server'
+import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 
@@ -137,7 +138,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(saveResult).toMatchObject({
         success: true,
         data: {
-          sections: modifiedSections,
+          sections: normalizeStorefrontBlocks(modifiedSections),
           status: 'draft',
           theme: modifiedTheme,
         },
@@ -155,7 +156,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         )
       expect(draftRow).toBeDefined()
       expect(draftRow.theme).toEqual(modifiedTheme)
-      expect(draftRow.sections).toEqual(modifiedSections)
+      expect(draftRow.sections).toEqual(normalizeStorefrontBlocks(modifiedSections))
 
       // Assert published row in database remains at baseline
       const [publishedRow] = await db
@@ -176,7 +177,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(publicData).not.toBeNull()
       expect(publicData?.config.status).toBe('published')
       expect(publicData?.config.theme).toEqual(baselineTheme)
-      expect(publicData?.config.sections).toEqual(baselineSections)
+      expect(publicData?.config.sections).toEqual(normalizeStorefrontBlocks(baselineSections))
 
       // Verify editor revalidation was called
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
@@ -233,6 +234,24 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         success: false,
       })
       expect(revalidatePath).not.toHaveBeenCalled()
+
+      const newsletterResult = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'blk-newsletter',
+            type: 'newsletter_signup',
+            content: {},
+            isVisible: true,
+            region: 'footer',
+            sortOrder: 1,
+          },
+        ],
+      })
+      expect(newsletterResult).toMatchObject({
+        error: expect.any(String),
+        fieldErrors: expect.any(Object),
+        success: false,
+      })
     })
 
     it('retains published sections and theme when creating draft if none exists and input sections are omitted', async () => {
@@ -271,7 +290,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       expect(saveRes).toMatchObject({
         success: true,
         data: {
-          sections: published.sections,
+          sections: normalizeStorefrontBlocks(published.sections),
           status: 'draft',
           theme: themeOnly,
         },
@@ -287,7 +306,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
             eq(storefrontConfigs.status, 'draft'),
           ),
         )
-      expect(newDraftInDb.sections).toEqual(published.sections)
+      expect(newDraftInDb.sections).toEqual(normalizeStorefrontBlocks(published.sections))
       expect(newDraftInDb.sections.length).toBeGreaterThan(0)
     })
   })
@@ -447,7 +466,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       const publicData = await getStorefrontDataBySlug(tenantA.slug)
       expect(publicData).not.toBeNull()
       expect(publicData?.config.theme).toEqual(publishedBaseline.theme)
-      expect(publicData?.config.sections).toEqual(publishedBaseline.sections)
+      expect(publicData?.config.sections).toEqual(
+        normalizeStorefrontBlocks(publishedBaseline.sections),
+      )
 
       // Verify editor revalidation was called
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')

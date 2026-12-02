@@ -8,6 +8,7 @@ import type {
   OperatingHoursSectionContent,
   ReviewsSectionContent,
   SectionType,
+  StorefrontBlockType,
 } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -24,13 +25,20 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { useStorefrontEditor } from './context'
 
-const SECTION_TITLES: Record<SectionType, string> = {
+const SECTION_TITLES: Partial<Record<StorefrontBlockType | SectionType, string>> = {
+  announcement_bar: 'Announcement bar',
   catalog: 'Catalog section',
+  catalog_grid: 'Catalog grid',
+  featured_categories: 'Featured categories',
   footer: 'Footer section',
   gallery: 'Gallery section',
+  header_nav: 'Header nav',
   hero: 'Hero section',
   operating_hours: 'Operating hours section',
   reviews: 'Reviews section',
+  storefront_footer: 'Footer section',
+  story: 'Story',
+  whatsapp_button: 'WhatsApp button',
 }
 function isHeroSectionContent(content: unknown): content is HeroSectionContent {
   return typeof content === 'object' && content !== null && !Array.isArray(content)

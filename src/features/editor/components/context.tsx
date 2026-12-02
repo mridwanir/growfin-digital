@@ -3,7 +3,12 @@
 import type { RefObject } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type {
+  StorefrontBlock,
+  StorefrontConfig,
+  StorefrontSection,
+  StorefrontTheme,
+} from '@/db/schema/storefront'
 import type { MeracikPreviewUpdatePayload } from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -24,9 +29,9 @@ export interface StorefrontEditorContextValue {
   publishDraft: () => Promise<void>
   publishError: string | null
   publishNotification: string | null
-  reorderSections: (newSections: StorefrontSection[]) => void
+  reorderSections: (newSections: Array<StorefrontBlock | StorefrontSection>) => void
   saveStatus: SaveStatus
-  sections: StorefrontSection[]
+  sections: Array<StorefrontBlock | StorefrontSection>
   selectedSectionId: string | null
   setActiveViewport: (viewport: ViewportMode) => void
   setSaveStatus: (status: SaveStatus) => void

@@ -1,9 +1,9 @@
-import type { StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 
 export const MERACIK_PREVIEW_UPDATE = 'MERACIK_PREVIEW_UPDATE' as const
 
 export interface MeracikPreviewUpdatePayload {
-  sections?: StorefrontSection[]
+  sections?: Array<StorefrontBlock | StorefrontSection>
   theme?: StorefrontTheme
 }
 

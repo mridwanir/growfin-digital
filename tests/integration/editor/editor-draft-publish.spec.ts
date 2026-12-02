@@ -1,5 +1,5 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
-import type { StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -14,6 +14,7 @@ import {
   publishStorefrontDraftAction,
   saveStorefrontDraftAction,
 } from '@/features/editor/server'
+import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug, getStorefrontDraftDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 
@@ -178,16 +179,18 @@ describe('Storefront Editor draft save and transactional publish integration sui
       theme: updatedTheme,
     })
 
+    const expectedNormalizedSections = normalizeStorefrontBlocks(updatedSections)
+
     expect(saveResult).toMatchObject({
       success: true,
       data: {
-        sections: updatedSections,
+        sections: expectedNormalizedSections,
         status: 'draft',
         theme: updatedTheme,
       },
     })
 
-    // 1. Verify draft record in database contains the mutated sections and theme
+    // 1. Verify draft record in database contains the normalized 3-region blocks and theme
     const [draftInDb] = await db
       .select()
       .from(storefrontConfigs)
@@ -199,18 +202,28 @@ describe('Storefront Editor draft save and transactional publish integration sui
       )
 
     expect(draftInDb).toBeDefined()
-    expect(draftInDb.sections).toEqual(updatedSections)
+    expect(draftInDb.sections).toEqual(expectedNormalizedSections)
     expect(draftInDb.theme).toEqual(updatedTheme)
-    // Catalog at index 0 with sortOrder 1
-    expect((draftInDb.sections as StorefrontSection[])[0]?.id).toBe('sec-catalog')
-    expect((draftInDb.sections as StorefrontSection[])[0]?.sortOrder).toBe(1)
-    // Hero at index 1 with sortOrder 2
-    expect((draftInDb.sections as StorefrontSection[])[1]?.id).toBe('sec-hero')
-    expect((draftInDb.sections as StorefrontSection[])[1]?.sortOrder).toBe(2)
-    // Reviews at index 2 with isVisible false
-    expect((draftInDb.sections as StorefrontSection[])[2]?.id).toBe('sec-reviews')
-    expect((draftInDb.sections as StorefrontSection[])[2]?.isVisible).toBe(false)
-
+    const savedBlocks = draftInDb.sections as StorefrontBlock[]
+    // Synthesized header_nav in header region at sortOrder 1
+    expect(savedBlocks[0]?.region).toBe('header')
+    expect(savedBlocks[0]?.type).toBe('header_nav')
+    expect(savedBlocks[0]?.sortOrder).toBe(1)
+    // Catalog mapped to catalog_grid in sections at sortOrder 1
+    expect(savedBlocks[1]?.id).toBe('sec-catalog')
+    expect(savedBlocks[1]?.type).toBe('catalog_grid')
+    expect(savedBlocks[1]?.sortOrder).toBe(1)
+    // Hero in sections at sortOrder 2
+    expect(savedBlocks[2]?.id).toBe('sec-hero')
+    expect(savedBlocks[2]?.sortOrder).toBe(2)
+    // Reviews in sections at sortOrder 3 with isVisible false
+    expect(savedBlocks[3]?.id).toBe('sec-reviews')
+    expect(savedBlocks[3]?.isVisible).toBe(false)
+    // Footer mapped to storefront_footer in footer at sortOrder 1
+    expect(savedBlocks[4]?.id).toBe('sec-footer')
+    expect(savedBlocks[4]?.region).toBe('footer')
+    expect(savedBlocks[4]?.type).toBe('storefront_footer')
+    expect(savedBlocks[4]?.sortOrder).toBe(1)
     // 2. Verify published record in database is completely unmodified
     const [publishedInDb] = await db
       .select()
@@ -246,27 +259,29 @@ describe('Storefront Editor draft save and transactional publish integration sui
     expect(publicData?.config.theme).toEqual(baselineTheme)
     expect(publicData?.config.theme?.layoutId).toBe('artisan')
 
-    // Public loader returns baseline sections, not the reordered or updated draft sections
-    expect(publicData?.config.sections).toEqual(baselineSections)
-    const publicSections = publicData?.config.sections as StorefrontSection[]
-    expect(publicSections[0]?.id).toBe('sec-hero')
-    expect(publicSections[0]?.sortOrder).toBe(1)
-    expect(publicSections[0]?.content.title).toBe('Original Baseline Hero')
-    expect(publicSections[1]?.id).toBe('sec-catalog')
-    expect(publicSections[1]?.sortOrder).toBe(2)
-    expect(publicSections[2]?.isVisible).toBe(true)
+    // Public loader returns normalized baseline blocks, not the reordered or updated draft blocks
+    expect(publicData?.config.sections).toEqual(normalizeStorefrontBlocks(baselineSections))
+    const publicSections = publicData?.config.sections ?? []
+    expect(publicSections[1]?.id).toBe('sec-hero')
+    expect(publicSections[1]?.sortOrder).toBe(1)
+    expect(publicSections[1]?.content.title).toBe('Original Baseline Hero')
+    expect(publicSections[2]?.id).toBe('sec-catalog')
+    expect(publicSections[2]?.type).toBe('catalog_grid')
+    expect(publicSections[2]?.sortOrder).toBe(2)
+    expect(publicSections[3]?.isVisible).toBe(true)
 
     // Compare with draft loader which must expose the draft staged modifications
     const draftData = await getStorefrontDraftDataBySlug(fixture.slug)
     expect(draftData).not.toBeNull()
     expect(draftData?.config.status).toBe('draft')
     expect(draftData?.config.theme?.layoutId).toBe('bold')
-    const draftSections = draftData?.config.sections as StorefrontSection[]
-    expect(draftSections[0]?.id).toBe('sec-catalog')
-    expect(draftSections[0]?.sortOrder).toBe(1)
-    expect(draftSections[1]?.id).toBe('sec-hero')
-    expect(draftSections[1]?.sortOrder).toBe(2)
-    expect(draftSections[2]?.isVisible).toBe(false)
+    const draftSections = draftData?.config.sections ?? []
+    expect(draftSections[1]?.id).toBe('sec-catalog')
+    expect(draftSections[1]?.type).toBe('catalog_grid')
+    expect(draftSections[1]?.sortOrder).toBe(1)
+    expect(draftSections[2]?.id).toBe('sec-hero')
+    expect(draftSections[2]?.sortOrder).toBe(2)
+    expect(draftSections[3]?.isVisible).toBe(false)
   })
 
   it('transactionally commits draft to published record on publishStorefrontDraftAction and updates tenants.updatedAt', async () => {
@@ -320,12 +335,13 @@ describe('Storefront Editor draft save and transactional publish integration sui
     expect(publishedAfter.sections).toEqual(draftBeforePublish.sections)
     expect(publishedAfter.theme).toEqual(draftBeforePublish.theme)
 
-    const publishedSections = publishedAfter.sections as StorefrontSection[]
-    expect(publishedSections[0]?.id).toBe('sec-catalog')
-    expect(publishedSections[0]?.sortOrder).toBe(1)
-    expect(publishedSections[1]?.id).toBe('sec-hero')
-    expect(publishedSections[1]?.sortOrder).toBe(2)
-    expect(publishedSections[2]?.isVisible).toBe(false)
+    const publishedSections = publishedAfter.sections as StorefrontBlock[]
+    expect(publishedSections[1]?.id).toBe('sec-catalog')
+    expect(publishedSections[1]?.type).toBe('catalog_grid')
+    expect(publishedSections[1]?.sortOrder).toBe(1)
+    expect(publishedSections[2]?.id).toBe('sec-hero')
+    expect(publishedSections[2]?.sortOrder).toBe(2)
+    expect(publishedSections[3]?.isVisible).toBe(false)
 
     // 2. Verify tenants.updatedAt was updated transactionally
     const [tenantAfter] = await db
@@ -342,14 +358,14 @@ describe('Storefront Editor draft save and transactional publish integration sui
     expect(publicDataAfterPublish?.config.theme).toEqual(draftBeforePublish.theme)
     expect(publicDataAfterPublish?.config.sections).toEqual(draftBeforePublish.sections)
 
-    const liveSections = publicDataAfterPublish?.config.sections as StorefrontSection[]
-    expect(liveSections[0]?.id).toBe('sec-catalog')
-    expect(liveSections[0]?.sortOrder).toBe(1)
-    expect(liveSections[0]?.content.title).toBe('Menu Musiman Pilihan')
-    expect(liveSections[1]?.id).toBe('sec-hero')
-    expect(liveSections[1]?.sortOrder).toBe(2)
-    expect(liveSections[1]?.content.title).toBe('Seduhan Kopi Artisan Juara')
-    expect(liveSections[2]?.isVisible).toBe(false)
+    const liveSections = publicDataAfterPublish?.config.sections ?? []
+    expect(liveSections[1]?.id).toBe('sec-catalog')
+    expect(liveSections[1]?.sortOrder).toBe(1)
+    expect(liveSections[1]?.content.title).toBe('Menu Musiman Pilihan')
+    expect(liveSections[2]?.id).toBe('sec-hero')
+    expect(liveSections[2]?.sortOrder).toBe(2)
+    expect(liveSections[2]?.content.title).toBe('Seduhan Kopi Artisan Juara')
+    expect(liveSections[3]?.isVisible).toBe(false)
 
     // 4. Verify cache revalidations triggered on publish
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
@@ -483,9 +499,22 @@ describe('Storefront Editor draft save and transactional publish integration sui
       const saveResult = await saveStorefrontDraftAction({
         sections: [
           {
+            id: 'blk-ann',
+            type: 'announcement_bar',
+            isVisible: true,
+            region: 'header',
+            sortOrder: 1,
+            content: {
+              linkHref: '#catalog',
+              linkLabel: 'Tampered Link Label',
+              text: 'Allowed Banner Text',
+            },
+          },
+          {
             id: 'sec-hero',
             type: 'hero',
             isVisible: true,
+            region: 'sections',
             sortOrder: 1,
             content: {
               primaryButtonText: 'Tampered Primary CTA',
@@ -493,6 +522,17 @@ describe('Storefront Editor draft save and transactional publish integration sui
               subtitle: 'Allowed Subtitle',
               title: 'Allowed Title',
               whatsappButtonText: 'Tampered WhatsApp CTA',
+            },
+          },
+          {
+            id: 'blk-wa',
+            type: 'whatsapp_button',
+            isVisible: true,
+            region: 'footer',
+            sortOrder: 1,
+            content: {
+              label: 'Tampered WA Label',
+              prefillMessage: 'Allowed Prefill',
             },
           },
         ],
@@ -503,14 +543,51 @@ describe('Storefront Editor draft save and transactional publish integration sui
         data: {
           sections: [
             {
+              id: 'blk-ann',
+              type: 'announcement_bar',
+              region: 'header',
+              content: {
+                linkHref: '#catalog',
+                text: 'Allowed Banner Text',
+              },
+            },
+            {
               id: 'sec-hero',
+              type: 'hero',
+              region: 'sections',
               content: {
                 subtitle: 'Allowed Subtitle',
                 title: 'Allowed Title',
               },
             },
+            {
+              id: 'blk-wa',
+              type: 'whatsapp_button',
+              region: 'footer',
+              content: {
+                prefillMessage: 'Allowed Prefill',
+              },
+            },
           ],
         },
+      })
+
+      const rejectedNewsletter = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'blk-newsletter',
+            type: 'newsletter_signup',
+            content: {},
+            isVisible: true,
+            region: 'footer',
+            sortOrder: 1,
+          },
+        ],
+      })
+      expect(rejectedNewsletter).toMatchObject({
+        error: expect.any(String),
+        fieldErrors: expect.any(Object),
+        success: false,
       })
     } finally {
       await starterFixture.cleanup()

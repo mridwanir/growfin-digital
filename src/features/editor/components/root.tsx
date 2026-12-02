@@ -4,7 +4,12 @@ import type { ReactNode } from 'react'
 
 import type { SaveStatus, StorefrontEditorContextValue, ViewportMode } from './context'
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type {
+  StorefrontBlock,
+  StorefrontConfig,
+  StorefrontSection,
+  StorefrontTheme,
+} from '@/db/schema/storefront'
 import type {
   MeracikPreviewUpdateMessage,
   MeracikPreviewUpdatePayload,
@@ -188,7 +193,7 @@ export function StorefrontEditorRoot({
     })
   }, [])
 
-  const reorderSections = useCallback((newSections: StorefrontSection[]) => {
+  const reorderSections = useCallback((newSections: Array<StorefrontBlock | StorefrontSection>) => {
     const normalized = newSections.map((section, idx) => ({
       ...section,
       sortOrder: idx + 1,

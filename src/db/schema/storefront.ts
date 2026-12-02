@@ -213,13 +213,16 @@ export const storefrontConfigs = pgTable(
   'storefront_configs',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    sections: jsonb('sections').$type<StorefrontSection[]>().notNull().default([]),
     status: text('status').$type<StorefrontConfigStatus>().notNull().default('draft'),
     theme: jsonb('theme').$type<StorefrontTheme>().notNull().default({}),
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
+    sections: jsonb('sections')
+      .$type<Array<StorefrontBlock | StorefrontSection>>()
+      .notNull()
+      .default([]),
   },
   table => [
     index('storefront_configs_organization_id_idx').on(table.organizationId),

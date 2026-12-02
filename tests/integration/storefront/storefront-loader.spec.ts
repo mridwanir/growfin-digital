@@ -1,4 +1,5 @@
 import type { StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type { StorefrontBlock } from '@/features/storefront'
 
 import { and, eq } from 'drizzle-orm'
 import crypto from 'node:crypto'
@@ -7,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
 import { storefrontConfigs } from '@/db/schema/storefront'
+import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug, getStorefrontDraftDataBySlug } from '@/features/storefront/server'
 
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -62,7 +64,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
     expect(data?.config).toBeDefined()
     expect(data?.config.status).toBe('published')
     expect(data?.config.theme).toEqual(publishedTheme)
-    expect(data?.config.sections).toEqual(publishedSections)
+    expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(publishedSections))
   })
 
   it('does not alter returned config or sections in public loader when draft records are updated', async () => {
@@ -142,7 +144,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
     expect(data?.config).toBeDefined()
     expect(data?.config.status).toBe('published')
     expect(data?.config.theme).toEqual(publishedTheme)
-    expect(data?.config.sections).toEqual(publishedSections)
+    expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(publishedSections))
 
     // Verify draft content is not present
     const heroSection = data?.config.sections.find(s => s.type === 'hero')
@@ -241,7 +243,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config).toBeDefined()
       expect(data?.config.status).toBe('draft')
       expect(data?.config.theme).toEqual(draftTheme)
-      expect(data?.config.sections).toEqual(draftSections)
+      expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(draftSections))
     })
 
     it('falls back to published configuration when no draft config exists', async () => {
@@ -285,7 +287,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config).toBeDefined()
       expect(data?.config.status).toBe('published')
       expect(data?.config.theme).toEqual(publishedTheme)
-      expect(data?.config.sections).toEqual(publishedSections)
+      expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(publishedSections))
     })
 
     it('falls back to default configuration when neither draft nor published config exists', async () => {
@@ -338,5 +340,65 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       const data = await getStorefrontDraftDataBySlug('non-existent-tenant-slug-12345')
       expect(data).toBeNull()
     })
+  })
+
+  it('normalizes legacy 6-section DB configs and preserves intentional header_nav deletion on modern 3-region configs', async () => {
+    const modernBlocksWithoutNav: StorefrontBlock[] = [
+      {
+        id: 'blk-ann-1',
+        type: 'announcement_bar',
+        content: { text: 'Promo Hari Ini' },
+        isVisible: true,
+        region: 'header',
+        sortOrder: 1,
+      },
+      {
+        id: 'blk-hero-1',
+        type: 'hero',
+        content: { title: 'Modern Storefront' },
+        isVisible: true,
+        region: 'sections',
+        sortOrder: 1,
+      },
+      {
+        id: 'blk-grid-coffee',
+        type: 'catalog_grid',
+        content: { categoryId: 'cat-1', title: 'Coffee' },
+        isVisible: true,
+        region: 'sections',
+        sortOrder: 2,
+      },
+      {
+        id: 'blk-grid-tea',
+        type: 'catalog_grid',
+        content: { categoryId: 'cat-2', title: 'Tea' },
+        isVisible: true,
+        region: 'sections',
+        sortOrder: 3,
+      },
+      {
+        id: 'blk-footer-1',
+        type: 'storefront_footer',
+        content: { tagline: 'Modern Footer' },
+        isVisible: true,
+        region: 'footer',
+        sortOrder: 1,
+      },
+    ]
+
+    const fixture = await createTestTenant({
+      name: 'Modern 3-Region Store',
+      draftSections: modernBlocksWithoutNav,
+      sections: modernBlocksWithoutNav,
+    })
+    createdTenantIds.push(fixture.tenantId)
+
+    const liveData = await getStorefrontDataBySlug(fixture.slug)
+    expect(liveData?.config.sections).toEqual(modernBlocksWithoutNav)
+    expect(liveData?.config.sections.some(b => b.type === 'header_nav')).toBe(false)
+
+    const draftData = await getStorefrontDraftDataBySlug(fixture.slug)
+    expect(draftData?.config.sections).toEqual(modernBlocksWithoutNav)
+    expect(draftData?.config.sections.some(b => b.type === 'header_nav')).toBe(false)
   })
 })

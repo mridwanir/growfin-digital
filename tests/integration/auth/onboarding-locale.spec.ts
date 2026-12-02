@@ -128,13 +128,16 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
         expect(serialized).not.toContain(frozenHeading)
       }
       const heroSection = config.sections.find(s => s.type === 'hero')
-      const footerSection = config.sections.find(s => s.type === 'footer')
-      const emptySections = config.sections.filter(s => s.type !== 'hero' && s.type !== 'footer')
+      const footerSection = config.sections.find(s => s.type === 'storefront_footer')
+      const otherSections = config.sections.filter(
+        s => s.type !== 'hero' && s.type !== 'storefront_footer',
+      )
       expect(heroSection?.content.title).toBeDefined()
       expect(heroSection?.content.subtitle).toBeDefined()
       expect(footerSection?.content.tagline).toBeDefined()
-      for (const emptySection of emptySections) {
-        expect(emptySection.content).toEqual({})
+      for (const section of otherSections) {
+        expect(section.content).not.toHaveProperty('title')
+        expect(section.content).not.toHaveProperty('subtitle')
       }
     }
 
@@ -161,7 +164,9 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     for (const config of fallbackConfigs) {
       expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       for (const section of config.sections) {
-        expect(section.content).toEqual({})
+        expect(section.content).not.toHaveProperty('title')
+        expect(section.content).not.toHaveProperty('subtitle')
+        expect(section.content).not.toHaveProperty('tagline')
       }
     }
   })
@@ -270,7 +275,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     expect(configs).toHaveLength(2)
 
     for (const config of configs) {
-      const catalogSection = config.sections.find(s => s.type === 'catalog')
+      const catalogSection = config.sections.find(s => s.type === 'catalog_grid')
       const reviewsSection = config.sections.find(s => s.type === 'reviews')
       const gallerySection = config.sections.find(s => s.type === 'gallery')
       const hoursSection = config.sections.find(s => s.type === 'operating_hours')

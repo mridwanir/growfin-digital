@@ -6,7 +6,7 @@ export * from './settings/custom-domain-tab'
 export {
   PlanBillingTab,
   type PlanBillingTabProps,
-  type SerializedSubscriptionPayment,
+  type SubscriptionPaymentRecord,
 } from './settings/plan-billing-tab'
 export * from './sidebar'
 export * from './tenant-badges'

@@ -2,10 +2,10 @@
 
 import type { NormalizedCatalogFilterState } from '../filters'
 import type {
+  CatalogCategory,
   CatalogFilterState,
   CatalogProductSort,
   CatalogStockFilter,
-  SerializedCategory,
 } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
@@ -32,7 +32,7 @@ import { CATALOG_SORT_OPTIONS } from '../schemas'
 
 const POPOVER_STOCK_FILTERS: readonly CatalogStockFilter[] = ['low', 'out']
 export interface ToolbarFiltersProps {
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   filterState: NormalizedCatalogFilterState
   onClearAll: () => void
   onFilterChange: (patch: Partial<CatalogFilterState>) => void

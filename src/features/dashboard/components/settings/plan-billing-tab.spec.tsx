@@ -1,5 +1,5 @@
 import type { TenantSettingsData } from '../settings-client'
-import type { SerializedSubscriptionPayment } from './plan-billing-tab'
+import type { SubscriptionPaymentRecord } from './plan-billing-tab'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,7 +50,7 @@ function renderPlanBilling(
     categoryCount?: number
     locale?: 'id' | 'en'
     midtransIsProduction?: boolean
-    payments?: SerializedSubscriptionPayment[]
+    payments?: SubscriptionPaymentRecord[]
     productCount?: number
     tenant?: TenantSettingsData
   } = {},
@@ -191,7 +191,7 @@ describe('PlanBillingTab component', () => {
       locale: 'en',
       tenant: createMockTenant({
         packageTier: 'starter',
-        siteActiveUntil: '2025-01-15T10:00:00.000Z',
+        siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),
     })
@@ -210,7 +210,7 @@ describe('PlanBillingTab component', () => {
       locale: 'en',
       tenant: createMockTenant({
         packageTier: 'starter',
-        siteActiveUntil: '2027-12-31T10:00:00.000Z',
+        siteActiveUntil: new Date('2027-12-31T10:00:00.000Z'),
         status: 'published',
       }),
     })
@@ -472,8 +472,8 @@ describe('PlanBillingTab component', () => {
         {
           id: 'pay-2',
           amount: 700000,
-          createdAt: '2026-11-15T07:30:00.000Z',
-          paidAt: '2026-11-15T07:35:00.000Z',
+          createdAt: new Date('2026-11-15T07:30:00.000Z'),
+          paidAt: new Date('2026-11-15T07:35:00.000Z'),
           paymentGatewayRef: 'midtrans-tx-200',
           paymentKind: 'tier_upgrade',
           paymentMethod: 'bank_transfer',
@@ -483,7 +483,7 @@ describe('PlanBillingTab component', () => {
         {
           id: 'pay-1',
           amount: 299000,
-          createdAt: '2026-11-01T03:00:00.000Z',
+          createdAt: new Date('2026-11-01T03:00:00.000Z'),
           paidAt: null,
           paymentGatewayRef: 'midtrans-tx-100',
           paymentKind: 'tier_activation',

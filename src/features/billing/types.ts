@@ -82,7 +82,7 @@ export interface InvoiceEmailParams {
   locale?: AppLocale | null
   businessName: string
   orderId: string
-  paidAt?: Date | string
+  paidAt?: Date
   amount: number
   packageTier?: string | null
   paymentMethod?: string | null

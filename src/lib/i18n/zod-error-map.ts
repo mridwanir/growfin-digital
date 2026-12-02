@@ -89,6 +89,7 @@ function translateAuthKey(t: LocaleTranslator<'auth'>, key: string): string | un
       return t('onboarding.validation.slugRequired')
     case 'onboarding.validation.userNameRequired':
       return t('onboarding.validation.userNameRequired')
+    default:
       return undefined
   }
 }
@@ -246,6 +247,7 @@ function translateRootKey(
       return t('auth.onboarding.validation.slugRequired')
     case 'auth.onboarding.validation.userNameRequired':
       return t('auth.onboarding.validation.userNameRequired')
+    case 'billing.validation.invalidOrderId':
       return t('billing.validation.invalidOrderId')
     case 'billing.validation.orderIdRequired':
       return t('billing.validation.orderIdRequired')

@@ -56,6 +56,12 @@ export default ashtrathLint(
                   message:
                     'The legacy tenants schema shim is retired. Use Tenant exports from @/db/schema or @/features/auth.',
                 },
+                {
+                  name: 'next-safe-action',
+                  importNames: ['createSafeActionClient'],
+                  message:
+                    'Import shared action clients from @/lib/safe-action instead of calling createSafeActionClient directly.',
+                },
               ],
             },
           ],
@@ -66,10 +72,21 @@ export default ashtrathLint(
           'src/db/**/*.{ts,tsx}',
           'src/lib/auth/**/*.{ts,tsx}',
           'src/features/auth/**/*.{ts,tsx}',
-          'tests/**/*.{ts,tsx}',
         ],
         rules: {
-          'eslint/no-restricted-imports': 'off',
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                {
+                  name: 'next-safe-action',
+                  importNames: ['createSafeActionClient'],
+                  message:
+                    'Import shared action clients from @/lib/safe-action instead of calling createSafeActionClient directly.',
+                },
+              ],
+            },
+          ],
         },
       },
       {
@@ -78,6 +95,14 @@ export default ashtrathLint(
           'eslint/no-restricted-imports': [
             'error',
             {
+              paths: [
+                {
+                  name: 'next-safe-action',
+                  importNames: ['createSafeActionClient'],
+                  message:
+                    'Import shared action clients from @/lib/safe-action instead of calling createSafeActionClient directly.',
+                },
+              ],
               patterns: [
                 {
                   group: ['node:*'],
@@ -90,6 +115,47 @@ export default ashtrathLint(
               ],
             },
           ],
+        },
+      },
+      {
+        files: ['src/lib/safe-action.ts'],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                {
+                  name: '@/db/schema',
+                  importNames: ['organization', 'Organization', 'NewOrganization'],
+                  message:
+                    'Features and routes outside auth/db boundary must use Tenant from @/db/schema or @/features/auth.',
+                },
+                {
+                  name: '@/db/schema/auth',
+                  importNames: ['organization', 'Organization', 'NewOrganization'],
+                  message:
+                    'Features and routes outside auth/db boundary must use Tenant from @/db/schema or @/features/auth.',
+                },
+                {
+                  name: '@/db',
+                  importNames: ['organization', 'Organization', 'NewOrganization'],
+                  message:
+                    'Features and routes outside auth/db boundary must use Tenant from @/db/schema or @/features/auth.',
+                },
+                {
+                  name: '@/db/schema/tenants',
+                  message:
+                    'The legacy tenants schema shim is retired. Use Tenant exports from @/db/schema or @/features/auth.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ['tests/**/*.{ts,tsx}'],
+        rules: {
+          'eslint/no-restricted-imports': 'off',
         },
       },
     ],

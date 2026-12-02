@@ -4,7 +4,6 @@
 import type { MouseEvent } from 'react'
 
 import type { ProductWithVariants } from '../catalog'
-import type { SerializedProduct } from '../types'
 
 import { cn } from 'cn'
 import { PlusIcon, SlidersHorizontalIcon } from 'lucide-react'
@@ -22,9 +21,9 @@ export interface StorefrontIntentActionTriggerProps {
   customizeLabel?: string
   fallbackAddLabel?: string
   fallbackCustomizeLabel?: string
-  onAddToCart?: (product: SerializedProduct | ProductWithVariants) => void
-  onSelect?: (product: SerializedProduct | ProductWithVariants) => void
-  product: SerializedProduct | ProductWithVariants
+  onAddToCart?: (product: ProductWithVariants) => void
+  onSelect?: (product: ProductWithVariants) => void
+  product: ProductWithVariants
   tenantSlug?: string
 }
 

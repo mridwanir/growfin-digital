@@ -1,6 +1,6 @@
 import type { StorefrontOperatingHoursLabels } from '../i18n'
-import type { OperatingHoursBlockContent, SerializedTenant, StorefrontBlock } from '../types'
-import type { DailySchedule, OperatingHours } from '@/db/schema/auth'
+import type { OperatingHoursBlockContent, StorefrontBlock } from '../types'
+import type { DailySchedule, OperatingHours, Tenant } from '@/db/schema/auth'
 
 import { cn } from 'cn'
 import { Clock, ExternalLink, MapPin, Phone } from 'lucide-react'
@@ -36,7 +36,7 @@ function resolveScheduleDayLabel(
 
 export interface OperatingHoursBlockProps {
   block: StorefrontBlock<OperatingHoursBlockContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontOperatingHoursLabels>
   className?: string
 }

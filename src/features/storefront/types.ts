@@ -1,7 +1,4 @@
-import type { ProductWithVariants } from './catalog/types'
-import type { Serializable } from './utils/serialization'
-import type { DailySchedule, Tenant } from '@/db/schema/auth'
-import type { Category } from '@/db/schema/catalog'
+import type { DailySchedule } from '@/db/schema/auth'
 import type {
   FooterSocialLinks,
   StorefrontBlock,
@@ -146,7 +143,3 @@ export interface UpcomingTheme {
   status: 'soon'
   accentColor: string
 }
-
-export type SerializedTenant = Serializable<Tenant>
-export type SerializedCategory = Serializable<Category>
-export type SerializedProduct = Serializable<ProductWithVariants>

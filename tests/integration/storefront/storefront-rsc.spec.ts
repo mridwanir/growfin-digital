@@ -145,6 +145,9 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       const product = data?.products[0]
       expect(product).toBeDefined()
       expect(product?.variants?.length).toBeGreaterThan(0)
+      expect(data?.tenant.createdAt).toBeInstanceOf(Date)
+      expect(data?.config.updatedAt).toBeInstanceOf(Date)
+      expect(product?.createdAt).toBeInstanceOf(Date)
     })
 
     it('queries tenant by customDomain', async () => {
@@ -850,7 +853,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
               businessType: 'fnb' as const,
               category: 'Coffee',
               city: null,
-              createdAt: new Date().toISOString(),
+              createdAt: new Date(),
               customDomain: null,
               defaultLocale: 'en' as const,
               domainActiveUntil: null,
@@ -866,7 +869,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
               slug: 'kopi-senja',
               status: 'published' as const,
               transactionIntent: 'direct_order' as const,
-              updatedAt: new Date().toISOString(),
+              updatedAt: new Date(),
             },
             { brandingContent: { heroTitle: 'Duplicate Candidate Title', tagline: 'Fresh Daily' } },
           ),
@@ -905,7 +908,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             businessType: 'fnb',
             category: 'Coffee',
             city: 'Bandung',
-            createdAt: new Date().toISOString(),
+            createdAt: new Date(),
             customDomain: null,
             defaultLocale: 'en',
             domainActiveUntil: null,
@@ -921,7 +924,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             slug: 'kopi-senja',
             status: 'published',
             transactionIntent: 'direct_order',
-            updatedAt: new Date().toISOString(),
+            updatedAt: new Date(),
           },
         }),
       )

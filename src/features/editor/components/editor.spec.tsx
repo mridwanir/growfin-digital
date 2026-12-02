@@ -128,6 +128,12 @@ describe('StorefrontEditor compound components and context', () => {
           <span data-testid="probe-status">{saveStatus}</span>
           <span data-testid="probe-selected">{selectedSectionId}</span>
           <span data-testid="probe-sections-count">{draft.sections.length}</span>
+          <span data-testid="probe-draft-updated-is-date">
+            {String(draft.updatedAt instanceof Date)}
+          </span>
+          <span data-testid="probe-tenant-created-is-date">
+            {String(tenant.createdAt instanceof Date)}
+          </span>
         </div>
       )
     }
@@ -149,6 +155,8 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(page.getByTestId('probe-status')).toHaveTextContent('saved')
     await expect.element(page.getByTestId('probe-selected')).toHaveTextContent('sec-hero')
     await expect.element(page.getByTestId('probe-sections-count')).toHaveTextContent('4')
+    await expect.element(page.getByTestId('probe-draft-updated-is-date')).toHaveTextContent('true')
+    await expect.element(page.getByTestId('probe-tenant-created-is-date')).toHaveTextContent('true')
 
     // Toolbar elements
     await expect.element(page.getByRole('button', { name: /desktop/i })).toBeInTheDocument()

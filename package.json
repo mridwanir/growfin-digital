@@ -21,7 +21,7 @@
     "knip": "knip --cache",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "prepare": "simple-git-hooks && skills sync -y",
+    "prepare": "simple-git-hooks && skills sync -a universal -y",
     "start": "next start",
     "test": "vitest run",
     "test:components": "vitest run -p components",

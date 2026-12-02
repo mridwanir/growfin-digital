@@ -476,9 +476,9 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     mockDiscard.mockReset()
     mockPublish.mockReset()
 
-    mockSave.mockResolvedValue({ data: initialConfig, success: true })
-    mockDiscard.mockResolvedValue({ data: initialConfig, success: true })
-    mockPublish.mockResolvedValue({ data: initialConfig, success: true })
+    mockSave.mockResolvedValue({ data: initialConfig })
+    mockDiscard.mockResolvedValue({ data: initialConfig })
+    mockPublish.mockResolvedValue({ data: initialConfig })
 
     await render(
       <div className="flex flex-col gap-4">

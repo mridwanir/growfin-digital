@@ -346,7 +346,6 @@ describe('StorefrontEditor compound components and context', () => {
     mockSave.mockReset()
     mockSave.mockResolvedValue({
       data: mockInitialConfig,
-      success: true,
     })
 
     render(
@@ -387,7 +386,6 @@ describe('StorefrontEditor compound components and context', () => {
 
     const { promise: savePromise, resolve: resolveSave } = Promise.withResolvers<{
       data: StorefrontConfig
-      success: true
     }>()
     mockSave.mockReturnValue(savePromise)
 
@@ -405,7 +403,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     await expect.element(page.getByText('Saving...')).toBeInTheDocument()
 
-    resolveSave({ data: mockInitialConfig, success: true })
+    resolveSave({ data: mockInitialConfig })
 
     await expect.element(page.getByText('Saved')).toBeInTheDocument()
   })
@@ -414,8 +412,7 @@ describe('StorefrontEditor compound components and context', () => {
     const mockSave = vi.mocked(saveStorefrontDraftAction)
     mockSave.mockReset()
     mockSave.mockResolvedValue({
-      error: 'Database connection failed',
-      success: false,
+      serverError: 'Database connection failed',
     })
 
     render(
@@ -441,13 +438,11 @@ describe('StorefrontEditor compound components and context', () => {
 
     const { promise: publishPromise, resolve: resolvePublish } = Promise.withResolvers<{
       data: StorefrontConfig
-      success: true
     }>()
     mockPublish.mockReturnValue(publishPromise)
     const mockSave = vi.mocked(saveStorefrontDraftAction)
     mockSave.mockResolvedValue({
       data: mockInitialConfig,
-      success: true,
     })
 
     render(
@@ -467,7 +462,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     await expect.element(publishBtn).toBeDisabled()
 
-    resolvePublish({ data: mockInitialConfig, success: true })
+    resolvePublish({ data: mockInitialConfig })
 
     const notification = page.getByRole('status')
     await expect.element(notification).toBeInTheDocument()
@@ -478,15 +473,19 @@ describe('StorefrontEditor compound components and context', () => {
     expect(notification.element().className).not.toContain('dark:')
   })
 
-  it('displays error notification when publishStorefrontDraftAction fails', async () => {
+  it('displays error notification when publishStorefrontDraftAction fails or save fails with validationErrors', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
     const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
     mockPublish.mockReset()
+    mockSave.mockResolvedValue({
+      data: mockInitialConfig,
+    })
     mockPublish.mockResolvedValue({
-      error: 'Network connection lost during publish',
-      success: false,
+      serverError: 'Network connection lost during publish',
     })
 
-    render(
+    const { rerender } = await render(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
@@ -498,6 +497,31 @@ describe('StorefrontEditor compound components and context', () => {
     const alert = page.getByRole('alert')
     await expect.element(alert).toBeInTheDocument()
     await expect.element(alert).toHaveTextContent('Network connection lost during publish')
+
+    // Validation error from save before publish surfaces in alert
+    mockSave.mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          sections: ['Invalid storefront block'],
+        },
+      },
+    })
+    await publishBtn.click()
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Invalid storefront block')
+
+    // Localized Indonesian fallback and publish notification when locale="id"
+    mockSave.mockResolvedValueOnce({ data: mockInitialConfig })
+    mockPublish.mockResolvedValueOnce({ data: mockInitialConfig })
+    await rerender(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+    await page.getByRole('button', { name: /publikasikan/i }).click()
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Perubahan etalase berhasil dipublikasikan.')
   })
 
   it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on draft/Starter and enables on Growth', async () => {
@@ -609,7 +633,7 @@ describe('StorefrontEditor compound components and context', () => {
   it('supports Undo/Redo via toolbar buttons and keyboard shortcuts, syncing iframe and triggering 800ms autosave', async () => {
     const mockSave = vi.mocked(saveStorefrontDraftAction)
     mockSave.mockReset()
-    mockSave.mockResolvedValue({ data: mockInitialConfig, success: true })
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
 
     await render(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
@@ -736,7 +760,6 @@ describe('StorefrontEditor compound components and context', () => {
 
     const { promise: discardPromise, resolve: resolveDiscard } = Promise.withResolvers<{
       data: StorefrontConfig
-      success: true
     }>()
     mockDiscard.mockReturnValueOnce(discardPromise)
 
@@ -767,7 +790,7 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(page.getByRole('button', { name: /discarding/i })).toBeDisabled()
     expect(mockDiscard).toHaveBeenCalledTimes(1)
 
-    resolveDiscard({ data: restoredConfig, success: true })
+    resolveDiscard({ data: restoredConfig })
 
     await expect.element(titleInput).toHaveValue('Published Baseline Hero')
     await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
@@ -791,8 +814,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     // Error path surfaces alert
     mockDiscard.mockResolvedValueOnce({
-      error: 'No published configuration found to discard to',
-      success: false,
+      serverError: 'No published configuration found to discard to',
     })
     await discardBtn.click()
     await expect
@@ -1032,8 +1054,8 @@ describe('StorefrontEditor compound components and context', () => {
   it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on publish', async () => {
     const mockSave = vi.mocked(saveStorefrontDraftAction)
     const mockPublish = vi.mocked(publishStorefrontDraftAction)
-    mockSave.mockResolvedValue({ data: mockInitialConfig, success: true })
-    mockPublish.mockResolvedValue({ data: mockInitialConfig, success: true })
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig })
 
     const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
 
@@ -1054,7 +1076,7 @@ describe('StorefrontEditor compound components and context', () => {
 
   it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on discard', async () => {
     const mockDiscard = vi.mocked(discardStorefrontDraftAction)
-    mockDiscard.mockResolvedValue({ data: mockInitialConfig, success: true })
+    mockDiscard.mockResolvedValue({ data: mockInitialConfig })
 
     const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
 

@@ -34,7 +34,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACTIVE_THEMES, ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
@@ -362,28 +361,30 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         )}
 
         <div className="flex items-center gap-3">
-          <IconButton
+          <Button
             aria-label={t('toolbar.undo')}
+            className="text-secondary hover:text-primary"
             disabled={!canUndo || isDiscarding || isPublishing}
-            size="sm"
+            size="icon-sm"
             title={t('toolbar.undo')}
-            tone="subtle"
             type="button"
+            variant="ghost"
             onClick={undo}
           >
             <Undo2 />
-          </IconButton>
-          <IconButton
+          </Button>
+          <Button
             aria-label={t('toolbar.redo')}
+            className="text-secondary hover:text-primary"
             disabled={!canRedo || isDiscarding || isPublishing}
-            size="sm"
+            size="icon-sm"
             title={t('toolbar.redo')}
-            tone="subtle"
             type="button"
+            variant="ghost"
             onClick={redo}
           >
             <Redo2 />
-          </IconButton>
+          </Button>
         </div>
 
         {saveStatus === 'saving' && (
@@ -447,7 +448,7 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
           disabled={isPending || isPublishing || isDiscarding || saveStatus === 'saving'}
           size="sm"
           type="button"
-          variant="primary"
+          variant="default"
           onClick={() => publishDraft()}
         >
           {isPublishing ? (

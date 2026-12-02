@@ -180,7 +180,7 @@ export function BulkActionsBar({
             disabled={isPending}
             size="sm"
             type="button"
-            variant="danger"
+            variant="destructive"
             onClick={() => onOpenDelete(selectedProducts)}
           >
             <Trash2Icon aria-hidden="true" data-icon="inline-start" />

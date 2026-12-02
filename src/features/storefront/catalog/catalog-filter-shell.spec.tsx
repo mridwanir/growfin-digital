@@ -148,15 +148,15 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
     window.addEventListener('growfin:add-to-cart', addSpy)
     window.addEventListener('growfin:select-product', selectSpy)
 
-    const serializedSimple = {
+    const simpleWithDates = {
       ...mockSimpleProduct,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     }
-    const serializedCustom = {
+    const customWithDates = {
       ...mockFnbProduct,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     }
 
     function CartCountProbe() {
@@ -171,12 +171,12 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
             <StorefrontIntent.ActionTrigger
               addLabel="Add"
               customizeLabel="Choose Options"
-              product={serializedSimple}
+              product={simpleWithDates}
             />
             <StorefrontIntent.ActionTrigger
               addLabel="Add"
               customizeLabel="Choose Options"
-              product={serializedCustom}
+              product={customWithDates}
             />
           </div>
 
@@ -185,7 +185,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
             <StorefrontIntent.ActionTrigger
               addLabel="Tambah"
               customizeLabel="Pilih Opsi"
-              product={serializedSimple}
+              product={simpleWithDates}
             />
           </StorefrontCartProvider>
         </div>,

@@ -326,6 +326,7 @@ describe('ExportCatalogDialog', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     await cleanup()
   })
 
@@ -368,11 +369,14 @@ describe('ExportCatalogDialog', () => {
     await page.getByLabelText('Inventory & variants').click()
     await page.getByLabelText('Category & status').click()
 
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T20:00:00.000Z'))
+
     await page.getByRole('button', { name: 'Download CSV' }).click()
 
     expect(onExportDownload).toHaveBeenCalledTimes(1)
     const [csvContent, filename] = onExportDownload.mock.calls[0] as [string, string]
-    expect(filename).toMatch(/^meracikweb-catalog-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(filename).toBe('meracikweb-catalog-2026-12-02.csv')
     expect(csvContent.startsWith('\uFEFF')).toBe(true)
 
     const lines = csvContent.slice(1).split('\r\n')

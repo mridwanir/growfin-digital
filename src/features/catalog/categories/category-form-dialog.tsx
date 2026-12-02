@@ -207,7 +207,7 @@ function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: Categ
         <Button disabled={isPending} type="button" variant="outline" onClick={onClose}>
           {t('cancel')}
         </Button>
-        <Button disabled={isPending} type="submit" variant="primary">
+        <Button disabled={isPending} type="submit" variant="default">
           {isPending ? t('submitting') : mode === 'edit' ? t('submitEdit') : t('submitCreate')}
         </Button>
       </DialogFooter>

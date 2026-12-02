@@ -9,12 +9,12 @@ import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { createElement, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 
 import { StorefrontCartProvider, StorefrontClientIslands } from '../cart'
-import { getStorefrontLayout } from '../layouts'
+import { RoastCraftRenderer } from '../engine'
 import { MeracikWatermark } from '../sections/watermark'
 import { MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
@@ -92,13 +92,6 @@ export function StorefrontPreviewClient({
     }
   }, [])
 
-  const layoutId =
-    config?.theme?.layoutId ||
-    ('themeConfig' in tenant
-      ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
-      : undefined)
-  const LayoutComponent = getStorefrontLayout(layoutId)
-
   const normalizedTenant = {
     ...tenant,
     createdAt:
@@ -131,21 +124,19 @@ export function StorefrontPreviewClient({
           Storefront preview is intended to be viewed within the editor canvas.
         </aside>
       )}
-      {createElement(
-        LayoutComponent,
-        {
-          categories: categories as Category[],
-          chrome,
-          config,
-          locale,
-          products: products as ProductWithVariants[],
-          tenant: normalizedTenant,
-        },
-        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={normalizedTenant} />,
-        !entitlements.capabilities.removeBranding && (
+      <RoastCraftRenderer
+        categories={categories as Category[]}
+        chrome={chrome}
+        config={config}
+        locale={locale}
+        products={products as ProductWithVariants[]}
+        tenant={normalizedTenant}
+      >
+        <StorefrontClientIslands chrome={chrome} locale={locale} tenant={normalizedTenant} />
+        {!entitlements.capabilities.removeBranding && (
           <MeracikWatermark labels={chrome?.watermark} />
-        ),
-      )}
+        )}
+      </RoastCraftRenderer>
     </StorefrontCartProvider>
   )
 }

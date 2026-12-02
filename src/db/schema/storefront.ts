@@ -11,6 +11,30 @@ export type { OperatingHours }
 // ---------------------------------------------------------------------------
 export type StorefrontConfigStatus = 'draft' | 'published'
 
+export type StorefrontRegion = 'header' | 'sections' | 'footer'
+
+export type StorefrontBlockType =
+  | 'announcement_bar'
+  | 'header_nav'
+  | 'hero'
+  | 'featured_categories'
+  | 'catalog_grid'
+  | 'story'
+  | 'gallery'
+  | 'operating_hours'
+  | 'reviews'
+  | 'storefront_footer'
+  | 'whatsapp_button'
+
+export interface StorefrontBlock<T = Record<string, unknown>> {
+  id: string
+  region: StorefrontRegion
+  type: StorefrontBlockType
+  sortOrder: number
+  isVisible: boolean
+  content: T
+}
+
 export type SectionType = 'hero' | 'catalog' | 'reviews' | 'gallery' | 'operating_hours' | 'footer'
 
 export interface StorefrontSection<T = Record<string, unknown>> {
@@ -20,6 +44,8 @@ export interface StorefrontSection<T = Record<string, unknown>> {
   isVisible: boolean
   content: T
 }
+
+export type LegacyStorefrontSection<T = Record<string, unknown>> = StorefrontSection<T>
 
 export interface HeroSectionContent {
   title?: string

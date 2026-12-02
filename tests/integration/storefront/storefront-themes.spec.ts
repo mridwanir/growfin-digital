@@ -1,6 +1,7 @@
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { ProductWithVariants } from '@/features/storefront'
+import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { ProductWithVariants, StorefrontBlock } from '@/features/storefront'
 
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -10,12 +11,13 @@ import {
   buildCartItemHash,
   buildOrderSummary,
   calculateItemSubtotal,
-  ClassicLayout,
   createCartStore,
   formatCurrency,
   FulfillmentSchema,
-  getStorefrontLayout,
+  getThemeManifest,
   normalizeWaNumber,
+  ROAST_CRAFT_MANIFEST,
+  RoastCraftRenderer,
   StorefrontCartProvider,
 } from '@/features/storefront'
 
@@ -27,7 +29,7 @@ const mockFnbTenant: Tenant = {
   id: 'tenant-fnb-1',
   name: 'Kopi Artisan Nusantara',
   address: 'Jl. Riau No. 55',
-  businessType: null,
+  businessType: 'fnb',
   category: 'Coffee Shop & Cafe',
   city: 'Bandung',
   createdAt: new Date(),
@@ -50,23 +52,22 @@ const mockFnbTenant: Tenant = {
     closeTime: '22:00',
     isOpen: true,
     openTime: '08:00',
-    raw: '08:00 - 22:00',
   },
 }
 
 const mockFnbCategories: Category[] = [
   {
     id: 'cat-fnb-1',
-    name: 'Coffee',
-    organizationId: mockFnbTenant.id,
-    slug: 'coffee',
+    name: 'Signature Coffee',
+    organizationId: 'tenant-fnb-1',
+    slug: 'signature-coffee',
     sortOrder: 0,
   },
   {
     id: 'cat-fnb-2',
-    name: 'Snacks',
-    organizationId: mockFnbTenant.id,
-    slug: 'snacks',
+    name: 'Pastry',
+    organizationId: 'tenant-fnb-1',
+    slug: 'pastry',
     sortOrder: 1,
   },
 ]
@@ -77,17 +78,24 @@ const mockFnbProducts: ProductWithVariants[] = [
     name: 'Kopi Susu Aren',
     basePrice: 20000,
     categoryId: 'cat-fnb-1',
-    originalPrice: 25000,
+    description: 'Espresso dengan gula aren organik',
+    duration: null,
+    imageGallery: [],
+    imageUrl: null,
+    originalPrice: null,
     sortOrder: 0,
+    specifications: [],
     status: 'active',
+    stock: null,
     variants: [
       {
-        id: 'var-fnb-1',
+        id: 'var-1',
         name: 'Ukuran',
+        productId: 'prod-fnb-1',
         required: true,
         options: [
-          { id: 'opt-fnb-reg', label: 'Regular', priceModifier: 0, sortOrder: 0 },
-          { id: 'opt-fnb-lrg', label: 'Large', priceModifier: 5000, sortOrder: 1 },
+          { id: 'opt-1', label: 'Regular', priceModifier: 0, sortOrder: 0, variantId: 'var-1' },
+          { id: 'opt-2', label: 'Large', priceModifier: 5000, sortOrder: 1, variantId: 'var-1' },
         ],
       },
     ],
@@ -98,16 +106,17 @@ const mockRetailTenant: Tenant = {
   ...mockFnbTenant,
   id: 'tenant-retail-1',
   name: 'Urban Streetwear Bandung',
-  category: 'Clothing & Fashion',
+  businessType: 'retail',
+  category: 'Fashion & Clothing',
   slug: 'urban-streetwear-bandung',
 }
 
 const mockRetailCategories: Category[] = [
   {
     id: 'cat-ret-1',
-    name: 'Apparel',
-    organizationId: mockRetailTenant.id,
-    slug: 'apparel',
+    name: 'Heavyweight Tees',
+    organizationId: 'tenant-retail-1',
+    slug: 'heavyweight-tees',
     sortOrder: 0,
   },
 ]
@@ -116,22 +125,18 @@ const mockRetailProducts: ProductWithVariants[] = [
   {
     id: 'prod-ret-1',
     name: 'Overdose Boxy Tee',
-    basePrice: 150000,
+    basePrice: 185000,
     categoryId: 'cat-ret-1',
-    originalPrice: 180000,
+    description: '280gsm combed cotton boxy fit',
+    duration: null,
+    imageGallery: [],
+    imageUrl: null,
+    originalPrice: null,
     sortOrder: 0,
+    specifications: [],
     status: 'active',
-    variants: [
-      {
-        id: 'var-ret-1',
-        name: 'Size',
-        required: true,
-        options: [
-          { id: 'opt-ret-m', label: 'M', priceModifier: 0, sortOrder: 0 },
-          { id: 'opt-ret-xl', label: 'XL', priceModifier: 10000, sortOrder: 1 },
-        ],
-      },
-    ],
+    stock: 25,
+    variants: [],
   },
 ]
 
@@ -139,7 +144,7 @@ const mockRetailProducts: ProductWithVariants[] = [
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('storefront theme rendering, compound catalog & cart domain (seam 3)', () => {
+describe('storefront engine rendering, theme manifest & cart domain (seam 3)', () => {
   describe('cart math, variant stacking & pure domain logic', () => {
     it('calculates item subtotal accurately with variant price modifiers in integer IDR', () => {
       const basePrice = 20000
@@ -161,7 +166,6 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
     it('stacks identical items and separates distinct variants in tenant cart store', () => {
       const store = createCartStore('test-tenant')
 
-      // Add 1 Regular Kopi Susu
       store.getState().addItem({
         name: 'Kopi Susu Aren',
         basePrice: 20000,
@@ -173,7 +177,6 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
       expect(store.getState().items).toHaveLength(1)
       expect(store.getState().items[0]?.quantity).toBe(1)
 
-      // Add identical item -> stacks to quantity 2
       store.getState().addItem({
         name: 'Kopi Susu Aren',
         basePrice: 20000,
@@ -185,7 +188,6 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
       expect(store.getState().items).toHaveLength(1)
       expect(store.getState().items[0]?.quantity).toBe(2)
 
-      // Add Large Kopi Susu -> separate line item
       store.getState().addItem({
         name: 'Kopi Susu Aren',
         basePrice: 20000,
@@ -206,76 +208,69 @@ describe('storefront theme rendering, compound catalog & cart domain (seam 3)', 
     })
   })
 
-  describe('fnb visual themes rendering with compound catalog', () => {
-    const fnbThemes = [
-      'fnb-theme-classic',
-      'fnb-theme-modern',
-      'fnb-theme-premium',
-      'fnb-theme-artisan',
-      'fnb-theme-elegant',
-      'fnb-theme-bold',
-      'fnb-theme-vibrant',
-    ]
+  describe('roast craft engine rendering independent of businessType', () => {
+    it('renders FnB tenant storefront using RoastCraftRenderer and Variant B tokens', () => {
+      const markup = renderToStaticMarkup(
+        React.createElement(
+          StorefrontCartProvider,
+          { tenantId: mockFnbTenant.id },
+          React.createElement(RoastCraftRenderer, {
+            categories: mockFnbCategories,
+            products: mockFnbProducts,
+            tenant: mockFnbTenant,
+          }),
+        ),
+      )
 
-    for (const theme of fnbThemes) {
-      it(`renders FnB theme variant "${theme}" without crashing`, () => {
-        const LayoutComponent = getStorefrontLayout(theme)
-        const markup = renderToStaticMarkup(
-          React.createElement(
-            StorefrontCartProvider,
-            { tenantId: mockFnbTenant.id },
-            React.createElement(LayoutComponent, {
-              categories: mockFnbCategories,
-              products: mockFnbProducts,
-              tenant: mockFnbTenant,
-            }),
-          ),
-        )
+      expect(markup).toContain('Kopi Artisan Nusantara')
+      expect(markup).toContain('Kopi Susu Aren')
+      expect(markup).toContain('data-slot="storefront-layout-shell"')
+      expect(markup).toContain('data-theme="roast-craft"')
+      expect(markup).toContain('--storefront-accent:#C6936B')
+      expect(markup).not.toContain('--brand-')
+    })
 
-        expect(markup).toContain('Kopi Artisan Nusantara')
-        expect(markup).toContain('Kopi Susu Aren')
-        expect(markup).toContain('data-slot="storefront-layout-shell"')
-      })
-    }
+    it('renders Retail tenant storefront using the same RoastCraftRenderer without businessType coupling', () => {
+      const blocks: StorefrontBlock[] = ROAST_CRAFT_MANIFEST.defaultBlocks
+      const retailConfig: StorefrontConfig = {
+        id: 'cfg-retail-1',
+        organizationId: mockRetailTenant.id,
+        sections: blocks as unknown as StorefrontConfig['sections'],
+        status: 'published',
+        updatedAt: new Date(),
+        theme: {
+          layoutId: 'roast-craft',
+          themeColor: '#C6936B',
+        },
+      }
+
+      const markup = renderToStaticMarkup(
+        React.createElement(
+          StorefrontCartProvider,
+          { tenantId: mockRetailTenant.id },
+          React.createElement(RoastCraftRenderer, {
+            categories: mockRetailCategories,
+            config: retailConfig,
+            products: mockRetailProducts,
+            tenant: mockRetailTenant,
+          }),
+        ),
+      )
+
+      expect(markup).toContain('Urban Streetwear Bandung')
+      expect(markup).toContain('Overdose Boxy Tee')
+      expect(markup).toContain('data-slot="storefront-layout-shell"')
+      expect(markup).toContain('data-theme="roast-craft"')
+    })
   })
 
-  describe('retail visual themes rendering with compound catalog', () => {
-    const retailThemes = [
-      'retail-theme-urban',
-      'retail-theme-editorial',
-      'retail-theme-tech',
-      'retail-theme-dark',
-      'retail-theme-fresh',
-      'retail-theme-artisan',
-    ]
-
-    for (const theme of retailThemes) {
-      it(`renders Retail theme variant "${theme}" without crashing`, () => {
-        const LayoutComponent = getStorefrontLayout(theme)
-        const markup = renderToStaticMarkup(
-          React.createElement(
-            StorefrontCartProvider,
-            { tenantId: mockRetailTenant.id },
-            React.createElement(LayoutComponent, {
-              categories: mockRetailCategories,
-              products: mockRetailProducts,
-              tenant: mockRetailTenant,
-            }),
-          ),
-        )
-
-        expect(markup).toContain('Urban Streetwear Bandung')
-        expect(markup).toContain('Overdose Boxy Tee')
-        expect(markup).toContain('data-slot="storefront-layout-shell"')
-      })
-    }
-  })
-
-  describe('layout registry resolution', () => {
-    it('resolves roast-craft and unknown layoutIds to ClassicLayout without businessType coupling', () => {
-      expect(getStorefrontLayout('roast-craft')).toBe(ClassicLayout)
-      expect(getStorefrontLayout('unknown-layout-id')).toBe(ClassicLayout)
-      expect(getStorefrontLayout(null)).toBe(ClassicLayout)
+  describe('theme manifest registry resolution', () => {
+    it('resolves roast-craft, legacy layoutIds, and unknown IDs to ROAST_CRAFT_MANIFEST', () => {
+      expect(getThemeManifest('roast-craft')).toBe(ROAST_CRAFT_MANIFEST)
+      expect(getThemeManifest('modern')).toBe(ROAST_CRAFT_MANIFEST)
+      expect(getThemeManifest('classic')).toBe(ROAST_CRAFT_MANIFEST)
+      expect(getThemeManifest('unknown-layout-id')).toBe(ROAST_CRAFT_MANIFEST)
+      expect(getThemeManifest(null)).toBe(ROAST_CRAFT_MANIFEST)
     })
   })
 

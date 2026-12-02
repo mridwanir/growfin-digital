@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 
 import { notFound, redirect } from 'next/navigation'
-import { createElement } from 'react'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
@@ -9,8 +8,8 @@ import {
   buildSiteMetadata,
   ExpiredSiteScreen,
   formatChromeTemplate,
-  getStorefrontLayout,
   MeracikWatermark,
+  RoastCraftRenderer,
   StorefrontCartProvider,
   StorefrontClientIslands,
 } from '@/features/storefront'
@@ -98,17 +97,19 @@ export default async function SitePage({ params }: SitePageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         type="application/ld+json"
       />
-      {createElement(
-        getStorefrontLayout(
-          config?.theme?.layoutId ||
-            ('themeConfig' in tenant
-              ? (tenant.themeConfig as { layoutId?: string } | undefined)?.layoutId
-              : undefined),
-        ),
-        { categories, chrome, config, locale: tenantLocale, products, tenant },
-        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />,
-        !entitlements.capabilities.removeBranding && <MeracikWatermark labels={chrome.watermark} />,
-      )}
+      <RoastCraftRenderer
+        categories={categories}
+        chrome={chrome}
+        config={config}
+        locale={tenantLocale}
+        products={products}
+        tenant={tenant}
+      >
+        <StorefrontClientIslands chrome={chrome} locale={tenantLocale} tenant={tenant} />
+        {!entitlements.capabilities.removeBranding && (
+          <MeracikWatermark labels={chrome.watermark} />
+        )}
+      </RoastCraftRenderer>
     </StorefrontCartProvider>
   )
 }

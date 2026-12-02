@@ -13,7 +13,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { useMemo, useState } from 'react'
 
 import { StorefrontCartProvider } from '../cart'
-import { resolveStorefrontChromeLabels } from '../i18n'
+import { mergeStorefrontChromeLabels } from '../i18n'
 import { resolveFulfillmentModes } from '../utils/fulfillment'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 import { getTransactionIntentAdapter } from './adapter'
@@ -47,10 +47,7 @@ export function StorefrontIntentRoot({
   const resolvedLocale: AppLocale | undefined =
     locale ??
     (tenant.defaultLocale === 'en' ? 'en' : tenant.defaultLocale === 'id' ? 'id' : undefined)
-  const resolvedChrome = useMemo(
-    () => resolveStorefrontChromeLabels(resolvedLocale, chrome),
-    [chrome, resolvedLocale],
-  )
+  const resolvedChrome = useMemo(() => mergeStorefrontChromeLabels(chrome), [chrome])
   const themeConfig =
     tenant && typeof tenant === 'object' && 'themeConfig' in tenant
       ? (tenant.themeConfig as ThemeConfig | Record<string, unknown> | null | undefined)

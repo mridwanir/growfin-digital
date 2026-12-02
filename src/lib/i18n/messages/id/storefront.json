@@ -1,7 +1,4 @@
 {
-  "announcementBar": {
-    "dismissLabel": "Tutup pengumuman"
-  },
   "cart": {
     "checkoutButton": "Pesan via WhatsApp",
     "closeButtonLabel": "Tutup keranjang belanja",
@@ -34,6 +31,7 @@
   "catalog": {
     "add": "Tambah",
     "allCategory": "Semua",
+    "categoryFilterAriaLabel": "Filter Kategori",
     "chooseOptions": "Pilih Opsi",
     "clearSearch": "Hapus pencarian",
     "defaultTitle": "Katalog Produk",

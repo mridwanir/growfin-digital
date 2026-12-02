@@ -5,6 +5,8 @@ import type { DailySchedule, OperatingHours } from '@/db/schema/auth'
 import { cn } from 'cn'
 import { Clock, ExternalLink, MapPin, Phone } from 'lucide-react'
 
+import { WEEKDAY_KEYS } from '@/lib/config/operating-hours'
+
 import { DEFAULT_OPERATING_HOURS_LABELS } from '../i18n'
 
 const WEEKDAY_INDEX_BY_KEY: Record<string, number> = {
@@ -61,10 +63,10 @@ export function OperatingHoursBlock({
   } else if (Array.isArray(operatingHours.schedules) && operatingHours.schedules.length > 0) {
     schedules = operatingHours.schedules
   } else {
-    schedules = resolvedLabels.weekdays.map(day => ({
+    schedules = WEEKDAY_KEYS.map(day => ({
       close: closeTime,
-      closed: false,
       day,
+      isClosed: false,
       open: openTime,
     }))
   }
@@ -112,14 +114,17 @@ export function OperatingHoursBlock({
             )}
             <p className="mt-2 text-xs text-white/50">{resolvedLabels.timezoneLabel}</p>
 
-            <div className="mt-8 space-y-2">
+            <div className="mt-8 flex flex-col gap-2">
               {schedules.map((schedule, index) => {
                 const dayLabel = resolveScheduleDayLabel(
                   schedule.day,
                   resolvedLabels.weekdays,
                   index,
                 )
-                const isClosedDay = schedule.closed === true || schedule.isOpen === false
+                const isClosedDay =
+                  schedule.isClosed === true ||
+                  schedule.closed === true ||
+                  schedule.isOpen === false
                 const hoursDisplay =
                   schedule.open && schedule.close
                     ? `${schedule.open} - ${schedule.close}`
@@ -150,7 +155,7 @@ export function OperatingHoursBlock({
         {/* Right column: Ivory Location Panel */}
         <div className="bg-(--rc-ivory,#FBF8F3) p-8 text-(--rc-espresso,#110D0A) md:p-12 lg:p-16">
           <div className="mx-auto flex h-full max-w-xl flex-col justify-between gap-8">
-            <div className="space-y-6">
+            <div className="flex flex-col gap-6">
               <div className="flex items-center gap-3 border-b border-(--rc-border,#E8E1D7) pb-5">
                 <div className="flex size-10 items-center justify-center rounded-xl bg-(--rc-espresso,#110D0A) text-white">
                   <MapPin aria-hidden="true" className="size-5" />
@@ -164,7 +169,7 @@ export function OperatingHoursBlock({
               </div>
 
               {address && (
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                   <span className="text-xs font-semibold tracking-wider text-(--rc-muted,#6E655D) uppercase">
                     {resolvedLabels.fullAddressLabel}
                   </span>
@@ -176,7 +181,7 @@ export function OperatingHoursBlock({
               )}
 
               {phone && (
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                   <span className="text-xs font-semibold tracking-wider text-(--rc-muted,#6E655D) uppercase">
                     {resolvedLabels.phoneLabel}
                   </span>

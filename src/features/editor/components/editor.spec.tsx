@@ -2,6 +2,7 @@ import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 
+import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -10,7 +11,9 @@ import {
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
   ROAST_CRAFT_MANIFEST,
+  StorefrontConfigSchema,
 } from '@/features/storefront'
+import idEditor from '@/lib/i18n/messages/id/editor.json'
 
 import {
   discardStorefrontDraftAction,
@@ -978,5 +981,102 @@ describe('StorefrontEditor compound components and context', () => {
 
     await page.getByRole('button', { name: /^whatsapp button$/i }).click()
     await expect.element(page.getByLabelText(/prefill message/i)).toBeVisible()
+  })
+
+  it('adds and edits operating_hours schedules with canonical weekday Select and isClosed passing StorefrontConfigSchema', async () => {
+    let capturedDraft: StorefrontConfig | null = null
+    const hoursConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      sections: ROAST_CRAFT_MANIFEST.defaultBlocks,
+    }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={hoursConfig}
+        tenant={mockTenant}
+        onDraftChange={draft => {
+          capturedDraft = draft
+        }}
+      >
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /^operating hours$/i }).click()
+    await page.getByRole('button', { name: /add day/i }).click()
+
+    await page.getByLabelText(/^day 1$/i).click()
+    await page.getByRole('option', { name: 'Friday' }).click()
+    await page.getByRole('switch', { name: /^closed 1$/i }).click()
+
+    expect(capturedDraft).not.toBeNull()
+    const draft = capturedDraft as unknown as StorefrontConfig
+    const hoursBlock = draft.sections.find(s => s.type === 'operating_hours')
+    expect(hoursBlock?.content?.schedules).toEqual([
+      { close: '21:00', day: 'friday', isClosed: true, open: '08:00' },
+    ])
+    expect(
+      StorefrontConfigSchema.safeParse({ sections: draft.sections, theme: draft.theme }).success,
+    ).toBe(true)
+  })
+
+  it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on publish', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockResolvedValue({ data: mockInitialConfig, success: true })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig, success: true })
+
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={mockInitialConfig}
+        initialHasDraftChanges={true}
+        tenant={publishedTenant}
+      >
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+    await page.getByRole('button', { name: /publish/i }).click()
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+  })
+
+  it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on discard', async () => {
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    mockDiscard.mockResolvedValue({ data: mockInitialConfig, success: true })
+
+    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+
+    await render(
+      <StorefrontEditor.Root
+        initialConfig={mockInitialConfig}
+        initialHasDraftChanges={true}
+        tenant={publishedTenant}
+      >
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+    await page.getByRole('button', { name: /discard changes/i }).click()
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+  })
+
+  it('consumes scoped NextIntlClientProvider editor messages when provided', async () => {
+    await render(
+      <NextIntlClientProvider locale="id" messages={{ editor: idEditor }} timeZone="Asia/Jakarta">
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Sidebar />
+        </StorefrontEditor.Root>
+      </NextIntlClientProvider>,
+    )
+
+    await expect.element(page.getByTestId('draft-status-pill')).toHaveTextContent('Draf')
+    await expect.element(page.getByRole('button', { name: 'Publikasikan' })).toBeVisible()
+    await expect.element(page.getByText('Blok Etalase')).toBeVisible()
   })
 })

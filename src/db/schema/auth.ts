@@ -41,6 +41,7 @@ export interface DailySchedule {
   open: string
   close: string
   closed?: boolean
+  isClosed?: boolean
   isOpen?: boolean
 }
 

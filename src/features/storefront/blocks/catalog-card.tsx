@@ -58,7 +58,7 @@ export function CatalogCard({
     >
       <div>
         <div
-          className="relative aspect-square overflow-hidden rounded-lg bg-[#F3EDE4]"
+          className="outline-image-outline relative aspect-square overflow-hidden rounded-lg bg-[#F3EDE4] outline-1 -outline-offset-1"
           data-slot="catalog-card-media"
         >
           {product.imageUrl ? (
@@ -100,7 +100,7 @@ export function CatalogCard({
         </div>
       </div>
 
-      <div className="mt-4 space-y-2.5">
+      <div className="mt-4 flex flex-col gap-2.5">
         <div className="flex items-baseline gap-2">
           <span
             className="text-sm font-bold text-[#110D0A] tabular-nums"

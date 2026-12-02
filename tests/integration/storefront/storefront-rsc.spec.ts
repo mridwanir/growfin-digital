@@ -7,6 +7,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -19,6 +20,10 @@ import { member, organization as tenants, user } from '@/db/schema/auth'
 import { products } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { persistGeneratedWebsite } from '@/features/generator/server'
+import { pickStorefrontIntentChrome } from '@/features/storefront'
+import { AnnouncementBarBlock } from '@/features/storefront/blocks/announcement-bar'
+import { HeroBlock } from '@/features/storefront/blocks/hero'
+import { OperatingHoursBlock } from '@/features/storefront/blocks/operating-hours'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -588,8 +593,8 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       const enChrome = getStorefrontChromeLabels('en')
       const idChrome = getStorefrontChromeLabels('id')
 
-      expect(enChrome.announcementBar.dismissLabel).toBe('Dismiss announcement')
-      expect(idChrome.announcementBar.dismissLabel).toBe('Tutup pengumuman')
+      expect('announcementBar' in enChrome).toBe(false)
+      expect('announcementBar' in idChrome).toBe(false)
       expect(enChrome.headerNav.trayLabel).toBe('Cart')
       expect(idChrome.headerNav.trayLabel).toBe('Keranjang')
       expect(enChrome.story.defaultTitle).toBe('About Us')
@@ -802,6 +807,145 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('data-slot="whatsapp-button"')
       expect(markup).toContain('https://wa.me/6281234567890')
       expect(markup).toContain('Chat WhatsApp')
+    })
+
+    it('renders AnnouncementBarBlock as pure RSC without dismiss button or client dismiss module', () => {
+      const blocksDir = path.resolve(process.cwd(), 'src/features/storefront/blocks')
+      expect(fs.existsSync(path.join(blocksDir, 'announcement-bar-dismiss.tsx'))).toBe(false)
+
+      const markup = renderToStaticMarkup(
+        createElement(AnnouncementBarBlock, {
+          block: {
+            id: 'blk-ann-rsc',
+            type: 'announcement_bar',
+            content: { linkHref: '#catalog', linkLabel: 'Order now', text: 'Fresh roast today' },
+            isVisible: true,
+            region: 'header',
+            sortOrder: 1,
+          },
+        }),
+      )
+
+      expect(markup).toContain('Fresh roast today')
+      expect(markup).toContain('Order now')
+      expect(markup).not.toContain('<button')
+    })
+
+    it('omits HeroBlock description when content.description is empty instead of duplicating branding.heroTitle', () => {
+      const markup = renderToStaticMarkup(
+        createElement(HeroBlock, {
+          block: {
+            id: 'blk-hero-no-dup',
+            type: 'hero',
+            content: { title: 'Kopi Senja' },
+            isVisible: true,
+            region: 'sections',
+            sortOrder: 1,
+          },
+          tenant: Object.assign(
+            {
+              id: 't-hero-1',
+              name: 'Kopi Senja',
+              address: null,
+              businessType: 'fnb' as const,
+              category: 'Coffee',
+              city: null,
+              createdAt: new Date().toISOString(),
+              customDomain: null,
+              defaultLocale: 'en' as const,
+              domainActiveUntil: null,
+              googleMapsUrl: null,
+              googlePlaceId: null,
+              googlePlaceTypes: null,
+              logo: null,
+              metadata: null,
+              operatingHours: {},
+              packageTier: 'starter' as const,
+              phone: null,
+              siteActiveUntil: null,
+              slug: 'kopi-senja',
+              status: 'published' as const,
+              transactionIntent: 'direct_order' as const,
+              updatedAt: new Date().toISOString(),
+            },
+            { brandingContent: { heroTitle: 'Duplicate Candidate Title', tagline: 'Fresh Daily' } },
+          ),
+        }),
+      )
+
+      expect(markup).toContain('Kopi Senja')
+      expect(markup).toContain('Fresh Daily')
+      expect(markup).not.toContain('Duplicate Candidate Title')
+    })
+
+    it('renders OperatingHoursBlock with canonical isClosed as well as legacy closed/isOpen flags', () => {
+      const enChrome = getStorefrontChromeLabels('en')
+      const markup = renderToStaticMarkup(
+        createElement(OperatingHoursBlock, {
+          labels: enChrome.operatingHours,
+          block: {
+            id: 'blk-hours-1',
+            type: 'operating_hours',
+            isVisible: true,
+            region: 'sections',
+            sortOrder: 1,
+            content: {
+              schedules: [
+                { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
+                { close: '21:00', day: 'tuesday', isClosed: true, open: '08:00' },
+                { close: '21:00', closed: true, day: 'wednesday', open: '08:00' },
+                { close: '21:00', day: 'thursday', isOpen: false, open: '08:00' },
+              ],
+            },
+          },
+          tenant: {
+            id: 't-hours-1',
+            name: 'Kopi Senja',
+            address: 'Jl. Merdeka',
+            businessType: 'fnb',
+            category: 'Coffee',
+            city: 'Bandung',
+            createdAt: new Date().toISOString(),
+            customDomain: null,
+            defaultLocale: 'en',
+            domainActiveUntil: null,
+            googleMapsUrl: null,
+            googlePlaceId: null,
+            googlePlaceTypes: null,
+            logo: null,
+            metadata: null,
+            operatingHours: {},
+            packageTier: 'starter',
+            phone: null,
+            siteActiveUntil: null,
+            slug: 'kopi-senja',
+            status: 'published',
+            transactionIntent: 'direct_order',
+            updatedAt: new Date().toISOString(),
+          },
+        }),
+      )
+
+      expect(markup).toContain('Monday')
+      expect(markup).toContain('08:00 - 21:00')
+      expect(markup).toContain('Tuesday')
+      expect(markup).toContain('Wednesday')
+      expect(markup).toContain('Thursday')
+      expect(markup.match(/>Closed</g)?.length).toBeGreaterThanOrEqual(3)
+    })
+
+    it('scopes pickStorefrontIntentChrome strictly to client island slices without RSC block dictionaries', () => {
+      const intentChrome = pickStorefrontIntentChrome(getStorefrontChromeLabels('en'))
+      expect(Object.keys(intentChrome).sort()).toEqual([
+        'cart',
+        'customization',
+        'floatingSafetyTrigger',
+        'intake',
+        'intents',
+        'validation',
+        'whatsapp',
+        'whatsappIntents',
+      ])
     })
   })
 })

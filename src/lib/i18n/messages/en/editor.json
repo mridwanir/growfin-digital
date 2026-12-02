@@ -60,6 +60,15 @@
     "title": "Block Inspector",
     "titleLabel": "Title",
     "variantLabel": "Layout Variant",
+    "weekdays": {
+      "friday": "Friday",
+      "monday": "Monday",
+      "saturday": "Saturday",
+      "sunday": "Sunday",
+      "thursday": "Thursday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday"
+    },
     "whatsappButtonLabel": "WhatsApp Button Label",
     "whatsappUrl": "WhatsApp Number or URL"
   },

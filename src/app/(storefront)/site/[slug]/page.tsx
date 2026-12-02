@@ -10,6 +10,7 @@ import {
   formatChromeTemplate,
   hasVisibleHeaderNav,
   MeracikWatermark,
+  pickStorefrontIntentChrome,
   RoastCraftRenderer,
   serializeRecord,
   StorefrontIntent,
@@ -97,10 +98,11 @@ export default async function SitePage({ params }: SitePageProps) {
   const serializedCategories = serializeRecord(categories)
   const serializedProducts = serializeRecord(products)
   const headerNavVisible = hasVisibleHeaderNav(serializedConfig)
+  const intentChrome = pickStorefrontIntentChrome(chrome)
 
   return (
     <StorefrontIntent.Root
-      chrome={chrome}
+      chrome={intentChrome}
       hasVisibleHeaderNav={headerNavVisible}
       locale={tenantLocale}
       tenant={serializedTenant}

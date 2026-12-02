@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
+import enStorefront from '@/lib/i18n/messages/en/storefront.json'
+
 import {
   mockFnbProduct,
   mockSimpleProduct,
@@ -11,10 +13,13 @@ import {
 } from '../__fixtures__/storefront-fixtures'
 import { WhatsAppButtonBlock } from '../blocks/whatsapp-button'
 import { createCartStore, useCartItemCount } from '../cart'
+import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from '../i18n'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { StorefrontIntent } from './index'
 
 import '@/styles/globals.css'
+
+const enIntentChrome = pickStorefrontIntentChrome(mapStorefrontMessagesToChromeLabels(enStorefront))
 
 function CartCountBadge() {
   const count = useCartItemCount()
@@ -208,7 +213,12 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
 
     it('renders English Storefront Chrome labels when locale="en"', async () => {
       await render(
-        <StorefrontIntent.Root initialStore={cartStore} locale="en" tenant={mockStorefrontTenant}>
+        <StorefrontIntent.Root
+          chrome={enIntentChrome}
+          initialStore={cartStore}
+          locale="en"
+          tenant={mockStorefrontTenant}
+        >
           <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
           <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
           <StorefrontIntent.CustomizationModal />
@@ -355,7 +365,12 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
 
       // Verify English notice when locale="en"
       await rerender(
-        <StorefrontIntent.Root initialStore={cartStore} locale="en" tenant={landlineTenant}>
+        <StorefrontIntent.Root
+          chrome={enIntentChrome}
+          initialStore={cartStore}
+          locale="en"
+          tenant={landlineTenant}
+        >
           <StorefrontIntent.TrayTrigger />
           <StorefrontIntent.Sheet />
         </StorefrontIntent.Root>,
@@ -500,6 +515,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       try {
         await render(
           <StorefrontIntent.Root
+            chrome={enIntentChrome}
             initialStore={cartStore}
             locale="en"
             tenant={{
@@ -582,6 +598,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       try {
         const { rerender } = await render(
           <StorefrontIntent.Root
+            chrome={enIntentChrome}
             initialStore={cartStore}
             locale="en"
             tenant={{
@@ -683,6 +700,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       try {
         await render(
           <StorefrontIntent.Root
+            chrome={enIntentChrome}
             initialStore={cartStore}
             locale="en"
             tenant={{
@@ -756,6 +774,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       try {
         await render(
           <StorefrontIntent.Root
+            chrome={enIntentChrome}
             initialStore={cartStore}
             locale="en"
             tenant={{

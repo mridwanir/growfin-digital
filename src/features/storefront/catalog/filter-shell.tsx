@@ -237,7 +237,11 @@ export function CatalogFilterShell({
               />
             )}
             {shouldShowCategoryBar && (
-              <ProductCatalogCategoryBar allLabel={resolvedLabels.allCategory} variant="pills" />
+              <ProductCatalogCategoryBar
+                allLabel={resolvedLabels.allCategory}
+                ariaLabel={resolvedLabels.categoryFilterAriaLabel}
+                variant="pills"
+              />
             )}
           </div>
         )}

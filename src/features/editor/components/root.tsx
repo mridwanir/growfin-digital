@@ -43,6 +43,7 @@ export interface StorefrontEditorRootProps {
   children: ReactNode
   className?: string
   initialConfig: StorefrontConfig | Serializable<StorefrontConfig>
+  initialHasDraftChanges?: boolean
   locale?: AppLocale
   onDraftChange?: (draft: StorefrontConfig) => void
   tenant: Tenant | Serializable<Tenant>
@@ -298,6 +299,7 @@ export function StorefrontEditorRoot({
   children,
   className,
   initialConfig,
+  initialHasDraftChanges = false,
   locale = 'en',
   onDraftChange,
   tenant,
@@ -308,7 +310,7 @@ export function StorefrontEditorRoot({
   )
 
   const [draftState, dispatch] = useReducer(editorDraftReducer, undefined, () => ({
-    hasUnpublishedEdits: false,
+    hasUnpublishedEdits: Boolean(initialHasDraftChanges),
     history: createHistory({
       sections: normalizedInitialSections,
       theme: initialConfig.theme ?? {},

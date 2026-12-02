@@ -202,7 +202,8 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
     expect(enMarkup).toContain('Product Catalog')
     expect(enMarkup).toContain('Search products...')
     expect(enMarkup).toContain('All')
-
+    expect(enMarkup).toContain('aria-label="Category Filter"')
+    expect(enMarkup).not.toContain('Filter Kategori')
     // Repeatable category-scoped CatalogGridBlock instances with unique DOM ids
     const espressoBlock: StorefrontBlock<CatalogGridContent> = {
       id: 'blk-catalog-espresso',

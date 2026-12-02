@@ -29,8 +29,7 @@ export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) 
   const title = block.content?.title?.trim() || tenant.name || resolvedLabels.defaultTitle
   const subtitle =
     block.content?.subtitle?.trim() || branding.tagline || branding.heroSubtitle || ''
-  const description =
-    block.content?.description?.trim() || (block.content?.subtitle ? '' : branding.heroTitle) || ''
+  const description = block.content?.description?.trim() || ''
 
   const fallbackLegacyHeroImage =
     typeof brandingRecord.heroImage === 'string' ? brandingRecord.heroImage : ''

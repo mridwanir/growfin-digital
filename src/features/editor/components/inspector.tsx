@@ -1,6 +1,5 @@
 'use client'
 
-import type { DailySchedule } from '@/db/schema/auth'
 import type {
   AnnouncementBarContent,
   CatalogGridContent,
@@ -18,6 +17,7 @@ import type {
   StoryContent,
   WhatsAppButtonContent,
 } from '@/features/storefront'
+import type { WeekdayKey } from '@/lib/config/operating-hours'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
@@ -40,10 +40,10 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { normalizeWeekdayKey, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
 
 import { useStorefrontEditor } from './context'
+import { useEditorTranslator } from './editor-i18n'
 
 type SectionTitleKey =
   | 'sections.announcement_bar'
@@ -74,10 +74,54 @@ const SECTION_TITLE_KEYS: Record<StorefrontBlockType, SectionTitleKey> = {
 
 const ALL_CATEGORIES_VALUE = '__all__'
 
-function asObject<T extends Record<string, unknown>>(content: unknown): T {
-  return (
-    typeof content === 'object' && content !== null && !Array.isArray(content) ? content : {}
-  ) as T
+interface CanonicalDailySchedule {
+  close: string
+  day: WeekdayKey
+  isClosed: boolean
+  open: string
+}
+
+function readBlockRecord(content: unknown): Record<string, unknown> {
+  return typeof content === 'object' && content !== null && !Array.isArray(content)
+    ? (content as Record<string, unknown>)
+    : {}
+}
+
+function readString(raw: Record<string, unknown>, key: string): string {
+  const value = raw[key]
+  return typeof value === 'string' ? value : ''
+}
+
+function readOptionalBoolean(raw: Record<string, unknown>, key: string): boolean | undefined {
+  const value = raw[key]
+  return typeof value === 'boolean' ? value : undefined
+}
+
+function readOptionalNumber(raw: Record<string, unknown>, key: string): number | undefined {
+  const value = raw[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function readStringArray(raw: Record<string, unknown>, key: string): string[] {
+  const value = raw[key]
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
+}
+
+function readSocialLinks(raw: unknown): {
+  facebook: string
+  instagram: string
+  tiktok: string
+  whatsapp: string
+} {
+  const record = readBlockRecord(raw)
+  return {
+    facebook: readString(record, 'facebook'),
+    instagram: readString(record, 'instagram'),
+    tiktok: readString(record, 'tiktok'),
+    whatsapp: readString(record, 'whatsapp'),
+  }
 }
 
 function normalizeHexForColorInput(value: string | undefined, fallback: string): string {
@@ -86,47 +130,66 @@ function normalizeHexForColorInput(value: string | undefined, fallback: string):
   return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed : fallback
 }
 
-function normalizeGalleryImages(raw: GalleryBlockContent['images']): GalleryBlockImage[] {
+function normalizeGalleryImages(raw: unknown): GalleryBlockImage[] {
   if (!Array.isArray(raw)) return []
   const result: GalleryBlockImage[] = []
   for (const item of raw) {
     if (typeof item === 'string') {
       result.push({ caption: '', imageUrl: item })
-    } else if (item && typeof item === 'object') {
+    } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+      const record = readBlockRecord(item)
       result.push({
-        caption: typeof item.caption === 'string' ? item.caption : '',
-        imageUrl: typeof item.imageUrl === 'string' ? item.imageUrl : '',
+        caption: readString(record, 'caption'),
+        imageUrl: readString(record, 'imageUrl'),
       })
     }
   }
   return result
 }
 
-function normalizeNavLinks(raw: HeaderNavLink[] | undefined): HeaderNavLink[] {
+function normalizeNavLinks(raw: unknown): HeaderNavLink[] {
   if (!Array.isArray(raw)) return []
-  return raw.map(item => ({
-    href: typeof item?.href === 'string' ? item.href : '',
-    label: typeof item?.label === 'string' ? item.label : '',
-  }))
+  return raw.map(item => {
+    const record = readBlockRecord(item)
+    return {
+      href: readString(record, 'href'),
+      label: readString(record, 'label'),
+    }
+  })
 }
 
-function normalizeTestimonials(raw: SerializedTestimonial[] | undefined): SerializedTestimonial[] {
+function normalizeTestimonials(raw: unknown): SerializedTestimonial[] {
   if (!Array.isArray(raw)) return []
-  return raw.map(item => ({
-    authorName: typeof item?.authorName === 'string' ? item.authorName : '',
-    quote: typeof item?.quote === 'string' ? item.quote : '',
-    roleOrSource: typeof item?.roleOrSource === 'string' ? item.roleOrSource : '',
-  }))
+  return raw.map(item => {
+    const record = readBlockRecord(item)
+    return {
+      authorName: readString(record, 'authorName'),
+      quote: readString(record, 'quote'),
+      roleOrSource: readString(record, 'roleOrSource'),
+    }
+  })
 }
 
-function normalizeSchedules(raw: DailySchedule[] | undefined): DailySchedule[] {
+function normalizeSchedules(raw: unknown): CanonicalDailySchedule[] {
   if (!Array.isArray(raw)) return []
-  return raw.map(item => ({
-    close: typeof item?.close === 'string' ? item.close : '21:00',
-    closed: Boolean(item?.closed),
-    day: typeof item?.day === 'string' ? item.day : '',
-    open: typeof item?.open === 'string' ? item.open : '08:00',
-  }))
+  return raw.map(item => {
+    const record = readBlockRecord(item)
+    const normalizedDay = normalizeWeekdayKey(readString(record, 'day')) ?? 'monday'
+    const isClosed =
+      record.isClosed !== undefined
+        ? Boolean(record.isClosed)
+        : record.closed !== undefined
+          ? Boolean(record.closed)
+          : record.isOpen === false
+    const open = readString(record, 'open') || '08:00'
+    const close = readString(record, 'close') || '21:00'
+    return {
+      close,
+      day: normalizedDay,
+      isClosed,
+      open,
+    }
+  })
 }
 
 export interface StorefrontEditorInspectorProps {
@@ -146,7 +209,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
     updateTheme,
   } = useStorefrontEditor()
 
-  const t = createLocaleTranslator(resolveSupportedLocale(locale ?? editorLocale), 'editor')
+  const t = useEditorTranslator(locale ?? editorLocale)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
   const manifest = getThemeManifest(theme.layoutId)
@@ -201,7 +264,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
           />
           <Input
             aria-label={t('theme.accentHexLabel')}
-            className="font-mono text-xs"
+            className="font-mono"
             data-testid="theme-accent-hex"
             id="theme-accent-hex"
             value={currentAccent}
@@ -237,7 +300,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
     fieldKey: 'navigation',
     idPrefix: string,
   ) => (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <span className="text-primary text-xs font-medium">
           {t('inspector.navigationLinksLabel')}
@@ -261,7 +324,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
         <div
           // oxlint-disable-next-line react/no-array-index-key -- editable link rows lack stable IDs and must preserve input focus
           key={`${idPrefix}-${index}`}
-          className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+          className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
         >
           <div className="flex items-center gap-2">
             <Input
@@ -305,14 +368,14 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
   const renderBlockFields = () => {
     switch (selectedBlock.type) {
       case 'announcement_bar': {
-        const content = asObject<AnnouncementBarContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         return (
           <>
             <Field>
               <FieldLabel htmlFor="announcement-text">{t('inspector.announcementText')}</FieldLabel>
               <Input
                 id="announcement-text"
-                value={content.text ?? ''}
+                value={readString(content, 'text')}
                 onChange={e =>
                   updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
                     text: e.target.value,
@@ -327,7 +390,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <Input
                 disabled={!canCustomizeCtaLabels}
                 id="announcement-link-label"
-                value={content.linkLabel ?? ''}
+                value={readString(content, 'linkLabel')}
                 onChange={e =>
                   updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
                     linkLabel: e.target.value,
@@ -345,7 +408,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Input
                 id="announcement-link-href"
-                value={content.linkHref ?? ''}
+                value={readString(content, 'linkHref')}
                 onChange={e =>
                   updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
                     linkHref: e.target.value,
@@ -358,7 +421,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'header_nav': {
-        const content = asObject<HeaderNavContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         const navLinks = normalizeNavLinks(content.navigation)
         return (
           <>
@@ -366,7 +429,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="header-logo-url">{t('inspector.logoUrl')}</FieldLabel>
               <Input
                 id="header-logo-url"
-                value={content.logoUrl ?? ''}
+                value={readString(content, 'logoUrl')}
                 onChange={e =>
                   updateSectionContent<HeaderNavContent>(selectedBlock.id, {
                     logoUrl: e.target.value,
@@ -377,7 +440,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             <Field className="flex items-center justify-between" orientation="horizontal">
               <FieldLabel htmlFor="header-show-search">{t('inspector.showSearch')}</FieldLabel>
               <Switch
-                checked={content.showSearch !== false}
+                checked={readOptionalBoolean(content, 'showSearch') !== false}
                 id="header-show-search"
                 size="sm"
                 onCheckedChange={checked =>
@@ -390,7 +453,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             <Field className="flex items-center justify-between" orientation="horizontal">
               <FieldLabel htmlFor="header-show-tray">{t('inspector.showTray')}</FieldLabel>
               <Switch
-                checked={content.showTray !== false}
+                checked={readOptionalBoolean(content, 'showTray') !== false}
                 id="header-show-tray"
                 size="sm"
                 onCheckedChange={checked =>
@@ -406,14 +469,14 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'hero': {
-        const content = asObject<HeroBlockContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         return (
           <>
             <Field>
               <FieldLabel htmlFor="hero-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="hero-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -425,7 +488,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="hero-subtitle">{t('inspector.subtitleLabel')}</FieldLabel>
               <Input
                 id="hero-subtitle"
-                value={content.subtitle ?? ''}
+                value={readString(content, 'subtitle')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     subtitle: e.target.value,
@@ -437,7 +500,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="hero-description">{t('inspector.descriptionLabel')}</FieldLabel>
               <Textarea
                 id="hero-description"
-                value={content.description ?? ''}
+                value={readString(content, 'description')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     description: e.target.value,
@@ -449,7 +512,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="hero-image-url">{t('inspector.heroImageUrl')}</FieldLabel>
               <Input
                 id="hero-image-url"
-                value={content.heroImageUrl ?? ''}
+                value={readString(content, 'heroImageUrl')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     heroImageUrl: e.target.value,
@@ -465,7 +528,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
                 disabled={!canCustomizeCtaLabels}
                 id="hero-primary-button"
-                value={content.primaryButtonText ?? ''}
+                value={readString(content, 'primaryButtonText')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     primaryButtonText: e.target.value,
@@ -481,7 +544,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 aria-describedby={!canCustomizeCtaLabels ? 'hero-cta-upgrade-hint' : undefined}
                 disabled={!canCustomizeCtaLabels}
                 id="hero-secondary-button"
-                value={content.secondaryButtonText ?? ''}
+                value={readString(content, 'secondaryButtonText')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     secondaryButtonText: e.target.value,
@@ -496,7 +559,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Input
                 id="hero-catalog-anchor"
-                value={content.catalogAnchorId ?? ''}
+                value={readString(content, 'catalogAnchorId')}
                 onChange={e =>
                   updateSectionContent<HeroBlockContent>(selectedBlock.id, {
                     catalogAnchorId: e.target.value,
@@ -507,7 +570,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             <Field className="flex items-center justify-between" orientation="horizontal">
               <FieldLabel htmlFor="hero-badge">{t('inspector.showOperationalBadge')}</FieldLabel>
               <Switch
-                checked={content.showOperationalBadge ?? true}
+                checked={readOptionalBoolean(content, 'showOperationalBadge') ?? true}
                 id="hero-badge"
                 size="sm"
                 onCheckedChange={checked =>
@@ -522,8 +585,8 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'featured_categories': {
-        const content = asObject<FeaturedCategoriesContent>(selectedBlock.content)
-        const selectedCategoryIds = Array.isArray(content.categoryIds) ? content.categoryIds : []
+        const content = readBlockRecord(selectedBlock.content)
+        const selectedCategoryIds = readStringArray(content, 'categoryIds')
 
         return (
           <>
@@ -531,7 +594,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="featured-cat-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="featured-cat-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -545,7 +608,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Textarea
                 id="featured-cat-description"
-                value={content.description ?? ''}
+                value={readString(content, 'description')}
                 onChange={e =>
                   updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
                     description: e.target.value,
@@ -561,7 +624,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="featured-cat-max-items"
                 min={1}
                 type="number"
-                value={content.maxItems ?? ''}
+                value={readOptionalNumber(content, 'maxItems') ?? ''}
                 onChange={e => {
                   const parsed = Number.parseInt(e.target.value, 10)
                   updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
@@ -570,14 +633,14 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 }}
               />
             </Field>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <span className="text-primary block text-xs font-medium">
                 {t('inspector.categoryIdsLabel')}
               </span>
               {categories.length === 0 ? (
                 <p className="text-secondary text-xs">{t('inspector.noCategoriesHint')}</p>
               ) : (
-                <div className="space-y-1.5">
+                <div className="flex flex-col gap-1.5">
                   {categories.map(category => {
                     const isChecked = selectedCategoryIds.includes(category.id)
                     const checkboxId = `featured-cat-item-${category.id}`
@@ -611,15 +674,16 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'catalog_grid': {
-        const content = asObject<CatalogGridContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         const categoryItems: Record<string, string> = {
           [ALL_CATEGORIES_VALUE]: t('inspector.allCategories'),
         }
         for (const category of categories) {
           categoryItems[category.id] = category.name
         }
-        const selectedCategoryValue = content.categoryId?.trim() || ALL_CATEGORIES_VALUE
-        const colsValue = String(content.cols ?? 3)
+        const selectedCategoryValue =
+          readString(content, 'categoryId').trim() || ALL_CATEGORIES_VALUE
+        const colsValue = String(readOptionalNumber(content, 'cols') ?? 3)
         const colsItems: Record<string, string> = {
           '1': '1',
           '2': '2',
@@ -633,7 +697,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="catalog-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="catalog-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<CatalogGridContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -647,7 +711,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Textarea
                 id="catalog-description"
-                value={content.description ?? ''}
+                value={readString(content, 'description')}
                 onChange={e =>
                   updateSectionContent<CatalogGridContent>(selectedBlock.id, {
                     description: e.target.value,
@@ -689,7 +753,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Input
                 id="catalog-search"
-                value={content.searchPlaceholder ?? ''}
+                value={readString(content, 'searchPlaceholder')}
                 onChange={e =>
                   updateSectionContent<CatalogGridContent>(selectedBlock.id, {
                     searchPlaceholder: e.target.value,
@@ -723,7 +787,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             <Field className="flex items-center justify-between" orientation="horizontal">
               <FieldLabel htmlFor="catalog-show-search">{t('inspector.showSearch')}</FieldLabel>
               <Switch
-                checked={content.showSearch !== false}
+                checked={readOptionalBoolean(content, 'showSearch') !== false}
                 id="catalog-show-search"
                 size="sm"
                 onCheckedChange={checked =>
@@ -738,7 +802,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 {t('inspector.showCategoryBar')}
               </FieldLabel>
               <Switch
-                checked={content.showCategoryBar !== false}
+                checked={readOptionalBoolean(content, 'showCategoryBar') !== false}
                 id="catalog-show-category-bar"
                 size="sm"
                 onCheckedChange={checked =>
@@ -753,14 +817,14 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'story': {
-        const content = asObject<StoryContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         return (
           <>
             <Field>
               <FieldLabel htmlFor="story-eyebrow">{t('inspector.eyebrowLabel')}</FieldLabel>
               <Input
                 id="story-eyebrow"
-                value={content.eyebrow ?? ''}
+                value={readString(content, 'eyebrow')}
                 onChange={e =>
                   updateSectionContent<StoryContent>(selectedBlock.id, {
                     eyebrow: e.target.value,
@@ -772,7 +836,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="story-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="story-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<StoryContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -784,7 +848,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="story-body">{t('inspector.storyBodyLabel')}</FieldLabel>
               <Textarea
                 id="story-body"
-                value={content.body ?? ''}
+                value={readString(content, 'body')}
                 onChange={e =>
                   updateSectionContent<StoryContent>(selectedBlock.id, {
                     body: e.target.value,
@@ -796,7 +860,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="story-cta-label">{t('inspector.storyCtaLabel')}</FieldLabel>
               <Input
                 id="story-cta-label"
-                value={content.ctaLabel ?? ''}
+                value={readString(content, 'ctaLabel')}
                 onChange={e =>
                   updateSectionContent<StoryContent>(selectedBlock.id, {
                     ctaLabel: e.target.value,
@@ -808,7 +872,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="story-cta-href">{t('inspector.storyCtaHrefLabel')}</FieldLabel>
               <Input
                 id="story-cta-href"
-                value={content.ctaHref ?? ''}
+                value={readString(content, 'ctaHref')}
                 onChange={e =>
                   updateSectionContent<StoryContent>(selectedBlock.id, {
                     ctaHref: e.target.value,
@@ -821,7 +885,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'gallery': {
-        const content = asObject<GalleryBlockContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         const images = normalizeGalleryImages(content.images)
         return (
           <>
@@ -829,7 +893,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="gallery-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="gallery-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -843,7 +907,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Textarea
                 id="gallery-description"
-                value={content.description ?? ''}
+                value={readString(content, 'description')}
                 onChange={e =>
                   updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
                     description: e.target.value,
@@ -851,7 +915,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 }
               />
             </Field>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-primary text-xs font-medium">
                   {t('inspector.galleryImagesLabel')}
@@ -875,7 +939,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 <div
                   // oxlint-disable-next-line react/no-array-index-key -- editable gallery rows lack stable IDs and must preserve input focus
                   key={`gallery-img-${index}`}
-                  className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+                  className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
                 >
                   <div className="flex items-center gap-2">
                     <Input
@@ -925,15 +989,24 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'operating_hours': {
-        const content = asObject<OperatingHoursBlockContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         const schedules = normalizeSchedules(content.schedules)
+        const weekdayItems: Record<WeekdayKey, string> = {
+          friday: t('inspector.weekdays.friday'),
+          monday: t('inspector.weekdays.monday'),
+          saturday: t('inspector.weekdays.saturday'),
+          sunday: t('inspector.weekdays.sunday'),
+          thursday: t('inspector.weekdays.thursday'),
+          tuesday: t('inspector.weekdays.tuesday'),
+          wednesday: t('inspector.weekdays.wednesday'),
+        }
         return (
           <>
             <Field>
               <FieldLabel htmlFor="hours-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="hours-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -945,7 +1018,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="hours-description">{t('inspector.descriptionLabel')}</FieldLabel>
               <Textarea
                 id="hours-description"
-                value={content.description ?? ''}
+                value={readString(content, 'description')}
                 onChange={e =>
                   updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
                     description: e.target.value,
@@ -953,7 +1026,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 }
               />
             </Field>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-primary text-xs font-medium">
                   {t('inspector.schedulesLabel')}
@@ -967,7 +1040,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                     updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
                       schedules: [
                         ...schedules,
-                        { close: '21:00', closed: false, day: '', open: '08:00' },
+                        { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
                       ],
                     })
                   }
@@ -980,21 +1053,37 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 <div
                   // oxlint-disable-next-line react/no-array-index-key -- editable schedule rows lack stable IDs and must preserve input focus
                   key={`schedule-${index}`}
-                  className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+                  className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
                 >
                   <div className="flex items-center gap-2">
-                    <Input
-                      aria-label={`${t('inspector.dayLabel')} ${index + 1}`}
-                      placeholder={t('inspector.dayLabel')}
-                      value={schedule.day ?? ''}
-                      onChange={e => {
+                    <Select
+                      items={weekdayItems}
+                      value={schedule.day}
+                      onValueChange={value => {
+                        const normalizedDay = normalizeWeekdayKey(value ?? undefined)
+                        if (!normalizedDay) return
                         const next = [...schedules]
-                        next[index] = { ...schedule, day: e.target.value }
+                        next[index] = { ...schedule, day: normalizedDay }
                         updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })
                       }}
-                    />
+                    >
+                      <SelectTrigger
+                        aria-label={`${t('inspector.dayLabel')} ${index + 1}`}
+                        className="w-full"
+                        size="sm"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {WEEKDAY_KEYS.map(dayKey => (
+                          <SelectItem key={dayKey} value={dayKey}>
+                            {weekdayItems[dayKey]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <IconButton
                       aria-label={`${t('inspector.removeItem')} ${index + 1}`}
                       size="sm"
@@ -1013,7 +1102,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                   <div className="grid grid-cols-2 gap-2">
                     <Input
                       aria-label={`${t('inspector.openTime')} ${index + 1}`}
-                      disabled={Boolean(schedule.closed)}
+                      disabled={schedule.isClosed}
                       placeholder="08:00"
                       value={schedule.open}
                       onChange={e => {
@@ -1026,7 +1115,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                     />
                     <Input
                       aria-label={`${t('inspector.closeTime')} ${index + 1}`}
-                      disabled={Boolean(schedule.closed)}
+                      disabled={schedule.isClosed}
                       placeholder="21:00"
                       value={schedule.close}
                       onChange={e => {
@@ -1042,11 +1131,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                     <span className="text-secondary text-xs">{t('inspector.closedLabel')}</span>
                     <Switch
                       aria-label={`${t('inspector.closedLabel')} ${index + 1}`}
-                      checked={Boolean(schedule.closed)}
+                      checked={schedule.isClosed}
                       size="sm"
                       onCheckedChange={checked => {
                         const next = [...schedules]
-                        next[index] = { ...schedule, closed: checked }
+                        next[index] = { ...schedule, isClosed: checked }
                         updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })
@@ -1070,7 +1159,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'reviews': {
-        const content = asObject<ReviewsBlockContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         const testimonials = normalizeTestimonials(content.testimonials)
         return (
           <>
@@ -1078,7 +1167,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="reviews-title">{t('inspector.titleLabel')}</FieldLabel>
               <Input
                 id="reviews-title"
-                value={content.title ?? ''}
+                value={readString(content, 'title')}
                 onChange={e =>
                   updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
                     title: e.target.value,
@@ -1092,7 +1181,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               </FieldLabel>
               <Textarea
                 id="reviews-description"
-                value={content.description ?? ''}
+                value={readString(content, 'description')}
                 onChange={e =>
                   updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
                     description: e.target.value,
@@ -1100,7 +1189,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 }
               />
             </Field>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <span className="text-primary text-xs font-medium">
                   {t('inspector.testimonialsLabel')}
@@ -1127,7 +1216,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 <div
                   // oxlint-disable-next-line react/no-array-index-key -- editable testimonial rows lack stable IDs and must preserve input focus
                   key={`testimonial-${index}`}
-                  className="border-subtle bg-sunken space-y-2 rounded-md border p-2"
+                  className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
                 >
                   <div className="flex items-center gap-2">
                     <Input
@@ -1188,7 +1277,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="reviews-gmaps">{t('inspector.googleMapsUrl')}</FieldLabel>
               <Input
                 id="reviews-gmaps"
-                value={content.googleMapsUrl ?? ''}
+                value={readString(content, 'googleMapsUrl')}
                 onChange={e =>
                   updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
                     googleMapsUrl: e.target.value,
@@ -1201,8 +1290,8 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'storefront_footer': {
-        const content = asObject<StorefrontFooterContent>(selectedBlock.content)
-        const socialLinks = content.socialLinks ?? {}
+        const content = readBlockRecord(selectedBlock.content)
+        const socialLinks = readSocialLinks(content.socialLinks)
         const navLinks = normalizeNavLinks(content.navigation)
 
         const updateSocialLink = (
@@ -1224,7 +1313,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="footer-tagline">{t('inspector.taglineLabel')}</FieldLabel>
               <Input
                 id="footer-tagline"
-                value={content.tagline ?? ''}
+                value={readString(content, 'tagline')}
                 onChange={e =>
                   updateSectionContent<StorefrontFooterContent>(selectedBlock.id, {
                     tagline: e.target.value,
@@ -1232,7 +1321,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 }
               />
             </Field>
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
               <span className="text-primary block text-xs font-medium">
                 {t('inspector.socialLinksLabel')}
               </span>
@@ -1242,7 +1331,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 </FieldLabel>
                 <Input
                   id="footer-social-instagram"
-                  value={socialLinks.instagram ?? ''}
+                  value={socialLinks.instagram}
                   onChange={e => updateSocialLink('instagram', e.target.value)}
                 />
               </Field>
@@ -1252,7 +1341,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 </FieldLabel>
                 <Input
                   id="footer-social-facebook"
-                  value={socialLinks.facebook ?? ''}
+                  value={socialLinks.facebook}
                   onChange={e => updateSocialLink('facebook', e.target.value)}
                 />
               </Field>
@@ -1260,7 +1349,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 <FieldLabel htmlFor="footer-social-tiktok">{t('inspector.tiktokUrl')}</FieldLabel>
                 <Input
                   id="footer-social-tiktok"
-                  value={socialLinks.tiktok ?? ''}
+                  value={socialLinks.tiktok}
                   onChange={e => updateSocialLink('tiktok', e.target.value)}
                 />
               </Field>
@@ -1270,7 +1359,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 </FieldLabel>
                 <Input
                   id="footer-social-whatsapp"
-                  value={socialLinks.whatsapp ?? ''}
+                  value={socialLinks.whatsapp}
                   onChange={e => updateSocialLink('whatsapp', e.target.value)}
                 />
               </Field>
@@ -1281,7 +1370,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
       }
 
       case 'whatsapp_button': {
-        const content = asObject<WhatsAppButtonContent>(selectedBlock.content)
+        const content = readBlockRecord(selectedBlock.content)
         return (
           <>
             <Field>
@@ -1292,7 +1381,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 aria-describedby={!canCustomizeCtaLabels ? 'wa-cta-upgrade-hint' : undefined}
                 disabled={!canCustomizeCtaLabels}
                 id="wa-button-label"
-                value={content.label ?? ''}
+                value={readString(content, 'label')}
                 onChange={e =>
                   updateSectionContent<WhatsAppButtonContent>(selectedBlock.id, {
                     label: e.target.value,
@@ -1305,7 +1394,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               <FieldLabel htmlFor="wa-prefill-message">{t('inspector.prefillMessage')}</FieldLabel>
               <Textarea
                 id="wa-prefill-message"
-                value={content.prefillMessage ?? ''}
+                value={readString(content, 'prefillMessage')}
                 onChange={e =>
                   updateSectionContent<WhatsAppButtonContent>(selectedBlock.id, {
                     prefillMessage: e.target.value,

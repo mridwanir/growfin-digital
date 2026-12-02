@@ -29,7 +29,7 @@ export function HeaderNavSearchTrigger({ placeholder }: HeaderNavSearchTriggerPr
       />
       <input
         aria-label={placeholder}
-        className="w-full rounded-full border border-(--rc-border-dark,#2A221C) bg-(--rc-input-dark,#1E1915) py-2 pr-4 pl-10 text-sm text-white/90 outline-none placeholder:text-white/40 focus-visible:ring-2 focus-visible:ring-(--storefront-accent,#C6936B)"
+        className="w-full rounded-full border border-(--rc-border-dark,#2A221C) bg-(--rc-input-dark,#1E1915) py-2 pr-4 pl-10 text-base text-white/90 outline-none placeholder:text-white/40 focus-visible:ring-2 focus-visible:ring-(--storefront-accent,#C6936B)"
         placeholder={placeholder}
         type="search"
         value={query}

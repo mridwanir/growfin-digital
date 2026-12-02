@@ -2,9 +2,6 @@
 // See: https://next-intl.dev/docs/workflows/typescript#messages-arguments
 
 declare const messages: {
-  announcementBar: {
-    dismissLabel: 'Tutup pengumuman'
-  }
   cart: {
     checkoutButton: 'Pesan via WhatsApp'
     closeButtonLabel: 'Tutup keranjang belanja'
@@ -37,6 +34,7 @@ declare const messages: {
   catalog: {
     add: 'Tambah'
     allCategory: 'Semua'
+    categoryFilterAriaLabel: 'Filter Kategori'
     chooseOptions: 'Pilih Opsi'
     clearSearch: 'Hapus pencarian'
     defaultTitle: 'Katalog Produk'

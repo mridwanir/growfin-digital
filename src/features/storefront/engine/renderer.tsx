@@ -42,7 +42,7 @@ import {
   StoryBlock,
   WhatsAppButtonBlock,
 } from '../blocks'
-import { resolveStorefrontChromeLabels } from '../i18n'
+import { mergeStorefrontChromeLabels } from '../i18n'
 import { PreviewBlockFrame } from '../preview/preview-block-frame'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { getThemeManifest } from '../theme/manifest'
@@ -109,7 +109,13 @@ function sortRegionEntries(
     .toSorted((a, b) => a.sortOrder - b.sortOrder)
 }
 
-function toTypedBlock<T>(
+function readRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+function toTypedBlock<T extends Record<string, unknown>>(
   entry: RenderableEntry,
   region: StorefrontRegion,
   type: StorefrontBlockType,
@@ -117,7 +123,7 @@ function toTypedBlock<T>(
   return {
     id: entry.id,
     type,
-    content: (entry.content ?? {}) as T,
+    content: readRecord(entry.content) as T,
     isVisible: entry.isVisible,
     region,
     sortOrder: entry.sortOrder,
@@ -130,7 +136,7 @@ export function RoastCraftRenderer({
   categories = [],
   products = [],
   chrome,
-  locale,
+  locale: _locale,
   selectedBlockId,
   onSelectBlock,
   blockLabels,
@@ -141,7 +147,7 @@ export function RoastCraftRenderer({
   const manifest = getThemeManifest(config?.theme?.layoutId)
   const resolvedFontFamily = config?.theme?.fontFamily || 'font-sans'
   const resolvedThemeColor = config?.theme?.themeColor || manifest.defaultTokens.accent
-  const resolvedChrome = resolveStorefrontChromeLabels(locale, chrome)
+  const resolvedChrome = mergeStorefrontChromeLabels(chrome)
   const serializedTenant = serializeRecord(tenant)
   const serializedCategories = serializeRecord(categories) as SerializedCategory[]
   const serializedProducts = serializeRecord(products) as SerializedProduct[]
@@ -156,12 +162,13 @@ export function RoastCraftRenderer({
   const sectionEntries = sortRegionEntries(rawEntries, 'sections')
   const footerEntries = sortRegionEntries(rawEntries, 'footer')
 
-  const primaryCatalogBlock = sectionEntries.find(
-    entry =>
-      entry.isVisible &&
-      (entry.type === 'catalog_grid' || entry.type === 'catalog') &&
-      !(entry.content as CatalogGridContent | undefined)?.categoryId,
-  )
+  const primaryCatalogBlock = sectionEntries.find(entry => {
+    if (!entry.isVisible || (entry.type !== 'catalog_grid' && entry.type !== 'catalog')) {
+      return false
+    }
+    const content = readRecord(entry.content)
+    return !content.categoryId
+  })
 
   const wrapPreviewBlock = (
     entryId: string,
@@ -198,7 +205,6 @@ export function RoastCraftRenderer({
           <AnnouncementBarBlock
             key={entry.id}
             block={toTypedBlock<AnnouncementBarContent>(entry, 'header', 'announcement_bar')}
-            labels={resolvedChrome.announcementBar}
           />,
         )
 
@@ -259,14 +265,14 @@ export function RoastCraftRenderer({
 
       case 'catalog':
       case 'catalog_grid': {
-        const rawContent = (entry.content ?? {}) as Record<string, unknown>
+        const rawContent = readRecord(entry.content)
         const rawCols = Number(rawContent.cols ?? rawContent.gridCols)
         const cols: 1 | 2 | 3 | 4 =
           rawCols === 1 || rawCols === 2 || rawCols === 3 || rawCols === 4 ? rawCols : 3
         const typedBlock: StorefrontBlock<CatalogGridContent> = {
           ...toTypedBlock<CatalogGridContent>(entry, 'sections', 'catalog_grid'),
           content: {
-            ...(rawContent as CatalogGridContent),
+            ...rawContent,
             cols,
           },
         }

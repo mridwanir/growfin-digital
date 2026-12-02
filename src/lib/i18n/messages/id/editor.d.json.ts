@@ -63,6 +63,15 @@ declare const messages: {
     title: 'Inspektur Blok'
     titleLabel: 'Judul'
     variantLabel: 'Gaya Tampilan'
+    weekdays: {
+      friday: 'Jumat'
+      monday: 'Senin'
+      saturday: 'Sabtu'
+      sunday: 'Minggu'
+      thursday: 'Kamis'
+      tuesday: 'Selasa'
+      wednesday: 'Rabu'
+    }
     whatsappButtonLabel: 'Label Tombol WhatsApp'
     whatsappUrl: 'Nomor atau URL WhatsApp'
   }

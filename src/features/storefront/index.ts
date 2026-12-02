@@ -4,12 +4,10 @@ export * from './catalog'
 export * from './constants'
 export * from './engine'
 export type {
-  StorefrontAnnouncementBarLabels,
   StorefrontCartLabels,
   StorefrontCatalogLabels,
   StorefrontChromeLabels,
   StorefrontCustomizationLabels,
-  StorefrontExpiredLabels,
   StorefrontFeaturedCategoriesLabels,
   StorefrontFloatingSafetyTriggerLabels,
   StorefrontFooterLabels,
@@ -17,6 +15,7 @@ export type {
   StorefrontHeaderNavLabels,
   StorefrontHeroLabels,
   StorefrontIntakeLabels,
+  StorefrontIntentChromeLabels,
   StorefrontIntentCopy,
   StorefrontIntentsLabels,
   StorefrontMobileCartBarLabels,
@@ -29,7 +28,11 @@ export type {
   StorefrontWhatsAppIntentsLabels,
   StorefrontWhatsAppLabels,
 } from './i18n'
-export { formatChromeTemplate } from './i18n'
+export {
+  formatChromeTemplate,
+  mapStorefrontMessagesToChromeLabels,
+  pickStorefrontIntentChrome,
+} from './i18n'
 export * from './intent'
 export * from './preview'
 export * from './sections'

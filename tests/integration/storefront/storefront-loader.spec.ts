@@ -335,6 +335,58 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config.status).toBe('draft')
       expect(data?.config.theme).toEqual(draftTheme)
     })
+    it('computes hasPersistedDraftChanges accurately when draft matches or differs from published', async () => {
+      const sharedSections = normalizeStorefrontBlocks([
+        {
+          id: 'blk-hero-sync',
+          type: 'hero',
+          content: { subtitle: 'Same Subtitle', title: 'Same Hero' },
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 1,
+        },
+      ])
+      const sharedTheme: StorefrontTheme = {
+        fontFamily: 'font-sans',
+        layoutId: 'roast-craft',
+        themeColor: '#C6936B',
+      }
+
+      const syncedFixture = await createTestTenant({
+        name: 'Synced Draft Tenant',
+        draftSections: sharedSections,
+        draftTheme: sharedTheme,
+        sections: sharedSections,
+        status: 'published',
+        theme: sharedTheme,
+      })
+      createdTenantIds.push(syncedFixture.tenantId)
+
+      const syncedData = await getStorefrontDraftDataBySlug(syncedFixture.slug)
+      expect(syncedData?.hasPersistedDraftChanges).toBe(false)
+
+      const divergedFixture = await createTestTenant({
+        name: 'Diverged Draft Tenant',
+        draftTheme: sharedTheme,
+        sections: sharedSections,
+        status: 'published',
+        theme: sharedTheme,
+        draftSections: normalizeStorefrontBlocks([
+          {
+            id: 'blk-hero-sync',
+            type: 'hero',
+            content: { subtitle: 'Edited Draft Subtitle', title: 'Edited Draft Hero' },
+            isVisible: true,
+            region: 'sections',
+            sortOrder: 1,
+          },
+        ]),
+      })
+      createdTenantIds.push(divergedFixture.tenantId)
+
+      const divergedData = await getStorefrontDraftDataBySlug(divergedFixture.slug)
+      expect(divergedData?.hasPersistedDraftChanges).toBe(true)
+    })
 
     it('returns null when tenant is not found', async () => {
       const data = await getStorefrontDraftDataBySlug('non-existent-tenant-slug-12345')

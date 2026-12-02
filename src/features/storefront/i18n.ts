@@ -1,12 +1,6 @@
 import type { TransactionIntent } from '@/db/schema/auth'
-import type { AppLocale } from '@/lib/i18n/locales'
 
-import enStorefront from '@/lib/i18n/messages/en/storefront.json'
 import idStorefront from '@/lib/i18n/messages/id/storefront.json'
-
-export interface StorefrontAnnouncementBarLabels {
-  dismissLabel: string
-}
 
 export interface StorefrontHeaderNavLabels {
   closed: string
@@ -43,6 +37,7 @@ export interface StorefrontHeroLabels {
 export interface StorefrontCatalogLabels {
   add: string
   allCategory: string
+  categoryFilterAriaLabel: string
   chooseOptions: string
   clearSearch: string
   defaultTitle: string
@@ -254,7 +249,6 @@ export interface StorefrontWhatsAppLabels {
 }
 
 export interface StorefrontChromeLabels {
-  announcementBar: StorefrontAnnouncementBarLabels
   cart: StorefrontCartLabels
   catalog: StorefrontCatalogLabels
   customization: StorefrontCustomizationLabels
@@ -288,7 +282,6 @@ export function formatChromeTemplate(
 }
 
 export interface StorefrontCatalogMessages {
-  readonly announcementBar: StorefrontAnnouncementBarLabels
   readonly cart: StorefrontCartLabels
   readonly catalog: StorefrontCatalogLabels
   readonly customization: StorefrontCustomizationLabels
@@ -326,7 +319,6 @@ export function mapStorefrontMessagesToChromeLabels(
   storefront: StorefrontCatalogMessages,
 ): StorefrontChromeLabels {
   return {
-    announcementBar: { ...storefront.announcementBar },
     catalog: { ...storefront.catalog },
     customization: { ...storefront.customization },
     expired: { ...storefront.expired },
@@ -382,8 +374,6 @@ export function mapStorefrontMessagesToChromeLabels(
 
 export const DEFAULT_CHROME_LABELS: StorefrontChromeLabels =
   mapStorefrontMessagesToChromeLabels(idStorefront)
-export const DEFAULT_ANNOUNCEMENT_BAR_LABELS: StorefrontAnnouncementBarLabels =
-  DEFAULT_CHROME_LABELS.announcementBar
 export const DEFAULT_HEADER_NAV_LABELS: StorefrontHeaderNavLabels = DEFAULT_CHROME_LABELS.headerNav
 export const DEFAULT_STORY_LABELS: StorefrontStoryLabels = DEFAULT_CHROME_LABELS.story
 export const DEFAULT_WHATSAPP_BUTTON_LABELS: StorefrontWhatsAppButtonLabels =
@@ -412,12 +402,37 @@ export const DEFAULT_INTENTS_LABELS: StorefrontIntentsLabels = DEFAULT_CHROME_LA
 export const DEFAULT_WHATSAPP_INTENTS_LABELS: StorefrontWhatsAppIntentsLabels =
   DEFAULT_CHROME_LABELS.whatsappIntents
 
-export function resolveStorefrontChromeLabels(
-  locale?: AppLocale | string | null,
+export type StorefrontIntentChromeLabels = Pick<
+  StorefrontChromeLabels,
+  | 'cart'
+  | 'customization'
+  | 'floatingSafetyTrigger'
+  | 'intake'
+  | 'intents'
+  | 'validation'
+  | 'whatsapp'
+  | 'whatsappIntents'
+>
+
+export function pickStorefrontIntentChrome(
+  chrome: StorefrontChromeLabels,
+): StorefrontIntentChromeLabels {
+  return {
+    cart: chrome.cart,
+    customization: chrome.customization,
+    floatingSafetyTrigger: chrome.floatingSafetyTrigger,
+    intake: chrome.intake,
+    intents: chrome.intents,
+    validation: chrome.validation,
+    whatsapp: chrome.whatsapp,
+    whatsappIntents: chrome.whatsappIntents,
+  }
+}
+
+export function mergeStorefrontChromeLabels(
   chrome?: Partial<StorefrontChromeLabels>,
+  baseChrome: StorefrontChromeLabels = DEFAULT_CHROME_LABELS,
 ): StorefrontChromeLabels {
-  const baseChrome =
-    locale === 'en' ? mapStorefrontMessagesToChromeLabels(enStorefront) : DEFAULT_CHROME_LABELS
   if (!chrome) {
     return baseChrome
   }
@@ -425,7 +440,6 @@ export function resolveStorefrontChromeLabels(
   return {
     ...baseChrome,
     ...chrome,
-    announcementBar: { ...baseChrome.announcementBar, ...chrome.announcementBar },
     catalog: { ...baseChrome.catalog, ...chrome.catalog },
     customization: { ...baseChrome.customization, ...chrome.customization },
     expired: { ...baseChrome.expired, ...chrome.expired },

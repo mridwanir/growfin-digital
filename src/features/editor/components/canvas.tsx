@@ -5,10 +5,8 @@ import type { ViewportMode } from './context'
 
 import { cn } from 'cn'
 
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
-
 import { useStorefrontEditor } from './context'
+import { useEditorTranslator } from './editor-i18n'
 
 interface ViewportConfiguration {
   containerClass: string
@@ -39,7 +37,7 @@ export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProp
     locale,
     tenant,
   } = useStorefrontEditor()
-  const t = createLocaleTranslator(resolveSupportedLocale(locale), 'editor')
+  const t = useEditorTranslator(locale)
   const currentViewport = VIEWPORT_CONFIG[activeViewport]
 
   return (

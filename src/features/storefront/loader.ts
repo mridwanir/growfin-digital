@@ -28,6 +28,7 @@ export interface NormalizedStorefrontConfig extends Omit<StorefrontConfig, 'sect
 export interface StorefrontData {
   categories: Category[]
   config: NormalizedStorefrontConfig
+  hasPersistedDraftChanges?: boolean
   products: ProductWithVariants[]
   tenant: Tenant
 }
@@ -196,7 +197,38 @@ async function loadProductsWithVariants(
     variants: variantsByProductId.get(p.id) || [],
   }))
 }
+function canonicalizeJsonValue(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalizeJsonValue)
+  }
+  if (value !== null && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    const sorted: Record<string, unknown> = {}
+    for (const key of Object.keys(record).sort()) {
+      const entry = record[key]
+      if (entry !== undefined) {
+        sorted[key] = canonicalizeJsonValue(entry)
+      }
+    }
+    return sorted
+  }
+  return value
+}
 
+function areStorefrontConfigsEquivalent(
+  draftConfig: StorefrontConfig,
+  publishedConfig: StorefrontConfig,
+): boolean {
+  const normalizedDraft = canonicalizeJsonValue({
+    sections: normalizeStorefrontBlocks(draftConfig.sections),
+    theme: draftConfig.theme ?? {},
+  })
+  const normalizedPublished = canonicalizeJsonValue({
+    sections: normalizeStorefrontBlocks(publishedConfig.sections),
+    theme: publishedConfig.theme ?? {},
+  })
+  return JSON.stringify(normalizedDraft) === JSON.stringify(normalizedPublished)
+}
 /**
  * Loads relational tenant data with draft storefront configuration (falling back to published
  * config or default fallback) by slug or custom domain.
@@ -257,11 +289,18 @@ export const getStorefrontDraftDataBySlug = cache(
           updatedAt: new Date(),
         }
 
+    const hasPersistedDraftChanges = !publishedConfig
+      ? true
+      : !draftConfig
+        ? false
+        : !areStorefrontConfigsEquivalent(draftConfig, publishedConfig)
+
     const productsWithVariants = await loadProductsWithVariants(tenantProducts)
 
     return {
       categories: tenantCategories,
       config,
+      hasPersistedDraftChanges,
       products: productsWithVariants,
       tenant,
     }

@@ -1,7 +1,4 @@
 {
-  "announcementBar": {
-    "dismissLabel": "Dismiss announcement"
-  },
   "cart": {
     "checkoutButton": "Order via WhatsApp",
     "closeButtonLabel": "Close shopping cart",
@@ -34,6 +31,7 @@
   "catalog": {
     "add": "Add",
     "allCategory": "All",
+    "categoryFilterAriaLabel": "Category Filter",
     "chooseOptions": "Choose Options",
     "clearSearch": "Clear search",
     "defaultTitle": "Product Catalog",

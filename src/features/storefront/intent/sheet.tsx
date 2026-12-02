@@ -38,7 +38,7 @@ import {
   useCartStoreApi,
   useCartTotal,
 } from '../cart'
-import { resolveStorefrontChromeLabels } from '../i18n'
+import { mergeStorefrontChromeLabels } from '../i18n'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 import { getTransactionIntentAdapter } from './adapter'
 import { useOptionalStorefrontIntent } from './context'
@@ -430,7 +430,7 @@ export function StorefrontIntentSheet({
   initialTableNumber,
   intakeLabels,
   labels,
-  locale,
+  locale: _locale,
   onOpenChange,
   open,
   tenant,
@@ -452,18 +452,9 @@ export function StorefrontIntentSheet({
     waNumber: intent?.waNumber,
   }
 
-  const resolvedLocale =
-    locale ??
-    intent?.locale ??
-    (resolvedTenant.defaultLocale === 'en'
-      ? 'en'
-      : resolvedTenant.defaultLocale === 'id'
-        ? 'id'
-        : undefined)
-
   const baseChrome = useMemo(
-    () => intent?.chrome ?? resolveStorefrontChromeLabels(resolvedLocale),
-    [intent?.chrome, resolvedLocale],
+    () => intent?.chrome ?? mergeStorefrontChromeLabels(),
+    [intent?.chrome],
   )
 
   const transactionIntent: TransactionIntent = resolvedTenant.transactionIntent ?? 'direct_order'
@@ -638,11 +629,7 @@ export function StorefrontIntentSheet({
     }
 
     setErrors({})
-    trackEvent(
-      'checkout_complete',
-      result.analyticsMetadata as unknown as Record<string, unknown>,
-      resolvedTenant.slug,
-    )
+    trackEvent('checkout_complete', { ...result.analyticsMetadata }, resolvedTenant.slug)
 
     if (typeof window !== 'undefined' && window.open) {
       window.open(result.waUrl, '_blank')

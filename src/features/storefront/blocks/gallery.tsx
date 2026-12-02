@@ -128,7 +128,7 @@ export function GalleryBlock({ block, tenant, labels, className }: GalleryBlockP
             return (
               <figure
                 key={`${block.id}-${item.imageUrl}`}
-                className="group relative aspect-square overflow-hidden rounded-lg bg-[#F3EDE4]"
+                className="group outline-image-outline relative aspect-square overflow-hidden rounded-lg bg-[#F3EDE4] outline-1 -outline-offset-1"
               >
                 <img
                   alt={alt}

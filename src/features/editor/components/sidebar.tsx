@@ -17,10 +17,9 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { getRegionBlocks, getThemeManifest, STOREFRONT_REGIONS } from '@/features/storefront'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { useStorefrontEditor } from './context'
+import { useEditorTranslator } from './editor-i18n'
 
 export interface StorefrontEditorSidebarProps {
   className?: string
@@ -77,7 +76,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
     toggleSectionVisibility,
   } = useStorefrontEditor()
 
-  const t = createLocaleTranslator(resolveSupportedLocale(locale ?? editorLocale), 'editor')
+  const t = useEditorTranslator(locale ?? editorLocale)
   const manifest = getThemeManifest(theme.layoutId)
 
   const [expandedRegions, setExpandedRegions] = useState<Record<StorefrontRegion, boolean>>({
@@ -238,7 +237,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                             )}
                           </button>
 
-                          <div className="flex shrink-0 items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-3">
                             <IconButton
                               aria-label={t('sidebar.moveBlockUp', { section: label })}
                               disabled={isFirst}

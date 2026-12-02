@@ -38,10 +38,9 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACTIVE_THEMES, ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { useStorefrontEditor } from './context'
+import { useEditorTranslator } from './editor-i18n'
 
 export interface StorefrontEditorToolbarProps {
   className?: string
@@ -74,7 +73,7 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
     updateTheme,
   } = useStorefrontEditor()
 
-  const t = createLocaleTranslator(resolveSupportedLocale(locale ?? editorLocale), 'editor')
+  const t = useEditorTranslator(locale ?? editorLocale)
   const [themeDialogOpen, setThemeDialogOpen] = useState(false)
   const [themeSearch, setThemeSearch] = useState('')
 
@@ -362,7 +361,7 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
           </div>
         )}
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-3">
           <IconButton
             aria-label={t('toolbar.undo')}
             disabled={!canUndo || isDiscarding || isPublishing}

@@ -17,7 +17,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import {
   Sheet,
@@ -647,11 +646,11 @@ export function StorefrontIntentSheet({
         <SheetClose
           data-slot="cart-close-button"
           render={
-            <IconButton
+            <Button
               aria-label={resolvedLabels.closeButtonLabel}
-              className="absolute top-3 right-3 z-10"
-              size="close"
-              tone="subtle"
+              className="text-secondary hover:text-primary absolute top-3 right-3 z-10 size-9 rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+              size="icon-sm"
+              variant="ghost"
             />
           }
         >
@@ -681,7 +680,7 @@ export function StorefrontIntentSheet({
               className="mt-6"
               data-slot="cart-empty-close"
               type="button"
-              variant="primary"
+              variant="default"
               onClick={() => handleOpenChange(false)}
             >
               {resolvedLabels.emptyCta}
@@ -884,7 +883,7 @@ export function StorefrontIntentSheet({
                 disabled={!whatsappValid}
                 size="lg"
                 type="button"
-                variant="primary"
+                variant="default"
                 onClick={handleCheckout}
               >
                 {resolvedLabels.checkoutButton}

@@ -27,7 +27,6 @@ import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -337,18 +336,19 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
               }}
             />
-            <IconButton
+            <Button
               aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-              size="sm"
-              tone="subtle"
+              className="text-secondary hover:text-primary"
+              size="icon-sm"
               type="button"
+              variant="ghost"
               onClick={() => {
                 const next = links.filter((_, idx) => idx !== index)
                 updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
               }}
             >
               <Trash2 />
-            </IconButton>
+            </Button>
           </div>
           <Input
             aria-label={`${t('inspector.linkHref')} ${index + 1}`}
@@ -954,11 +954,12 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                         })
                       }}
                     />
-                    <IconButton
+                    <Button
                       aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-                      size="sm"
-                      tone="subtle"
+                      className="text-secondary hover:text-primary"
+                      size="icon-sm"
                       type="button"
+                      variant="ghost"
                       onClick={() => {
                         const next = images.filter((_, idx) => idx !== index)
                         updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
@@ -967,7 +968,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       }}
                     >
                       <Trash2 />
-                    </IconButton>
+                    </Button>
                   </div>
                   <Input
                     aria-label={`${t('inspector.caption')} ${index + 1}`}
@@ -1084,11 +1085,12 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                         ))}
                       </SelectContent>
                     </Select>
-                    <IconButton
+                    <Button
                       aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-                      size="sm"
-                      tone="subtle"
+                      className="text-secondary hover:text-primary"
+                      size="icon-sm"
                       type="button"
+                      variant="ghost"
                       onClick={() => {
                         const next = schedules.filter((_, idx) => idx !== index)
                         updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
@@ -1097,7 +1099,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       }}
                     >
                       <Trash2 />
-                    </IconButton>
+                    </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <Input
@@ -1231,11 +1233,12 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                         })
                       }}
                     />
-                    <IconButton
+                    <Button
                       aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-                      size="sm"
-                      tone="subtle"
+                      className="text-secondary hover:text-primary"
+                      size="icon-sm"
                       type="button"
+                      variant="ghost"
                       onClick={() => {
                         const next = testimonials.filter((_, idx) => idx !== index)
                         updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
@@ -1244,7 +1247,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       }}
                     >
                       <Trash2 />
-                    </IconButton>
+                    </Button>
                   </div>
                   <Input
                     aria-label={`${t('inspector.roleOrSource')} ${index + 1}`}

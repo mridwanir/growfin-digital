@@ -199,7 +199,7 @@ export function HelpCenter({
                   </CardContent>
                   <CardFooter className="bg-transparent">
                     <NextLink
-                      className={cn(buttonVariants({ size: 'md', variant: 'outline' }))}
+                      className={cn(buttonVariants({ size: 'default', variant: 'outline' }))}
                       href={guide.href}
                     >
                       {copy.ctaLabel}
@@ -257,7 +257,7 @@ export function HelpCenter({
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <a
-                className={buttonVariants({ size: 'lg', variant: 'primary' })}
+                className={buttonVariants({ size: 'lg', variant: 'default' })}
                 href={whatsappHref}
                 rel="noopener noreferrer"
                 target="_blank"

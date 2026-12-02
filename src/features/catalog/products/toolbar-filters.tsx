@@ -176,7 +176,7 @@ export function ToolbarFilters({
           <Popover open={popoverOpen} onOpenChange={handlePopoverOpenChange}>
             <PopoverTrigger
               render={
-                <Button size="md" type="button" variant="outline">
+                <Button size="default" type="button" variant="outline">
                   <ListFilterIcon aria-hidden="true" data-icon="inline-start" />
                   {activeFacetCount > 0
                     ? t('filters.buttonWithCount', { count: formatter.number(activeFacetCount) })
@@ -301,7 +301,7 @@ export function ToolbarFilters({
                   <Button size="sm" type="button" variant="ghost" onClick={handleResetDraft}>
                     {t('filters.reset')}
                   </Button>
-                  <Button size="sm" type="button" variant="primary" onClick={handleApplyFilters}>
+                  <Button size="sm" type="button" variant="default" onClick={handleApplyFilters}>
                     {t('filters.apply')}
                   </Button>
                 </div>

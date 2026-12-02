@@ -43,7 +43,10 @@ export async function ComingSoonWorkspace() {
           </div>
 
           <div className="pt-1">
-            <Link className={buttonVariants({ size: 'md', variant: 'primary' })} href="/dashboard">
+            <Link
+              className={buttonVariants({ size: 'default', variant: 'default' })}
+              href="/dashboard"
+            >
               <ArrowLeft aria-hidden="true" className="size-4" />
               {t('comingSoon.backToOverview')}
             </Link>

@@ -31,7 +31,7 @@ describe('Dialog and Sheet', () => {
     render(
       <div className="bg-page p-6">
         <Dialog>
-          <DialogTrigger render={<Button variant="primary" />}>Buka Dialog</DialogTrigger>
+          <DialogTrigger render={<Button variant="default" />}>Buka Dialog</DialogTrigger>
           <DialogContent closeLabel="Tutup dialog" data-testid="dialog-content">
             <DialogHeader data-testid="dialog-header">
               <DialogTitle>Edit Produk</DialogTitle>
@@ -44,7 +44,7 @@ describe('Dialog and Sheet', () => {
               </label>
             </DialogBody>
             <DialogFooter data-testid="dialog-footer">
-              <Button variant="primary">Simpan</Button>
+              <Button variant="default">Simpan</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -115,7 +115,7 @@ describe('Dialog and Sheet', () => {
               <p>Kopi Susu x1</p>
             </SheetBody>
             <SheetFooter data-testid="sheet-footer">
-              <Button variant="primary">Checkout</Button>
+              <Button variant="default">Checkout</Button>
             </SheetFooter>
           </SheetContent>
         </Sheet>

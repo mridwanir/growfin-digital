@@ -194,7 +194,7 @@ describe('MarketingLandingPage (9-section bilingual landing)', () => {
     expect(footer?.querySelector('a[href="/terms"]')).not.toBeNull()
     expect(footer?.querySelector('a[href="/privacy"]')).not.toBeNull()
 
-    // Mobile drawer IconButton aria-label, Help & Docs link, and LocaleSwitcher inside drawer at 375px
+    // Mobile drawer icon Button aria-label, Help & Docs link, and LocaleSwitcher inside drawer at 375px
     const menuTrigger = page.getByRole('button', { name: idMarketing.navbar.openMenu })
     await expect.element(menuTrigger).toBeVisible()
     await menuTrigger.click()

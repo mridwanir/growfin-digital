@@ -44,7 +44,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -607,13 +606,13 @@ function ProductFormHeader({
               {isPending ? <Spinner className="size-4" /> : null}
               <span>{tCatalog('form.saveDraft')}</span>
             </Button>
-            <Button disabled={isPending} type="button" variant="primary" onClick={onPublish}>
+            <Button disabled={isPending} type="button" variant="default" onClick={onPublish}>
               {isPending ? <Spinner className="size-4" /> : null}
               <span>{tCatalog('form.publishProduct')}</span>
             </Button>
           </>
         ) : (
-          <Button disabled={isPending} form="product-editor-form" type="submit" variant="primary">
+          <Button disabled={isPending} form="product-editor-form" type="submit" variant="default">
             {isPending ? <Spinner className="size-4" /> : null}
             <span>{isPending ? tCatalog('form.saving') : tCatalog('form.saveChanges')}</span>
           </Button>
@@ -1277,18 +1276,19 @@ function AdditionalDetailsCard({
                         onChange={e => onUpdateSpecification(row.key, 'value', e.target.value)}
                       />
                     </Field>
-                    <IconButton
+                    <Button
+                      className="text-secondary hover:text-primary"
                       disabled={isPending}
-                      size="md"
-                      tone="subtle"
+                      size="icon"
                       type="button"
+                      variant="ghost"
                       onClick={() => onRemoveSpecification(row.key)}
                       aria-label={tCatalog('form.removeSpecification', {
                         index: String(index + 1),
                       })}
                     >
                       <Trash2 className="size-4" />
-                    </IconButton>
+                    </Button>
                   </div>
                 )
               })}
@@ -1725,7 +1725,7 @@ export function ProductForm({
                   <Button
                     disabled={isPending}
                     type="button"
-                    variant="danger"
+                    variant="destructive"
                     onClick={() => setIsDeleteOpen(true)}
                   >
                     <Trash2 className="size-4" data-icon="inline-start" />
@@ -1751,7 +1751,7 @@ export function ProductForm({
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={() => {
                 setIsDiscardOpen(false)
                 router.push('/dashboard/products')

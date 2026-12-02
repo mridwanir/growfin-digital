@@ -10,7 +10,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Spinner } from '@/components/ui/spinner'
 import { uploadStorageAsset } from '@/lib/storage/client'
 
@@ -335,18 +334,19 @@ export function MediaGalleryField({
                       </Button>
                     )}
 
-                    <IconButton
+                    <Button
+                      className="text-secondary hover:text-primary"
                       disabled={disabled || isUploading}
-                      size="sm"
-                      tone="subtle"
+                      size="icon-sm"
                       type="button"
+                      variant="ghost"
                       onClick={() => handleRemove(index)}
                       aria-label={tCatalog('mediaGallery.removePhotoAria', {
                         index: String(index + 1),
                       })}
                     >
                       <Trash2 aria-hidden="true" />
-                    </IconButton>
+                    </Button>
                   </div>
                 </li>
               )

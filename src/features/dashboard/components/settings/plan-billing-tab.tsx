@@ -479,7 +479,7 @@ export function PlanBillingTab({
         className="w-full"
         disabled={pendingTier !== null}
         size="lg"
-        variant={plan.featured ? 'primary' : 'outline'}
+        variant={plan.featured ? 'default' : 'outline'}
         onClick={() => {
           void handleSelfServeCheckout(tier)
         }}

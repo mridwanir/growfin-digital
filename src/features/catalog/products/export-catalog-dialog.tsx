@@ -265,7 +265,7 @@ function ExportCatalogDialogBody({
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
           {t('exportDialog.cancel')}
         </Button>
-        <Button type="button" variant="primary" onClick={handleDownload}>
+        <Button type="button" variant="default" onClick={handleDownload}>
           <DownloadIcon aria-hidden="true" data-icon="inline-start" />
           <span>{t('exportDialog.download')}</span>
         </Button>

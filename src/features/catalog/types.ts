@@ -117,24 +117,19 @@ export interface CatalogCounts {
   productCount: number
 }
 
-export type SerializedVariantOption = VariantOption
+export type CatalogVariantOption = VariantOption
 
-export type SerializedProductVariant = ProductVariant & {
-  options: SerializedVariantOption[]
+export type CatalogProductVariant = ProductVariant & {
+  options: CatalogVariantOption[]
 }
 
-export type SerializedProduct = Omit<
-  Product,
-  'createdAt' | 'imageGallery' | 'organizationId' | 'specifications' | 'updatedAt'
-> & {
+export type CatalogProduct = Omit<Product, 'imageGallery' | 'organizationId' | 'specifications'> & {
   categoryName: string | null
-  createdAt: string // ISO 8601
   imageGallery: string[]
   specifications: SpecificationItem[]
-  updatedAt: string // ISO 8601
-  variants: SerializedProductVariant[]
+  variants: CatalogProductVariant[]
 }
 
-export type SerializedCategory = Omit<Category, 'organizationId'> & {
+export type CatalogCategory = Omit<Category, 'organizationId'> & {
   productCount: number
 }

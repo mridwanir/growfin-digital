@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory } from '../types'
+import type { CatalogCategory } from '../types'
 
 import {
   AlertCircle,
@@ -38,25 +38,25 @@ import { CategoryFormDialog } from './category-form-dialog'
 import { DeleteCategoryDialog } from './delete-category-dialog'
 
 export interface CategoriesManagerProps {
-  initialCategories: SerializedCategory[]
+  initialCategories: CatalogCategory[]
   maxCategories: number
 }
 
 interface FormDialogState {
-  category?: SerializedCategory
+  category?: CatalogCategory
   mode: 'create' | 'edit'
   open: boolean
 }
 
-function sortCategoriesByOrder(list: SerializedCategory[]): SerializedCategory[] {
+function sortCategoriesByOrder(list: CatalogCategory[]): CatalogCategory[] {
   return [...list].toSorted((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
 }
 
 function reorderListByIndices(
-  list: SerializedCategory[],
+  list: CatalogCategory[],
   fromIndex: number,
   toIndex: number,
-): SerializedCategory[] {
+): CatalogCategory[] {
   const next = [...list]
   const [moved] = next.splice(fromIndex, 1)
   if (!moved) {
@@ -70,12 +70,12 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
   const t = useTranslations('catalog.categoriesManager')
   const tCatalog = useTranslations('catalog')
   const formatter = useFormatter()
-  const [categories, setCategories] = useState<SerializedCategory[]>(() =>
+  const [categories, setCategories] = useState<CatalogCategory[]>(() =>
     sortCategoriesByOrder(initialCategories),
   )
   const [optimisticCategories, applyOptimisticReorder] = useOptimistic(
     categories,
-    (_current, nextOrder: SerializedCategory[]) => nextOrder,
+    (_current, nextOrder: CatalogCategory[]) => nextOrder,
   )
   const [searchQuery, setSearchQuery] = useState('')
   const [reorderError, setReorderError] = useState<string | null>(null)
@@ -89,7 +89,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
     mode: 'create',
     open: false,
   })
-  const [deletingCategory, setDeletingCategory] = useState<SerializedCategory | null>(null)
+  const [deletingCategory, setDeletingCategory] = useState<CatalogCategory | null>(null)
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const isFiltered = normalizedQuery.length > 0
@@ -108,7 +108,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
   const categoryCount = categories.length
   const isAtCap = categoryCount >= maxCategories
 
-  function commitReorder(nextOrdered: SerializedCategory[]) {
+  function commitReorder(nextOrdered: CatalogCategory[]) {
     setReorderError(null)
     setStatusAnnouncement(t('reorderSaving'))
 
@@ -184,7 +184,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
     setDragOverCategoryId(null)
   }
 
-  function handleCategorySaved(saved: SerializedCategory) {
+  function handleCategorySaved(saved: CatalogCategory) {
     setCategories(prev => {
       const exists = prev.some(item => item.id === saved.id)
       const next = exists

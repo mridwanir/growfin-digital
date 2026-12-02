@@ -1,4 +1,4 @@
-import type { SerializedProduct } from './types'
+import type { CatalogProduct } from './types'
 
 import { DEFAULT_LOW_STOCK_THRESHOLD } from './schemas'
 
@@ -19,7 +19,7 @@ export interface CatalogKpis {
 }
 
 export function isProductLowStock(
-  product: Pick<SerializedProduct, 'lowStockThreshold' | 'stock'>,
+  product: Pick<CatalogProduct, 'lowStockThreshold' | 'stock'>,
 ): boolean {
   if (product.stock === null) {
     return false
@@ -29,7 +29,7 @@ export function isProductLowStock(
 }
 
 export function getProductStockState(
-  product: Pick<SerializedProduct, 'lowStockThreshold' | 'stock'>,
+  product: Pick<CatalogProduct, 'lowStockThreshold' | 'stock'>,
 ): ProductStockState {
   if (product.stock === null) {
     return 'unlimited'
@@ -45,7 +45,7 @@ export function getProductStockState(
 
 export function computeCatalogKpis(
   products: ReadonlyArray<
-    Pick<SerializedProduct, 'basePrice' | 'lowStockThreshold' | 'status' | 'stock'>
+    Pick<CatalogProduct, 'basePrice' | 'lowStockThreshold' | 'status' | 'stock'>
   >,
   categories: ReadonlyArray<unknown>,
 ): CatalogKpis {

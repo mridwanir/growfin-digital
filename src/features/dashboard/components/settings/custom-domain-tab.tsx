@@ -68,18 +68,11 @@ function validateRequestedDomain(
   return null
 }
 
-function formatDomainActiveUntil(
-  value: Date | string | null | undefined,
-  locale: AppLocale,
-): string | null {
-  if (!value) {
+function formatDomainActiveUntil(value: Date | null | undefined, locale: AppLocale): string | null {
+  if (!value || Number.isNaN(value.getTime())) {
     return null
   }
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return createLocaleFormatter(locale).dateTime(date, {
+  return createLocaleFormatter(locale).dateTime(value, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

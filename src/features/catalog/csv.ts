@@ -1,4 +1,4 @@
-import type { SerializedProduct, SerializedProductVariant } from './types'
+import type { CatalogProduct, CatalogProductVariant } from './types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import { serializeCsv } from '@/lib/csv'
@@ -17,7 +17,7 @@ function formatPriceModifier(priceModifier: number): string {
   return priceModifier >= 0 ? `+Rp ${priceModifier}` : `-Rp ${Math.abs(priceModifier)}`
 }
 
-function formatVariantsSummary(variants: ReadonlyArray<SerializedProductVariant>): string {
+function formatVariantsSummary(variants: ReadonlyArray<CatalogProductVariant>): string {
   if (variants.length === 0) {
     return ''
   }
@@ -39,7 +39,7 @@ export interface SerializeProductsToCsvOptions {
 }
 
 export function serializeProductsToCsv(
-  products: ReadonlyArray<SerializedProduct>,
+  products: ReadonlyArray<CatalogProduct>,
   options: SerializeProductsToCsvOptions = {},
 ): string {
   const activeGroups = new Set<CatalogCsvColumnGroup>(

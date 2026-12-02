@@ -18,14 +18,15 @@ import 'server-only'
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 function computeExtendedDate(
-  currentExpiry: Date | string | null | undefined,
+  currentExpiry: Date | null | undefined,
   durationDays: number,
   now: Date,
 ): Date {
-  const currentDate = currentExpiry ? new Date(currentExpiry) : null
   const baseMs =
-    currentDate && Number.isFinite(currentDate.getTime()) && currentDate.getTime() > now.getTime()
-      ? currentDate.getTime()
+    currentExpiry &&
+    Number.isFinite(currentExpiry.getTime()) &&
+    currentExpiry.getTime() > now.getTime()
+      ? currentExpiry.getTime()
       : now.getTime()
   return new Date(baseMs + durationDays * MS_PER_DAY)
 }

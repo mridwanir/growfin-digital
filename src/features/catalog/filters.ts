@@ -1,8 +1,8 @@
 import type {
   CatalogFilterState,
+  CatalogProduct,
   CatalogProductSort,
   CatalogStockFilter,
-  SerializedProduct,
 } from './types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
@@ -22,8 +22,8 @@ export interface NormalizedCatalogFilterState {
 
 export interface FilteredCatalogResult {
   currentPage: number
-  filteredProducts: SerializedProduct[]
-  pagedProducts: SerializedProduct[]
+  filteredProducts: CatalogProduct[]
+  pagedProducts: CatalogProduct[]
   totalFiltered: number
   totalPages: number
 }
@@ -126,7 +126,7 @@ export function buildCatalogSearchParams(state: CatalogFilterState): URLSearchPa
   return params
 }
 
-function matchesSearchQuery(product: SerializedProduct, query: string): boolean {
+function matchesSearchQuery(product: CatalogProduct, query: string): boolean {
   if (query.length === 0) {
     return true
   }
@@ -143,7 +143,7 @@ function matchesSearchQuery(product: SerializedProduct, query: string): boolean 
   return false
 }
 
-function matchesCategoryFilter(product: SerializedProduct, selectedCategories: string[]): boolean {
+function matchesCategoryFilter(product: CatalogProduct, selectedCategories: string[]): boolean {
   if (selectedCategories.length === 0) {
     return true
   }
@@ -153,10 +153,7 @@ function matchesCategoryFilter(product: SerializedProduct, selectedCategories: s
   return selectedCategories.includes(product.categoryId)
 }
 
-function matchesStockFilter(
-  product: SerializedProduct,
-  selectedStock: CatalogStockFilter[],
-): boolean {
+function matchesStockFilter(product: CatalogProduct, selectedStock: CatalogStockFilter[]): boolean {
   if (selectedStock.length === 0) {
     return true
   }
@@ -174,14 +171,10 @@ function matchesStockFilter(
   return false
 }
 
-function compareProducts(
-  a: SerializedProduct,
-  b: SerializedProduct,
-  sort: CatalogProductSort,
-): number {
+function compareProducts(a: CatalogProduct, b: CatalogProduct, sort: CatalogProductSort): number {
   switch (sort) {
     case 'newest': {
-      return b.createdAt.localeCompare(a.createdAt)
+      return b.createdAt.getTime() - a.createdAt.getTime()
     }
     case 'name_asc': {
       return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
@@ -205,13 +198,13 @@ function compareProducts(
       if (a.sortOrder !== b.sortOrder) {
         return a.sortOrder - b.sortOrder
       }
-      return b.createdAt.localeCompare(a.createdAt)
+      return b.createdAt.getTime() - a.createdAt.getTime()
     }
   }
 }
 
 export function filterAndSortCatalogProducts(
-  products: ReadonlyArray<SerializedProduct>,
+  products: ReadonlyArray<CatalogProduct>,
   state: CatalogFilterState,
 ): FilteredCatalogResult {
   const query = state.q?.trim() ?? ''

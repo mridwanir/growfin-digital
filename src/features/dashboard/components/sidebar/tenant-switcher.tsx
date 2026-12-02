@@ -21,10 +21,10 @@ export interface TenantSwitcherTenant {
   name: string
   slug: string
   customDomain?: string | null
-  domainActiveUntil?: Date | string | null
+  domainActiveUntil?: Date | null
   packageTier?: string | null
   status?: string | null
-  siteActiveUntil?: Date | string | null
+  siteActiveUntil?: Date | null
   category?: string | null
   [key: string]: unknown
 }

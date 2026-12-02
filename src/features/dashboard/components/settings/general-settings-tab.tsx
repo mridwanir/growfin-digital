@@ -2,26 +2,27 @@
 
 import type { TenantSettingsData } from '../settings-client'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
-import type { ActionResult, TenantSettings } from '@/features/dashboard/types'
+import type { TenantSettings } from '@/features/dashboard/types'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Globe, Loader2, MapPin, Save, Store } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  SelectableCard,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { FieldError } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
+import { RadioGroup } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -45,6 +46,7 @@ import {
   OTHER_BUSINESS_CATEGORY,
 } from '@/lib/config/business-types'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
 import { TenantStatusBadge } from '../tenant-badges'
@@ -152,12 +154,12 @@ export function GeneralSettingsTab({
     }
 
     startTransition(async () => {
-      const res: ActionResult<TenantSettings> = await updateTenantSettingsAction(payload)
-      if (!res.success) {
-        if (res.fieldErrors) {
-          setFieldErrors(res.fieldErrors)
+      const res = await updateTenantSettingsAction(payload)
+      if (res.data === undefined) {
+        if (res.validationErrors) {
+          setFieldErrors(getActionFieldErrors(res))
         }
-        onSaveError(res.error || t('errors.saveFailed'))
+        onSaveError(getActionErrorMessage(res, t('errors.saveFailed')))
         return
       }
 
@@ -274,38 +276,24 @@ export function GeneralSettingsTab({
             <p className="text-secondary text-xs">
               {t('settings.general.transactionIntentDescription')}
             </p>
-            <div
+            <RadioGroup
               aria-labelledby="transactionIntentLabel"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-              role="radiogroup"
+              name="transactionIntent"
+              value={transactionIntent}
+              onValueChange={nextValue => setTransactionIntent(nextValue as TransactionIntent)}
             >
-              {TRANSACTION_INTENTS.map(intent => {
-                const isSelected = transactionIntent === intent
-                return (
-                  <SelectableCard
-                    key={intent}
-                    as="label"
-                    className="gap-1 p-3.5"
-                    selected={isSelected}
-                  >
-                    <input
-                      checked={isSelected}
-                      className="sr-only"
-                      name="transactionIntent"
-                      type="radio"
-                      value={intent}
-                      onChange={() => setTransactionIntent(intent)}
-                    />
-                    <span className="text-primary text-sm font-semibold">
-                      {t(`settings.general.transactionIntents.${intent}.label`)}
-                    </span>
-                    <span className="text-secondary text-xs text-pretty">
-                      {t(`settings.general.transactionIntents.${intent}.description`)}
-                    </span>
-                  </SelectableCard>
-                )
-              })}
-            </div>
+              {TRANSACTION_INTENTS.map(intent => (
+                <ChoiceCard
+                  key={intent}
+                  className="p-3.5"
+                  description={t(`settings.general.transactionIntents.${intent}.description`)}
+                  title={t(`settings.general.transactionIntents.${intent}.label`)}
+                  value={intent}
+                  variant="radio"
+                />
+              ))}
+            </RadioGroup>
           </div>
         </CardContent>
       </Card>
@@ -320,37 +308,27 @@ export function GeneralSettingsTab({
           <CardDescription>{t('settings.language.description')}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div
+          <RadioGroup
             aria-label={t('settings.language.label')}
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-            role="radiogroup"
+            name="defaultLocale"
+            value={defaultLocale}
+            onValueChange={nextValue => setDefaultLocale(nextValue as AppLocale)}
           >
-            {(['id', 'en'] as const).map(localeOption => {
-              const isSelected = defaultLocale === localeOption
-              return (
-                <SelectableCard
-                  key={localeOption}
-                  as="label"
-                  className="gap-1 p-3.5"
-                  selected={isSelected}
-                >
-                  <input
-                    checked={isSelected}
-                    className="sr-only"
-                    name="defaultLocale"
-                    type="radio"
-                    value={localeOption}
-                    onChange={() => setDefaultLocale(localeOption)}
-                  />
-                  <span className="text-primary text-sm font-semibold">
-                    {localeOption === 'id'
-                      ? t('settings.language.idOption')
-                      : t('settings.language.enOption')}
-                  </span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+            {(['id', 'en'] as const).map(localeOption => (
+              <ChoiceCard
+                key={localeOption}
+                className="p-3.5"
+                value={localeOption}
+                variant="radio"
+                title={
+                  localeOption === 'id'
+                    ? t('settings.language.idOption')
+                    : t('settings.language.enOption')
+                }
+              />
+            ))}
+          </RadioGroup>
           <p className="text-secondary text-xs text-pretty">{t('settings.language.scopeNote')}</p>
         </CardContent>
       </Card>
@@ -368,8 +346,10 @@ export function GeneralSettingsTab({
           <div className="flex flex-col gap-2">
             <Label htmlFor="phone">{t('settings.contact.phoneLabel')}</Label>
             <InputGroup>
-              <InputPrefix>+62</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>+62</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-describedby={phoneError || fieldErrors.phone ? 'phone-error' : 'phone-hint'}
                 aria-invalid={Boolean(phoneError || fieldErrors.phone)}
                 className="tabular-nums"

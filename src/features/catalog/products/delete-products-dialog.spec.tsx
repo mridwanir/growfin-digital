@@ -49,7 +49,6 @@ describe('DeleteProductsDialog', () => {
   it('confirms single product deletion, lists product name, calls deleteProductAction, and invokes onDeleted', async () => {
     vi.mocked(deleteProductAction).mockResolvedValueOnce({
       data: { success: true },
-      success: true,
     })
 
     const { onDeleted, onOpenChange } = renderDialog({
@@ -71,7 +70,7 @@ describe('DeleteProductsDialog', () => {
 
     await page.getByRole('button', { name: 'Delete product' }).click()
 
-    expect(deleteProductAction).toHaveBeenCalledWith('prod-1')
+    expect(deleteProductAction).toHaveBeenCalledWith({ productId: 'prod-1' })
     expect(bulkDeleteProductsAction).not.toHaveBeenCalled()
     expect(onDeleted).toHaveBeenCalledWith(['prod-1'])
     expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -80,7 +79,6 @@ describe('DeleteProductsDialog', () => {
   it('confirms bulk product deletion, renders exact warning copy with count, and calls bulkDeleteProductsAction', async () => {
     vi.mocked(bulkDeleteProductsAction).mockResolvedValueOnce({
       data: { deletedCount: 2 },
-      success: true,
     })
 
     const { onDeleted, onOpenChange } = renderDialog({
@@ -103,7 +101,7 @@ describe('DeleteProductsDialog', () => {
 
     await page.getByRole('button', { name: 'Delete 2 products' }).click()
 
-    expect(bulkDeleteProductsAction).toHaveBeenCalledWith(['prod-1', 'prod-2'])
+    expect(bulkDeleteProductsAction).toHaveBeenCalledWith({ productIds: ['prod-1', 'prod-2'] })
     expect(deleteProductAction).not.toHaveBeenCalled()
     expect(onDeleted).toHaveBeenCalledWith(['prod-1', 'prod-2'])
     expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -111,8 +109,7 @@ describe('DeleteProductsDialog', () => {
 
   it('displays role=alert error when deletion fails and keeps dialog open', async () => {
     vi.mocked(deleteProductAction).mockResolvedValueOnce({
-      error: 'Product or tenant not found',
-      success: false,
+      serverError: 'Product or tenant not found',
     })
 
     const { onDeleted, onOpenChange } = renderDialog({

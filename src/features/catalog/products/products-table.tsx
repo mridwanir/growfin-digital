@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedProduct } from '../types'
+import type { CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import {
@@ -31,7 +31,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { IconButton } from '@/components/ui/icon-button'
 import { formatCurrency } from '@/lib/i18n/format'
 
 import { getProductStockState } from '../kpis'
@@ -39,12 +38,12 @@ import { CATALOG_PAGE_SIZE } from '../schemas'
 
 export interface ProductsTableProps {
   currentPage: number
-  onDeleteProduct: (product: SerializedProduct) => void
+  onDeleteProduct: (product: CatalogProduct) => void
   onPageChange: (page: number) => void
   onToggleSelectAllOnPage: (checked: boolean) => void
   onToggleSelectProduct: (productId: string, checked: boolean) => void
-  onUpdateStock: (product: SerializedProduct) => void
-  products: SerializedProduct[]
+  onUpdateStock: (product: CatalogProduct) => void
+  products: CatalogProduct[]
   selectedIds: Set<string>
   totalFiltered: number
   totalPages: number
@@ -265,13 +264,14 @@ export function ProductsTable({
                     <DropdownMenu>
                       <DropdownMenuTrigger
                         render={
-                          <IconButton
+                          <Button
                             aria-label={t('actions.rowMenuLabel', { name: product.name })}
-                            size="sm"
-                            tone="subtle"
+                            className="text-secondary hover:text-primary"
+                            size="icon-sm"
+                            variant="ghost"
                           >
                             <MoreHorizontalIcon aria-hidden="true" />
-                          </IconButton>
+                          </Button>
                         }
                       />
                       <DropdownMenuContent align="end" className="w-auto min-w-44">

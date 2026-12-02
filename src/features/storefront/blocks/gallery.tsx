@@ -1,6 +1,7 @@
 /* oxlint-disable next/no-img-element, tailwindcss/no-hardcoded-colors -- Dynamic CDN images and Roast Craft Variant B theme palette */
 import type { StorefrontGalleryLabels } from '../i18n'
-import type { GalleryBlockContent, SerializedTenant, StorefrontBlock } from '../types'
+import type { GalleryBlockContent, StorefrontBlock } from '../types'
+import type { Tenant } from '@/db/schema/auth'
 import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
@@ -9,7 +10,7 @@ import { DEFAULT_GALLERY_LABELS, formatChromeTemplate } from '../i18n'
 
 export interface GalleryBlockProps {
   block: StorefrontBlock<GalleryBlockContent>
-  tenant?: SerializedTenant
+  tenant?: Tenant
   labels?: Partial<StorefrontGalleryLabels>
   className?: string
 }

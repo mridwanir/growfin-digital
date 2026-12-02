@@ -1,4 +1,4 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,14 +32,14 @@ vi.mock('../actions', () => ({
   updateStockAction: vi.fn(),
 }))
 
-function createProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function createProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: overrides.id ?? '11111111-1111-4111-8111-111111111111',
     name: overrides.name ?? 'Es Kopi Susu',
     basePrice: overrides.basePrice ?? 25000,
     categoryId: overrides.categoryId !== undefined ? overrides.categoryId : 'cat-1',
     categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
-    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    createdAt: overrides.createdAt ?? new Date('2026-10-01T10:00:00.000Z'),
     description: overrides.description ?? null,
     duration: overrides.duration ?? null,
     imageGallery: overrides.imageGallery ?? [],
@@ -52,12 +52,12 @@ function createProduct(overrides: Partial<SerializedProduct> = {}): SerializedPr
     specifications: overrides.specifications ?? [],
     status: overrides.status ?? 'active',
     stock: overrides.stock !== undefined ? overrides.stock : 20,
-    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? new Date('2026-10-01T10:00:00.000Z'),
     variants: overrides.variants ?? [],
   }
 }
 
-const SAMPLE_CATEGORIES: SerializedCategory[] = [
+const SAMPLE_CATEGORIES: CatalogCategory[] = [
   {
     id: 'cat-1',
     name: 'Kopi',
@@ -110,7 +110,7 @@ describe('ProductsWorkspace', () => {
 
   it('renders unfiltered KPI cards with locale-aware percentage formatting in id and en', async () => {
     // 29 active out of 36 total = 80.555...% -> 80,6% (id) vs 80.6% (en)
-    const products: SerializedProduct[] = Array.from({ length: 36 }, (_, idx) =>
+    const products: CatalogProduct[] = Array.from({ length: 36 }, (_, idx) =>
       createProduct({
         id: `prod-${idx + 1}`,
         name: `Product ${idx + 1}`,
@@ -184,7 +184,7 @@ describe('ProductsWorkspace', () => {
   })
 
   it('supports URL search, Popover multi-facet filters with chips, Sort select, and 20-item pagination', async () => {
-    const products: SerializedProduct[] = [
+    const products: CatalogProduct[] = [
       ...Array.from({ length: 22 }, (_, idx) =>
         createProduct({
           id: `coffee-${idx + 1}`,
@@ -383,8 +383,8 @@ describe('ProductsWorkspace', () => {
   it('opens DeleteProductsDialog from BulkActionsBar and row Actions menu with warning copy', async () => {
     const mockDeleteSingle = vi.mocked(deleteProductAction)
     const mockBulkDelete = vi.mocked(bulkDeleteProductsAction)
-    mockDeleteSingle.mockResolvedValue({ data: { success: true }, success: true })
-    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 }, success: true })
+    mockDeleteSingle.mockResolvedValue({ data: { success: true } })
+    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 } })
 
     const productA = createProduct({
       id: '11111111-1111-4111-8111-111111111111',
@@ -415,7 +415,9 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('button', { name: 'Delete product' }).click()
 
     await vi.waitFor(() => {
-      expect(mockDeleteSingle).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111')
+      expect(mockDeleteSingle).toHaveBeenCalledWith({
+        productId: '11111111-1111-4111-8111-111111111111',
+      })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
 
@@ -435,10 +437,12 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('button', { name: 'Delete 2 products' }).click()
 
     await vi.waitFor(() => {
-      expect(mockBulkDelete).toHaveBeenCalledWith([
-        '11111111-1111-4111-8111-111111111111',
-        '22222222-2222-4222-8222-222222222222',
-      ])
+      expect(mockBulkDelete).toHaveBeenCalledWith({
+        productIds: [
+          '11111111-1111-4111-8111-111111111111',
+          '22222222-2222-4222-8222-222222222222',
+        ],
+      })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(2)
     await expect.element(page.getByText('2 selected')).not.toBeInTheDocument()

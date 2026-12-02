@@ -28,13 +28,13 @@ export interface TenantSettingsData {
   city: string | null
   customDomain?: string | null
   defaultLocale?: AppLocale
-  domainActiveUntil?: string | null
+  domainActiveUntil?: Date | null
   id: string
   name: string
   operatingHours: OperatingHours | null
   packageTier?: SubscriptionTier | null
   phone: string | null
-  siteActiveUntil?: string | null
+  siteActiveUntil?: Date | null
   slug: string
   status?: StoreStatus | null
   transactionIntent?: TransactionIntent
@@ -101,14 +101,8 @@ export function SettingsClient({
     setTenant(prev => ({
       ...prev,
       ...updated,
-      domainActiveUntil:
-        updated.domainActiveUntil instanceof Date
-          ? updated.domainActiveUntil.toISOString()
-          : (updated.domainActiveUntil ?? null),
-      siteActiveUntil:
-        updated.siteActiveUntil instanceof Date
-          ? updated.siteActiveUntil.toISOString()
-          : (updated.siteActiveUntil ?? null),
+      domainActiveUntil: updated.domainActiveUntil ?? null,
+      siteActiveUntil: updated.siteActiveUntil ?? null,
     }))
     setErrorMessage('')
     setSuccessMessage(t('settings.saveSuccess'))

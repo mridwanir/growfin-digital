@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import {
@@ -25,16 +25,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { bulkUpdateProductsAction } from '../actions'
 
 export interface BulkActionsBarProps {
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   onClearSelection: () => void
-  onOpenDelete: (products: SerializedProduct[]) => void
-  onOpenUpdateStock: (products: SerializedProduct[]) => void
+  onOpenDelete: (products: CatalogProduct[]) => void
+  onOpenUpdateStock: (products: CatalogProduct[]) => void
   onUpdated?: () => void
-  selectedProducts: SerializedProduct[]
+  selectedProducts: CatalogProduct[]
 }
 
 export function BulkActionsBar({
@@ -65,8 +66,8 @@ export function BulkActionsBar({
         productIds: selectedIds,
       })
 
-      if (!result.success) {
-        setErrorMessage(result.error)
+      if (result.data === undefined) {
+        setErrorMessage(getActionErrorMessage(result, t('errors.bulkUpdateProductsFailed')))
         return
       }
 
@@ -84,8 +85,8 @@ export function BulkActionsBar({
         productIds: selectedIds,
       })
 
-      if (!result.success) {
-        setErrorMessage(result.error)
+      if (result.data === undefined) {
+        setErrorMessage(getActionErrorMessage(result, t('errors.bulkUpdateProductsFailed')))
         return
       }
 
@@ -180,7 +181,7 @@ export function BulkActionsBar({
             disabled={isPending}
             size="sm"
             type="button"
-            variant="danger"
+            variant="destructive"
             onClick={() => onOpenDelete(selectedProducts)}
           >
             <Trash2Icon aria-hidden="true" data-icon="inline-start" />

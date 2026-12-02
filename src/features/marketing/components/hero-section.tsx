@@ -34,7 +34,7 @@ export function HeroSection({ labels }: HeroSectionProps) {
             className={buttonVariants({
               className: 'w-full sm:w-auto',
               size: 'xl',
-              variant: 'primary',
+              variant: 'default',
             })}
           >
             {labels.primaryCta}

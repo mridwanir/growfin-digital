@@ -2,7 +2,6 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontCustomizationLabels } from '../i18n'
-import type { SerializedProduct } from '../types'
 
 import { cn } from 'cn'
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
@@ -20,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
 import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
 
@@ -37,7 +35,7 @@ export interface StorefrontIntentCustomizationModalProps {
   labels?: Partial<StorefrontCustomizationLabels>
   onOpenChange?: (open: boolean) => void
   open?: boolean
-  product?: SerializedProduct | ProductWithVariants | null
+  product?: ProductWithVariants | null
   tenantSlug?: string
 }
 
@@ -47,7 +45,7 @@ interface CustomizationModalContentProps {
   initialQuantity?: number
   initialVariants?: Record<string, string>
   onClose: () => void
-  product: SerializedProduct | ProductWithVariants
+  product: ProductWithVariants
   resolvedLabels: StorefrontCustomizationLabels
   tenantSlug?: string
 }
@@ -145,11 +143,11 @@ function CustomizationModalContent({
       <DialogClose
         data-slot="customization-close-button"
         render={
-          <IconButton
+          <Button
             aria-label={resolvedLabels.closeButtonLabel}
-            className="absolute top-3 right-3 z-10"
-            size="close"
-            tone="subtle"
+            className="text-secondary hover:text-primary absolute top-3 right-3 z-10 size-9 rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+            size="icon-sm"
+            variant="ghost"
           />
         }
       >
@@ -343,7 +341,7 @@ function CustomizationModalContent({
           data-slot="customization-submit-button"
           size="lg"
           type="button"
-          variant="primary"
+          variant="default"
           onClick={handleSubmit}
         >
           {resolvedLabels.addToCart}

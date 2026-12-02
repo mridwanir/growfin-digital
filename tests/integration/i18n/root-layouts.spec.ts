@@ -219,6 +219,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
 
       vi.spyOn(auth, 'getSession').mockResolvedValue(
         createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
           userId: ownerUserId,
         }),
       )

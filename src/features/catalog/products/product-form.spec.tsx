@@ -1,4 +1,4 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +31,7 @@ vi.mock('../actions', () => ({
   updateProductAction: vi.fn(),
 }))
 
-const mockCategories: SerializedCategory[] = [
+const mockCategories: CatalogCategory[] = [
   {
     id: '11111111-1111-4111-8111-111111111111',
     name: 'Espresso Based',
@@ -48,14 +48,14 @@ const mockCategories: SerializedCategory[] = [
   },
 ]
 
-function createMockProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function createMockProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     name: 'Kopi Susu Gula Aren',
     basePrice: 25000,
     categoryId: '11111111-1111-4111-8111-111111111111',
     categoryName: 'Espresso Based',
-    createdAt: '2026-01-01T00:00:00.000Z',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
     description: 'Signature palm sugar latte',
     duration: null,
     imageGallery: ['https://example.com/gallery-1.jpg'],
@@ -68,7 +68,7 @@ function createMockProduct(overrides: Partial<SerializedProduct> = {}): Serializ
     specifications: [{ label: 'Volume', value: '250ml' }],
     status: 'active',
     stock: 20,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     variants: [
       {
         id: 'vvvvvvvv-vvvv-4vvv-8vvv-vvvvvvvvvvvv',
@@ -148,7 +148,6 @@ describe('ProductForm', () => {
   it('submits Save draft with status=draft and Publish product with status=active', async () => {
     vi.mocked(createProductAction).mockResolvedValue({
       data: createMockProduct({ status: 'draft' }),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -169,10 +168,11 @@ describe('ProductForm', () => {
 
   it('displays accessible validation summary role=alert, aria-describedby field errors, and server SKU fieldErrors', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
-      error: 'SKU is already used by another product',
-      success: false,
-      fieldErrors: {
-        sku: ['SKU is already used by another product'],
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          sku: ['SKU is already used by another product'],
+        },
       },
     })
 
@@ -230,7 +230,6 @@ describe('ProductForm', () => {
   it('pairs stock and lowStockThreshold=15 on Track inventory switch toggle and clears both to null when disabled', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct({ lowStockThreshold: null, stock: null }),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -276,7 +275,6 @@ describe('ProductForm', () => {
   it('adds and removes specification rows and submits them cleanly', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -353,11 +351,9 @@ describe('ProductForm', () => {
     const existing = createMockProduct()
     vi.mocked(updateProductAction).mockResolvedValueOnce({
       data: { ...existing, name: 'Kopi Susu Spesial' },
-      success: true,
     })
     vi.mocked(deleteProductAction).mockResolvedValueOnce({
       data: { success: true },
-      success: true,
     })
 
     await renderForm({ initialProduct: existing, mode: 'edit' })
@@ -366,12 +362,12 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     expect(updateProductAction).toHaveBeenCalledWith(
-      existing.id,
       expect.objectContaining({
         name: 'Kopi Susu Spesial',
         imageGallery: existing.imageGallery,
         imageStorageKey: existing.imageStorageKey,
         imageUrl: existing.imageUrl,
+        productId: existing.id,
       }),
     )
     await expect.element(page.getByText('Product changes saved.')).toBeVisible()
@@ -385,7 +381,7 @@ describe('ProductForm', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Delete product' }).click()
 
-    expect(deleteProductAction).toHaveBeenCalledWith(existing.id)
+    expect(deleteProductAction).toHaveBeenCalledWith({ productId: existing.id })
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
     expect(mockRouterRefresh).toHaveBeenCalled()
   })
@@ -403,7 +399,6 @@ describe('ProductForm', () => {
   it('submits selected category alongside integrated media and variants', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -470,7 +465,6 @@ describe('ProductForm', () => {
 
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
-      success: true,
     })
 
     try {
@@ -528,7 +522,6 @@ describe('ProductForm', () => {
     const existing = createMockProduct()
     vi.mocked(updateProductAction).mockResolvedValueOnce({
       data: { ...existing, variants: [] },
-      success: true,
     })
 
     await renderForm({ initialProduct: existing, mode: 'edit' })
@@ -564,11 +557,11 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     expect(updateProductAction).toHaveBeenCalledWith(
-      existing.id,
       expect.objectContaining({
         imageGallery: [],
         imageStorageKey: existing.imageStorageKey,
         imageUrl: existing.imageUrl,
+        productId: existing.id,
         variants: [],
       }),
     )

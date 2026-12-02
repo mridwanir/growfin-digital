@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory } from '../types'
+import type { CatalogCategory } from '../types'
 
 import { AlertCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -19,24 +19,25 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createProductCategoryAction, updateProductCategoryAction } from '../actions'
 import { CATEGORY_SLUG_REGEX, slugifyCategoryName } from '../schemas'
 
 export interface CategoryFormDialogProps {
-  category?: SerializedCategory
+  category?: CatalogCategory
   mode: 'create' | 'edit'
   onOpenChange: (open: boolean) => void
-  onSaved: (saved: SerializedCategory) => void
+  onSaved: (saved: CatalogCategory) => void
   open: boolean
   sortOrder?: number
 }
 
 interface CategoryFormBodyProps {
-  category?: SerializedCategory
+  category?: CatalogCategory
   mode: 'create' | 'edit'
   onClose: () => void
-  onSaved: (saved: SerializedCategory) => void
+  onSaved: (saved: CatalogCategory) => void
   sortOrder?: number
 }
 
@@ -126,13 +127,23 @@ function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: Categ
 
       const result =
         mode === 'edit' && category
-          ? await updateProductCategoryAction(category.id, payload)
+          ? await updateProductCategoryAction({ categoryId: category.id, ...payload })
           : await createProductCategoryAction(payload)
 
-      if (!result.success) {
-        const nextFieldErrors = result.fieldErrors ?? {}
+      if (result.data === undefined) {
+        const nextFieldErrors = getActionFieldErrors(result)
         setFieldErrors(nextFieldErrors)
-        setFormError(result.error || t('saveFailedFallback'))
+        const hasVisibleFieldError = Boolean(
+          nextFieldErrors.name?.length || nextFieldErrors.slug?.length,
+        )
+        const hasTopLevelError = Boolean(
+          result.serverError || result.validationErrors?.formErrors?.find(Boolean),
+        )
+        setFormError(
+          hasTopLevelError || !hasVisibleFieldError
+            ? getActionErrorMessage(result, t('saveFailedFallback'))
+            : null,
+        )
         focusFirstInvalidField(nextFieldErrors)
         return
       }
@@ -207,7 +218,7 @@ function CategoryFormBody({ category, mode, onClose, onSaved, sortOrder }: Categ
         <Button disabled={isPending} type="button" variant="outline" onClick={onClose}>
           {t('cancel')}
         </Button>
-        <Button disabled={isPending} type="submit" variant="primary">
+        <Button disabled={isPending} type="submit" variant="default">
           {isPending ? t('submitting') : mode === 'edit' ? t('submitEdit') : t('submitCreate')}
         </Button>
       </DialogFooter>

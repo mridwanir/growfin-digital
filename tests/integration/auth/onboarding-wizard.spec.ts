@@ -1,5 +1,6 @@
 import { eq, inArray } from 'drizzle-orm'
 import { http, HttpResponse } from 'msw'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import React from 'react'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,7 @@ import {
   ROAST_CRAFT_DEFAULTS,
 } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
+import { resend } from '@/lib/email/resend'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -65,6 +67,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(headers).mockResolvedValue(new Headers())
   })
 
   afterAll(async () => {
@@ -119,8 +122,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(result).toEqual({
-        error: 'Akses ditolak. Silakan masuk terlebih dahulu.',
-        success: false,
+        serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
     })
 
@@ -136,16 +138,16 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: 'INVALID SLUG WITH SPACES',
       })
 
-      expect(result.success).toBe(false)
-      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
-      expect(failure.fieldErrors).toBeDefined()
-      expect(failure.fieldErrors?.name).toBeDefined()
-      expect(failure.fieldErrors?.slug).toBeDefined()
-      expect(failure.fieldErrors?.category).toBeDefined()
-      expect(failure.fieldErrors?.phone).toBeDefined()
+      expect(result.data).toBeUndefined()
+      expect(result.serverError).toBeUndefined()
+      expect(result.validationErrors?.fieldErrors).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.name).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.slug).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.category).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.phone).toBeDefined()
     })
 
-    it('rejects malformed operatingHours payloads structurally with fieldErrors.operatingHours', async () => {
+    it('rejects malformed operatingHours payloads structurally with validationErrors', async () => {
       const invalidSlug = `invalid-hours-${Date.now()}`
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
@@ -157,13 +159,13 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         phone: '081234567890',
         slug: invalidSlug,
         operatingHours: {
-          schedules: [{ close: '22:00', day: 'monday', open: 800 }],
+          schedules: [{ close: '22:00', day: 'monday', open: 800 as never }],
         },
       })
 
-      expect(result.success).toBe(false)
-      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
-      expect(failure.fieldErrors?.operatingHours).toBeDefined()
+      expect(result.data).toBeUndefined()
+      expect(result.serverError).toBeUndefined()
+      expect(result.validationErrors).toBeDefined()
 
       const inserted = await db
         .select({ id: organization.id })
@@ -190,10 +192,9 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: existingSlug,
       })
 
-      expect(result.success).toBe(false)
-      const failure = result as { fieldErrors?: Record<string, string[]>; success: false }
-      expect(failure.fieldErrors?.slug).toBeDefined()
-      expect(failure.fieldErrors?.slug?.[0]).toContain('sudah digunakan')
+      expect(result.data).toBeUndefined()
+      expect(result.validationErrors?.fieldErrors.slug).toBeDefined()
+      expect(result.validationErrors?.fieldErrors.slug?.[0]).toContain('sudah digunakan')
 
       await existingFixture.cleanup()
     })
@@ -213,12 +214,12 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           slug: reservedSlug,
         })
 
-        expect(result.success).toBe(false)
         expect(result).toEqual({
-          error: 'Alamat link ini tidak dapat digunakan karena dipesan sistem.',
-          success: false,
-          fieldErrors: {
-            slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+          validationErrors: {
+            formErrors: [],
+            fieldErrors: {
+              slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+            },
           },
         })
       }
@@ -234,10 +235,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: 'admin',
       })
       expect(englishResult).toEqual({
-        error: 'This link slug is reserved by the system and cannot be used.',
-        success: false,
-        fieldErrors: {
-          slug: ['This link slug is reserved by the system and cannot be used.'],
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            slug: ['This link slug is reserved by the system and cannot be used.'],
+          },
         },
       })
 
@@ -270,9 +272,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(idLandline).toMatchObject({
-        success: false,
-        fieldErrors: {
-          phone: [expect.stringContaining('nomor HP')],
+        validationErrors: {
+          fieldErrors: {
+            phone: [expect.stringContaining('nomor HP')],
+          },
         },
       })
 
@@ -289,9 +292,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(enLandline).toMatchObject({
-        success: false,
-        fieldErrors: {
-          phone: [expect.stringContaining('Indonesian mobile')],
+        validationErrors: {
+          fieldErrors: {
+            phone: [expect.stringContaining('Indonesian mobile')],
+          },
         },
       })
 
@@ -390,7 +394,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         })
         .onConflictDoNothing()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
 
       const result = await createStoreOnboardingAction({
         name: storeName,
@@ -410,9 +414,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(orgVisibleDuringOpenAi).toBe(false)
-      expect(result.success).toBe(true)
-      if (!result.success) return
-
+      expect(result).not.toHaveProperty('redirect')
+      expect(result.serverError).toBeUndefined()
+      expect(result.validationErrors).toBeUndefined()
+      expect(result.data).toBeDefined()
+      if (!result.data) return
       expect(result.data.redirectUrl).toBe('/dashboard')
       expect(result.data.aiSeedSucceeded).toBe(true)
       expect(result.data.organizationId).toBeDefined()
@@ -502,12 +508,63 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         .where(eq(sessionTable.id, sessionFixture.data!.session.id))
       expect(updatedSession?.activeOrganizationId).toBe(createdOrgId)
 
-      // Assert active organization cookie set
-      expect(mockCookieStore.set).toHaveBeenCalledWith(
-        'better-auth.active_organization_id',
-        createdOrgId,
-        expect.any(Object),
-      )
+      // Assert zero custom active organization cookie writes
+      expect(mockCookieStore.set).not.toHaveBeenCalled()
+    })
+
+    it('persists activeOrganizationId via Better Auth when request headers include a live session cookie', async () => {
+      const liveEmail = `live-onboarding-${Date.now()}@growfin.test`
+      vi.spyOn(resend.emails, 'send').mockResolvedValueOnce({
+        data: { id: 'live_onboarding_email' },
+        error: null,
+        headers: null,
+      })
+
+      let liveUserId: string | undefined
+      let liveOrgId: string | undefined
+
+      try {
+        const signUpRes = await authRouteHandler(
+          new Request('http://localhost:3000/api/auth/sign-up/email', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({
+              name: 'Live Onboarding Merchant',
+              email: liveEmail,
+              password: 'SecurePassword123!',
+            }),
+          }),
+        )
+        expect(signUpRes.status).toBe(200)
+        const signUpBody = await signUpRes.json()
+        liveUserId = signUpBody.user.id as string
+
+        const cookie = (signUpRes.headers.get('set-cookie') || '').split(';')[0]
+        const liveHeaders = new Headers({ cookie })
+        vi.mocked(headers).mockResolvedValue(liveHeaders)
+
+        const result = await createStoreOnboardingAction({
+          name: 'Live Cookie Coffee',
+          category: 'Coffee Shop & Roastery',
+          phone: '081234567890',
+          slug: `live-cookie-${Date.now()}`,
+        })
+
+        expect(result.data).toBeDefined()
+        if (!result.data) return
+        liveOrgId = result.data.tenantId
+
+        const refreshedSession = await auth.getSession(liveHeaders)
+        expect(refreshedSession.data?.session.activeOrganizationId).toBe(liveOrgId)
+        expect(mockCookieStore.set).not.toHaveBeenCalled()
+      } finally {
+        if (liveOrgId) {
+          await db.delete(organization).where(eq(organization.id, liveOrgId))
+        }
+        if (liveUserId) {
+          await db.delete(user).where(eq(user.id, liveUserId))
+        }
+      }
     })
 
     it('commits tenant, membership, and Roast Craft defaults gracefully on OpenAI failure and allows retry via POST /api/generate', async () => {
@@ -534,7 +591,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         })
         .onConflictDoNothing()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       server.use(mockOpenAiError(503, { error: { message: 'OpenAI upstream unavailable' } }))
 
@@ -548,8 +605,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         transactionIntent: 'appointment_booking',
       })
 
-      expect(result.success).toBe(true)
-      if (!result.success) return
+      expect(result.data).toBeDefined()
+      if (!result.data) return
 
       expect(result.data.aiSeedSucceeded).toBe(false)
       expect(result.data.redirectUrl).toBe('/dashboard')
@@ -637,6 +694,16 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
             })
           }),
         )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce({
+          error: null,
+          data: {
+            user: sessionFixture.data!.user,
+            session: {
+              ...sessionFixture.data!.session,
+              activeOrganizationId: fallbackOrgId,
+            },
+          },
+        })
 
         const retryRequest = new Request('http://localhost:3000/api/generate', {
           body: JSON.stringify({}),
@@ -690,14 +757,92 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       expect(result).toEqual({
-        error: 'Gagal membuat etalase. Silakan coba lagi.',
-        success: false,
+        serverError: 'Gagal membuat etalase. Silakan coba lagi.',
       })
       expect(consoleErrorSpy).toHaveBeenCalledWith(
         'Failed to create store onboarding:',
         expect.any(Error),
       )
       consoleErrorSpy.mockRestore()
+    })
+
+    it('maps concurrent slug unique race (23505) to fieldErrors.slug and preserves DB 23503 SQLSTATE handling', async () => {
+      const raceSlug = `race-slug-${Date.now()}`
+      const raceUserId = `race-user-${Date.now()}`
+      await db.insert(user).values({
+        id: raceUserId,
+        name: 'Race Merchant',
+        email: `race-${Date.now()}@growfin.test`,
+        emailVerified: true,
+      })
+
+      const cleanupCallbacks: Array<() => Promise<void>> = []
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        // Simulate another request claiming raceSlug while OpenAI seed generation is in flight
+        server.use(
+          http.post(OPENAI_RESPONSES_API_URL, async () => {
+            const fixture = await createTestTenant({
+              name: 'Concurrent Winner Store',
+              slug: raceSlug,
+            })
+            cleanupCallbacks.push(fixture.cleanup)
+            return HttpResponse.json({ error: { message: 'Skip AI seed' } }, { status: 503 })
+          }),
+        )
+
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: raceUserId }),
+        )
+
+        const raceResult = await createStoreOnboardingAction({
+          name: 'Concurrent Loser Store',
+          category: 'Retail',
+          locale: 'id',
+          phone: '081234567890',
+          slug: raceSlug,
+        })
+
+        expect(raceResult).toEqual({
+          validationErrors: {
+            formErrors: [],
+            fieldErrors: {
+              slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+            },
+          },
+        })
+
+        // Verify SQLSTATE 23503 (missing user foreign key on member insert) is mapped by handleServerError
+        // rather than masked as onboarding.errors.createFailed
+        server.resetHandlers()
+        server.use(
+          http.post(OPENAI_RESPONSES_API_URL, () =>
+            HttpResponse.json({ error: { message: 'Skip AI seed' } }, { status: 503 }),
+          ),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: crypto.randomUUID() }),
+        )
+
+        const fkResult = await createStoreOnboardingAction({
+          name: 'Missing User FK Store',
+          category: 'Retail',
+          locale: 'en',
+          phone: '081234567890',
+          slug: `fk-slug-${Date.now()}`,
+        })
+
+        expect(fkResult).toEqual({
+          serverError: 'Referenced record not found',
+        })
+      } finally {
+        consoleErrorSpy.mockRestore()
+        for (const cleanup of cleanupCallbacks) {
+          await cleanup()
+        }
+        await db.delete(user).where(eq(user.id, raceUserId))
+      }
     })
   })
 
@@ -737,7 +882,10 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       })
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: orgUserId }),
+        createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
+          userId: orgUserId,
+        }),
       )
 
       const element = await DashboardGuard({

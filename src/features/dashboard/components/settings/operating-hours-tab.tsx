@@ -1,7 +1,7 @@
 'use client'
 
 import type { TenantSettingsData } from '../settings-client'
-import type { ActionResult, TenantSettings } from '@/features/dashboard/types'
+import type { TenantSettings } from '@/features/dashboard/types'
 import type { NormalizedDailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
 
 import { Clock, Loader2, Save } from 'lucide-react'
@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { normalizeWeeklySchedules } from '@/lib/config/operating-hours'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
 
@@ -46,7 +47,7 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
     e.preventDefault()
 
     startTransition(async () => {
-      const res: ActionResult<TenantSettings> = await updateTenantSettingsAction({
+      const res = await updateTenantSettingsAction({
         operatingHours: {
           isOpen: !temporarilyClosed,
           schedules: schedules.map(row => ({
@@ -58,8 +59,8 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
         },
       })
 
-      if (!res.success) {
-        onSaveError(res.error || t('errors.saveFailed'))
+      if (res.data === undefined) {
+        onSaveError(getActionErrorMessage(res, t('errors.saveFailed')))
         return
       }
 

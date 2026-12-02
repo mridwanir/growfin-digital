@@ -2,6 +2,17 @@
 // See: https://next-intl.dev/docs/workflows/typescript#messages-arguments
 
 declare const messages: {
+  errors: {
+    discardDraftFailed: 'Gagal membuang perubahan draf etalase'
+    draftNotFound: 'Konfigurasi draf tidak ditemukan'
+    invalidInput: 'Data konfigurasi etalase tidak valid'
+    publishDraftFailed: 'Gagal mempublikasikan draf etalase'
+    publishedConfigNotFound: 'Tidak ada konfigurasi yang dipublikasikan untuk dipulihkan'
+    saveBeforePublishFailed: 'Gagal menyimpan draf sebelum mempublikasikan'
+    saveDraftFailed: 'Gagal menyimpan draf etalase'
+    tenantNotFound: 'Bisnis tidak ditemukan atau akses ditolak'
+    unauthorized: 'Sesi Anda telah berakhir. Silakan masuk kembali.'
+  }
   inspector: {
     addGalleryImage: 'Tambah gambar'
     addNavLink: 'Tambah tautan'

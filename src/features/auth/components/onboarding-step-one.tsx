@@ -5,9 +5,9 @@ import type { PlaceCandidate } from '@/features/generator'
 import { AlertCircle, MapPin } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { SelectableCard } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
@@ -107,11 +107,11 @@ export function OnboardingStepOne({
               const isResolvingThis = resolvingCandidateId === candidate.id
               return (
                 <li key={candidate.id}>
-                  <SelectableCard
-                    as="button"
+                  <ChoiceCard
                     className="w-full p-3"
                     disabled={isLookupPending}
-                    selected={isResolvingThis}
+                    pressed={isResolvingThis}
+                    variant="toggle"
                     onClick={() => onSelectCandidate(candidate)}
                   >
                     <div className="flex w-full items-start justify-between gap-3">
@@ -132,7 +132,7 @@ export function OnboardingStepOne({
                         )}
                       </span>
                     </div>
-                  </SelectableCard>
+                  </ChoiceCard>
                 </li>
               )
             })}

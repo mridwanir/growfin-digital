@@ -1,5 +1,6 @@
 /* oxlint-disable tailwindcss/no-hardcoded-colors -- Roast Craft Variant B theme palette */
-import type { FeaturedCategoriesContent, SerializedCategory, StorefrontBlock } from '../types'
+import type { FeaturedCategoriesContent, StorefrontBlock } from '../types'
+import type { Category } from '@/db/schema/catalog'
 
 import { cn } from 'cn'
 
@@ -7,7 +8,7 @@ import { FeaturedCategoryTrigger } from '../catalog/featured-category-trigger'
 
 export interface FeaturedCategoriesBlockProps {
   block: StorefrontBlock<FeaturedCategoriesContent>
-  categories: SerializedCategory[]
+  categories: Category[]
   defaultTitle?: string
   targetCatalogId?: string
   className?: string

@@ -1,7 +1,7 @@
 'use client'
 
 import type { NormalizedCatalogFilterState } from '../filters'
-import type { CatalogFilterState, SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogFilterState, CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import { ChevronRightIcon, DownloadIcon, FolderTreeIcon, PackageIcon, PlusIcon } from 'lucide-react'
@@ -37,8 +37,8 @@ import { ToolbarFilters } from './toolbar-filters'
 import { UpdateStockDialog } from './update-stock-dialog'
 
 export interface ProductsWorkspaceProps {
-  initialCategories: SerializedCategory[]
-  initialProducts: SerializedProduct[]
+  initialCategories: CatalogCategory[]
+  initialProducts: CatalogProduct[]
   initialSearchParams?: Record<string, string | string[] | undefined>
   maxProducts: number
 }
@@ -54,14 +54,14 @@ export function ProductsWorkspace({
   const pathname = usePathname() || '/dashboard/products'
   const router = useRouter()
 
-  const [products, setProducts] = useState<SerializedProduct[]>(initialProducts)
+  const [products, setProducts] = useState<CatalogProduct[]>(initialProducts)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [filterState, setFilterState] = useState<NormalizedCatalogFilterState>(() =>
     parseCatalogSearchParams(initialSearchParams ?? {}),
   )
-  const [stockDialogProducts, setStockDialogProducts] = useState<SerializedProduct[]>([])
+  const [stockDialogProducts, setStockDialogProducts] = useState<CatalogProduct[]>([])
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
-  const [deleteDialogProducts, setDeleteDialogProducts] = useState<SerializedProduct[]>([])
+  const [deleteDialogProducts, setDeleteDialogProducts] = useState<CatalogProduct[]>([])
 
   const initialParamsKey = buildCatalogSearchParams(
     parseCatalogSearchParams(initialSearchParams ?? {}),
@@ -169,11 +169,11 @@ export function ProductsWorkspace({
     setIsExportDialogOpen(true)
   }
 
-  const handleOpenUpdateStock = (targetProducts: SerializedProduct[]) => {
+  const handleOpenUpdateStock = (targetProducts: CatalogProduct[]) => {
     setStockDialogProducts(targetProducts)
   }
 
-  const handleOpenDelete = (targetProducts: SerializedProduct[]) => {
+  const handleOpenDelete = (targetProducts: CatalogProduct[]) => {
     setDeleteDialogProducts(targetProducts)
   }
 
@@ -224,26 +224,26 @@ export function ProductsWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            className={buttonVariants({ size: 'md', variant: 'outline' })}
+            className={buttonVariants({ size: 'default', variant: 'outline' })}
             href="/dashboard/products/categories"
           >
             <FolderTreeIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.manageCategories')}
           </Link>
 
-          <Button size="md" type="button" variant="outline" onClick={handleOpenExport}>
+          <Button size="default" type="button" variant="outline" onClick={handleOpenExport}>
             <DownloadIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.exportCatalog')}
           </Button>
 
           {isAtProductCap ? (
-            <Button disabled size="md" type="button" variant="primary">
+            <Button disabled size="default" type="button" variant="default">
               <PlusIcon aria-hidden="true" data-icon="inline-start" />
               {t('actions.addProduct')}
             </Button>
           ) : (
             <Link
-              className={buttonVariants({ size: 'md', variant: 'primary' })}
+              className={buttonVariants({ size: 'default', variant: 'default' })}
               href="/dashboard/products/new"
             >
               <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -286,14 +286,14 @@ export function ProductsWorkspace({
             <EmptyContent>
               {isAtProductCap ? (
                 <Link
-                  className={buttonVariants({ size: 'md', variant: 'primary' })}
+                  className={buttonVariants({ size: 'default', variant: 'default' })}
                   href="/dashboard/settings?tab=billing"
                 >
                   {t('actions.upgradePlan')}
                 </Link>
               ) : (
                 <Link
-                  className={buttonVariants({ size: 'md', variant: 'primary' })}
+                  className={buttonVariants({ size: 'default', variant: 'default' })}
                   href="/dashboard/products/new"
                 >
                   <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -318,7 +318,7 @@ export function ProductsWorkspace({
               <EmptyDescription>{t('table.noMatchDescription')}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button size="md" type="button" variant="outline" onClick={handleClearAll}>
+              <Button size="default" type="button" variant="outline" onClick={handleClearAll}>
                 {t('actions.clearSearchAndFilters')}
               </Button>
             </EmptyContent>

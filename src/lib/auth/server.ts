@@ -3,6 +3,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { organization } from 'better-auth/plugins'
+import { desc, eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { cache } from 'react'
@@ -14,7 +15,7 @@ import {
   extractHostnameWithoutPort,
   isLoopbackHost,
 } from '@/lib/config/routing'
-import { renderAuthEmailHtml, resend } from '@/lib/email/resend'
+import { sendPasswordResetEmail, sendVerificationEmail } from '@/lib/email/auth'
 import { env } from '@/lib/env'
 import {
   DEFAULT_LOCALE,
@@ -22,7 +23,6 @@ import {
   NEXT_LOCALE_COOKIE,
   resolveSupportedLocale,
 } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import 'server-only'
 
@@ -137,23 +137,48 @@ const baseAuth = betterAuth({
       verification: authSchema.verification,
     },
   }),
+  databaseHooks: {
+    session: {
+      create: {
+        before: async session => {
+          if (
+            typeof session.activeOrganizationId === 'string' &&
+            session.activeOrganizationId.length > 0
+          ) {
+            return
+          }
+          if (typeof session.userId !== 'string' || session.userId.length === 0) {
+            return { data: { activeOrganizationId: null } }
+          }
+
+          const [newestTenant] = await db
+            .select({ id: authSchema.organization.id })
+            .from(authSchema.organization)
+            .innerJoin(
+              authSchema.member,
+              eq(authSchema.member.organizationId, authSchema.organization.id),
+            )
+            .where(eq(authSchema.member.userId, session.userId))
+            .orderBy(desc(authSchema.organization.createdAt))
+            .limit(1)
+
+          return {
+            data: {
+              activeOrganizationId: newestTenant?.id ?? null,
+            },
+          }
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     sendResetPassword: async ({ user, url }, request) => {
       const locale = await resolveAuthEmailLocale(request)
-      const t = createLocaleTranslator(locale, 'auth')
-      await resend.emails.send({
-        from: env.EMAIL_FROM,
-        subject: t('emails.resetPassword.subject'),
+      await sendPasswordResetEmail({
+        actionUrl: url,
+        locale,
         to: user.email,
-        html: renderAuthEmailHtml({
-          cta: t('emails.resetPassword.cta'),
-          ctaUrl: url,
-          fallbackLabel: t('emails.resetPassword.fallback'),
-          footer: t('emails.resetPassword.footer'),
-          heading: t('emails.resetPassword.heading'),
-          intro: t('emails.resetPassword.intro'),
-        }),
       })
     },
   },
@@ -161,19 +186,10 @@ const baseAuth = betterAuth({
     sendOnSignUp: true,
     sendVerificationEmail: async ({ user, url }, request) => {
       const locale = await resolveAuthEmailLocale(request)
-      const t = createLocaleTranslator(locale, 'auth')
-      await resend.emails.send({
-        from: env.EMAIL_FROM,
-        subject: t('emails.verification.subject'),
+      await sendVerificationEmail({
+        actionUrl: url,
+        locale,
         to: user.email,
-        html: renderAuthEmailHtml({
-          cta: t('emails.verification.cta'),
-          ctaUrl: url,
-          fallbackLabel: t('emails.verification.fallback'),
-          footer: t('emails.verification.footer'),
-          heading: t('emails.verification.heading'),
-          intro: t('emails.verification.intro'),
-        }),
       })
     },
   },
@@ -272,6 +288,53 @@ export interface BetterAuthServer {
 export const auth: BetterAuthServer = Object.assign(baseAuth, {
   getSession: getSessionFromHeaders,
 })
+
+function hasSessionCookie(reqHeaders: Headers): boolean {
+  const cookieHeader = reqHeaders.get('cookie')
+  return Boolean(
+    readCookieFromHeader(cookieHeader, 'better-auth.session_token') ||
+    readCookieFromHeader(cookieHeader, '__Secure-better-auth.session_token'),
+  )
+}
+
+/**
+ * Persists the active Tenant ID on the current Better Auth session. Uses
+ * `auth.api.setActiveOrganization` when session cookies are present in request headers, and falls
+ * back to Better Auth's `internalAdapter.updateSession` when mocked test sessions lack HTTP cookie
+ * headers.
+ */
+export async function setActiveTenantForSession(
+  sessionPayload: SessionPayload,
+  tenantId: string | null,
+  customHeaders?: Headers,
+): Promise<void> {
+  let reqHeaders: Headers
+  if (customHeaders) {
+    reqHeaders = customHeaders
+  } else {
+    try {
+      reqHeaders = await headers()
+    } catch {
+      reqHeaders = new Headers()
+    }
+  }
+
+  if (hasSessionCookie(reqHeaders)) {
+    await baseAuth.api.setActiveOrganization({
+      body: { organizationId: tenantId },
+      headers: reqHeaders,
+    })
+    return
+  }
+
+  if (sessionPayload.session?.token) {
+    const ctx = await baseAuth.$context
+    await ctx.internalAdapter.updateSession(sessionPayload.session.token, {
+      activeOrganizationId: tenantId,
+      updatedAt: new Date(),
+    })
+  }
+}
 
 /**
  * Per-request cached helper to retrieve the authenticated session in React Server Components,

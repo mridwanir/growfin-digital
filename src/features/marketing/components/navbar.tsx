@@ -10,9 +10,8 @@ import NextLink from 'next/link'
 import { useState } from 'react'
 
 import { MeracikWordmark } from '@/components/brand'
-import { buttonVariants } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
-import { LocaleSwitcher } from '@/components/ui/locale-switcher'
+import { LocaleSwitcher } from '@/components/shared/locale-switcher'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Sheet,
   SheetBody,
@@ -139,7 +138,7 @@ export function Navbar({
                 {labels.login}
               </NextLink>
               <NextLink
-                className={buttonVariants({ size: 'lg', variant: 'primary' })}
+                className={buttonVariants({ size: 'lg', variant: 'default' })}
                 href="/register"
               >
                 {labels.register}
@@ -155,7 +154,7 @@ export function Navbar({
               className={buttonVariants({
                 className: 'px-2.5 text-xs sm:px-3 sm:text-ui',
                 size: 'sm',
-                variant: 'primary',
+                variant: 'default',
               })}
             >
               {labels.register}
@@ -163,7 +162,14 @@ export function Navbar({
           )}
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger
-              render={<IconButton aria-label={labels.openMenu} size="lg" tone="outline" />}
+              render={
+                <Button
+                  aria-label={labels.openMenu}
+                  className="rounded-full"
+                  size="icon-lg"
+                  variant="outline"
+                />
+              }
             >
               <MenuIcon />
             </SheetTrigger>
@@ -219,7 +225,7 @@ export function Navbar({
                       className={buttonVariants({
                         className: 'w-full',
                         size: 'lg',
-                        variant: 'primary',
+                        variant: 'default',
                       })}
                     >
                       {labels.register}

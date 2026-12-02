@@ -8,8 +8,13 @@ import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
@@ -295,16 +300,17 @@ export function VariantsBuilder({
                   </Label>
                 </div>
 
-                <IconButton
+                <Button
                   aria-label={removeVariantAria}
+                  className="text-secondary hover:text-primary"
                   disabled={disabled}
-                  size="sm"
-                  tone="subtle"
+                  size="icon-sm"
                   type="button"
+                  variant="ghost"
                   onClick={() => handleRemoveVariant(variantIndex)}
                 >
                   <Trash2 aria-hidden="true" />
-                </IconButton>
+                </Button>
               </div>
             </div>
 
@@ -377,8 +383,12 @@ export function VariantsBuilder({
                             {tCatalog('variantsBuilder.priceModifierLabel')}
                           </FieldLabel>
                           <InputGroup>
-                            <InputPrefix>{tCatalog('variantsBuilder.currencyPrefix')}</InputPrefix>
-                            <Input
+                            <InputGroupAddon align="inline-start">
+                              <InputGroupText>
+                                {tCatalog('variantsBuilder.currencyPrefix')}
+                              </InputGroupText>
+                            </InputGroupAddon>
+                            <InputGroupInput
                               className="tabular-nums"
                               disabled={disabled}
                               id={priceInputId}
@@ -399,16 +409,17 @@ export function VariantsBuilder({
                         </Field>
 
                         <div className="flex items-end sm:pt-7">
-                          <IconButton
+                          <Button
                             aria-label={deleteOptionAria}
+                            className="text-secondary hover:text-primary"
                             disabled={disabled}
-                            size="md"
-                            tone="subtle"
+                            size="icon"
                             type="button"
+                            variant="ghost"
                             onClick={() => handleDeleteOption(variantIndex, optionIndex)}
                           >
                             <Trash2 aria-hidden="true" />
-                          </IconButton>
+                          </Button>
                         </div>
                       </div>
                     )

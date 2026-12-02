@@ -1,30 +1,31 @@
 'use server'
 
 import type {
-  ActionResult,
   BulkUpdateProductsInput,
+  CatalogCategory,
+  CatalogProduct,
   ProductVariantInput,
-  SerializedCategory,
-  SerializedProduct,
-  UpdateCategoryInput,
   UpdateProductInput,
 } from './types'
 import type { Tenant } from '@/features/auth/server'
-import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { and, count, eq, inArray } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
-import { cookies } from 'next/headers'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
-import { resolveActiveTenantContext } from '@/features/auth/server'
 import { canCreateCategory, canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
-import { DEFAULT_LOCALE, NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
-import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+import {
+  ActionServerError,
+  extractPgErrorInfo,
+  localizeSchema,
+  resolveActionLocale,
+  returnValidationErrors,
+  tenantActionClient,
+} from '@/lib/safe-action'
 
 import { getProductById, getTenantCatalogCounts, getTenantCategories } from './queries'
 import {
@@ -34,6 +35,8 @@ import {
   createProductCategorySchema,
   createProductSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
+  deleteProductCategorySchema,
+  deleteProductSchema,
   PRODUCT_FIELD_MESSAGES,
   reorderProductCategoriesSchema,
   slugifyCategoryName,
@@ -41,7 +44,7 @@ import {
   updateProductSchema,
   updateStockSchema,
 } from './schemas'
-import { serializeCategory } from './serializers'
+import { toCatalogCategory } from './serializers'
 import {
   collectRemovedProductStorageKeys,
   deleteProductStorageKeysBestEffort,
@@ -50,203 +53,7 @@ import {
 
 import 'server-only'
 
-export type { ActionResult, SerializedCategory, SerializedProduct }
-
-interface AuthenticatedUser {
-  id: string
-  name?: string | null
-  email?: string | null
-  [key: string]: unknown
-}
-
-interface AuthenticatedMerchant {
-  tenant: Tenant
-  tenantId: string
-  user: AuthenticatedUser
-  userId: string
-}
-
-async function resolveActionLocale(): Promise<AppLocale> {
-  try {
-    const cookieStore = await cookies()
-    return resolveSupportedLocale(cookieStore.get(NEXT_LOCALE_COOKIE)?.value)
-  } catch {
-    return DEFAULT_LOCALE
-  }
-}
-
-async function resolveActiveCatalogTenant(
-  t: LocaleTranslator<'catalog'>,
-): Promise<{ data: AuthenticatedMerchant; success: true } | { error: string; success: false }> {
-  const tenantContext = await resolveActiveTenantContext()
-  if (tenantContext.status === 'unauthenticated') {
-    return { error: t('errors.unauthorized'), success: false }
-  }
-  if (tenantContext.status === 'no_tenant') {
-    return { error: t('errors.tenantNotFound'), success: false }
-  }
-
-  let requestedOrgId: string | null = tenantContext.session.session?.activeOrganizationId ?? null
-
-  if (!requestedOrgId) {
-    try {
-      const cookieStore = await cookies()
-      requestedOrgId =
-        cookieStore.get('better-auth.active_organization_id')?.value ??
-        cookieStore.get('__Secure-better-auth.active_organization_id')?.value ??
-        null
-    } catch {
-      // Ignored outside request context
-    }
-  }
-
-  if (requestedOrgId && tenantContext.currentTenant.id !== requestedOrgId) {
-    return { error: t('errors.tenantNotFound'), success: false }
-  }
-
-  return {
-    success: true,
-    data: {
-      tenant: tenantContext.currentTenant,
-      tenantId: tenantContext.currentTenant.id,
-      user: tenantContext.session.user,
-      userId: tenantContext.session.user.id,
-    },
-  }
-}
-
-function validateInput<T>(
-  schema: z.ZodType<T>,
-  input: unknown,
-  rootT: LocaleTranslator,
-  fieldMessages?: Record<string, string>,
-):
-  | { data: T; success: true }
-  | { error: string; fieldErrors: Record<string, string[]>; success: false } {
-  const parsed = schema.safeParse(input, {
-    error: createZodErrorMap(rootT, fieldMessages ? { fieldMessages } : undefined),
-  })
-  if (!parsed.success) {
-    return {
-      error: parsed.error.issues[0]?.message ?? rootT('catalog.errors.invalidInput'),
-      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
-      success: false,
-    }
-  }
-  return { data: parsed.data, success: true }
-}
-
-const uuidSchema = z.string().uuid()
-
-function validateEntityId(
-  id: unknown,
-  field: 'categoryId' | 'productId',
-  errorMessage: string,
-  rootT: LocaleTranslator,
-):
-  | { data: string; success: true }
-  | { error: string; fieldErrors: Record<string, string[]>; success: false } {
-  const parsed = uuidSchema.safeParse(id, {
-    error: createZodErrorMap(rootT),
-  })
-  if (!parsed.success) {
-    return {
-      error: errorMessage,
-      success: false,
-      fieldErrors: {
-        [field]: [parsed.error.issues[0]?.message ?? rootT('common.validation.invalidUuid')],
-      },
-    }
-  }
-  return { data: parsed.data, success: true }
-}
-
-interface PgErrorInfo {
-  code?: string
-  constraint?: string
-  detail?: string
-}
-
-function readStringProperty(target: object, key: string): string | undefined {
-  const value: unknown = Reflect.get(target, key)
-  return typeof value === 'string' ? value : undefined
-}
-
-function extractPgErrorInfo(error: unknown): PgErrorInfo {
-  let current: unknown = error
-  for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth++) {
-    const code = readStringProperty(current, 'code')
-    if (code !== undefined) {
-      return {
-        code,
-        constraint: readStringProperty(current, 'constraint'),
-        detail: readStringProperty(current, 'detail'),
-      }
-    }
-    current = Reflect.get(current, 'cause')
-  }
-  return {}
-}
-
-function handleCatalogActionError<T>(
-  actionName: string,
-  error: unknown,
-  fallbackMessage: string,
-  t: LocaleTranslator<'catalog'>,
-): ActionResult<T> {
-  console.error(`[CatalogAction:${actionName}]`, error)
-
-  const pgError = extractPgErrorInfo(error)
-
-  if (pgError.code === '23505') {
-    const detailLower = pgError.detail?.toLowerCase() ?? ''
-    if (
-      pgError.constraint === 'products_org_lower_sku_uidx' ||
-      detailLower.includes('sku') ||
-      detailLower.includes('lower(')
-    ) {
-      const message = t('errors.productSkuExists')
-      return {
-        error: message,
-        fieldErrors: { sku: [message] },
-        success: false,
-      }
-    }
-    if (
-      pgError.constraint === 'categories_organization_id_slug_idx' ||
-      detailLower.includes('slug')
-    ) {
-      const message = t('errors.categorySlugExists')
-      return {
-        error: message,
-        fieldErrors: { slug: [message] },
-        success: false,
-      }
-    }
-    return { error: t('errors.duplicateRecord'), success: false }
-  }
-
-  if (pgError.code === '23503') {
-    if (
-      pgError.constraint === 'products_category_id_categories_id_fkey' ||
-      pgError.constraint === 'products_category_id_categories_id_fk' ||
-      pgError.detail?.includes('category_id')
-    ) {
-      return {
-        error: t('errors.referencedCategoryNotFound'),
-        fieldErrors: { categoryId: [t('errors.categoryDoesNotExist')] },
-        success: false,
-      }
-    }
-    return { error: t('errors.referencedRecordNotFound'), success: false }
-  }
-
-  if (pgError.code === '22P02') {
-    return { error: t('errors.invalidIdentifier'), success: false }
-  }
-
-  return { error: fallbackMessage, success: false }
-}
+export type { CatalogCategory, CatalogProduct }
 
 function revalidateCatalogPaths(tenant: Pick<Tenant, 'customDomain' | 'slug'>, productId?: string) {
   revalidatePath('/dashboard')
@@ -355,190 +162,164 @@ function buildProductUpdateValues(
   return updateValues
 }
 
-export async function createProductCategoryAction(
-  input: unknown,
-): Promise<ActionResult<SerializedCategory>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
+function rethrowCategoryPgSlugError(
+  actionName: string,
+  error: unknown,
+  schema: typeof createProductCategorySchema | typeof updateProductCategorySchema,
+  t: LocaleTranslator<'catalog'>,
+): never {
+  const pgError = extractPgErrorInfo(error)
+  if (pgError.code === '23505') {
+    const detailLower = pgError.detail?.toLowerCase() ?? ''
+    if (
+      pgError.constraint === 'categories_organization_id_slug_idx' ||
+      detailLower.includes('slug')
+    ) {
+      console.error(`[CatalogAction:${actionName}]`, error)
+      const message = t('errors.categorySlugExists')
+      returnValidationErrors(schema, {
+        slug: { _errors: [message] },
+      })
     }
+  }
+  throw error
+}
 
-    const validation = validateInput(
+export const createProductCategoryAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
       createProductCategorySchema,
-      input,
-      rootT,
+      createLocaleTranslator(locale),
       CATEGORY_FIELD_MESSAGES,
     )
-    if (!validation.success) {
-      return validation
-    }
-
-    const entitlements = resolveTenantEntitlements(auth.data.tenant)
-    const { categoryCount } = await getTenantCatalogCounts(auth.data.tenantId)
+  })
+  .action(async ({ ctx, parsedInput }): Promise<CatalogCategory> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    const entitlements = resolveTenantEntitlements(ctx.tenant)
+    const { categoryCount } = await getTenantCatalogCounts(ctx.tenant.id)
     if (!canCreateCategory(entitlements, categoryCount)) {
-      return {
-        success: false,
-        error: t('errors.categoryLimitReached', {
+      throw new ActionServerError(
+        t('errors.categoryLimitReached', {
           count: String(categoryCount),
           max: String(entitlements.capabilities.maxCategories),
         }),
-      }
+      )
     }
 
-    const finalSlug =
-      validation.data.slug ?? (slugifyCategoryName(validation.data.name) || 'category')
+    const finalSlug = parsedInput.slug ?? (slugifyCategoryName(parsedInput.name) || 'category')
 
-    const [created] = await db
-      .insert(categories)
-      .values({
-        name: validation.data.name,
-        organizationId: auth.data.tenantId,
-        slug: finalSlug,
-        sortOrder: validation.data.sortOrder ?? 0,
-      })
-      .returning()
-
-    revalidateCatalogPaths(auth.data.tenant)
-
-    return { data: serializeCategory(created, 0), success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'createProductCategoryAction',
-      error,
-      t('errors.createCategoryFailed'),
-      t,
-    )
-  }
-}
-
-export async function updateProductCategoryAction(
-  categoryId: string,
-  input: unknown,
-): Promise<ActionResult<SerializedCategory>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
+    let created: typeof categories.$inferSelect
+    try {
+      const [row] = await db
+        .insert(categories)
+        .values({
+          name: parsedInput.name,
+          organizationId: ctx.tenant.id,
+          slug: finalSlug,
+          sortOrder: parsedInput.sortOrder ?? 0,
+        })
+        .returning()
+      created = row
+    } catch (error) {
+      rethrowCategoryPgSlugError(
+        'createProductCategoryAction',
+        error,
+        createProductCategorySchema,
+        t,
+      )
     }
 
-    const idValidation = validateEntityId(
-      categoryId,
-      'categoryId',
-      rootT('catalog.validation.invalidCategoryId'),
-      rootT,
-    )
-    if (!idValidation.success) {
-      return idValidation
-    }
+    revalidateCatalogPaths(ctx.tenant)
 
-    const validation = validateInput(
+    return toCatalogCategory(created, 0)
+  })
+
+export const updateProductCategoryAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
       updateProductCategorySchema,
-      input,
-      rootT,
+      createLocaleTranslator(locale),
       CATEGORY_FIELD_MESSAGES,
     )
-    if (!validation.success) {
-      return validation
-    }
-
-    const parsedInput: UpdateCategoryInput = validation.data
+  })
+  .action(async ({ ctx, parsedInput }): Promise<CatalogCategory> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
     const updateValues: Partial<typeof categories.$inferInsert> = {}
     if (parsedInput.name !== undefined) updateValues.name = parsedInput.name
     if (parsedInput.slug !== undefined) updateValues.slug = parsedInput.slug
     if (parsedInput.sortOrder !== undefined) updateValues.sortOrder = parsedInput.sortOrder
 
-    const updated =
-      Object.keys(updateValues).length > 0
-        ? (
-            await db
-              .update(categories)
-              .set(updateValues)
-              .where(
-                and(
-                  eq(categories.id, idValidation.data),
-                  eq(categories.organizationId, auth.data.tenantId),
-                ),
-              )
-              .returning()
-          )[0]
-        : (
-            await db
-              .select()
-              .from(categories)
-              .where(
-                and(
-                  eq(categories.id, idValidation.data),
-                  eq(categories.organizationId, auth.data.tenantId),
-                ),
-              )
-              .limit(1)
-          )[0]
+    let updated: typeof categories.$inferSelect | undefined
+    try {
+      updated =
+        Object.keys(updateValues).length > 0
+          ? (
+              await db
+                .update(categories)
+                .set(updateValues)
+                .where(
+                  and(
+                    eq(categories.id, parsedInput.categoryId),
+                    eq(categories.organizationId, ctx.tenant.id),
+                  ),
+                )
+                .returning()
+            )[0]
+          : (
+              await db
+                .select()
+                .from(categories)
+                .where(
+                  and(
+                    eq(categories.id, parsedInput.categoryId),
+                    eq(categories.organizationId, ctx.tenant.id),
+                  ),
+                )
+                .limit(1)
+            )[0]
+    } catch (error) {
+      rethrowCategoryPgSlugError(
+        'updateProductCategoryAction',
+        error,
+        updateProductCategorySchema,
+        t,
+      )
+    }
 
     if (!updated) {
-      return { error: t('errors.categoryNotFound'), success: false }
+      throw new ActionServerError(t('errors.categoryNotFound'))
     }
 
     const [productCountRow] = await db
       .select({ value: count() })
       .from(products)
-      .where(
-        and(eq(products.organizationId, auth.data.tenantId), eq(products.categoryId, updated.id)),
-      )
+      .where(and(eq(products.organizationId, ctx.tenant.id), eq(products.categoryId, updated.id)))
 
-    revalidateCatalogPaths(auth.data.tenant)
+    revalidateCatalogPaths(ctx.tenant)
 
-    return {
-      data: serializeCategory(updated, productCountRow?.value ?? 0),
-      success: true,
-    }
-  } catch (error) {
-    return handleCatalogActionError(
-      'updateProductCategoryAction',
-      error,
-      t('errors.updateCategoryFailed'),
-      t,
-    )
-  }
-}
+    return toCatalogCategory(updated, productCountRow?.value ?? 0)
+  })
 
-export async function reorderProductCategoriesAction(
-  orderedIds: unknown,
-): Promise<ActionResult<SerializedCategory[]>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const validation = validateInput(
+export const reorderProductCategoriesAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
       reorderProductCategoriesSchema,
-      { orderedIds },
-      rootT,
+      createLocaleTranslator(locale),
       CATEGORY_FIELD_MESSAGES,
     )
-    if (!validation.success) {
-      return validation
-    }
+  })
+  .action(async ({ ctx, parsedInput }): Promise<CatalogCategory[]> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    const ids = parsedInput.orderedIds
 
-    const ids = validation.data.orderedIds
     const mismatch = await db.transaction(async tx => {
       const existing = await tx
         .select({ id: categories.id })
         .from(categories)
-        .where(eq(categories.organizationId, auth.data.tenantId))
+        .where(eq(categories.organizationId, ctx.tenant.id))
 
       const existingIds = new Set(existing.map(cat => cat.id))
       if (existing.length !== ids.length || ids.some(id => !existingIds.has(id))) {
@@ -549,349 +330,318 @@ export async function reorderProductCategoriesAction(
         await tx
           .update(categories)
           .set({ sortOrder: index })
-          .where(and(eq(categories.id, id), eq(categories.organizationId, auth.data.tenantId)))
+          .where(and(eq(categories.id, id), eq(categories.organizationId, ctx.tenant.id)))
       }
 
       return false
     })
 
     if (mismatch) {
-      const message = t('errors.invalidCategoryOrder')
-      return {
-        error: message,
-        fieldErrors: { orderedIds: [message] },
-        success: false,
-      }
+      returnValidationErrors(reorderProductCategoriesSchema, {
+        orderedIds: { _errors: [t('errors.invalidCategoryOrder')] },
+      })
     }
 
-    const refreshed = await getTenantCategories(auth.data.tenantId, auth.data.userId)
+    const refreshed = await getTenantCategories(ctx.tenant.id, ctx.user.id)
     if (!refreshed) {
-      return { error: t('errors.tenantNotFound'), success: false }
+      throw new ActionServerError(t('errors.tenantNotFound'))
     }
 
-    revalidateCatalogPaths(auth.data.tenant)
+    revalidateCatalogPaths(ctx.tenant)
 
-    return { data: refreshed, success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'reorderProductCategoriesAction',
-      error,
-      t('errors.reorderCategoriesFailed'),
-      t,
+    return refreshed
+  })
+
+export const deleteProductCategoryAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
+      deleteProductCategorySchema,
+      createLocaleTranslator(locale),
+      CATEGORY_FIELD_MESSAGES,
     )
-  }
-}
-
-export async function deleteProductCategoryAction(
-  categoryId: string,
-): Promise<ActionResult<{ success: true }>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const idValidation = validateEntityId(
-      categoryId,
-      'categoryId',
-      rootT('catalog.validation.invalidCategoryId'),
-      rootT,
-    )
-    if (!idValidation.success) {
-      return idValidation
-    }
+  })
+  .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
 
     const deleted = await db
       .delete(categories)
       .where(
         and(
-          eq(categories.id, idValidation.data),
-          eq(categories.organizationId, auth.data.tenantId),
+          eq(categories.id, parsedInput.categoryId),
+          eq(categories.organizationId, ctx.tenant.id),
         ),
       )
       .returning({ id: categories.id })
 
     if (deleted.length === 0) {
-      return { error: t('errors.categoryNotFound'), success: false }
+      throw new ActionServerError(t('errors.categoryNotFound'))
     }
 
-    revalidateCatalogPaths(auth.data.tenant)
+    revalidateCatalogPaths(ctx.tenant)
 
-    return { data: { success: true }, success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'deleteProductCategoryAction',
-      error,
-      t('errors.deleteCategoryFailed'),
-      t,
-    )
+    return { success: true }
+  })
+
+function rethrowProductPgError(
+  actionName: string,
+  error: unknown,
+  schema: typeof createProductSchema | typeof updateProductSchema,
+  t: LocaleTranslator<'catalog'>,
+): never {
+  const pgError = extractPgErrorInfo(error)
+  if (pgError.code === '23505') {
+    const detailLower = pgError.detail?.toLowerCase() ?? ''
+    if (
+      pgError.constraint === 'products_org_lower_sku_uidx' ||
+      detailLower.includes('sku') ||
+      detailLower.includes('lower(')
+    ) {
+      console.error(`[CatalogAction:${actionName}]`, error)
+      const message = t('errors.productSkuExists')
+      returnValidationErrors(schema, {
+        sku: { _errors: [message] },
+      })
+    }
   }
+  if (
+    pgError.code === '23503' &&
+    (pgError.constraint === 'products_category_id_categories_id_fkey' ||
+      pgError.constraint === 'products_category_id_categories_id_fk' ||
+      pgError.detail?.includes('category_id'))
+  ) {
+    console.error(`[CatalogAction:${actionName}]`, error)
+    returnValidationErrors(schema, {
+      categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
+    })
+  }
+  throw error
 }
 
-export async function createProductAction(
-  input: unknown,
-): Promise<ActionResult<SerializedProduct>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const validation = validateInput(createProductSchema, input, rootT, PRODUCT_FIELD_MESSAGES)
-    if (!validation.success) {
-      return validation
-    }
-
-    const entitlements = resolveTenantEntitlements(auth.data.tenant)
-    const { productCount } = await getTenantCatalogCounts(auth.data.tenantId)
+export const createProductAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
+      createProductSchema,
+      createLocaleTranslator(locale),
+      PRODUCT_FIELD_MESSAGES,
+    )
+  })
+  .action(async ({ ctx, parsedInput }): Promise<CatalogProduct> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    const entitlements = resolveTenantEntitlements(ctx.tenant)
+    const { productCount } = await getTenantCatalogCounts(ctx.tenant.id)
     if (!canCreateProduct(entitlements, productCount)) {
-      return {
-        success: false,
-        error: t('errors.productLimitReached', {
+      throw new ActionServerError(
+        t('errors.productLimitReached', {
           count: String(productCount),
           max: String(entitlements.capabilities.maxProducts),
         }),
-      }
+      )
     }
 
-    const data = validation.data
-    const txResult = await db.transaction(async tx => {
-      if (data.categoryId) {
-        const ownsCategory = await verifyCategoryBelongsToTenant(
-          tx,
-          auth.data.tenantId,
-          data.categoryId,
-        )
-        if (!ownsCategory) {
-          return { missingCategory: true as const }
+    let txResult: { missingCategory: true } | { missingCategory: false; productId: string }
+    try {
+      txResult = await db.transaction(async tx => {
+        if (parsedInput.categoryId) {
+          const ownsCategory = await verifyCategoryBelongsToTenant(
+            tx,
+            ctx.tenant.id,
+            parsedInput.categoryId,
+          )
+          if (!ownsCategory) {
+            return { missingCategory: true as const }
+          }
         }
-      }
 
-      const normalizedStock = data.stock === undefined ? null : data.stock
-      const normalizedThreshold = normalizedStock === null ? null : (data.lowStockThreshold ?? null)
+        const normalizedStock = parsedInput.stock === undefined ? null : parsedInput.stock
+        const normalizedThreshold =
+          normalizedStock === null ? null : (parsedInput.lowStockThreshold ?? null)
 
-      const [createdProduct] = await tx
-        .insert(products)
-        .values({
-          name: data.name,
-          basePrice: data.basePrice,
-          categoryId: data.categoryId ?? null,
-          description: data.description ?? null,
-          duration: data.duration ?? null,
-          imageGallery: data.imageGallery ?? [],
-          imageStorageKey: data.imageStorageKey ?? null,
-          imageUrl: data.imageUrl ?? null,
-          lowStockThreshold: normalizedThreshold,
-          organizationId: auth.data.tenantId,
-          originalPrice: data.originalPrice ?? null,
-          sku: data.sku ?? null,
-          sortOrder: data.sortOrder ?? 0,
-          specifications: data.specifications ?? [],
-          status: data.status ?? 'active',
-          stock: normalizedStock,
-        })
-        .returning({ id: products.id })
+        const [createdProduct] = await tx
+          .insert(products)
+          .values({
+            name: parsedInput.name,
+            basePrice: parsedInput.basePrice,
+            categoryId: parsedInput.categoryId ?? null,
+            description: parsedInput.description ?? null,
+            duration: parsedInput.duration ?? null,
+            imageGallery: parsedInput.imageGallery ?? [],
+            imageStorageKey: parsedInput.imageStorageKey ?? null,
+            imageUrl: parsedInput.imageUrl ?? null,
+            lowStockThreshold: normalizedThreshold,
+            organizationId: ctx.tenant.id,
+            originalPrice: parsedInput.originalPrice ?? null,
+            sku: parsedInput.sku ?? null,
+            sortOrder: parsedInput.sortOrder ?? 0,
+            specifications: parsedInput.specifications ?? [],
+            status: parsedInput.status ?? 'active',
+            stock: normalizedStock,
+          })
+          .returning({ id: products.id })
 
-      if (data.variants && data.variants.length > 0) {
-        await insertVariants(tx, createdProduct.id, data.variants)
-      }
+        if (parsedInput.variants && parsedInput.variants.length > 0) {
+          await insertVariants(tx, createdProduct.id, parsedInput.variants)
+        }
 
-      return { missingCategory: false as const, productId: createdProduct.id }
-    })
+        return { missingCategory: false as const, productId: createdProduct.id }
+      })
+    } catch (error) {
+      rethrowProductPgError('createProductAction', error, createProductSchema, t)
+    }
 
     if (txResult.missingCategory) {
-      return {
-        error: t('errors.referencedCategoryNotFound'),
-        fieldErrors: { categoryId: [t('errors.categoryDoesNotExist')] },
-        success: false,
-      }
+      returnValidationErrors(createProductSchema, {
+        categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
+      })
     }
 
-    const created = await getProductById(auth.data.tenantId, auth.data.userId, txResult.productId)
+    const created = await getProductById(ctx.tenant.id, ctx.user.id, txResult.productId)
     if (!created) {
-      return { error: t('errors.tenantNotFound'), success: false }
+      throw new ActionServerError(t('errors.tenantNotFound'))
     }
 
-    revalidateCatalogPaths(auth.data.tenant)
+    revalidateCatalogPaths(ctx.tenant)
 
-    return { data: created, success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'createProductAction',
-      error,
-      t('errors.createProductFailed'),
-      t,
+    return created
+  })
+
+export const updateProductAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
+      updateProductSchema,
+      createLocaleTranslator(locale),
+      PRODUCT_FIELD_MESSAGES,
     )
-  }
-}
+  })
+  .action(async ({ ctx, parsedInput }): Promise<CatalogProduct> => {
+    const rootT = createLocaleTranslator(ctx.locale)
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
 
-export async function updateProductAction(
-  productId: string,
-  input: unknown,
-): Promise<ActionResult<SerializedProduct>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const idValidation = validateEntityId(
-      productId,
-      'productId',
-      rootT('catalog.validation.invalidProductId'),
-      rootT,
-    )
-    if (!idValidation.success) {
-      return idValidation
-    }
-
-    const validation = validateInput(updateProductSchema, input, rootT, PRODUCT_FIELD_MESSAGES)
-    if (!validation.success) {
-      return validation
-    }
-
-    const data = validation.data
-    const txResult = await db.transaction(async tx => {
-      const [existing] = await tx
-        .select()
-        .from(products)
-        .where(
-          and(eq(products.id, idValidation.data), eq(products.organizationId, auth.data.tenantId)),
-        )
-        .limit(1)
-
-      if (!existing) {
-        return { kind: 'not_found' as const }
-      }
-
-      const effectiveBasePrice = data.basePrice !== undefined ? data.basePrice : existing.basePrice
-      const effectiveOriginalPrice =
-        data.originalPrice !== undefined ? data.originalPrice : existing.originalPrice
-
-      if (
-        (data.basePrice !== undefined || data.originalPrice !== undefined) &&
-        effectiveOriginalPrice !== null &&
-        effectiveOriginalPrice <= effectiveBasePrice
-      ) {
-        return { kind: 'invalid_original_price' as const }
-      }
-
-      if (data.categoryId) {
-        const ownsCategory = await verifyCategoryBelongsToTenant(
-          tx,
-          auth.data.tenantId,
-          data.categoryId,
-        )
-        if (!ownsCategory) {
-          return { kind: 'missing_category' as const }
+    let txResult:
+      | { kind: 'invalid_original_price' }
+      | { kind: 'missing_category' }
+      | { kind: 'not_found' }
+      | {
+          after: typeof products.$inferSelect
+          before: typeof products.$inferSelect
+          kind: 'updated'
         }
-      }
+    try {
+      txResult = await db.transaction(async tx => {
+        const [existing] = await tx
+          .select()
+          .from(products)
+          .where(
+            and(eq(products.id, parsedInput.productId), eq(products.organizationId, ctx.tenant.id)),
+          )
+          .limit(1)
 
-      const updateValues = buildProductUpdateValues(data, existing.stock)
-      const [updatedRow] = await tx
-        .update(products)
-        .set(updateValues)
-        .where(
-          and(eq(products.id, idValidation.data), eq(products.organizationId, auth.data.tenantId)),
-        )
-        .returning()
+        if (!existing) {
+          return { kind: 'not_found' as const }
+        }
 
-      if (data.variants !== undefined) {
-        await tx.delete(productVariants).where(eq(productVariants.productId, idValidation.data))
-        await insertVariants(tx, idValidation.data, data.variants)
-      }
+        const effectiveBasePrice =
+          parsedInput.basePrice !== undefined ? parsedInput.basePrice : existing.basePrice
+        const effectiveOriginalPrice =
+          parsedInput.originalPrice !== undefined
+            ? parsedInput.originalPrice
+            : existing.originalPrice
 
-      return {
-        after: updatedRow,
-        before: existing,
-        kind: 'updated' as const,
-      }
-    })
+        if (
+          (parsedInput.basePrice !== undefined || parsedInput.originalPrice !== undefined) &&
+          effectiveOriginalPrice !== null &&
+          effectiveOriginalPrice <= effectiveBasePrice
+        ) {
+          return { kind: 'invalid_original_price' as const }
+        }
+
+        if (parsedInput.categoryId) {
+          const ownsCategory = await verifyCategoryBelongsToTenant(
+            tx,
+            ctx.tenant.id,
+            parsedInput.categoryId,
+          )
+          if (!ownsCategory) {
+            return { kind: 'missing_category' as const }
+          }
+        }
+
+        const updateValues = buildProductUpdateValues(parsedInput, existing.stock)
+        const [updatedRow] = await tx
+          .update(products)
+          .set(updateValues)
+          .where(
+            and(eq(products.id, parsedInput.productId), eq(products.organizationId, ctx.tenant.id)),
+          )
+          .returning()
+
+        if (parsedInput.variants !== undefined) {
+          await tx
+            .delete(productVariants)
+            .where(eq(productVariants.productId, parsedInput.productId))
+          await insertVariants(tx, parsedInput.productId, parsedInput.variants)
+        }
+
+        return {
+          after: updatedRow,
+          before: existing,
+          kind: 'updated' as const,
+        }
+      })
+    } catch (error) {
+      rethrowProductPgError('updateProductAction', error, updateProductSchema, t)
+    }
 
     if (txResult.kind === 'not_found') {
-      return { error: t('errors.productNotFound'), success: false }
+      throw new ActionServerError(t('errors.productNotFound'))
     }
     if (txResult.kind === 'invalid_original_price') {
-      const message = rootT('catalog.validation.originalPriceMustExceedBase')
-      return {
-        error: message,
-        fieldErrors: { originalPrice: [message] },
-        success: false,
-      }
+      returnValidationErrors(updateProductSchema, {
+        originalPrice: { _errors: [rootT('catalog.validation.originalPriceMustExceedBase')] },
+      })
     }
     if (txResult.kind === 'missing_category') {
-      return {
-        error: t('errors.referencedCategoryNotFound'),
-        fieldErrors: { categoryId: [t('errors.categoryDoesNotExist')] },
-        success: false,
-      }
+      returnValidationErrors(updateProductSchema, {
+        categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
+      })
     }
 
     const removedKeys = collectRemovedProductStorageKeys(
-      auth.data.tenantId,
+      ctx.tenant.id,
       txResult.before,
       txResult.after,
     )
-    await deleteProductStorageKeysBestEffort(auth.data.tenantId, removedKeys)
+    await deleteProductStorageKeysBestEffort(ctx.tenant.id, removedKeys)
 
-    const updated = await getProductById(auth.data.tenantId, auth.data.userId, idValidation.data)
+    const updated = await getProductById(ctx.tenant.id, ctx.user.id, parsedInput.productId)
     if (!updated) {
-      return { error: t('errors.productNotFound'), success: false }
+      throw new ActionServerError(t('errors.productNotFound'))
     }
 
-    revalidateCatalogPaths(auth.data.tenant, idValidation.data)
+    revalidateCatalogPaths(ctx.tenant, parsedInput.productId)
 
-    return { data: updated, success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'updateProductAction',
-      error,
-      t('errors.updateProductFailed'),
-      t,
+    return updated
+  })
+
+export const deleteProductAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
+      deleteProductSchema,
+      createLocaleTranslator(locale),
+      PRODUCT_FIELD_MESSAGES,
     )
-  }
-}
-
-export async function deleteProductAction(
-  productId: string,
-): Promise<ActionResult<{ success: true }>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const idValidation = validateEntityId(
-      productId,
-      'productId',
-      rootT('catalog.validation.invalidProductId'),
-      rootT,
-    )
-    if (!idValidation.success) {
-      return idValidation
-    }
+  })
+  .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
 
     const deleted = await db.transaction(async tx => {
       const [row] = await tx
         .delete(products)
         .where(
-          and(eq(products.id, idValidation.data), eq(products.organizationId, auth.data.tenantId)),
+          and(eq(products.id, parsedInput.productId), eq(products.organizationId, ctx.tenant.id)),
         )
         .returning({
           id: products.id,
@@ -903,24 +653,16 @@ export async function deleteProductAction(
     })
 
     if (!deleted) {
-      return { error: t('errors.productNotFound'), success: false }
+      throw new ActionServerError(t('errors.productNotFound'))
     }
 
-    const storageKeys = extractManagedProductStorageKeys(auth.data.tenantId, deleted)
-    await deleteProductStorageKeysBestEffort(auth.data.tenantId, storageKeys)
+    const storageKeys = extractManagedProductStorageKeys(ctx.tenant.id, deleted)
+    await deleteProductStorageKeysBestEffort(ctx.tenant.id, storageKeys)
 
-    revalidateCatalogPaths(auth.data.tenant, idValidation.data)
+    revalidateCatalogPaths(ctx.tenant, parsedInput.productId)
 
-    return { data: { success: true }, success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'deleteProductAction',
-      error,
-      t('errors.deleteProductFailed'),
-      t,
-    )
-  }
-}
+    return { success: true }
+  })
 
 function computeAdjustedStock(
   currentStock: number,
@@ -953,10 +695,10 @@ async function applyBulkStockUpdate(
 }
 
 async function executeBulkUpdateProducts(
-  auth: AuthenticatedMerchant,
+  tenant: Tenant,
   parsed: BulkUpdateProductsInput,
   t: LocaleTranslator<'catalog'>,
-): Promise<ActionResult<{ updatedCount: number }>> {
+): Promise<{ updatedCount: number }> {
   const uniqueIds = Array.from(new Set(parsed.productIds))
   const { operation } = parsed
 
@@ -968,7 +710,7 @@ async function executeBulkUpdateProducts(
         stock: products.stock,
       })
       .from(products)
-      .where(and(eq(products.organizationId, auth.tenantId), inArray(products.id, uniqueIds)))
+      .where(and(eq(products.organizationId, tenant.id), inArray(products.id, uniqueIds)))
 
     if (existingRows.length !== uniqueIds.length) {
       return { kind: 'missing_products' as const }
@@ -980,7 +722,7 @@ async function executeBulkUpdateProducts(
       await tx
         .update(products)
         .set({ status: operation.status, updatedAt: now })
-        .where(and(eq(products.organizationId, auth.tenantId), inArray(products.id, uniqueIds)))
+        .where(and(eq(products.organizationId, tenant.id), inArray(products.id, uniqueIds)))
       return { kind: 'updated' as const, updatedCount: uniqueIds.length }
     }
 
@@ -988,7 +730,7 @@ async function executeBulkUpdateProducts(
       if (operation.categoryId !== null) {
         const ownsCategory = await verifyCategoryBelongsToTenant(
           tx,
-          auth.tenantId,
+          tenant.id,
           operation.categoryId,
         )
         if (!ownsCategory) {
@@ -999,131 +741,82 @@ async function executeBulkUpdateProducts(
       await tx
         .update(products)
         .set({ categoryId: operation.categoryId, updatedAt: now })
-        .where(and(eq(products.organizationId, auth.tenantId), inArray(products.id, uniqueIds)))
+        .where(and(eq(products.organizationId, tenant.id), inArray(products.id, uniqueIds)))
       return { kind: 'updated' as const, updatedCount: uniqueIds.length }
     }
 
-    await applyBulkStockUpdate(
-      tx,
-      auth.tenantId,
-      existingRows,
-      operation.mode,
-      operation.quantity,
-      now,
-    )
+    await applyBulkStockUpdate(tx, tenant.id, existingRows, operation.mode, operation.quantity, now)
     return { kind: 'updated' as const, updatedCount: uniqueIds.length }
   })
+
   if (txResult.kind === 'missing_products') {
-    return { error: t('errors.productsNotFound'), success: false }
+    throw new ActionServerError(t('errors.productsNotFound'))
   }
   if (txResult.kind === 'missing_category') {
-    return {
-      error: t('errors.referencedCategoryNotFound'),
-      fieldErrors: { categoryId: [t('errors.categoryDoesNotExist')] },
-      success: false,
-    }
+    returnValidationErrors(z.object({ categoryId: z.string().nullable() }), {
+      _errors: [t('errors.referencedCategoryNotFound')],
+      categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
+    })
   }
 
-  revalidateCatalogPaths(auth.tenant)
+  revalidateCatalogPaths(tenant)
 
-  return { data: { updatedCount: txResult.updatedCount }, success: true }
+  return { updatedCount: txResult.updatedCount }
 }
 
-export async function bulkUpdateProductsAction(
-  input: unknown,
-): Promise<ActionResult<{ updatedCount: number }>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const validation = validateInput(bulkUpdateProductsSchema, input, rootT, PRODUCT_FIELD_MESSAGES)
-    if (!validation.success) {
-      return validation
-    }
-
-    return await executeBulkUpdateProducts(auth.data, validation.data, t)
-  } catch (error) {
-    return handleCatalogActionError(
-      'bulkUpdateProductsAction',
-      error,
-      t('errors.bulkUpdateProductsFailed'),
-      t,
+export const bulkUpdateProductsAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
+      bulkUpdateProductsSchema,
+      createLocaleTranslator(locale),
+      PRODUCT_FIELD_MESSAGES,
     )
-  }
-}
+  })
+  .action(async ({ ctx, parsedInput }): Promise<{ updatedCount: number }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    return await executeBulkUpdateProducts(ctx.tenant, parsedInput, t)
+  })
 
-export async function updateStockAction(
-  input: unknown,
-): Promise<ActionResult<{ updatedCount: number }>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const validation = validateInput(updateStockSchema, input, rootT, PRODUCT_FIELD_MESSAGES)
-    if (!validation.success) {
-      return validation
-    }
-
+export const updateStockAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(updateStockSchema, createLocaleTranslator(locale), PRODUCT_FIELD_MESSAGES)
+  })
+  .action(async ({ ctx, parsedInput }): Promise<{ updatedCount: number }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
     return await executeBulkUpdateProducts(
-      auth.data,
+      ctx.tenant,
       {
-        productIds: validation.data.productIds,
+        productIds: parsedInput.productIds,
         operation: {
           type: 'stock',
-          mode: validation.data.mode,
-          quantity: validation.data.quantity,
+          mode: parsedInput.mode,
+          quantity: parsedInput.quantity,
         },
       },
       t,
     )
-  } catch (error) {
-    return handleCatalogActionError('updateStockAction', error, t('errors.updateStockFailed'), t)
-  }
-}
+  })
 
-export async function bulkDeleteProductsAction(
-  productIds: unknown,
-): Promise<ActionResult<{ deletedCount: number }>> {
-  const locale = await resolveActionLocale()
-  const rootT = createLocaleTranslator(locale)
-  const t = createLocaleTranslator(locale, 'catalog')
-
-  try {
-    const auth = await resolveActiveCatalogTenant(t)
-    if (!auth.success) {
-      return auth
-    }
-
-    const validation = validateInput(
+export const bulkDeleteProductsAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return localizeSchema(
       bulkDeleteProductsSchema,
-      { productIds },
-      rootT,
+      createLocaleTranslator(locale),
       PRODUCT_FIELD_MESSAGES,
     )
-    if (!validation.success) {
-      return validation
-    }
+  })
+  .action(async ({ ctx, parsedInput }): Promise<{ deletedCount: number }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    const uniqueIds = Array.from(new Set(parsedInput.productIds))
 
-    const uniqueIds = Array.from(new Set(validation.data.productIds))
     const deletedRows = await db.transaction(async tx => {
       const existing = await tx
         .select({ id: products.id })
         .from(products)
-        .where(
-          and(eq(products.organizationId, auth.data.tenantId), inArray(products.id, uniqueIds)),
-        )
+        .where(and(eq(products.organizationId, ctx.tenant.id), inArray(products.id, uniqueIds)))
 
       if (existing.length !== uniqueIds.length) {
         return null
@@ -1131,9 +824,7 @@ export async function bulkDeleteProductsAction(
 
       return tx
         .delete(products)
-        .where(
-          and(eq(products.organizationId, auth.data.tenantId), inArray(products.id, uniqueIds)),
-        )
+        .where(and(eq(products.organizationId, ctx.tenant.id), inArray(products.id, uniqueIds)))
         .returning({
           id: products.id,
           imageGallery: products.imageGallery,
@@ -1143,23 +834,13 @@ export async function bulkDeleteProductsAction(
     })
 
     if (!deletedRows) {
-      return { error: t('errors.productsNotFound'), success: false }
+      throw new ActionServerError(t('errors.productsNotFound'))
     }
 
-    const allKeys = deletedRows.flatMap(row =>
-      extractManagedProductStorageKeys(auth.data.tenantId, row),
-    )
-    await deleteProductStorageKeysBestEffort(auth.data.tenantId, allKeys)
+    const allKeys = deletedRows.flatMap(row => extractManagedProductStorageKeys(ctx.tenant.id, row))
+    await deleteProductStorageKeysBestEffort(ctx.tenant.id, allKeys)
 
-    revalidateCatalogPaths(auth.data.tenant)
+    revalidateCatalogPaths(ctx.tenant)
 
-    return { data: { deletedCount: deletedRows.length }, success: true }
-  } catch (error) {
-    return handleCatalogActionError(
-      'bulkDeleteProductsAction',
-      error,
-      t('errors.bulkDeleteProductsFailed'),
-      t,
-    )
-  }
-}
+    return { deletedCount: deletedRows.length }
+  })

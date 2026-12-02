@@ -21,7 +21,6 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('../actions', () => ({
   createStoreOnboardingAction: vi.fn().mockResolvedValue({
-    success: true,
     data: {
       aiSeedSucceeded: true,
       organizationId: 'org-1',
@@ -145,7 +144,6 @@ describe('OnboardingWizard browser mode component', () => {
   it('resolves a Google Maps link, renders Verified Card without ratings/reviews, pre-fills Step 2 & hours, and submits normalized 628...', async () => {
     const mapsDeferred = Promise.withResolvers<Response>()
     const submitDeferred = Promise.withResolvers<{
-      success: true
       data: {
         aiSeedSucceeded: boolean
         organizationId: string
@@ -270,7 +268,6 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     submitDeferred.resolve({
-      success: true,
       data: {
         aiSeedSucceeded: true,
         organizationId: 'org-1',
@@ -800,5 +797,45 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.fill(phoneInput, '0215551234')
     await expect.element(phoneInput).toHaveValue('215551234')
     await expect.element(page.getByText(/Landlines are not supported/i)).toBeVisible()
+  })
+
+  it('surfaces SafeActionResult validationErrors and serverError from createStoreOnboardingAction', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-uji' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    vi.mocked(createStoreOnboardingAction).mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          slug: ['That link slug is already in use. Please choose another.'],
+        },
+      },
+    })
+
+    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Uji')
+    await userEvent.click(page.getByRole('combobox', { name: /Business Type/i }))
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await expect
+      .element(page.getByText('That link slug is already in use. Please choose another.').first())
+      .toBeVisible()
+
+    vi.mocked(createStoreOnboardingAction).mockResolvedValueOnce({
+      serverError: 'Failed to create storefront. Please try again.',
+    })
+
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await expect
+      .element(page.getByText('Failed to create storefront. Please try again.'))
+      .toBeVisible()
   })
 })

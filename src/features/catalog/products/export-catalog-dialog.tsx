@@ -1,15 +1,14 @@
 'use client'
 
 import type { CatalogCsvColumnGroup, ExportCatalogScope } from '../csv'
-import type { SerializedProduct } from '../types'
+import type { CatalogProduct } from '../types'
 
 import { DownloadIcon, FileSpreadsheetIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Button } from '@/components/ui/button'
-import { SelectableCard } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogBody,
@@ -19,16 +18,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { formatWibDateStamp, triggerCsvDownload } from '@/lib/csv-download'
 
 import { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from '../csv'
 import { isProductLowStock } from '../kpis'
 
 export interface ExportCatalogDialogProps {
-  filteredProducts: SerializedProduct[]
+  filteredProducts: CatalogProduct[]
   onExportDownload?: (csvContent: string, filename: string) => void
   onOpenChange: (open: boolean) => void
   open: boolean
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 const COLUMN_GROUP_ORDER: readonly CatalogCsvColumnGroup[] = [
@@ -38,27 +39,14 @@ const COLUMN_GROUP_ORDER: readonly CatalogCsvColumnGroup[] = [
 ]
 
 interface ExportCatalogDialogBodyProps {
-  filteredProducts: SerializedProduct[]
+  filteredProducts: CatalogProduct[]
   onExportDownload?: (csvContent: string, filename: string) => void
   onOpenChange: (open: boolean) => void
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 function createExportFilename(prefix: string): string {
-  const dateStamp = new Date().toISOString().slice(0, 10)
-  return `${prefix}-${dateStamp}.csv`
-}
-
-function triggerCsvDownload(csvContent: string, filename: string) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const objectUrl = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = objectUrl
-  anchor.download = filename
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(objectUrl)
+  return `${prefix}-${formatWibDateStamp()}.csv`
 }
 
 function ExportCatalogDialogBody({
@@ -69,7 +57,7 @@ function ExportCatalogDialogBody({
 }: ExportCatalogDialogBodyProps) {
   const t = useTranslations('catalog')
   const formatter = useFormatter()
-  const baseId = useId()
+  const scopeLegendId = useId()
 
   const lowStockProducts = products.filter(isProductLowStock)
   const [scope, setScope] = useState<ExportCatalogScope>('all')
@@ -93,7 +81,7 @@ function ExportCatalogDialogBody({
   }
 
   const handleDownload = () => {
-    let targetProducts: SerializedProduct[]
+    let targetProducts: CatalogProduct[]
     if (effectiveScope === 'low_stock') {
       targetProducts = lowStockProducts
     } else if (effectiveScope === 'filtered') {
@@ -176,41 +164,27 @@ function ExportCatalogDialogBody({
     <>
       <DialogBody className="flex flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-primary text-sm font-medium">
+          <legend className="text-primary text-sm font-medium" id={scopeLegendId}>
             {t('exportDialog.scopeLabel')}
           </legend>
-          <div className="flex flex-col gap-2">
-            {scopeOptions.map(option => {
-              const checked = effectiveScope === option.value
-              const titleId = `${baseId}-scope-${option.value}-title`
-              const descId = `${baseId}-scope-${option.value}-desc`
-              return (
-                <SelectableCard
-                  key={option.value}
-                  as="label"
-                  className="gap-1 p-3"
-                  selected={checked}
-                >
-                  <input
-                    aria-describedby={descId}
-                    aria-labelledby={titleId}
-                    checked={checked}
-                    className="sr-only"
-                    name="export-catalog-scope"
-                    type="radio"
-                    value={option.value}
-                    onChange={() => setScope(option.value)}
-                  />
-                  <span className="text-primary text-sm font-medium" id={titleId}>
-                    {option.title}
-                  </span>
-                  <span className="text-secondary text-xs" id={descId}>
-                    {option.description}
-                  </span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+          <RadioGroup
+            aria-labelledby={scopeLegendId}
+            className="flex flex-col gap-2"
+            name="export-catalog-scope"
+            value={effectiveScope}
+            onValueChange={nextValue => setScope(nextValue as ExportCatalogScope)}
+          >
+            {scopeOptions.map(option => (
+              <ChoiceCard
+                key={option.value}
+                className="p-3"
+                description={option.description}
+                title={option.title}
+                value={option.value}
+                variant="radio"
+              />
+            ))}
+          </RadioGroup>
         </fieldset>
 
         <fieldset className="flex flex-col gap-2">
@@ -218,35 +192,17 @@ function ExportCatalogDialogBody({
             {t('exportDialog.columnsLabel')}
           </legend>
           <div className="flex flex-col gap-2">
-            {columnGroupOptions.map(group => {
-              const checked = selectedGroups.has(group.id)
-              const titleId = `${baseId}-group-${group.id}-title`
-              const descId = `${baseId}-group-${group.id}-desc`
-              return (
-                <label
-                  key={group.id}
-                  className="border-subtle bg-card hover:border-control-hover flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors select-none"
-                >
-                  <Checkbox
-                    aria-describedby={descId}
-                    aria-labelledby={titleId}
-                    checked={checked}
-                    className="mt-0.5"
-                    onCheckedChange={nextChecked =>
-                      handleToggleGroup(group.id, nextChecked === true)
-                    }
-                  />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-primary text-sm font-medium" id={titleId}>
-                      {group.title}
-                    </span>
-                    <span className="text-secondary text-xs" id={descId}>
-                      {group.description}
-                    </span>
-                  </span>
-                </label>
-              )
-            })}
+            {columnGroupOptions.map(group => (
+              <ChoiceCard
+                key={group.id}
+                checked={selectedGroups.has(group.id)}
+                className="p-3"
+                description={group.description}
+                title={group.title}
+                variant="checkbox"
+                onCheckedChange={nextChecked => handleToggleGroup(group.id, nextChecked === true)}
+              />
+            ))}
           </div>
         </fieldset>
 
@@ -265,7 +221,7 @@ function ExportCatalogDialogBody({
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
           {t('exportDialog.cancel')}
         </Button>
-        <Button type="button" variant="primary" onClick={handleDownload}>
+        <Button type="button" variant="default" onClick={handleDownload}>
           <DownloadIcon aria-hidden="true" data-icon="inline-start" />
           <span>{t('exportDialog.download')}</span>
         </Button>

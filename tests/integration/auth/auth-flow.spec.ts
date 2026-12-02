@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import { POST } from '@/app/api/auth/[...all]/route'
 import { db } from '@/db'
-import { user } from '@/db/schema/auth'
+import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
 import { DashboardGuard } from '@/features/dashboard/server'
 import { authClient } from '@/lib/auth/client'
 import { auth } from '@/lib/auth/server'
@@ -230,6 +230,99 @@ describe('Self-Managed Better Auth Core Flow', () => {
     }
   })
 
+  it('blocks javascript: and data: URLs and escapes HTML characters in auth email callbacks', async () => {
+    const sendSpy = vi.spyOn(resend.emails, 'send').mockResolvedValue({
+      data: { id: 'escaped_email_1' },
+      error: null,
+      headers: null,
+    })
+
+    await expect(
+      auth.options.emailVerification?.sendVerificationEmail?.(
+        {
+          token: 'tok',
+          url: 'javascript:alert(1)',
+          user: {
+            id: 'u-1',
+            name: 'Test',
+            createdAt: new Date(),
+            email: testEmail,
+            emailVerified: false,
+            updatedAt: new Date(),
+          },
+        },
+        undefined,
+      ),
+    ).rejects.toThrow()
+
+    await expect(
+      auth.options.emailAndPassword?.sendResetPassword?.(
+        {
+          token: 'tok',
+          url: 'data:text/html,<script>alert(1)</script>',
+          user: {
+            id: 'u-1',
+            name: 'Test',
+            createdAt: new Date(),
+            email: testEmail,
+            emailVerified: true,
+            updatedAt: new Date(),
+          },
+        },
+        undefined,
+      ),
+    ).rejects.toThrow()
+
+    expect(sendSpy).not.toHaveBeenCalled()
+
+    await auth.options.emailVerification?.sendVerificationEmail?.(
+      {
+        token: 'tok',
+        url: 'https://meracikweb.id/verify?next="/dashboard"<script>',
+        user: {
+          id: 'u-1',
+          name: 'Test',
+          createdAt: new Date(),
+          email: testEmail,
+          emailVerified: false,
+          updatedAt: new Date(),
+        },
+      },
+      undefined,
+    )
+
+    const payload = sendSpy.mock.calls[0]?.[0]
+    const html = payload && 'html' in payload ? (payload.html ?? '') : ''
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('https://meracikweb.id/verify?next=%22/dashboard%22%3Cscript%3E')
+  })
+
+  it('surfaces Resend { data: null, error } failures in auth email callbacks instead of dropping them', async () => {
+    vi.spyOn(resend.emails, 'send').mockResolvedValueOnce({
+      data: null,
+      error: { name: 'validation_error', message: 'Resend API key invalid', statusCode: 403 },
+      headers: null,
+    })
+
+    await expect(
+      auth.options.emailAndPassword?.sendResetPassword?.(
+        {
+          token: 'tok',
+          url: 'https://meracikweb.id/reset-password?token=abc',
+          user: {
+            id: 'u-1',
+            name: 'Test',
+            createdAt: new Date(),
+            email: testEmail,
+            emailVerified: true,
+            updatedAt: new Date(),
+          },
+        },
+        undefined,
+      ),
+    ).rejects.toThrow('Resend API key invalid')
+  })
+
   it('configures trustedOrigins and organization additionalFields on Better Auth', () => {
     const expectedBaseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
     expect(auth.options.trustedOrigins).toEqual(
@@ -292,6 +385,125 @@ describe('Self-Managed Better Auth Core Flow', () => {
     expect(sessionResult.data?.user.email).toBe(testEmail)
   })
 
+  describe('better Auth session activeOrganizationId initialization', () => {
+    it('leaves activeOrganizationId null at session creation when user owns zero tenants', async () => {
+      const zeroTenantEmail = `zero-tenant-hook-${Date.now()}@growfin.test`
+      vi.spyOn(resend.emails, 'send').mockResolvedValueOnce({
+        data: { id: 'zero_tenant_email' },
+        error: null,
+        headers: null,
+      })
+
+      try {
+        const signUpRes = await POST(
+          new Request('http://localhost:3000/api/auth/sign-up/email', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({
+              name: 'Zero Tenant Merchant',
+              email: zeroTenantEmail,
+              password: testPassword,
+            }),
+          }),
+        )
+        expect(signUpRes.status).toBe(200)
+        const signUpBody = await signUpRes.json()
+        const userId = signUpBody.user.id as string
+
+        const [createdSession] = await db
+          .select()
+          .from(sessionTable)
+          .where(eq(sessionTable.userId, userId))
+        expect(createdSession).toBeDefined()
+        expect(createdSession.activeOrganizationId).toBeNull()
+
+        const cookie = (signUpRes.headers.get('set-cookie') || '').split(';')[0]
+        const sessionResult = await auth.getSession(new Headers({ cookie }))
+        expect(sessionResult.data?.session.activeOrganizationId ?? null).toBeNull()
+      } finally {
+        await db.delete(user).where(eq(user.email, zeroTenantEmail))
+      }
+    })
+
+    it('initializes activeOrganizationId to newest owned tenant on sign-in', async () => {
+      const multiEmail = `multi-tenant-hook-${Date.now()}@growfin.test`
+      vi.spyOn(resend.emails, 'send').mockResolvedValueOnce({
+        data: { id: 'multi_tenant_email' },
+        error: null,
+        headers: null,
+      })
+
+      let createdUserId: string | undefined
+      const createdOrgIds: string[] = []
+
+      try {
+        const signUpRes = await POST(
+          new Request('http://localhost:3000/api/auth/sign-up/email', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({
+              name: 'Multi Tenant Merchant',
+              email: multiEmail,
+              password: testPassword,
+            }),
+          }),
+        )
+        expect(signUpRes.status).toBe(200)
+        const signUpBody = await signUpRes.json()
+        createdUserId = signUpBody.user.id as string
+
+        const olderCreatedAt = new Date('2026-01-01T00:00:00.000Z')
+        const newerCreatedAt = new Date('2026-06-01T00:00:00.000Z')
+
+        const [olderTenant] = await db
+          .insert(organization)
+          .values({
+            name: 'Older Tenant',
+            createdAt: olderCreatedAt,
+            slug: `older-hook-${Date.now()}`,
+          })
+          .returning()
+        const [newerTenant] = await db
+          .insert(organization)
+          .values({
+            name: 'Newer Tenant',
+            createdAt: newerCreatedAt,
+            slug: `newer-hook-${Date.now()}`,
+          })
+          .returning()
+        createdOrgIds.push(olderTenant.id, newerTenant.id)
+
+        await db.insert(member).values([
+          { organizationId: olderTenant.id, role: 'owner', userId: createdUserId },
+          { organizationId: newerTenant.id, role: 'owner', userId: createdUserId },
+        ])
+
+        const signInRes = await POST(
+          new Request('http://localhost:3000/api/auth/sign-in/email', {
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            body: JSON.stringify({
+              email: multiEmail,
+              password: testPassword,
+            }),
+          }),
+        )
+        expect(signInRes.status).toBe(200)
+
+        const cookie = (signInRes.headers.get('set-cookie') || '').split(';')[0]
+        const sessionResult = await auth.getSession(new Headers({ cookie }))
+        expect(sessionResult.data?.session.activeOrganizationId).toBe(newerTenant.id)
+      } finally {
+        for (const orgId of createdOrgIds) {
+          await db.delete(organization).where(eq(organization.id, orgId))
+        }
+        if (createdUserId) {
+          await db.delete(user).where(eq(user.id, createdUserId))
+        }
+      }
+    })
+  })
+
   describe('google OAuth integration and onboarding flow (Issue 15)', () => {
     it('configures Google OAuth provider with required client credentials and enabled flag', () => {
       expect(auth.options.socialProviders?.google).toBeDefined()
@@ -352,6 +564,7 @@ describe('Self-Managed Better Auth Core Flow', () => {
 
       vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
           email: 'returning-google@growfin.test',
           userId: orgUserId,
         }),

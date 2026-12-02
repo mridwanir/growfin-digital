@@ -1,5 +1,7 @@
-import type { SerializedProduct, SerializedProductVariant } from './types'
+import type { CatalogProduct, CatalogProductVariant } from './types'
 import type { ProductStatus } from '@/db/schema/catalog'
+
+import { serializeCsv } from '@/lib/csv'
 
 export type CatalogCsvColumnGroup = 'sku_pricing' | 'inventory_variants' | 'category_status'
 
@@ -11,31 +13,11 @@ export const DEFAULT_CSV_COLUMN_GROUPS: readonly CatalogCsvColumnGroup[] = [
   'category_status',
 ]
 
-const FORMULA_PREFIX_REGEX = /^[=+\-@\t\r]/
-const NEEDS_QUOTING_REGEX = /[",\n\r]/
-
-export function sanitizeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) {
-    return ''
-  }
-
-  let text = String(value)
-  if (FORMULA_PREFIX_REGEX.test(text)) {
-    text = `'${text}`
-  }
-
-  if (NEEDS_QUOTING_REGEX.test(text)) {
-    return `"${text.replaceAll('"', '""')}"`
-  }
-
-  return text
-}
-
 function formatPriceModifier(priceModifier: number): string {
   return priceModifier >= 0 ? `+Rp ${priceModifier}` : `-Rp ${Math.abs(priceModifier)}`
 }
 
-function formatVariantsSummary(variants: ReadonlyArray<SerializedProductVariant>): string {
+function formatVariantsSummary(variants: ReadonlyArray<CatalogProductVariant>): string {
   if (variants.length === 0) {
     return ''
   }
@@ -57,7 +39,7 @@ export interface SerializeProductsToCsvOptions {
 }
 
 export function serializeProductsToCsv(
-  products: ReadonlyArray<SerializedProduct>,
+  products: ReadonlyArray<CatalogProduct>,
   options: SerializeProductsToCsvOptions = {},
 ): string {
   const activeGroups = new Set<CatalogCsvColumnGroup>(
@@ -79,7 +61,7 @@ export function serializeProductsToCsv(
     headers.push('Category', 'Status', 'Duration (min)')
   }
 
-  const rows: string[] = [headers.map(sanitizeCsvCell).join(',')]
+  const rows: unknown[][] = [headers]
 
   for (const product of products) {
     const cells: unknown[] = [product.name]
@@ -100,8 +82,8 @@ export function serializeProductsToCsv(
       )
     }
 
-    rows.push(cells.map(sanitizeCsvCell).join(','))
+    rows.push(cells)
   }
 
-  return `\uFEFF${rows.join('\r\n')}`
+  return serializeCsv(rows)
 }

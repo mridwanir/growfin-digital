@@ -1,15 +1,15 @@
 'use client'
 
-import type { SerializedProduct, StockAdjustmentMode } from '../types'
+import type { CatalogProduct, StockAdjustmentMode } from '../types'
 
 import { AlertCircleIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, useTransition } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { SelectableCard } from '@/components/ui/card'
 import {
   Dialog,
   DialogBody,
@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { RadioGroup } from '@/components/ui/radio-group'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { updateStockAction } from '../actions'
 
@@ -28,7 +30,7 @@ export interface UpdateStockDialogProps {
   onOpenChange: (open: boolean) => void
   onUpdated?: () => void
   open: boolean
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 const MAX_BULK_PREVIEW_ITEMS = 5
@@ -61,7 +63,7 @@ function computeNextStock(
 interface UpdateStockDialogFormProps {
   onOpenChange: (open: boolean) => void
   onUpdated?: () => void
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStockDialogFormProps) {
@@ -84,7 +86,7 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
 
   const parsedQuantity = parseNonNegativeInteger(quantityText)
 
-  const formatPreviewLine = (product: SerializedProduct) => {
+  const formatPreviewLine = (product: CatalogProduct) => {
     const effectiveQty = parsedQuantity ?? 0
     const nextStock = computeNextStock(product.stock, mode, effectiveQty)
     const formattedAfter = formatter.number(nextStock)
@@ -120,8 +122,8 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
         quantity: validQuantity,
       })
 
-      if (!result.success) {
-        setServerError(result.error)
+      if (result.data === undefined) {
+        setServerError(getActionErrorMessage(result, t('errors.updateStockFailed')))
         return
       }
 
@@ -154,29 +156,26 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
           <legend className="text-primary text-sm font-medium">
             {t('updateStockDialog.modeLabel')}
           </legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {modeOptions.map(option => {
-              const checked = mode === option.value
-              return (
-                <SelectableCard
-                  key={option.value}
-                  as="label"
-                  className="items-center justify-center px-3 py-2.5 text-center"
-                  selected={checked}
-                >
-                  <input
-                    checked={checked}
-                    className="sr-only"
-                    name="stock-adjustment-mode"
-                    type="radio"
-                    value={option.value}
-                    onChange={() => setMode(option.value)}
-                  />
-                  <span className="text-primary text-sm font-medium">{option.label}</span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+          <RadioGroup
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+            name="stock-adjustment-mode"
+            value={mode}
+            onValueChange={nextValue => setMode(nextValue as StockAdjustmentMode)}
+          >
+            {modeOptions.map(option => (
+              <ChoiceCard
+                key={option.value}
+                hideIndicator
+                className="px-3 py-2.5 text-center"
+                value={option.value}
+                variant="radio"
+              >
+                <span className="text-primary w-full text-center text-sm font-medium">
+                  {option.label}
+                </span>
+              </ChoiceCard>
+            ))}
+          </RadioGroup>
         </fieldset>
 
         <Field data-invalid={quantityError ? 'true' : undefined}>
@@ -242,7 +241,7 @@ function UpdateStockDialogForm({ onOpenChange, onUpdated, products }: UpdateStoc
         >
           {t('updateStockDialog.cancel')}
         </Button>
-        <Button disabled={isPending} type="submit" variant="primary">
+        <Button disabled={isPending} type="submit" variant="default">
           {isPending ? t('updateStockDialog.saving') : t('updateStockDialog.save')}
         </Button>
       </DialogFooter>

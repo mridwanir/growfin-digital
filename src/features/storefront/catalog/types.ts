@@ -43,8 +43,8 @@ export interface ProductWithVariants {
   status?: ProductStatus
   sortOrder?: number
   duration?: number | null
-  createdAt?: Date | string
-  updatedAt?: Date | string
+  createdAt?: Date
+  updatedAt?: Date
   variants?: CatalogProductVariant[]
   addons?: CatalogAddon[] | null
   specifications?: CatalogSpecification[] | null

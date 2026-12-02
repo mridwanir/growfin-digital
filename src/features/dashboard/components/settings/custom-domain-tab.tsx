@@ -23,7 +23,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -68,18 +74,11 @@ function validateRequestedDomain(
   return null
 }
 
-function formatDomainActiveUntil(
-  value: Date | string | null | undefined,
-  locale: AppLocale,
-): string | null {
-  if (!value) {
+function formatDomainActiveUntil(value: Date | null | undefined, locale: AppLocale): string | null {
+  if (!value || Number.isNaN(value.getTime())) {
     return null
   }
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return createLocaleFormatter(locale).dateTime(date, {
+  return createLocaleFormatter(locale).dateTime(value, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -131,7 +130,7 @@ function LockedCustomDomainCard({
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-4">
         <Link
-          className={buttonVariants({ size: 'md', variant: 'primary' })}
+          className={buttonVariants({ size: 'default', variant: 'default' })}
           href="/dashboard/settings?tab=billing"
           onClick={event => {
             if (onUpgradeToBilling) {
@@ -247,8 +246,10 @@ function UnconnectedCustomDomainCard({
             {t('settings.customDomain.domainInputLabel')}
           </FieldLabel>
           <InputGroup>
-            <InputPrefix>https://</InputPrefix>
-            <Input
+            <InputGroupAddon align="inline-start">
+              <InputGroupText>https://</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
               aria-invalid={Boolean(validationMessage)}
               autoCapitalize="none"
               autoComplete="off"
@@ -287,7 +288,7 @@ function UnconnectedCustomDomainCard({
         <div className="flex flex-wrap items-center gap-3">
           {whatsappRequestUrl ? (
             <a
-              className={buttonVariants({ size: 'md', variant: 'primary' })}
+              className={buttonVariants({ size: 'default', variant: 'default' })}
               href={whatsappRequestUrl}
               rel="noopener noreferrer"
               target="_blank"
@@ -297,7 +298,7 @@ function UnconnectedCustomDomainCard({
               <ExternalLink className="size-4" />
             </a>
           ) : (
-            <Button type="button" variant="primary" onClick={() => setHasAttemptedSubmit(true)}>
+            <Button type="button" variant="default" onClick={() => setHasAttemptedSubmit(true)}>
               <MessageCircle className="size-4" />
               <span>{t('settings.customDomain.requestWhatsappCta')}</span>
             </Button>
@@ -352,7 +353,7 @@ function ConnectedCustomDomainCard({
               })}
             </span>
             <a
-              className={buttonVariants({ variant: 'danger' })}
+              className={buttonVariants({ variant: 'destructive' })}
               href={renewalWhatsappUrl}
               rel="noopener noreferrer"
               target="_blank"

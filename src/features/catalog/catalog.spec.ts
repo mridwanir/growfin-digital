@@ -1,11 +1,11 @@
-import type { SerializedCategory, SerializedProduct } from './types'
+import type { CatalogCategory, CatalogProduct } from './types'
 
 import { describe, expect, it } from 'vitest'
 
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
-import { sanitizeCsvCell, serializeProductsToCsv } from './csv'
+import { serializeProductsToCsv } from './csv'
 import {
   buildCatalogSearchParams,
   filterAndSortCatalogProducts,
@@ -32,9 +32,11 @@ import {
   slugifyCategoryName,
   STOCK_ADJUSTMENT_MODES,
   updateProductCategorySchema,
+  updateProductFieldsSchema,
   updateProductSchema,
   updateStockSchema,
 } from './schemas'
+import { toCatalogCategory, toCatalogProduct } from './serializers'
 
 const SAMPLE_UUID_1 = '11111111-1111-4111-8111-111111111111'
 const SAMPLE_UUID_2 = '22222222-2222-4222-8222-222222222222'
@@ -153,10 +155,19 @@ describe('createProductSchema & updateProductSchema', () => {
 
     const untrackedUpdate = updateProductSchema.parse({
       lowStockThreshold: 10,
+      productId: SAMPLE_UUID_1,
       stock: null,
     })
+    expect(untrackedUpdate.productId).toBe(SAMPLE_UUID_1)
     expect(untrackedUpdate.stock).toBeNull()
     expect(untrackedUpdate.lowStockThreshold).toBeNull()
+    expect(updateProductSchema.safeParse({ name: 'Kopi', productId: 'not-a-uuid' }).success).toBe(
+      false,
+    )
+    expect(updateProductFieldsSchema.parse({ lowStockThreshold: 10, stock: null })).toEqual({
+      lowStockThreshold: null,
+      stock: null,
+    })
 
     expect(
       createProductSchema.safeParse({
@@ -218,15 +229,21 @@ describe('createProductSchema & updateProductSchema', () => {
 })
 
 describe('category, reorder, bulk, and stock schemas', () => {
-  it('validates category slug against CATEGORY_SLUG_REGEX and normalizes blank slug to undefined', () => {
+  it('validates category slug against CATEGORY_SLUG_REGEX, requires categoryId on update, and normalizes blank slug to undefined', () => {
     expect(createProductCategorySchema.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
       name: 'Kopi',
       slug: undefined,
     })
 
-    expect(updateProductCategorySchema.parse({ slug: '  kopi-dingin-2  ' })).toEqual({
+    expect(
+      updateProductCategorySchema.parse({ categoryId: SAMPLE_UUID_1, slug: '  kopi-dingin-2  ' }),
+    ).toEqual({
+      categoryId: SAMPLE_UUID_1,
       slug: 'kopi-dingin-2',
     })
+    expect(
+      updateProductCategorySchema.safeParse({ name: 'Kopi', categoryId: 'not-a-uuid' }).success,
+    ).toBe(false)
 
     const badSlug = createProductCategorySchema.safeParse(
       { name: 'Kopi', slug: 'Bad Slug!' },
@@ -304,14 +321,14 @@ describe('category, reorder, bulk, and stock schemas', () => {
   })
 })
 
-function makeTestProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function makeTestProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: overrides.id ?? SAMPLE_UUID_1,
     name: overrides.name ?? 'Es Kopi Susu',
     basePrice: overrides.basePrice ?? 25000,
     categoryId: overrides.categoryId !== undefined ? overrides.categoryId : SAMPLE_UUID_1,
     categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
-    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    createdAt: overrides.createdAt ?? new Date('2026-10-01T10:00:00.000Z'),
     description: overrides.description ?? null,
     duration: overrides.duration ?? null,
     imageGallery: overrides.imageGallery ?? [],
@@ -324,12 +341,12 @@ function makeTestProduct(overrides: Partial<SerializedProduct> = {}): Serialized
     specifications: overrides.specifications ?? [],
     status: overrides.status ?? 'active',
     stock: overrides.stock !== undefined ? overrides.stock : 20,
-    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? new Date('2026-10-01T10:00:00.000Z'),
     variants: overrides.variants ?? [],
   }
 }
 
-function makeTestCategory(overrides: Partial<SerializedCategory> = {}): SerializedCategory {
+function makeTestCategory(overrides: Partial<CatalogCategory> = {}): CatalogCategory {
   return {
     id: overrides.id ?? SAMPLE_UUID_1,
     name: overrides.name ?? 'Kopi',
@@ -566,7 +583,7 @@ describe('filterAndSortCatalogProducts', () => {
         id: `prod-${String(idx + 1).padStart(2, '0')}`,
         name: `Product ${String(25 - idx).padStart(2, '0')}`,
         basePrice: (idx + 1) * 1000,
-        createdAt: `2026-10-${String((idx % 28) + 1).padStart(2, '0')}T10:00:00.000Z`,
+        createdAt: new Date(`2026-10-${String((idx % 28) + 1).padStart(2, '0')}T10:00:00.000Z`),
         sortOrder: idx,
         stock: idx === 0 ? null : 25 - idx,
       }),
@@ -596,31 +613,13 @@ describe('filterAndSortCatalogProducts', () => {
     expect(priceDesc.filteredProducts[0]?.basePrice).toBe(25000)
 
     const newest = filterAndSortCatalogProducts(many, { sort: 'newest' })
-    expect(newest.filteredProducts[0]?.createdAt).toBe('2026-10-25T10:00:00.000Z')
+    expect(newest.filteredProducts[0]?.createdAt).toEqual(new Date('2026-10-25T10:00:00.000Z'))
   })
 })
 
-describe('sanitizeCsvCell & serializeProductsToCsv', () => {
-  it('escapes formula injection prefixes (=, +, -, @, tab, CR) and quotes RFC 4180 special chars', () => {
-    expect(sanitizeCsvCell(null)).toBe('')
-    expect(sanitizeCsvCell(undefined)).toBe('')
-    expect(sanitizeCsvCell('Espresso')).toBe('Espresso')
-    expect(sanitizeCsvCell(25000)).toBe('25000')
-
-    expect(sanitizeCsvCell('=CMD("calc")')).toBe(`"'=CMD(""calc"")"`)
-    expect(sanitizeCsvCell('+1+2')).toBe("'+1+2")
-    expect(sanitizeCsvCell('-10+2')).toBe("'-10+2")
-    expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
-    expect(sanitizeCsvCell('\t=1+1')).toBe("'\t=1+1")
-    expect(sanitizeCsvCell('\r=1+1')).toBe(`"'\r=1+1"`)
-
-    expect(sanitizeCsvCell('Kopi, Susu')).toBe('"Kopi, Susu"')
-    expect(sanitizeCsvCell('Arabica "Gayo"')).toBe('"Arabica ""Gayo"""')
-    expect(sanitizeCsvCell('Line 1\nLine 2')).toBe('"Line 1\nLine 2"')
-  })
-
-  it('emits UTF-8 BOM, headers, formatted variants, and respects columnGroups', () => {
-    const products: SerializedProduct[] = [
+describe('serializeProductsToCsv', () => {
+  it('emits UTF-8 BOM, headers, formatted variants (including negative price modifiers), and respects columnGroups', () => {
+    const products: CatalogProduct[] = [
       makeTestProduct({
         name: '=SUM(1,2)',
         basePrice: 35000,
@@ -640,6 +639,7 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
             options: [
               { id: 'o-1', label: 'Regular', priceModifier: 0, sortOrder: 0, variantId: 'v-1' },
               { id: 'o-2', label: 'Large', priceModifier: 5000, sortOrder: 1, variantId: 'v-1' },
+              { id: 'o-3', label: 'Small', priceModifier: -3000, sortOrder: 2, variantId: 'v-1' },
             ],
           },
         ],
@@ -668,7 +668,7 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
       'Name,SKU,Base Price (IDR),Compare-at Price (IDR),Stock,Low Stock Threshold,Variants,Category,Status,Duration (min)',
     )
     expect(lines[1]).toBe(
-      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000)",Coffee,active,15`,
+      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000), Small (-Rp 3000)",Coffee,active,15`,
     )
     expect(lines[2]).toBe(`"Plain ""Tea"", Iced",,20000,,,,,Uncategorized,draft,`)
 
@@ -687,5 +687,63 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
     const localizedLines = localizedCsv.slice(1).split('\r\n')
     expect(localizedLines[0]).toBe('Name,Category,Status,Duration (min)')
     expect(localizedLines[1]).toBe(`"Plain ""Tea"", Iced",Tanpa Kategori,Draf,`)
+  })
+})
+
+describe('toCatalogProduct & toCatalogCategory', () => {
+  it('preserves native Date timestamps and omits organizationId', () => {
+    const createdAt = new Date('2026-11-30T08:15:30.000Z')
+    const updatedAt = new Date('2026-11-30T09:45:00.000Z')
+
+    const product = toCatalogProduct({
+      id: SAMPLE_UUID_1,
+      name: 'Kopi Tubruk',
+      basePrice: 18000,
+      category: { name: 'Manual Brew' },
+      categoryId: SAMPLE_UUID_1,
+      createdAt,
+      description: null,
+      duration: null,
+      imageGallery: [],
+      imageStorageKey: null,
+      imageUrl: null,
+      lowStockThreshold: 5,
+      organizationId: 'org-secret-1',
+      originalPrice: null,
+      sku: 'KTB-01',
+      sortOrder: 0,
+      specifications: [],
+      status: 'active',
+      stock: 10,
+      updatedAt,
+      variants: [],
+    })
+
+    expect(product.createdAt).toBeInstanceOf(Date)
+    expect(product.updatedAt).toBeInstanceOf(Date)
+    expect(product.createdAt).toBe(createdAt)
+    expect(product.updatedAt).toBe(updatedAt)
+    expect('organizationId' in product).toBe(false)
+    expect('category' in product).toBe(false)
+
+    const category = toCatalogCategory(
+      {
+        id: SAMPLE_UUID_1,
+        name: 'Manual Brew',
+        organizationId: 'org-secret-1',
+        slug: 'manual-brew',
+        sortOrder: 1,
+      },
+      4,
+    )
+
+    expect(category).toEqual({
+      id: SAMPLE_UUID_1,
+      name: 'Manual Brew',
+      productCount: 4,
+      slug: 'manual-brew',
+      sortOrder: 1,
+    })
+    expect('organizationId' in category).toBe(false)
   })
 })

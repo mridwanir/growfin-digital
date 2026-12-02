@@ -10,10 +10,6 @@ import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytic
 import type { MerchantTenantSummary } from '@/features/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
-
 export const SETTINGS_TABS = ['general', 'hours', 'billing', 'domain'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
@@ -37,18 +33,18 @@ export interface UpdateTenantSettingsInput {
   transactionIntent?: TransactionIntent
 }
 
-export interface SerializedOverviewTenant {
+export interface OverviewTenant {
   address: string | null
   businessType: BusinessType | null
   category: string | null
   city: string | null
   customDomain: string | null
-  domainActiveUntil: string | null
+  domainActiveUntil: Date | null
   id: string
   name: string
   packageTier: SubscriptionTier | null
   phone: string | null
-  siteActiveUntil: string | null
+  siteActiveUntil: Date | null
   slug: string
   status: StoreStatus
   transactionIntent: TransactionIntent
@@ -57,6 +53,6 @@ export interface SerializedOverviewTenant {
 export interface DashboardOverviewData {
   metrics: TenantAnalyticsMetrics
   range: AnalyticsRange
-  tenant: SerializedOverviewTenant
+  tenant: OverviewTenant
   userName: string
 }

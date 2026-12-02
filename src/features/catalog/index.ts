@@ -4,7 +4,7 @@ export {
   DeleteCategoryDialog,
   type DeleteCategoryDialogProps,
 } from './categories/delete-category-dialog'
-export { DEFAULT_CSV_COLUMN_GROUPS, sanitizeCsvCell, serializeProductsToCsv } from './csv'
+export { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from './csv'
 export type {
   CatalogCsvColumnGroup,
   ExportCatalogScope,
@@ -67,6 +67,6 @@ export {
   variantOptionSchema,
   variantSchema,
 } from './schemas'
-export { serializeCategory, serializeProduct } from './serializers'
-export type { CategorySerializationInput, ProductSerializationInput } from './serializers'
+export { toCatalogCategory, toCatalogProduct } from './serializers'
+export type { CatalogCategoryInput, CatalogProductInput } from './serializers'
 export type * from './types'

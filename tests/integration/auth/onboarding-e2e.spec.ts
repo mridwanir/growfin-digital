@@ -306,7 +306,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
         name: lookupPayload.profile.name,
         address: lookupPayload.profile.address,
         businessType: lookupPayload.profile.classification.businessType,
-        category: lookupPayload.profile.classification.category,
+        category: lookupPayload.profile.classification.category ?? '',
         city: lookupPayload.profile.city,
         googleMapsUrl: lookupPayload.profile.googleMapsUrl,
         googlePlaceId: lookupPayload.profile.googlePlaceId,
@@ -318,8 +318,8 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
         transactionIntent: lookupPayload.profile.classification.transactionIntent,
       })
 
-      expect(createResult.success).toBe(true)
-      if (!createResult.success) return
+      expect(createResult.data).toBeDefined()
+      if (!createResult.data) return
       createdOrgIds.push(createResult.data.organizationId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(true)
@@ -410,7 +410,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       const createResult = await createStoreOnboardingAction({
         name: lookupPayload.profile.name,
         businessType: lookupPayload.profile.classification.businessType,
-        category: lookupPayload.profile.classification.category,
+        category: lookupPayload.profile.classification.category ?? '',
         googleMapsUrl: lookupPayload.profile.googleMapsUrl,
         googlePlaceId: lookupPayload.profile.googlePlaceId,
         googlePlaceTypes: lookupPayload.profile.googlePlaceTypes,
@@ -422,8 +422,8 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       })
       consoleErrorSpy.mockRestore()
 
-      expect(createResult.success).toBe(true)
-      if (!createResult.success) return
+      expect(createResult.data).toBeDefined()
+      if (!createResult.data) return
       createdOrgIds.push(createResult.data.organizationId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(false)

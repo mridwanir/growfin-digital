@@ -1,4 +1,15 @@
 {
+  "errors": {
+    "discardDraftFailed": "Failed to discard storefront draft",
+    "draftNotFound": "Draft configuration not found",
+    "invalidInput": "Invalid storefront configuration data",
+    "publishDraftFailed": "Failed to publish storefront draft",
+    "publishedConfigNotFound": "No published configuration found to discard to",
+    "saveBeforePublishFailed": "Failed to save draft before publishing",
+    "saveDraftFailed": "Failed to save storefront draft",
+    "tenantNotFound": "Tenant not found or forbidden",
+    "unauthorized": "Your session has expired. Please sign in again."
+  },
   "inspector": {
     "addGalleryImage": "Add image",
     "addNavLink": "Add link",

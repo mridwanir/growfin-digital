@@ -1,10 +1,6 @@
 import type { StorefrontReviewsLabels } from '../i18n'
-import type {
-  ReviewsBlockContent,
-  SerializedTenant,
-  SerializedTestimonial,
-  StorefrontBlock,
-} from '../types'
+import type { ReviewsBlockContent, SerializedTestimonial, StorefrontBlock } from '../types'
+import type { Tenant } from '@/db/schema/auth'
 
 import { cn } from 'cn'
 import { ExternalLink, MessageSquareQuote } from 'lucide-react'
@@ -13,7 +9,7 @@ import { DEFAULT_REVIEWS_LABELS } from '../i18n'
 
 export interface ReviewsBlockProps {
   block: StorefrontBlock<ReviewsBlockContent>
-  tenant: SerializedTenant
+  tenant: Tenant
   labels?: Partial<StorefrontReviewsLabels>
   className?: string
 }

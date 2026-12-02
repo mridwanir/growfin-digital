@@ -12,14 +12,13 @@ import {
   MeracikWatermark,
   pickStorefrontIntentChrome,
   RoastCraftRenderer,
-  serializeRecord,
   StorefrontIntent,
 } from '@/features/storefront'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale } from '@/lib/i18n/locales'
-// oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
+
 export const instant = false
 
 // oxlint-disable react/no-danger -- Structured JSON-LD script for SEO
@@ -93,11 +92,7 @@ export default async function SitePage({ params }: SitePageProps) {
   }
 
   const jsonLd = buildLocalBusinessJsonLd(tenant, config, { locale: tenantLocale })
-  const serializedTenant = serializeRecord(tenant)
-  const serializedConfig = serializeRecord(config)
-  const serializedCategories = serializeRecord(categories)
-  const serializedProducts = serializeRecord(products)
-  const headerNavVisible = hasVisibleHeaderNav(serializedConfig)
+  const headerNavVisible = hasVisibleHeaderNav(config)
   const intentChrome = pickStorefrontIntentChrome(chrome)
 
   return (
@@ -105,19 +100,19 @@ export default async function SitePage({ params }: SitePageProps) {
       chrome={intentChrome}
       hasVisibleHeaderNav={headerNavVisible}
       locale={tenantLocale}
-      tenant={serializedTenant}
+      tenant={tenant}
     >
       <script
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         type="application/ld+json"
       />
       <RoastCraftRenderer
-        categories={serializedCategories}
+        categories={categories}
         chrome={chrome}
-        config={serializedConfig}
+        config={config}
         locale={tenantLocale}
-        products={serializedProducts}
-        tenant={serializedTenant}
+        products={products}
+        tenant={tenant}
       >
         <StorefrontIntent.FloatingSafetyTrigger />
         <StorefrontIntent.CustomizationModal />

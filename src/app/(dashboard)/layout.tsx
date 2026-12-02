@@ -1,4 +1,3 @@
-/* oxlint-disable react/only-export-components -- Next.js route segment config */
 import type { ReactNode } from 'react'
 
 import { NextIntlClientProvider } from 'next-intl'
@@ -21,7 +20,7 @@ export default async function DashboardRootLayout({ children }: { children: Reac
   return (
     <html className={rootFontClassName} lang={platformLocale}>
       <body>
-        <NextIntlClientProvider locale={platformLocale} messages={null}>
+        <NextIntlClientProvider locale={platformLocale} messages={null} timeZone="Asia/Jakarta">
           <DashboardGuard>{children}</DashboardGuard>
         </NextIntlClientProvider>
       </body>

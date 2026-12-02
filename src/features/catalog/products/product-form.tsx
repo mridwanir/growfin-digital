@@ -1,11 +1,11 @@
 'use client'
 
 import type {
+  CatalogCategory,
+  CatalogProduct,
   CreateProductInput,
   ProductVariantInput,
-  SerializedCategory,
-  SerializedProduct,
-  UpdateProductInput,
+  UpdateProductFieldsInput,
 } from '../types'
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { ProductStatus, SpecificationItem } from '@/db/schema/catalog'
@@ -17,6 +17,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useRef, useState, useTransition } from 'react'
 
+import { ChoiceCard } from '@/components/shared/choice-card'
 import {
   Accordion,
   AccordionContent,
@@ -26,14 +27,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  SelectableCard,
-} from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogBody,
@@ -44,9 +38,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
+import { RadioGroup } from '@/components/ui/radio-group'
 import {
   Select,
   SelectContent,
@@ -60,13 +60,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createProductAction, updateProductAction } from '../actions'
 import {
   createProductSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
   PRODUCT_FIELD_MESSAGES,
-  updateProductSchema,
+  updateProductFieldsSchema,
 } from '../schemas'
 import { DeleteProductsDialog } from './delete-products-dialog'
 import { MediaGalleryField } from './media-gallery-field'
@@ -93,8 +94,8 @@ export interface ProductMediaState {
 }
 
 export interface ProductFormProps {
-  categories: SerializedCategory[]
-  initialProduct?: SerializedProduct
+  categories: CatalogCategory[]
+  initialProduct?: CatalogProduct
   mode: 'create' | 'edit'
   tenantTransactionIntent: TransactionIntent
 }
@@ -146,7 +147,7 @@ type CommonTranslator = LocaleTranslator<'common'>
 type FieldErrorRecord = Record<string, string[] | undefined>
 
 function mapSerializedVariantsToInput(
-  variants: SerializedProduct['variants'] | undefined,
+  variants: CatalogProduct['variants'] | undefined,
 ): ProductVariantInput[] {
   return (variants ?? []).map(variant => ({
     name: variant.name,
@@ -159,7 +160,7 @@ function mapSerializedVariantsToInput(
   }))
 }
 
-function buildBaselineSnapshot(product?: SerializedProduct): FormBaselineSnapshot {
+function buildBaselineSnapshot(product?: CatalogProduct): FormBaselineSnapshot {
   const trackInventory = product ? product.stock !== null : false
   return {
     name: product?.name ?? '',
@@ -436,12 +437,30 @@ function validateVariantsFields(
   return variantMessages.length > 0 ? { variants: variantMessages } : {}
 }
 
+function collectCombinedSchemaErrors(
+  parsed: { error?: { issues: Parameters<typeof buildFieldErrorMap>[0] }; success: boolean },
+  preValidationErrors: Record<string, string[]>,
+  hasCustomVariantErrors: boolean,
+): Record<string, string[]> | null {
+  const schemaErrors =
+    parsed.success || !parsed.error ? {} : buildFieldErrorMap(parsed.error.issues)
+  if (hasCustomVariantErrors && schemaErrors.variants) {
+    delete schemaErrors.variants
+  }
+  const combinedErrors = mergeFieldErrors(preValidationErrors, schemaErrors)
+  if (Object.keys(combinedErrors).length > 0 || !parsed.success) {
+    return combinedErrors
+  }
+  return null
+}
+
 function validateAndBuildProductPayload(
   input: ProductSubmissionInput,
   tCatalog: CatalogTranslator,
   tCommon: CommonTranslator,
 ):
-  | { data: CreateProductInput | UpdateProductInput; success: true }
+  | { data: CreateProductInput; mode: 'create'; success: true }
+  | { data: UpdateProductFieldsInput; mode: 'edit'; success: true }
   | { errors: Record<string, string[]>; success: false } {
   const pricing = validatePricingFields(input.basePriceInput, input.originalPriceInput, tCatalog)
   const inventory = validateInventoryFields(
@@ -462,7 +481,7 @@ function validateAndBuildProductPayload(
     mergeFieldErrors(inventory.errors, mergeFieldErrors(additional.errors, variantsErrors)),
   )
 
-  const candidatePayload: CreateProductInput | UpdateProductInput = {
+  const candidatePayload: CreateProductInput | UpdateProductFieldsInput = {
     name: input.name.trim(),
     basePrice: pricing.basePrice,
     categoryId: input.categoryId,
@@ -512,22 +531,26 @@ function validateAndBuildProductPayload(
     return undefined
   }
 
-  const schema = input.mode === 'create' ? createProductSchema : updateProductSchema
-  const parsed = schema.safeParse(candidatePayload, {
+  const zodOptions = {
     error: createZodErrorMap(translateZodKey, { fieldMessages: PRODUCT_FIELD_MESSAGES }),
-  })
-
-  const schemaErrors = parsed.success ? {} : buildFieldErrorMap(parsed.error.issues)
-  if (variantsErrors.variants?.length && schemaErrors.variants) {
-    delete schemaErrors.variants
   }
-  const combinedErrors = mergeFieldErrors(preValidationErrors, schemaErrors)
+  const hasCustomVariantErrors = Boolean(variantsErrors.variants?.length)
 
-  if (Object.keys(combinedErrors).length > 0 || !parsed.success) {
-    return { errors: combinedErrors, success: false }
+  if (input.mode === 'create') {
+    const parsed = createProductSchema.safeParse(candidatePayload, zodOptions)
+    const errors = collectCombinedSchemaErrors(parsed, preValidationErrors, hasCustomVariantErrors)
+    if (errors || !parsed.success) {
+      return { errors: errors ?? preValidationErrors, success: false }
+    }
+    return { data: parsed.data, mode: 'create', success: true }
   }
 
-  return { data: parsed.data, success: true }
+  const parsed = updateProductFieldsSchema.safeParse(candidatePayload, zodOptions)
+  const errors = collectCombinedSchemaErrors(parsed, preValidationErrors, hasCustomVariantErrors)
+  if (errors || !parsed.success) {
+    return { errors: errors ?? preValidationErrors, success: false }
+  }
+  return { data: parsed.data, mode: 'edit', success: true }
 }
 
 function computeDiscountPercent(basePriceInput: string, originalPriceInput: string): number {
@@ -607,13 +630,13 @@ function ProductFormHeader({
               {isPending ? <Spinner className="size-4" /> : null}
               <span>{tCatalog('form.saveDraft')}</span>
             </Button>
-            <Button disabled={isPending} type="button" variant="primary" onClick={onPublish}>
+            <Button disabled={isPending} type="button" variant="default" onClick={onPublish}>
               {isPending ? <Spinner className="size-4" /> : null}
               <span>{tCatalog('form.publishProduct')}</span>
             </Button>
           </>
         ) : (
-          <Button disabled={isPending} form="product-editor-form" type="submit" variant="primary">
+          <Button disabled={isPending} form="product-editor-form" type="submit" variant="default">
             {isPending ? <Spinner className="size-4" /> : null}
             <span>{isPending ? tCatalog('form.saving') : tCatalog('form.saveChanges')}</span>
           </Button>
@@ -639,7 +662,7 @@ function BasicInformationCard({
   tCatalog,
 }: {
   name: string
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   categoryId: string | null
   description: string
   fieldErrors: FieldErrorRecord
@@ -869,42 +892,28 @@ function StatusAndPricingCards({
           <CardDescription>{tCatalog('form.statusDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div
+          <RadioGroup
             aria-label={tCatalog('form.statusGroupLabel')}
             className="flex flex-col gap-2.5"
-            role="radiogroup"
+            disabled={isPending}
+            name="status"
+            value={status}
+            onValueChange={nextValue => {
+              onStatusChange(nextValue as ProductStatus)
+              clearFieldError('status')
+            }}
           >
-            {PRODUCT_STATUSES.map(option => {
-              const isSelected = status === option
-              return (
-                <SelectableCard
-                  key={option}
-                  as="label"
-                  className="gap-1 p-3.5"
-                  selected={isSelected}
-                >
-                  <input
-                    checked={isSelected}
-                    className="sr-only"
-                    disabled={isPending}
-                    name="status"
-                    type="radio"
-                    value={option}
-                    onChange={() => {
-                      onStatusChange(option)
-                      clearFieldError('status')
-                    }}
-                  />
-                  <span className="text-primary text-sm font-semibold">
-                    {tCatalog(`form.statuses.${option}.label`)}
-                  </span>
-                  <span className="text-secondary text-xs text-pretty">
-                    {tCatalog(`form.statuses.${option}.description`)}
-                  </span>
-                </SelectableCard>
-              )
-            })}
-          </div>
+            {PRODUCT_STATUSES.map(option => (
+              <ChoiceCard
+                key={option}
+                className="p-3.5"
+                description={tCatalog(`form.statuses.${option}.description`)}
+                title={tCatalog(`form.statuses.${option}.label`)}
+                value={option}
+                variant="radio"
+              />
+            ))}
+          </RadioGroup>
         </CardContent>
       </Card>
 
@@ -917,8 +926,10 @@ function StatusAndPricingCards({
           <Field data-invalid={Boolean(fieldErrors.basePrice?.length)}>
             <FieldLabel htmlFor="product-base-price">{tCatalog('form.basePriceLabel')}</FieldLabel>
             <InputGroup>
-              <InputPrefix>{tCatalog('form.currencyPrefix')}</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>{tCatalog('form.currencyPrefix')}</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 required
                 aria-invalid={Boolean(fieldErrors.basePrice?.length)}
                 className="tabular-nums"
@@ -956,8 +967,10 @@ function StatusAndPricingCards({
               )}
             </div>
             <InputGroup>
-              <InputPrefix>{tCatalog('form.currencyPrefix')}</InputPrefix>
-              <Input
+              <InputGroupAddon align="inline-start">
+                <InputGroupText>{tCatalog('form.currencyPrefix')}</InputGroupText>
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-invalid={Boolean(fieldErrors.originalPrice?.length)}
                 className="tabular-nums"
                 disabled={isPending}
@@ -1277,18 +1290,19 @@ function AdditionalDetailsCard({
                         onChange={e => onUpdateSpecification(row.key, 'value', e.target.value)}
                       />
                     </Field>
-                    <IconButton
+                    <Button
+                      className="text-secondary hover:text-primary"
                       disabled={isPending}
-                      size="md"
-                      tone="subtle"
+                      size="icon"
                       type="button"
+                      variant="ghost"
                       onClick={() => onRemoveSpecification(row.key)}
                       aria-label={tCatalog('form.removeSpecification', {
                         index: String(index + 1),
                       })}
                     >
                       <Trash2 className="size-4" />
-                    </IconButton>
+                    </Button>
                   </div>
                 )
               })}
@@ -1317,7 +1331,7 @@ export function ProductForm({
   const [baseline, setBaseline] = useState<FormBaselineSnapshot>(() =>
     buildBaselineSnapshot(initialProduct),
   )
-  const [persistedProduct, setPersistedProduct] = useState<SerializedProduct | undefined>(
+  const [persistedProduct, setPersistedProduct] = useState<CatalogProduct | undefined>(
     initialProduct,
   )
 
@@ -1458,7 +1472,7 @@ export function ProductForm({
     clearFieldError('specifications')
   }
 
-  const applySavedProduct = (savedProduct: SerializedProduct) => {
+  const applySavedProduct = (savedProduct: CatalogProduct) => {
     const nextBaseline = buildBaselineSnapshot(savedProduct)
     setPersistedProduct(savedProduct)
     setBaseline(nextBaseline)
@@ -1525,10 +1539,10 @@ export function ProductForm({
 
     startTransition(async () => {
       const result =
-        mode === 'create'
+        validation.mode === 'create'
           ? await createProductAction(validation.data)
           : persistedProduct
-            ? await updateProductAction(persistedProduct.id, validation.data)
+            ? await updateProductAction({ productId: persistedProduct.id, ...validation.data })
             : null
 
       if (!result) {
@@ -1536,16 +1550,19 @@ export function ProductForm({
         return
       }
 
-      if (!result.success) {
-        if (result.fieldErrors) {
-          setFieldErrors(result.fieldErrors)
-          requestAnimationFrame(() => focusFirstError(result.fieldErrors ?? {}))
+      if (result.data === undefined) {
+        const nextFieldErrors = getActionFieldErrors(result)
+        if (Object.keys(nextFieldErrors).length > 0) {
+          setFieldErrors(nextFieldErrors)
+          requestAnimationFrame(() => focusFirstError(nextFieldErrors))
         }
         setServerError(
-          result.error ||
+          getActionErrorMessage(
+            result,
             tCatalog(
               mode === 'create' ? 'errors.createProductFailed' : 'errors.updateProductFailed',
             ),
+          ),
         )
         return
       }
@@ -1725,7 +1742,7 @@ export function ProductForm({
                   <Button
                     disabled={isPending}
                     type="button"
-                    variant="danger"
+                    variant="destructive"
                     onClick={() => setIsDeleteOpen(true)}
                   >
                     <Trash2 className="size-4" data-icon="inline-start" />
@@ -1751,7 +1768,7 @@ export function ProductForm({
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={() => {
                 setIsDiscardOpen(false)
                 router.push('/dashboard/products')

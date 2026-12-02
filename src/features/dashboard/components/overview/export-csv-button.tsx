@@ -6,6 +6,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import { Download } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
+import { formatWibDateStamp, triggerCsvDownload } from '@/lib/csv-download'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
@@ -19,20 +20,6 @@ export interface ExportCsvButtonProps {
   tenantSlug: string
 }
 
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000
-
-function triggerCsvDownload(csvContent: string, filename: string) {
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-  const objectUrl = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = objectUrl
-  anchor.download = filename
-  document.body.append(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(objectUrl)
-}
-
 function exportOverviewCsv(params: {
   locale: AppLocale
   metrics: TenantAnalyticsMetrics
@@ -41,7 +28,7 @@ function exportOverviewCsv(params: {
   tenantSlug: string
 }) {
   const now = new Date()
-  const dateStamp = new Date(now.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10)
+  const dateStamp = formatWibDateStamp(now)
   const filename = `overview-${params.tenantSlug}-${params.range}-${dateStamp}.csv`
   const csvContent = serializeOverviewReportToCsv(
     {
@@ -76,7 +63,7 @@ export function ExportCsvButton({
     })
   }
   return (
-    <Button size="md" type="button" variant="outline" onClick={handleExport}>
+    <Button size="default" type="button" variant="outline" onClick={handleExport}>
       <Download aria-hidden="true" className="size-4" />
       {t('overview.actions.exportCsv')}
     </Button>

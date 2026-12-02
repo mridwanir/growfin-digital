@@ -7,10 +7,6 @@ import type {
   VariantOption,
 } from '@/db/schema/catalog'
 
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
-
 export type CatalogProductSort =
   | 'default'
   | 'newest'
@@ -65,7 +61,7 @@ export interface CreateProductInput {
   variants?: ProductVariantInput[]
 }
 
-export interface UpdateProductInput {
+export interface UpdateProductFieldsInput {
   basePrice?: number
   categoryId?: string | null
   description?: string | null
@@ -84,6 +80,10 @@ export interface UpdateProductInput {
   variants?: ProductVariantInput[]
 }
 
+export interface UpdateProductInput extends UpdateProductFieldsInput {
+  productId: string
+}
+
 export interface CreateCategoryInput {
   name: string
   slug?: string
@@ -91,6 +91,7 @@ export interface CreateCategoryInput {
 }
 
 export interface UpdateCategoryInput {
+  categoryId: string
   name?: string
   slug?: string
   sortOrder?: number
@@ -117,24 +118,19 @@ export interface CatalogCounts {
   productCount: number
 }
 
-export type SerializedVariantOption = VariantOption
+export type CatalogVariantOption = VariantOption
 
-export type SerializedProductVariant = ProductVariant & {
-  options: SerializedVariantOption[]
+export type CatalogProductVariant = ProductVariant & {
+  options: CatalogVariantOption[]
 }
 
-export type SerializedProduct = Omit<
-  Product,
-  'createdAt' | 'imageGallery' | 'organizationId' | 'specifications' | 'updatedAt'
-> & {
+export type CatalogProduct = Omit<Product, 'imageGallery' | 'organizationId' | 'specifications'> & {
   categoryName: string | null
-  createdAt: string // ISO 8601
   imageGallery: string[]
   specifications: SpecificationItem[]
-  updatedAt: string // ISO 8601
-  variants: SerializedProductVariant[]
+  variants: CatalogProductVariant[]
 }
 
-export type SerializedCategory = Omit<Category, 'organizationId'> & {
+export type CatalogCategory = Omit<Category, 'organizationId'> & {
   productCount: number
 }

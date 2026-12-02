@@ -75,7 +75,7 @@ function createMockTenantSettings(
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     customDomain: tenant.customDomain ?? null,
     defaultLocale: tenant.defaultLocale ?? 'id',
-    domainActiveUntil: tenant.domainActiveUntil ? new Date(tenant.domainActiveUntil) : null,
+    domainActiveUntil: tenant.domainActiveUntil ?? null,
     googleMapsUrl: null,
     googlePlaceId: null,
     googlePlaceTypes: null,
@@ -84,7 +84,7 @@ function createMockTenantSettings(
     operatingHours: tenant.operatingHours ?? {},
     packageTier: tenant.packageTier ?? null,
     phone: tenant.phone,
-    siteActiveUntil: tenant.siteActiveUntil ? new Date(tenant.siteActiveUntil) : null,
+    siteActiveUntil: tenant.siteActiveUntil ?? null,
     slug: tenant.slug,
     status: tenant.status ?? 'draft',
     transactionIntent: tenant.transactionIntent ?? 'direct_order',
@@ -130,7 +130,6 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   it('renders General tab by default with read-only storefront URL, status badge, Storefront language, +62 sanitization, and omits legacy social-links card', async () => {
     const tenant = createMockTenant()
     vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
-      success: true,
       data: createMockTenantSettings(tenant, {
         defaultLocale: 'en',
         phone: '6281999888777',
@@ -201,7 +200,6 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   it('switches to Operating Hours tab via URL sync, toggles Temporarily closed without overwriting Monday-Sunday schedules', async () => {
     const tenant = createMockTenant()
     vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
-      success: true,
       data: createMockTenantSettings(tenant, {
         operatingHours: {
           ...tenant.operatingHours,
@@ -268,7 +266,6 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   it('supports grouped Business Type / Category selection including Other', async () => {
     const tenant = createMockTenant()
     vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
-      success: true,
       data: createMockTenantSettings(tenant, {
         businessType: null,
         category: 'Other',
@@ -346,7 +343,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     renderSettings(
       createMockTenant({
         packageTier: 'starter',
-        siteActiveUntil: '2025-01-15T10:00:00.000Z',
+        siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),
       'en',
@@ -355,5 +352,31 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
 
     await expect.element(page.getByText('Expired', { exact: true })).toBeVisible()
     expect(page.getByText('Live', { exact: true }).query()).toBeNull()
+  })
+
+  it('surfaces SafeActionResult validationErrors and serverError on General and Operating Hours tabs', async () => {
+    vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          name: ['Business name is invalid'],
+        },
+      },
+    })
+
+    renderSettings(createMockTenant(), 'en', 'general')
+
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect.element(page.getByText('Business name is invalid').first()).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Operating Hours' }).click()
+    vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
+      serverError: 'Tenant not found or forbidden',
+    })
+
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect.element(page.getByText('Tenant not found or forbidden')).toBeVisible()
   })
 })

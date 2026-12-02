@@ -18,13 +18,14 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 import { ArrowLeft, ChevronRight, MapPin, Store } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useRef, useState, useTransition } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createStoreOnboardingAction } from '../actions'
 import { generateSlug } from '../utils'
@@ -272,7 +273,7 @@ export function OnboardingWizard({
   const [operatingHours, setOperatingHours] = useState<OperatingHours | null>(null)
 
   // Step 2 Submit State
-  const [submitLoading, setSubmitLoading] = useState(false)
+  const [isSubmitPending, startSubmitTransition] = useTransition()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
 
@@ -493,26 +494,28 @@ export function OnboardingWizard({
   const handleSubmitValidPayload = async (payload: CreateStoreOnboardingInput) => {
     setSubmitError(null)
     setFieldErrors({})
-    setSubmitLoading(true)
 
-    try {
-      const result = await createStoreOnboardingAction(payload)
+    startSubmitTransition(async () => {
+      try {
+        const result = await createStoreOnboardingAction(payload)
 
-      if (!result.success) {
-        setSubmitError(result.error)
-        if (result.fieldErrors) {
-          setFieldErrors(result.fieldErrors)
+        if (result.validationErrors) {
+          setFieldErrors(getActionFieldErrors(result))
+          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.validationFailed')))
+          return
         }
-        return
-      }
 
-      const targetUrl = result.data?.redirectUrl || '/dashboard'
-      router.push(targetUrl)
-    } catch {
-      setSubmitError(t('onboarding.errors.unexpectedStep2'))
-    } finally {
-      setSubmitLoading(false)
-    }
+        if (result.serverError || !result.data) {
+          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.unexpectedStep2')))
+          return
+        }
+
+        const targetUrl = result.data.redirectUrl || '/dashboard'
+        router.push(targetUrl)
+      } catch {
+        setSubmitError(t('onboarding.errors.unexpectedStep2'))
+      }
+    })
   }
 
   const step2Notices = buildStep2Notices({
@@ -568,7 +571,7 @@ export function OnboardingWizard({
               step2Notices={step2Notices}
               storeName={storeName}
               submitError={submitError}
-              submitLoading={submitLoading}
+              submitLoading={isSubmitPending}
               transactionIntent={transactionIntent}
               onAddressChange={setAddress}
               onBackToStep1={handleBackToStep1}

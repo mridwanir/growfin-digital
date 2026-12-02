@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
 
@@ -66,13 +67,15 @@ export function DeleteProductsDialog({
 
     startTransition(async () => {
       const result = isSingle
-        ? await deleteProductAction(targetIds[0])
-        : await bulkDeleteProductsAction(targetIds)
+        ? await deleteProductAction({ productId: targetIds[0] })
+        : await bulkDeleteProductsAction({ productIds: targetIds })
 
-      if (!result.success) {
+      if (result.data === undefined) {
         setErrorMessage(
-          result.error ||
+          getActionErrorMessage(
+            result,
             tCatalog(isSingle ? 'errors.deleteProductFailed' : 'errors.bulkDeleteProductsFailed'),
+          ),
         )
         return
       }
@@ -137,7 +140,12 @@ export function DeleteProductsDialog({
           >
             {tCommon('actions.cancel')}
           </Button>
-          <Button disabled={isPending} type="button" variant="danger" onClick={handleConfirmDelete}>
+          <Button
+            disabled={isPending}
+            type="button"
+            variant="destructive"
+            onClick={handleConfirmDelete}
+          >
             {isPending ? (
               <>
                 <Spinner className="size-4" />

@@ -56,6 +56,7 @@ describe('sendInvoiceEmail (integration)', () => {
     })
 
     expect(sendSpy).toHaveBeenCalledOnce()
+    expect(sendSpy.mock.calls[0]?.[1]).toEqual({ idempotencyKey: 'invoice/ORD-BA-123' })
     const sentPayload = sendSpy.mock.calls[0]?.[0]
     expect(sentPayload).toMatchObject({
       from: 'MeracikWeb <noreply@meracikweb.id>',
@@ -119,6 +120,7 @@ describe('sendInvoiceEmail (integration)', () => {
     })
 
     expect(sendSpy).toHaveBeenCalledOnce()
+    expect(sendSpy.mock.calls[0]?.[1]).toEqual({ idempotencyKey: 'invoice/ORD-EN-123' })
     const sentPayload = sendSpy.mock.calls[0]?.[0]
     expect(sentPayload).toMatchObject({
       from: 'MeracikWeb <noreply@meracikweb.id>',
@@ -171,6 +173,25 @@ describe('sendInvoiceEmail (integration)', () => {
     })
 
     expect(apiErrorResult).toBeNull()
+  })
+
+  it('rejects invalid non-DNS-label tenant slugs non-fatally without calling Resend', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const sendSpy = vi.spyOn(resend.emails, 'send')
+
+    const result = await sendInvoiceEmail({
+      amount: 299000,
+      businessName: 'Injected Slug Store',
+      locale: 'id',
+      orderId: 'ORD-SLUG-ERR-1',
+      packageTier: 'starter',
+      slug: 'evil.com#@',
+      toEmail: 'owner@example.com',
+    })
+
+    expect(result).toBeNull()
+    expect(sendSpy).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalled()
   })
 
   it('dispatches invoice email in Tenant.defaultLocale during activateSubscriptionPayment without failing activation on email error', async () => {
@@ -226,6 +247,7 @@ describe('sendInvoiceEmail (integration)', () => {
       expect(activation.tenant.status).toBe('published')
       expect(activation.tenant.packageTier).toBe('starter')
       expect(sendSpy).toHaveBeenCalledOnce()
+      expect(sendSpy.mock.calls[0]?.[1]).toEqual({ idempotencyKey: `invoice/${payment.id}` })
 
       const sentPayload = sendSpy.mock.calls[0]?.[0]
       expect(sentPayload?.to).toBe(email)

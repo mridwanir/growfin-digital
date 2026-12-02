@@ -91,14 +91,15 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
         ],
       })
 
-      expect(created.success).toBe(true)
-      if (!created.success) return
+      expect(created.data).toBeDefined()
+      if (created.data === undefined) return
 
       // Swap gallery-1 into primary (imageStorageKey: null as produced by MediaGalleryField for saved gallery items)
       // and keep all photos -> zero S3 deletions
-      const swappedWithoutDelete = await updateProductAction(created.data.id, {
+      const swappedWithoutDelete = await updateProductAction({
         imageStorageKey: null,
         imageUrl: `${ENDPOINT}/${BUCKET}/${gallery1Key}`,
+        productId: created.data.id,
         imageGallery: [
           `${ENDPOINT}/${BUCKET}/${primaryOldKey}`,
           `${ENDPOINT}/${BUCKET}/${gallery2Key}`,
@@ -106,19 +107,19 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
         ],
       })
 
-      expect(swappedWithoutDelete.success).toBe(true)
+      expect(swappedWithoutDelete.data).toBeDefined()
       expect(sendSpy).not.toHaveBeenCalled()
 
       // Now remove old-primary and keep gallery-1 (primary), gallery-2, and externalUrl -> deletes ONLY old-primary
-      const removedOldPrimary = await updateProductAction(created.data.id, {
+      const removedOldPrimary = await updateProductAction({
         imageGallery: [`${ENDPOINT}/${BUCKET}/${gallery2Key}`, externalUrl],
         imageStorageKey: null,
         imageUrl: `${ENDPOINT}/${BUCKET}/${gallery1Key}`,
+        productId: created.data.id,
       })
 
-      expect(removedOldPrimary.success).toBe(true)
-      if (!removedOldPrimary.success) return
-
+      expect(removedOldPrimary.data).toBeDefined()
+      if (removedOldPrimary.data === undefined) return
       expect(removedOldPrimary.data.imageUrl).toBe(`${ENDPOINT}/${BUCKET}/${gallery1Key}`)
       expect(removedOldPrimary.data.imageGallery).toEqual([
         `${ENDPOINT}/${BUCKET}/${gallery2Key}`,
@@ -161,15 +162,16 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       ],
     })
 
-    expect(created.success).toBe(true)
-    if (!created.success) return
+    expect(created.data).toBeDefined()
+    if (created.data === undefined) return
 
     const oldVariantIds = created.data.variants.map(v => v.id)
     expect(oldVariantIds).toHaveLength(2)
 
     // Invalid update (missing categoryId) rolls back variants atomically
-    const failedUpdate = await updateProductAction(created.data.id, {
+    const failedUpdate = await updateProductAction({
       categoryId: crypto.randomUUID(),
+      productId: created.data.id,
       variants: [
         {
           name: 'Should Roll Back',
@@ -178,8 +180,10 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
         },
       ],
     })
-    expect(failedUpdate.success).toBe(false)
-
+    expect(failedUpdate.data).toBeUndefined()
+    expect(failedUpdate.validationErrors?.fieldErrors?.categoryId).toEqual([
+      'Category does not exist',
+    ])
     const afterRollback = await getProductById(
       tenantFixture.tenantId,
       merchantUserId,
@@ -188,7 +192,8 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
     expect(afterRollback?.variants.map(v => v.id)).toEqual(oldVariantIds)
 
     // Replace variants with negative, zero, and positive integer priceModifier options
-    const replaced = await updateProductAction(created.data.id, {
+    const replaced = await updateProductAction({
+      productId: created.data.id,
       variants: [
         {
           name: 'Cup Size',
@@ -207,8 +212,8 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       ],
     })
 
-    expect(replaced.success).toBe(true)
-    if (!replaced.success) return
+    expect(replaced.data).toBeDefined()
+    if (replaced.data === undefined) return
 
     expect(replaced.data.variants).toHaveLength(2)
     expect(replaced.data.variants[0]).toMatchObject({
@@ -246,9 +251,9 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
     ])
 
     // Clearing all variants via variants: [] removes all variant rows cleanly
-    const cleared = await updateProductAction(created.data.id, { variants: [] })
-    expect(cleared.success).toBe(true)
-    if (!cleared.success) return
+    const cleared = await updateProductAction({ productId: created.data.id, variants: [] })
+    expect(cleared.data).toBeDefined()
+    if (cleared.data === undefined) return
     expect(cleared.data.variants).toEqual([])
 
     const remainingDbVariants = await db

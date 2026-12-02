@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedCategory } from '../types'
+import type { CatalogCategory } from '../types'
 
 import { AlertCircle, AlertTriangle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -17,18 +17,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { deleteProductCategoryAction } from '../actions'
 
 export interface DeleteCategoryDialogProps {
-  category: SerializedCategory | null
+  category: CatalogCategory | null
   onDeleted: (categoryId: string) => void
   onOpenChange: (open: boolean) => void
   open: boolean
 }
 
 interface DeleteCategoryBodyProps {
-  category: SerializedCategory | null
+  category: CatalogCategory | null
   onClose: () => void
   onDeleted: (categoryId: string) => void
 }
@@ -48,9 +49,9 @@ function DeleteCategoryBody({ category, onClose, onDeleted }: DeleteCategoryBody
     const targetId = category.id
 
     startTransition(async () => {
-      const result = await deleteProductCategoryAction(targetId)
-      if (!result.success) {
-        setError(result.error || t('deleteFailedFallback'))
+      const result = await deleteProductCategoryAction({ categoryId: targetId })
+      if (result.data === undefined) {
+        setError(getActionErrorMessage(result, t('deleteFailedFallback')))
         return
       }
       onDeleted(targetId)
@@ -91,7 +92,7 @@ function DeleteCategoryBody({ category, onClose, onDeleted }: DeleteCategoryBody
         <Button
           disabled={isPending || !category}
           type="button"
-          variant="danger"
+          variant="destructive"
           onClick={handleConfirmDelete}
         >
           {isPending ? t('deleting') : t('confirmDelete')}

@@ -53,7 +53,7 @@ Component tests run in a real browser under `src/components/**/*.spec.tsx` using
 Integration tests run in Node under `tests/integration/**/*.spec.ts` against an in-memory PostgreSQL instance with network interception.
 
 - The only tier with external service dependencies.
-- Runs against an ephemeral PGlite PostgreSQL socket server started on a random port in `tests/integration/global-setup.ts`. Drizzle migrations and `neon_auth` schema run automatically before suites start.
+- Runs against an ephemeral PGlite PostgreSQL socket server started on a random port in `tests/integration/global-setup.ts`. Drizzle migrations run automatically before suites start.
 - Uses Mock Service Worker in `tests/integration/setup.ts` to intercept external HTTP calls at the network layer.
 - Tests Server Actions, Route Handlers, database queries, and external webhooks end to end.
 - Exercise real database operations with isolated tenant fixtures.

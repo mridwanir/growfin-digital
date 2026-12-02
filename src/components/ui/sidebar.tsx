@@ -9,7 +9,7 @@ import { cn } from 'cn'
 import { PanelLeftIcon } from 'lucide-react'
 import * as React from 'react'
 
-import { IconButton } from '@/components/ui/icon-button'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -251,19 +251,19 @@ function SidebarTrigger({
   className,
   onClick,
   ...props
-}: Omit<React.ComponentProps<typeof IconButton>, 'aria-label'> & {
+}: Omit<React.ComponentProps<typeof Button>, 'aria-label'> & {
   'aria-label'?: string
 }) {
   const { toggleSidebar } = useSidebar()
 
   return (
-    <IconButton
+    <Button
       aria-label={ariaLabel ?? 'Toggle Sidebar'}
-      className={className}
+      className={cn('text-secondary hover:text-primary', className)}
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
-      size="sm"
-      tone="subtle"
+      size="icon-sm"
+      variant="ghost"
       onClick={event => {
         onClick?.(event)
         toggleSidebar()
@@ -271,7 +271,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-    </IconButton>
+    </Button>
   )
 }
 

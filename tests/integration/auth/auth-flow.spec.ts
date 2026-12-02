@@ -230,6 +230,99 @@ describe('Self-Managed Better Auth Core Flow', () => {
     }
   })
 
+  it('blocks javascript: and data: URLs and escapes HTML characters in auth email callbacks', async () => {
+    const sendSpy = vi.spyOn(resend.emails, 'send').mockResolvedValue({
+      data: { id: 'escaped_email_1' },
+      error: null,
+      headers: null,
+    })
+
+    await expect(
+      auth.options.emailVerification?.sendVerificationEmail?.(
+        {
+          token: 'tok',
+          url: 'javascript:alert(1)',
+          user: {
+            id: 'u-1',
+            name: 'Test',
+            createdAt: new Date(),
+            email: testEmail,
+            emailVerified: false,
+            updatedAt: new Date(),
+          },
+        },
+        undefined,
+      ),
+    ).rejects.toThrow()
+
+    await expect(
+      auth.options.emailAndPassword?.sendResetPassword?.(
+        {
+          token: 'tok',
+          url: 'data:text/html,<script>alert(1)</script>',
+          user: {
+            id: 'u-1',
+            name: 'Test',
+            createdAt: new Date(),
+            email: testEmail,
+            emailVerified: true,
+            updatedAt: new Date(),
+          },
+        },
+        undefined,
+      ),
+    ).rejects.toThrow()
+
+    expect(sendSpy).not.toHaveBeenCalled()
+
+    await auth.options.emailVerification?.sendVerificationEmail?.(
+      {
+        token: 'tok',
+        url: 'https://meracikweb.id/verify?next="/dashboard"<script>',
+        user: {
+          id: 'u-1',
+          name: 'Test',
+          createdAt: new Date(),
+          email: testEmail,
+          emailVerified: false,
+          updatedAt: new Date(),
+        },
+      },
+      undefined,
+    )
+
+    const payload = sendSpy.mock.calls[0]?.[0]
+    const html = payload && 'html' in payload ? (payload.html ?? '') : ''
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('https://meracikweb.id/verify?next=%22/dashboard%22%3Cscript%3E')
+  })
+
+  it('surfaces Resend { data: null, error } failures in auth email callbacks instead of dropping them', async () => {
+    vi.spyOn(resend.emails, 'send').mockResolvedValueOnce({
+      data: null,
+      error: { name: 'validation_error', message: 'Resend API key invalid', statusCode: 403 },
+      headers: null,
+    })
+
+    await expect(
+      auth.options.emailAndPassword?.sendResetPassword?.(
+        {
+          token: 'tok',
+          url: 'https://meracikweb.id/reset-password?token=abc',
+          user: {
+            id: 'u-1',
+            name: 'Test',
+            createdAt: new Date(),
+            email: testEmail,
+            emailVerified: true,
+            updatedAt: new Date(),
+          },
+        },
+        undefined,
+      ),
+    ).rejects.toThrow('Resend API key invalid')
+  })
+
   it('configures trustedOrigins and organization additionalFields on Better Auth', () => {
     const expectedBaseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || 'meracikweb.id'
     expect(auth.options.trustedOrigins).toEqual(

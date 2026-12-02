@@ -1,4 +1,4 @@
-import type { SerializedSubscriptionPayment, TenantSettingsData } from '@/features/dashboard'
+import type { SubscriptionPaymentRecord, TenantSettingsData } from '@/features/dashboard'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { redirect } from 'next/navigation'
@@ -54,21 +54,21 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
     city: fullSettings.city,
     customDomain: fullSettings.customDomain,
     defaultLocale: fullSettings.defaultLocale,
-    domainActiveUntil: fullSettings.domainActiveUntil?.toISOString() ?? null,
+    domainActiveUntil: fullSettings.domainActiveUntil,
     operatingHours: fullSettings.operatingHours,
     packageTier: fullSettings.packageTier,
     phone: fullSettings.phone,
-    siteActiveUntil: fullSettings.siteActiveUntil?.toISOString() ?? null,
+    siteActiveUntil: fullSettings.siteActiveUntil,
     slug: fullSettings.slug,
     status: fullSettings.status,
     transactionIntent: fullSettings.transactionIntent,
   }
 
-  const serializedPayments: SerializedSubscriptionPayment[] = payments.map(payment => ({
+  const paymentRecords: SubscriptionPaymentRecord[] = payments.map(payment => ({
     id: payment.id,
     amount: payment.amount,
-    createdAt: payment.createdAt.toISOString(),
-    paidAt: payment.paidAt?.toISOString() ?? null,
+    createdAt: payment.createdAt,
+    paidAt: payment.paidAt,
     paymentGatewayRef: payment.paymentGatewayRef,
     paymentKind: payment.paymentKind,
     paymentMethod: payment.paymentMethod,
@@ -106,7 +106,7 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
               categoryCount={catalogCounts.categoryCount}
               midtransClientKey={env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
               midtransIsProduction={env.MIDTRANS_IS_PRODUCTION}
-              payments={serializedPayments}
+              payments={paymentRecords}
               productCount={catalogCounts.productCount}
               tenant={initialTenant}
             />

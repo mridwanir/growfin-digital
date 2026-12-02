@@ -25,9 +25,9 @@ export default async function DashboardWorkspaceLayout({ children }: { children:
     name: currentTenant.name,
     category: currentTenant.category,
     customDomain: currentTenant.customDomain,
-    domainActiveUntil: currentTenant.domainActiveUntil?.toISOString() ?? null,
+    domainActiveUntil: currentTenant.domainActiveUntil,
     packageTier: currentTenant.packageTier,
-    siteActiveUntil: currentTenant.siteActiveUntil?.toISOString() ?? null,
+    siteActiveUntil: currentTenant.siteActiveUntil,
     slug: currentTenant.slug,
     status: currentTenant.status,
   }

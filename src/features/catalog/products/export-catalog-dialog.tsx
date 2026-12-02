@@ -1,7 +1,7 @@
 'use client'
 
 import type { CatalogCsvColumnGroup, ExportCatalogScope } from '../csv'
-import type { SerializedProduct } from '../types'
+import type { CatalogProduct } from '../types'
 
 import { DownloadIcon, FileSpreadsheetIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -25,11 +25,11 @@ import { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from '../csv'
 import { isProductLowStock } from '../kpis'
 
 export interface ExportCatalogDialogProps {
-  filteredProducts: SerializedProduct[]
+  filteredProducts: CatalogProduct[]
   onExportDownload?: (csvContent: string, filename: string) => void
   onOpenChange: (open: boolean) => void
   open: boolean
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 const COLUMN_GROUP_ORDER: readonly CatalogCsvColumnGroup[] = [
@@ -39,10 +39,10 @@ const COLUMN_GROUP_ORDER: readonly CatalogCsvColumnGroup[] = [
 ]
 
 interface ExportCatalogDialogBodyProps {
-  filteredProducts: SerializedProduct[]
+  filteredProducts: CatalogProduct[]
   onExportDownload?: (csvContent: string, filename: string) => void
   onOpenChange: (open: boolean) => void
-  products: SerializedProduct[]
+  products: CatalogProduct[]
 }
 
 function createExportFilename(prefix: string): string {
@@ -81,7 +81,7 @@ function ExportCatalogDialogBody({
   }
 
   const handleDownload = () => {
-    let targetProducts: SerializedProduct[]
+    let targetProducts: CatalogProduct[]
     if (effectiveScope === 'low_stock') {
       targetProducts = lowStockProducts
     } else if (effectiveScope === 'filtered') {
@@ -253,7 +253,7 @@ function ExportCatalogDialogBody({
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
           {t('exportDialog.cancel')}
         </Button>
-        <Button type="button" variant="primary" onClick={handleDownload}>
+        <Button type="button" variant="default" onClick={handleDownload}>
           <DownloadIcon aria-hidden="true" data-icon="inline-start" />
           <span>{t('exportDialog.download')}</span>
         </Button>

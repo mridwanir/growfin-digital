@@ -12,15 +12,15 @@ export interface TenantEntitlementInput {
   packageTier: SubscriptionTier | null
   status: StoreStatus
   customDomain: string | null
-  siteActiveUntil: Date | string | null
-  domainActiveUntil: Date | string | null
+  siteActiveUntil: Date | null
+  domainActiveUntil: Date | null
 }
 
 export interface TenantEntitlementSource {
   customDomain?: string | null
-  domainActiveUntil?: Date | string | null
+  domainActiveUntil?: Date | null
   packageTier?: string | null
-  siteActiveUntil?: Date | string | null
+  siteActiveUntil?: Date | null
   status?: string | null
 }
 
@@ -86,26 +86,16 @@ export function resolveTenantEntitlements(
 
   const isDraftPreview = tier === null || tenant.status === 'draft'
   const isLocked = tenant.status === 'locked'
-  const siteActiveUntilDate = tenant.siteActiveUntil
-    ? tenant.siteActiveUntil instanceof Date
-      ? tenant.siteActiveUntil
-      : new Date(tenant.siteActiveUntil)
-    : null
   const isPlanExpired = Boolean(
-    siteActiveUntilDate && siteActiveUntilDate.getTime() <= now.getTime(),
+    tenant.siteActiveUntil && tenant.siteActiveUntil.getTime() <= now.getTime(),
   )
   const isPublished = tenant.status === 'published' && !isDraftPreview
   const capabilities = isDraftPreview || !plan ? DRAFT_PREVIEW_CAPABILITIES : plan.capabilities
 
-  const domainActiveUntilDate = tenant.domainActiveUntil
-    ? tenant.domainActiveUntil instanceof Date
-      ? tenant.domainActiveUntil
-      : new Date(tenant.domainActiveUntil)
-    : null
   const isDomainExpired = Boolean(
     tenant.customDomain &&
-    domainActiveUntilDate &&
-    domainActiveUntilDate.getTime() <= now.getTime(),
+    tenant.domainActiveUntil &&
+    tenant.domainActiveUntil.getTime() <= now.getTime(),
   )
   const hasActiveCustomDomain =
     capabilities.customDomain &&

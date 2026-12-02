@@ -30,7 +30,7 @@ export function HelpAuthActionsFallback({
         className={buttonVariants({
           className: 'max-w-[132px] truncate px-2.5 text-xs sm:max-w-none sm:px-3 sm:text-ui',
           size: 'sm',
-          variant: 'primary',
+          variant: 'default',
         })}
       >
         {registerLabel}
@@ -48,7 +48,7 @@ export function HelpAuthActionsFallback({
           {loginLabel}
         </NextLink>
         <NextLink
-          className={buttonVariants({ className: 'w-full', size: 'lg', variant: 'primary' })}
+          className={buttonVariants({ className: 'w-full', size: 'lg', variant: 'default' })}
           href="/register"
         >
           {registerLabel}
@@ -62,7 +62,7 @@ export function HelpAuthActionsFallback({
       <NextLink className={buttonVariants({ size: 'lg', variant: 'ghost' })} href="/login">
         {loginLabel}
       </NextLink>
-      <NextLink className={buttonVariants({ size: 'lg', variant: 'primary' })} href="/register">
+      <NextLink className={buttonVariants({ size: 'lg', variant: 'default' })} href="/register">
         {registerLabel}
       </NextLink>
     </>
@@ -85,7 +85,7 @@ export async function HelpAuthActions({
           className={buttonVariants({
             className: 'max-w-[132px] truncate px-2.5 text-xs sm:max-w-none sm:px-3 sm:text-ui',
             size: 'sm',
-            variant: 'primary',
+            variant: 'default',
           })}
         >
           {backToDashboardLabel}
@@ -96,7 +96,7 @@ export async function HelpAuthActions({
     if (variant === 'mobile-drawer') {
       return (
         <NextLink
-          className={buttonVariants({ className: 'w-full', size: 'lg', variant: 'primary' })}
+          className={buttonVariants({ className: 'w-full', size: 'lg', variant: 'default' })}
           href="/dashboard"
         >
           {backToDashboardLabel}
@@ -105,7 +105,7 @@ export async function HelpAuthActions({
     }
 
     return (
-      <NextLink className={buttonVariants({ size: 'lg', variant: 'primary' })} href="/dashboard">
+      <NextLink className={buttonVariants({ size: 'lg', variant: 'default' })} href="/dashboard">
         {backToDashboardLabel}
       </NextLink>
     )

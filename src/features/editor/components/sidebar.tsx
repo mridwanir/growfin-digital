@@ -13,7 +13,6 @@ import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { getRegionBlocks, getThemeManifest, STOREFRONT_REGIONS } from '@/features/storefront'
@@ -238,27 +237,29 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                           </button>
 
                           <div className="flex shrink-0 items-center gap-3">
-                            <IconButton
+                            <Button
                               aria-label={t('sidebar.moveBlockUp', { section: label })}
+                              className="text-secondary hover:text-primary"
                               disabled={isFirst}
-                              size="sm"
-                              tone="subtle"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => moveSection(block.id, 'up')}
                             >
                               <ChevronUp />
-                            </IconButton>
+                            </Button>
 
-                            <IconButton
+                            <Button
                               aria-label={t('sidebar.moveBlockDown', { section: label })}
+                              className="text-secondary hover:text-primary"
                               disabled={isLast}
-                              size="sm"
-                              tone="subtle"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => moveSection(block.id, 'down')}
                             >
                               <ChevronDown />
-                            </IconButton>
+                            </Button>
 
                             <Switch
                               aria-label={t('sidebar.toggleVisibility', { section: label })}
@@ -269,15 +270,16 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                               }
                             />
 
-                            <IconButton
+                            <Button
                               aria-label={t('sidebar.deleteBlock', { section: label })}
-                              size="sm"
-                              tone="subtle"
+                              className="text-secondary hover:text-primary"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => deleteBlock(block.id)}
                             >
                               <Trash2 />
-                            </IconButton>
+                            </Button>
                           </div>
                         </div>
                       )

@@ -6,7 +6,7 @@ import { cn } from 'cn'
 import { XIcon } from 'lucide-react'
 import * as React from 'react'
 
-import { IconButton } from '@/components/ui/icon-button'
+import { Button } from '@/components/ui/button'
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -82,11 +82,11 @@ function SheetContent({
           <SheetPrimitive.Close
             data-slot="sheet-close"
             render={
-              <IconButton
+              <Button
                 aria-label={closeLabel}
-                className="absolute top-3 right-3"
-                size="close"
-                tone="subtle"
+                className="text-secondary hover:text-primary absolute top-3 right-3 size-9 rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+                size="icon-sm"
+                variant="ghost"
               />
             }
           >

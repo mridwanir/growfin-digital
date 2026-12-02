@@ -1,4 +1,4 @@
-import type { SerializedCategory, SerializedProduct } from './types'
+import type { CatalogCategory, CatalogProduct } from './types'
 import type { Category, Product, ProductVariant, VariantOption } from '@/db/schema/catalog'
 
 export interface ProductSerializationInput extends Product {
@@ -15,12 +15,13 @@ export interface CategorySerializationInput extends Category {
   productCount?: number
 }
 
-export function serializeProduct(product: ProductSerializationInput): SerializedProduct {
+export function serializeProduct(product: ProductSerializationInput): CatalogProduct {
   return {
     id: product.id,
     name: product.name,
     basePrice: product.basePrice,
     categoryId: product.categoryId ?? null,
+    createdAt: product.createdAt,
     description: product.description ?? null,
     duration: product.duration ?? null,
     imageGallery: Array.isArray(product.imageGallery) ? [...product.imageGallery] : [],
@@ -32,15 +33,12 @@ export function serializeProduct(product: ProductSerializationInput): Serialized
     sortOrder: product.sortOrder,
     status: product.status,
     stock: product.stock ?? null,
+    updatedAt: product.updatedAt,
     categoryName:
       product.categoryName !== undefined ? product.categoryName : (product.category?.name ?? null),
-    createdAt:
-      product.createdAt instanceof Date ? product.createdAt.toISOString() : product.createdAt,
     specifications: Array.isArray(product.specifications)
       ? product.specifications.map(item => ({ label: item.label, value: item.value }))
       : [],
-    updatedAt:
-      product.updatedAt instanceof Date ? product.updatedAt.toISOString() : product.updatedAt,
     variants: (product.variants ?? []).map(variant => ({
       id: variant.id,
       name: variant.name,
@@ -60,7 +58,7 @@ export function serializeProduct(product: ProductSerializationInput): Serialized
 export function serializeCategory(
   category: CategorySerializationInput,
   productCount?: number,
-): SerializedCategory {
+): CatalogCategory {
   return {
     id: category.id,
     name: category.name,

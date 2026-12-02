@@ -1,10 +1,10 @@
 'use client'
 
 import type {
+  CatalogCategory,
+  CatalogProduct,
   CreateProductInput,
   ProductVariantInput,
-  SerializedCategory,
-  SerializedProduct,
   UpdateProductInput,
 } from '../types'
 import type { TransactionIntent } from '@/db/schema/auth'
@@ -44,7 +44,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -93,8 +92,8 @@ export interface ProductMediaState {
 }
 
 export interface ProductFormProps {
-  categories: SerializedCategory[]
-  initialProduct?: SerializedProduct
+  categories: CatalogCategory[]
+  initialProduct?: CatalogProduct
   mode: 'create' | 'edit'
   tenantTransactionIntent: TransactionIntent
 }
@@ -146,7 +145,7 @@ type CommonTranslator = LocaleTranslator<'common'>
 type FieldErrorRecord = Record<string, string[] | undefined>
 
 function mapSerializedVariantsToInput(
-  variants: SerializedProduct['variants'] | undefined,
+  variants: CatalogProduct['variants'] | undefined,
 ): ProductVariantInput[] {
   return (variants ?? []).map(variant => ({
     name: variant.name,
@@ -159,7 +158,7 @@ function mapSerializedVariantsToInput(
   }))
 }
 
-function buildBaselineSnapshot(product?: SerializedProduct): FormBaselineSnapshot {
+function buildBaselineSnapshot(product?: CatalogProduct): FormBaselineSnapshot {
   const trackInventory = product ? product.stock !== null : false
   return {
     name: product?.name ?? '',
@@ -607,13 +606,13 @@ function ProductFormHeader({
               {isPending ? <Spinner className="size-4" /> : null}
               <span>{tCatalog('form.saveDraft')}</span>
             </Button>
-            <Button disabled={isPending} type="button" variant="primary" onClick={onPublish}>
+            <Button disabled={isPending} type="button" variant="default" onClick={onPublish}>
               {isPending ? <Spinner className="size-4" /> : null}
               <span>{tCatalog('form.publishProduct')}</span>
             </Button>
           </>
         ) : (
-          <Button disabled={isPending} form="product-editor-form" type="submit" variant="primary">
+          <Button disabled={isPending} form="product-editor-form" type="submit" variant="default">
             {isPending ? <Spinner className="size-4" /> : null}
             <span>{isPending ? tCatalog('form.saving') : tCatalog('form.saveChanges')}</span>
           </Button>
@@ -639,7 +638,7 @@ function BasicInformationCard({
   tCatalog,
 }: {
   name: string
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   categoryId: string | null
   description: string
   fieldErrors: FieldErrorRecord
@@ -1277,18 +1276,19 @@ function AdditionalDetailsCard({
                         onChange={e => onUpdateSpecification(row.key, 'value', e.target.value)}
                       />
                     </Field>
-                    <IconButton
+                    <Button
+                      className="text-secondary hover:text-primary"
                       disabled={isPending}
-                      size="md"
-                      tone="subtle"
+                      size="icon"
                       type="button"
+                      variant="ghost"
                       onClick={() => onRemoveSpecification(row.key)}
                       aria-label={tCatalog('form.removeSpecification', {
                         index: String(index + 1),
                       })}
                     >
                       <Trash2 className="size-4" />
-                    </IconButton>
+                    </Button>
                   </div>
                 )
               })}
@@ -1317,7 +1317,7 @@ export function ProductForm({
   const [baseline, setBaseline] = useState<FormBaselineSnapshot>(() =>
     buildBaselineSnapshot(initialProduct),
   )
-  const [persistedProduct, setPersistedProduct] = useState<SerializedProduct | undefined>(
+  const [persistedProduct, setPersistedProduct] = useState<CatalogProduct | undefined>(
     initialProduct,
   )
 
@@ -1458,7 +1458,7 @@ export function ProductForm({
     clearFieldError('specifications')
   }
 
-  const applySavedProduct = (savedProduct: SerializedProduct) => {
+  const applySavedProduct = (savedProduct: CatalogProduct) => {
     const nextBaseline = buildBaselineSnapshot(savedProduct)
     setPersistedProduct(savedProduct)
     setBaseline(nextBaseline)
@@ -1725,7 +1725,7 @@ export function ProductForm({
                   <Button
                     disabled={isPending}
                     type="button"
-                    variant="danger"
+                    variant="destructive"
                     onClick={() => setIsDeleteOpen(true)}
                   >
                     <Trash2 className="size-4" data-icon="inline-start" />
@@ -1751,7 +1751,7 @@ export function ProductForm({
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={() => {
                 setIsDiscardOpen(false)
                 router.push('/dashboard/products')

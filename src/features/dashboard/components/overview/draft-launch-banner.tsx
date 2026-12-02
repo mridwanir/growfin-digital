@@ -41,7 +41,7 @@ export function DraftLaunchBanner({ baseDomain, locale, slug }: DraftLaunchBanne
             {t('overview.draftBanner.steps.reviewProducts')}
           </Link>
           <Link
-            className={buttonVariants({ size: 'sm', variant: 'primary' })}
+            className={buttonVariants({ size: 'sm', variant: 'default' })}
             href="/dashboard/settings?tab=billing"
           >
             {t('overview.draftBanner.steps.choosePlan')}

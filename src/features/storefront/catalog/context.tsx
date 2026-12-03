@@ -9,7 +9,7 @@ export const ProductCatalogContext = createContext<ProductCatalogContextValue | 
 export function useProductCatalog(): ProductCatalogContextValue {
   const context = useContext(ProductCatalogContext)
   if (!context) {
-    throw new Error('useProductCatalog must be used within a ProductCatalog.Root component')
+    throw new Error('useProductCatalog must be used within a CatalogFilterShell component')
   }
   return context
 }

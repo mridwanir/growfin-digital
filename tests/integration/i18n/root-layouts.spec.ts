@@ -6,6 +6,10 @@ import React from 'react'
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import MarketingLocaleLayout, { generateStaticParams } from '@/app/(marketing)/[locale]/layout'
+import MarketingHomePage, {
+  generateMetadata as generateMarketingHomeMetadata,
+} from '@/app/(marketing)/[locale]/page'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
@@ -96,14 +100,11 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
   })
 
   describe('(marketing)/[locale]/layout.tsx', () => {
-    it('exports generateStaticParams for id and en', async () => {
-      const { generateStaticParams } = await import('@/app/(marketing)/[locale]/layout')
+    it('exports generateStaticParams for id and en', () => {
       expect(generateStaticParams()).toEqual([{ locale: 'id' }, { locale: 'en' }])
     })
 
-    it('renders <html lang="id"> and <html lang="en"> without calling cookies() or headers()', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
-
+    it('renders <html lang="id"> and <html lang="en"> without calling setRequestLocale(), cookies(), or headers()', async () => {
       mockRootLocale.mockResolvedValueOnce('id')
       const idHtml = renderToStaticMarkup(
         await MarketingLocaleLayout({
@@ -114,7 +115,6 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('--font-sans')
       expect(idHtml).toContain('--font-heading')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
 
       mockRootLocale.mockResolvedValueOnce('en')
       const enHtml = renderToStaticMarkup(
@@ -123,13 +123,12 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
         }),
       )
       expect(enHtml).toContain('lang="en"')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('en')
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
 
     it('invokes notFound() for unsupported locale params', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
       mockRootLocale.mockResolvedValueOnce('fr')
 
       await expect(
@@ -140,21 +139,23 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
     })
 
     it('renders localized marketing home page and generateMetadata for id and en', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
-      const { default: MarketingHomePage, generateMetadata } =
-        await import('@/app/(marketing)/[locale]/page')
-
-      const idMeta = await generateMetadata({ params: Promise.resolve({ locale: 'id' }) })
-      const enMeta = await generateMetadata({ params: Promise.resolve({ locale: 'en' }) })
+      const idMeta = await generateMarketingHomeMetadata({
+        params: Promise.resolve({ locale: 'id' }),
+      })
+      const enMeta = await generateMarketingHomeMetadata({
+        params: Promise.resolve({ locale: 'en' }),
+      })
       expect(idMeta.alternates?.canonical).toBe('/')
       expect(enMeta.alternates?.canonical).toBe('/en')
 
       mockRootLocale.mockResolvedValue('id')
-      const idHtml = renderToStaticMarkup(
+      const idStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await MarketingHomePage(),
         }),
       )
+      await idStream.allReady
+      const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Buat dan pratinjau gratis')
       expect(idHtml).toContain('Dirancang untuk bisnis lokal di seluruh Indonesia')
@@ -162,16 +163,19 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(idHtml).toContain('Pilih bahasa')
 
       mockRootLocale.mockResolvedValue('en')
-      const enHtml = renderToStaticMarkup(
+      const enStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await MarketingHomePage(),
         }),
       )
+      await enStream.allReady
+      const enHtml = await new Response(enStream).text()
       expect(enHtml).toContain('lang="en"')
       expect(enHtml).toContain('Build and preview free')
       expect(enHtml).toContain('Built for local businesses across Indonesia')
       expect(enHtml).toContain('Rp 299.000')
       expect(enHtml).toContain('Select language')
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })

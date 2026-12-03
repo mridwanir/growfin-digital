@@ -32,7 +32,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
-import { buildDashboardSettingsHref } from '@/lib/config/routing'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { reorderProductCategoriesAction } from '../actions'

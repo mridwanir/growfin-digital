@@ -1,6 +1,4 @@
 export * from './catalog-retry-banner'
-export * from './dashboard-overview'
-export * from './dashboard-shell'
 export type {
   OverviewCsvLabels,
   OverviewKpiCardsLabels,

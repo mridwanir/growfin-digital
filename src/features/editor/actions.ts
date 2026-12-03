@@ -15,10 +15,10 @@ import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
 import {
+  buildStorefrontConfigSchema,
   DEFAULT_STOREFRONT_BLOCKS,
   DEFAULT_STOREFRONT_THEME,
   normalizeStorefrontBlocks,
-  StorefrontConfigSchema,
 } from '@/features/storefront'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import {
@@ -28,7 +28,7 @@ import {
   tenantActionClient,
 } from '@/lib/safe-action'
 
-import { buildSaveDraftSchema, translateCommonZodIssue } from './schemas'
+import { buildSaveDraftSchema } from './schemas'
 
 import 'server-only'
 
@@ -161,24 +161,18 @@ function resolveSanitizedSections(
   const commonT = createLocaleTranslator(locale, 'common')
   let normalizedBlocks: StorefrontBlock[]
   try {
-    normalizedBlocks = normalizeStorefrontBlocks(rawSections)
+    normalizedBlocks = normalizeStorefrontBlocks(rawSections, commonT)
   } catch (error) {
     if (error instanceof z.ZodError) {
-      throwConfigValidationErrors(
-        commonT,
-        error.issues.map(issue => ({
-          message: translateCommonZodIssue(issue, commonT),
-          path: issue.path,
-        })),
-      )
+      throwConfigValidationErrors(commonT, error.issues)
     }
     throw error
   }
 
-  const configValidation = StorefrontConfigSchema.safeParse(
-    { sections: normalizedBlocks, theme },
-    { error: issue => ({ message: translateCommonZodIssue(issue, commonT) }) },
-  )
+  const configValidation = buildStorefrontConfigSchema(commonT).safeParse({
+    sections: normalizedBlocks,
+    theme,
+  })
   if (!configValidation.success) {
     throwConfigValidationErrors(commonT, configValidation.error.issues)
   }

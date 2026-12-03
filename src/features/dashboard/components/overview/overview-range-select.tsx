@@ -1,7 +1,6 @@
 'use client'
 
 import type { OverviewRangeSelectLabels } from '../labels'
-import type { AnalyticsRange } from '@/features/analytics'
 
 import { Calendar } from 'lucide-react'
 import { useQueryState } from 'nuqs'
@@ -23,7 +22,6 @@ export type { OverviewRangeSelectLabels }
 
 export interface OverviewRangeSelectProps {
   labels: OverviewRangeSelectLabels
-  range?: AnalyticsRange
 }
 
 export function OverviewRangeSelect({ labels }: OverviewRangeSelectProps) {

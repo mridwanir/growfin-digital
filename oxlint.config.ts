@@ -214,26 +214,13 @@ const TRACK2_BARREL_RESTRICTED_PATTERNS = [
   },
 ]
 
-const TRACK2_CLIENT_NON_AUTH_FILES = [
-  '**/src/features/*/schemas.ts',
-  '**/src/features/*/hooks/**/*.{ts,tsx}',
-  '**/src/features/*/utils/**/*.{ts,tsx}',
-  '**/src/features/{billing,catalog,editor,storefront}/components/**/*.{ts,tsx}',
-  '**/src/features/marketing/components/{navbar,faq-accordion}.tsx',
-  '**/src/features/catalog/{categories,products}/**/*.{ts,tsx}',
-  '**/src/features/storefront/{cart,catalog,intent,preview}/**/*.{ts,tsx}',
-  '**/src/features/storefront/blocks/header-nav-triggers.tsx',
-  '**/src/features/dashboard/components/{sidebar,settings}/**/*.{ts,tsx}',
-  '**/src/features/dashboard/components/{catalog-retry-banner,tenant-badges}.tsx',
-  '**/src/features/dashboard/components/overview/{export-csv-button,overview-csv,kpi-cards,overview-kpi-cards,overview-range-select,formatters}.{ts,tsx}',
-  '**/src/components/shared/**/*.{ts,tsx}',
-]
-
-const TRACK2_CLIENT_AUTH_FILES = [
-  '**/src/features/auth/schemas.ts',
-  '**/src/features/auth/components/**/*.{ts,tsx}',
-  '**/src/features/auth/hooks/**/*.{ts,tsx}',
-  '**/src/features/auth/utils/**/*.{ts,tsx}',
+const TRACK2_SERVER_FEATURE_FILES = [
+  '**/src/features/*/{actions,queries,mutations,server,i18n.server}.ts',
+  '**/src/features/billing/invoice.ts',
+  '**/src/features/marketing/metadata.ts',
+  '**/src/features/storefront/utils/seo.ts',
+  '**/src/features/dashboard/components/{coming-soon-workspace,dashboard-overview,dashboard-shell}.tsx',
+  '**/src/features/dashboard/components/overview/{activity-chart,category-interest-card,checkout-funnel-card,draft-launch-banner,popular-products-card,storefront-profile-card,traffic-sources-card}.tsx',
 ]
 
 const TRACK2_COOKIE_LOCALE_FILES = [
@@ -275,7 +262,6 @@ export default ashtrathLint(
           '**/src/features/*/utils/index.ts',
           '**/src/components/ui/**/*.{ts,tsx}',
           '**/src/features/marketing/components/**/*.{ts,tsx}',
-          ...TRACK2_CLIENT_NON_AUTH_FILES,
           ...TRACK2_COOKIE_LOCALE_FILES,
           '**/src/**/*.spec.{ts,tsx}',
         ],
@@ -313,16 +299,11 @@ export default ashtrathLint(
         },
       },
       {
-        excludeFiles: [
-          '**/src/lib/auth/server.ts',
-          '**/src/features/auth/index.ts',
-          ...TRACK2_CLIENT_AUTH_FILES,
-          '**/src/**/*.spec.{ts,tsx}',
-        ],
+        excludeFiles: ['**/src/lib/auth/server.ts', '**/src/**/*.spec.{ts,tsx}'],
         files: [
           '**/src/db/**/*.{ts,tsx}',
           '**/src/lib/auth/**/*.{ts,tsx}',
-          '**/src/features/auth/**/*.{ts,tsx}',
+          '**/src/features/auth/{actions,server}.ts',
         ],
         rules: {
           'eslint/no-restricted-imports': [
@@ -340,8 +321,11 @@ export default ashtrathLint(
         },
       },
       {
-        excludeFiles: ['**/src/**/*.spec.{ts,tsx}'],
-        files: TRACK2_CLIENT_AUTH_FILES,
+        files: ['**/src/features/auth/**/*.{ts,tsx}'],
+        excludeFiles: [
+          '**/src/features/auth/{actions,server,index}.ts',
+          '**/src/**/*.spec.{ts,tsx}',
+        ],
         rules: {
           'eslint/no-restricted-imports': [
             'error',
@@ -467,6 +451,37 @@ export default ashtrathLint(
         },
       },
       {
+        files: ['**/src/features/**/*.{ts,tsx}', '**/src/components/**/*.{ts,tsx}'],
+        excludeFiles: [
+          '**/src/features/auth/**/*',
+          '**/src/features/*/index.ts',
+          '**/src/features/*/utils/index.ts',
+          '**/src/components/ui/**/*',
+          ...TRACK2_SERVER_FEATURE_FILES,
+          '**/src/**/*.spec.{ts,tsx}',
+        ],
+        rules: {
+          'eslint/no-restricted-imports': [
+            'error',
+            {
+              paths: [
+                ...ORGANIZATION_RESTRICTED_PATHS,
+                ...EMAIL_RESTRICTED_PATHS,
+                ...SAFE_ACTION_RESTRICTED_PATHS,
+                ...TRACK2_GLOBAL_RESTRICTED_PATHS,
+                ...TRACK2_SET_REQUEST_LOCALE_PATHS,
+                ...TRACK2_CLIENT_I18N_PATHS,
+              ],
+              patterns: [
+                ...EMAIL_RESTRICTED_PATTERNS,
+                ...TRACK2_GLOBAL_RESTRICTED_PATTERNS,
+                ...TRACK2_CLIENT_I18N_PATTERNS,
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: ['**/src/features/marketing/components/**/*.{ts,tsx}'],
         excludeFiles: [
           '**/src/features/marketing/components/{navbar,faq-accordion}.tsx',
@@ -483,35 +498,6 @@ export default ashtrathLint(
                 ...TRACK2_GLOBAL_RESTRICTED_PATHS,
                 ...TRACK2_SET_REQUEST_LOCALE_PATHS,
                 ...TRACK2_CLIENT_MESSAGE_RUNTIME_PATHS,
-              ],
-              patterns: [
-                ...EMAIL_RESTRICTED_PATTERNS,
-                ...TRACK2_GLOBAL_RESTRICTED_PATTERNS,
-                ...TRACK2_CLIENT_I18N_PATTERNS,
-              ],
-            },
-          ],
-        },
-      },
-      {
-        files: TRACK2_CLIENT_NON_AUTH_FILES,
-        excludeFiles: [
-          '**/src/features/auth/**/*',
-          '**/src/features/*/utils/index.ts',
-          '**/src/features/storefront/utils/seo.ts',
-          '**/src/**/*.spec.{ts,tsx}',
-        ],
-        rules: {
-          'eslint/no-restricted-imports': [
-            'error',
-            {
-              paths: [
-                ...ORGANIZATION_RESTRICTED_PATHS,
-                ...EMAIL_RESTRICTED_PATHS,
-                ...SAFE_ACTION_RESTRICTED_PATHS,
-                ...TRACK2_GLOBAL_RESTRICTED_PATHS,
-                ...TRACK2_SET_REQUEST_LOCALE_PATHS,
-                ...TRACK2_CLIENT_I18N_PATHS,
               ],
               patterns: [
                 ...EMAIL_RESTRICTED_PATTERNS,
@@ -549,7 +535,7 @@ export default ashtrathLint(
           'eslint/no-restricted-imports': [
             'error',
             {
-              patterns: [...TRACK2_GLOBAL_RESTRICTED_PATTERNS],
+              patterns: [...TRACK2_GLOBAL_RESTRICTED_PATTERNS, ...TRACK2_CLIENT_I18N_PATTERNS],
               paths: [
                 ...ORGANIZATION_RESTRICTED_PATHS,
                 ...SAFE_ACTION_RESTRICTED_PATHS,

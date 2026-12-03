@@ -98,10 +98,3 @@ export function isLoopbackHost(hostname: string): boolean {
     normalized === '::1'
   )
 }
-
-export const DASHBOARD_SETTINGS_TABS = ['general', 'hours', 'billing', 'domain'] as const
-export type DashboardSettingsTab = (typeof DASHBOARD_SETTINGS_TABS)[number]
-
-export function buildDashboardSettingsHref(tab?: DashboardSettingsTab): string {
-  return tab ? `/dashboard/settings?tab=${tab}` : '/dashboard/settings'
-}

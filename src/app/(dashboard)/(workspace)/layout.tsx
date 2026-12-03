@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
-import { DashboardShell } from '@/features/dashboard'
+import { DashboardShell } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'

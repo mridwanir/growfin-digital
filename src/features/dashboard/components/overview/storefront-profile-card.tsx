@@ -1,4 +1,4 @@
-import type { DashboardOverviewTenant } from '../dashboard-overview'
+import type { DashboardOverviewTenant } from '../../types'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 

@@ -11,8 +11,9 @@ export interface ExpiredSiteScreenProps {
 }
 
 export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenProps) {
-  const displayTitle = businessName || labels.fallbackBusinessName
-  const supportGreeting = labels.supportWhatsAppGreeting
+  const displayTitle = businessName?.trim() || labels.fallbackBusinessName
+  const description = labels.description.replaceAll('{businessName}', displayTitle)
+  const supportGreeting = labels.supportWhatsAppGreeting.replaceAll('{businessName}', displayTitle)
   return (
     <div className="bg-page text-primary selection:bg-accent-solid selection:text-on-accent flex min-h-screen flex-col items-center justify-center p-4">
       {/* Background radial glow */}
@@ -41,7 +42,7 @@ export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenPro
         </h1>
 
         {/* Visitor Message */}
-        <p className="text-secondary mb-8 text-sm leading-relaxed">{labels.description}</p>
+        <p className="text-secondary mb-8 text-sm leading-relaxed">{description}</p>
 
         {/* Action Button */}
         <div className="flex flex-col gap-3">

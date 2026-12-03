@@ -8,7 +8,7 @@ A test must fail for a plausible bug in behavior that a user or caller observes.
 
 ### Worth a test
 
-- **Domain business rules.** Currency math, variant modifiers, addon totals, and order summary generation in `src/lib/storefront/`.
+- **Domain business rules.** Currency math, variant modifiers, addon totals, and order summary generation in `src/features/storefront/`.
 - **Data integrity.** Database constraints, cascade deletions, and relational mutations.
 - **Contract validation.** Zod schemas, such as `FulfillmentSchema` or Server Action input schemas.
 - **External integration pipelines.** Midtrans webhook processing, checkout token creation, and analytics tracking.
@@ -32,13 +32,13 @@ Pure domain unit tests run in Node under `src/**/*.spec.ts`. They execute in und
 
 - Zero database dependencies and zero network calls.
 - Colocated directly beside the source file they verify.
-- Test calculation logic, currency formatting, validation schemas, and Zustand state stores directly in `src/lib/`.
-- Targeted via `pnpm test:unit` or `pnpm test:unit:watch`.
-- Examples: `src/lib/storefront/cart/domain.spec.ts`, `src/lib/storefront/whatsapp.spec.ts`, `src/lib/storefront/seo.spec.ts`, `src/lib/analytics.spec.ts`.
+- Test calculation logic, currency formatting, validation schemas, and Zustand state stores directly in `src/features/<name>/*.spec.ts` and `src/lib/`.
+- Targeted via `pnpm test:unit`.
+- Examples: `src/features/storefront/cart/domain.spec.ts`, `src/features/storefront/utils/whatsapp.spec.ts`, `src/features/storefront/utils/seo.spec.ts`, `src/features/analytics/analytics.spec.ts`.
 
 ### Tier 2 interactive client island browser tests
 
-Component tests run in a real browser under `src/components/**/*.spec.tsx` using Vitest Browser Mode with the Playwright Chromium provider.
+Component tests run in a real browser under `src/**/*.spec.tsx` (such as `src/features/<name>/*.spec.tsx` and `src/components/**/*.spec.tsx`) using Vitest Browser Mode with the Playwright Chromium provider.
 
 - Assert actual browser DOM layout, accessibility tree states, and user interactions.
 - Use `render` from `vitest-browser-react` and `page` from `vitest/browser`.
@@ -46,11 +46,11 @@ Component tests run in a real browser under `src/components/**/*.spec.tsx` using
 - Never inspect private React internals, such as `ReactElement.type` or component props.
 - Static Server Component markup snapshot tests are forbidden. Verify server rendered pages through tier 3 integration tests.
 - Targeted via `pnpm test:components`.
-- Examples: `src/components/storefront/catalog/catalog.spec.tsx`, `src/components/storefront/cart/cart-islands.spec.tsx`, `src/components/storefront/client-islands.spec.tsx`.
+- Examples: `src/features/storefront/catalog/catalog-filter-shell.spec.tsx`, `src/features/storefront/preview/preview-client.spec.tsx`, `src/features/dashboard/components/dashboard-shell.spec.tsx`, `src/components/brand/meracik-wordmark.spec.tsx`.
 
 ### Tier 3 integration tests
 
-Integration tests run in Node under `tests/integration/**/*.spec.ts` against an in-memory PostgreSQL instance with network interception.
+Integration tests run in Node under `tests/integration/<name>/*.spec.ts` and `tests/integration/*.spec.ts` against an in-memory PostgreSQL instance with network interception.
 
 - The only tier with external service dependencies.
 - Runs against an ephemeral PGlite PostgreSQL socket server started on a random port in `tests/integration/global-setup.ts`. Drizzle migrations run automatically before suites start.
@@ -58,7 +58,7 @@ Integration tests run in Node under `tests/integration/**/*.spec.ts` against an 
 - Tests Server Actions, Route Handlers, database queries, and external webhooks end to end.
 - Exercise real database operations with isolated tenant fixtures.
 - Targeted via `pnpm test:integration`.
-- Examples: `tests/integration/dashboard-actions.spec.ts`, `tests/integration/checkout-funnel.spec.ts`, `tests/integration/midtrans-pipeline.spec.ts`.
+- Examples: `tests/integration/dashboard/dashboard-actions.spec.ts`, `tests/integration/analytics/checkout-funnel.spec.ts`, `tests/integration/billing/midtrans-pipeline.spec.ts`.
 
 ### Server-only modules in Node test environments
 
@@ -72,13 +72,21 @@ vi.mock('server-only', () => ({}))
 
 If an individual unit test in `src/**/*.spec.ts` needs to exercise a server-only module directly in Node, either include `vi.mock('server-only', () => ({}))` at the top of the test file or run it as an integration test.
 
+Never use `vi.mock('server-only', () => ({}))` inside Tier 2 browser tests (`src/**/*.spec.tsx`). Browser client islands must never import server-only modules. Pass pre-translated RSC props or import mock data from `__fixtures__` (for example, `src/features/storefront/__fixtures__/`).
+
+### Browser test configuration and troubleshooting
+
+- **`optimizeDeps.include` in `vitest.config.ts`.** When adding a new browser-tested client library such as `nuqs`, add its entrypoints (for example, `'nuqs'`, `'nuqs/server'`, `'nuqs/adapters/testing'`) to `optimizeDeps.include` under the `components` project in `vitest.config.ts` so Vite pre-bundles dependencies before Playwright executes tests.
+- **Worker contention diagnosis.** Pass `--no-file-parallelism` when diagnosing Chromium worker contention (`pnpm test:components -- --no-file-parallelism`).
+- **Shell quoting for Next.js route groups.** Single-quote Next.js `(group)` paths in shell commands (for example, `'src/app/(marketing)'`) so the shell does not treat parentheses as subshell syntax.
+
 ### Test execution commands
 
 | Command                 | Scope                                  | Target project                                   |
 | ----------------------- | -------------------------------------- | ------------------------------------------------ |
 | `pnpm test`             | All test files across all three tiers  | `unit`, `components`, `integration`              |
 | `pnpm test:unit`        | Fast domain calculations and stores    | `unit` (`src/**/*.spec.ts`)                      |
-| `pnpm test:components`  | Interactive browser client islands     | `components` (`src/components/**/*.spec.tsx`)    |
+| `pnpm test:components`  | Interactive browser client islands     | `components` (`src/**/*.spec.tsx`)               |
 | `pnpm test:integration` | End-to-end database routes and actions | `integration` (`tests/integration/**/*.spec.ts`) |
 
 ## Centralized fixtures and tenant isolation
@@ -173,13 +181,14 @@ Use `server.use(...)` within a specific test to simulate downstream HTTP errors 
 
 Retain test doubles strictly for external client SDK instances where transport is encapsulated:
 
-- Transactional email: Resend SDK (`vi.spyOn(resend.emails, 'send')`) in `auth-flow.spec.ts` and `resend-webhook.spec.ts`
-- Object storage: AWS S3 client SDK (`vi.spyOn(S3Client.prototype, 'send')`) in `storage.spec.ts`
+- Transactional email: Resend SDK (`vi.spyOn(resend.emails, 'send')`) in `tests/integration/auth/auth-flow.spec.ts` and `tests/integration/billing/invoice-email.spec.ts`
+- Object storage: AWS S3 client SDK (`vi.spyOn(S3Client.prototype, 'send')`) in `tests/integration/storage.spec.ts`
 
 ### Banned test patterns
 
 - Spying on internal database mutations. Never spy on `dashboardMutations`, `db.transaction`, or `tx.insert`. Let Server Actions and Route Handlers execute real queries against the in-memory database.
-- Mocking internal domain utilities. Never mock `src/lib/storefront/whatsapp.ts` or `src/lib/storefront/cart/domain.ts`.
+- Mocking internal domain utilities. Never mock `src/features/storefront/utils/whatsapp-client.ts` or `src/features/storefront/cart/domain.ts`.
+- Mocking `server-only` in Tier 2 browser tests (`src/**/*.spec.tsx`). Use `__fixtures__` or pre-translated RSC props instead.
 - Inspecting private React component internals. Never read `element.props` or `element.type`.
 - Snapshot tests on static Server Component markup.
 

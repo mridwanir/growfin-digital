@@ -11,7 +11,6 @@ import { createTranslator } from 'use-intl/core'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { formatCurrency, useCartItemCount, useCartTotal } from '../cart'
-import { DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS } from '../i18n'
 import { useOptionalStorefrontIntent } from './context'
 
 export interface StorefrontIntentFloatingSafetyTriggerProps {
@@ -34,13 +33,25 @@ export function StorefrontIntentFloatingSafetyTrigger({
   const total = useCartTotal()
 
   const resolvedLocale = resolveSupportedLocale(locale ?? intent?.locale)
-  const resolvedLabels: StorefrontFloatingSafetyTriggerLabels = useMemo(
-    () => ({
-      ...(intent?.chrome.floatingSafetyTrigger ?? DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS),
-      ...labels,
-    }),
-    [intent?.chrome.floatingSafetyTrigger, labels],
-  )
+  const resolvedLabels: StorefrontFloatingSafetyTriggerLabels = useMemo(() => {
+    if (intent) {
+      return {
+        ...intent.chrome.floatingSafetyTrigger,
+        ...labels,
+      }
+    }
+    if (
+      !labels ||
+      typeof labels.ariaLabel !== 'string' ||
+      typeof labels.itemCount !== 'string' ||
+      typeof labels.openLabel !== 'string'
+    ) {
+      throw new Error(
+        'StorefrontIntent.FloatingSafetyTrigger requires StorefrontIntent.Root or explicit labels prop',
+      )
+    }
+    return labels as StorefrontFloatingSafetyTriggerLabels
+  }, [intent, labels])
   const t = useMemo(
     () =>
       createTranslator({

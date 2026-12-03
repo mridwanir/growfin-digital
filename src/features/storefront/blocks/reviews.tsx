@@ -5,12 +5,10 @@ import type { Tenant } from '@/db/schema/auth'
 import { cn } from 'cn'
 import { ExternalLink, MessageSquareQuote } from 'lucide-react'
 
-import { DEFAULT_REVIEWS_LABELS } from '../i18n'
-
 export interface ReviewsBlockProps {
   block: StorefrontBlock<ReviewsBlockContent>
   tenant: Tenant
-  labels?: Partial<StorefrontReviewsLabels>
+  labels: StorefrontReviewsLabels
   className?: string
 }
 
@@ -36,7 +34,7 @@ function normalizeTestimonials(raw: unknown): SerializedTestimonial[] {
 }
 
 export function ReviewsBlock({ block, tenant, labels, className }: ReviewsBlockProps) {
-  const resolvedLabels = { ...DEFAULT_REVIEWS_LABELS, ...labels }
+  const resolvedLabels = labels
 
   const title = block.content?.title?.trim() || resolvedLabels.defaultTitle
   const description = block.content?.description?.trim() || resolvedLabels.defaultDescription

@@ -10,6 +10,7 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { MERACIK_PREVIEW_UPDATE, StorefrontPreviewClient } from '@/features/storefront'
+import { createTestStorefrontChromeLabels } from '@/features/storefront/__fixtures__/chrome-labels'
 
 import {
   discardStorefrontDraftAction,
@@ -46,6 +47,11 @@ const mockTenant: Tenant = {
   updatedAt: new Date(),
   userId: null,
 } as unknown as Tenant
+
+const mockPreviewChrome = createTestStorefrontChromeLabels({
+  locale: 'id',
+  tenantName: mockTenant.name,
+})
 
 const mockFnbCategories = [
   {
@@ -428,6 +434,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
           <div data-testid="live-preview-container">
             <StorefrontPreviewClient
               categories={mockFnbCategories}
+              chrome={mockPreviewChrome}
               config={initialConfig}
               products={[mockFnbProduct]}
               tenant={mockTenant}
@@ -493,6 +500,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
         <div data-testid="live-preview-container">
           <StorefrontPreviewClient
             categories={mockFnbCategories}
+            chrome={mockPreviewChrome}
             config={initialConfig}
             products={[mockFnbProduct]}
             tenant={mockTenant}
@@ -565,6 +573,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
           <div data-testid="live-preview-container">
             <StorefrontPreviewClient
               categories={mockFnbCategories}
+              chrome={mockPreviewChrome}
               config={initialConfig}
               products={[mockFnbProduct]}
               tenant={mockTenant}

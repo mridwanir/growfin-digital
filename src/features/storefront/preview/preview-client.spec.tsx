@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import {
+  createTestStorefrontChromeLabels,
   mockFnbCategories,
   mockFnbProduct,
   mockSimpleProduct,
@@ -69,10 +70,16 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     userId: null,
   } as unknown as Tenant
 
+  const previewChrome = createTestStorefrontChromeLabels({
+    locale: 'id',
+    tenantName: tenant.name,
+  })
+
   it('renders initial draft configuration including layout, sections, islands, and watermark', async () => {
     await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={tenant}
@@ -89,6 +96,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={tenant}
@@ -129,6 +137,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     const { container } = await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={tenant}
@@ -168,6 +177,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={tenant}
@@ -208,6 +218,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     const { rerender } = await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={starterTenant}
@@ -225,6 +236,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     await rerender(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={growthTenant}
@@ -242,6 +254,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     await rerender(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={scaleTenant}
@@ -275,6 +288,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={{ ...initialConfig, sections: blocksWithHeader as unknown as StorefrontSection[] }}
         products={[mockSimpleProduct]}
         tenant={tenant}
@@ -321,6 +335,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     const { container } = await render(
       <StorefrontPreviewClient
         categories={mockFnbCategories}
+        chrome={previewChrome}
         config={initialConfig}
         products={[mockFnbProduct]}
         tenant={tenant}
@@ -374,6 +389,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
       const { container } = await render(
         <StorefrontPreviewClient
           categories={mockFnbCategories}
+          chrome={previewChrome}
           config={initialConfig}
           products={[mockFnbProduct]}
           tenant={tenant}

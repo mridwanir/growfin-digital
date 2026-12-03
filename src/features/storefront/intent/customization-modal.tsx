@@ -26,7 +26,6 @@ import { trackEvent } from '@/features/analytics'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { calculateItemSubtotal, formatCurrency, useCartActions } from '../cart'
-import { DEFAULT_CUSTOMIZATION_LABELS } from '../i18n'
 import { getDiscountPercentage } from '../utils/currency'
 import { useOptionalStorefrontIntent } from './context'
 
@@ -382,10 +381,31 @@ export function StorefrontIntentCustomizationModal({
   const resolvedProduct = product !== undefined ? product : (intent?.customizingProduct ?? null)
   const resolvedOpen = open !== undefined ? open : Boolean(resolvedProduct)
   const resolvedTenantSlug = tenantSlug ?? intent?.tenant.slug
-  const resolvedLabels: StorefrontCustomizationLabels = {
-    ...(intent?.chrome.customization ?? DEFAULT_CUSTOMIZATION_LABELS),
-    ...labels,
-  }
+  const resolvedLabels: StorefrontCustomizationLabels = (() => {
+    if (intent) {
+      return {
+        ...intent.chrome.customization,
+        ...labels,
+      }
+    }
+    if (
+      !labels ||
+      typeof labels.addToCart !== 'string' ||
+      typeof labels.addonsOptional !== 'string' ||
+      typeof labels.closeButtonLabel !== 'string' ||
+      typeof labels.decreaseQuantityLabel !== 'string' ||
+      typeof labels.galleryAlt !== 'string' ||
+      typeof labels.increaseQuantityLabel !== 'string' ||
+      typeof labels.notesOptional !== 'string' ||
+      typeof labels.notesPlaceholder !== 'string' ||
+      typeof labels.subtotal !== 'string'
+    ) {
+      throw new Error(
+        'StorefrontIntent.CustomizationModal requires StorefrontIntent.Root or explicit labels prop',
+      )
+    }
+    return labels as StorefrontCustomizationLabels
+  })()
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (onOpenChange) {

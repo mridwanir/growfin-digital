@@ -6,6 +6,8 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
 import {
+  createTestStorefrontChromeLabels,
+  createTestStorefrontIntentChromeLabels,
   mockFnbCategories,
   mockFnbProduct,
   mockSimpleProduct,
@@ -24,6 +26,15 @@ import {
 
 import '@/styles/globals.css'
 
+const idChrome = createTestStorefrontChromeLabels({
+  locale: 'id',
+  tenantName: mockStorefrontTenant.name,
+})
+const enChrome = createTestStorefrontChromeLabels({
+  locale: 'en',
+  tenantName: mockStorefrontTenant.name,
+})
+const idIntentChrome = createTestStorefrontIntentChromeLabels('id')
 function renderSlotCards() {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -52,7 +63,9 @@ function renderSlotCards() {
 describe('CatalogFilterShell Browser Mode Tests', () => {
   it('filters pre-rendered catalog card slots by data-category-id and data-search-text and resets empty state', async () => {
     render(
-      <CatalogFilterShell categories={mockFnbCategories}>{renderSlotCards()}</CatalogFilterShell>,
+      <CatalogFilterShell categories={mockFnbCategories} labels={idChrome.catalog}>
+        {renderSlotCards()}
+      </CatalogFilterShell>,
     )
 
     await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
@@ -89,6 +102,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
       <CatalogFilterShell
         categories={mockFnbCategories}
         labels={{
+          ...enChrome.catalog,
           allCategory: 'All',
           categoryFilterAriaLabel: 'Category Filter',
           clearSearch: 'Clear search',
@@ -157,7 +171,11 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
             label="Featured Makanan"
             targetCatalogId="catalog"
           />
-          <CatalogFilterShell categories={mockFnbCategories} instanceId="main">
+          <CatalogFilterShell
+            categories={mockFnbCategories}
+            instanceId="main"
+            labels={idChrome.catalog}
+          >
             <div
               className="flex flex-col"
               data-catalog-card=""
@@ -183,6 +201,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
           <CatalogFilterShell
             categories={mockFnbCategories}
             instanceId="scoped"
+            labels={idChrome.catalog}
             scopeCategoryId="cat-fnb-1"
             searchPlaceholder="Cari kopi..."
           >
@@ -285,9 +304,10 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
     }
 
     render(
-      <StorefrontIntent.Root tenant={tenant}>
+      <StorefrontIntent.Root chrome={idIntentChrome} tenant={tenant}>
         <RoastCraftRenderer
           categories={mockFnbCategories}
+          chrome={idChrome}
           config={config}
           products={[mockFnbProduct, mockSimpleProduct]}
           tenant={tenant}
@@ -333,7 +353,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
 
     render(
       <div>
-        <StorefrontIntent.Root tenant={mockStorefrontTenant}>
+        <StorefrontIntent.Root chrome={idIntentChrome} tenant={mockStorefrontTenant}>
           <StorefrontIntent.ActionTrigger
             addLabel="Add"
             customizeLabel="Choose Options"
@@ -366,7 +386,11 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
 describe('ProductCatalogCategoryBar keyboard navigation', () => {
   it('moves focus via Tab onto the active tab and traverses all tabs with ArrowRight and ArrowLeft while filtering immediately', async () => {
     render(
-      <CatalogFilterShell categories={mockFnbCategories} showSearch={false}>
+      <CatalogFilterShell
+        categories={mockFnbCategories}
+        labels={idChrome.catalog}
+        showSearch={false}
+      >
         {renderSlotCards()}
       </CatalogFilterShell>,
     )
@@ -412,7 +436,11 @@ describe('ProductCatalogCategoryBar keyboard navigation', () => {
 
   it('jumps to first and last tabs with Home and End and wraps focus with loopFocus', async () => {
     render(
-      <CatalogFilterShell categories={mockFnbCategories} showSearch={false}>
+      <CatalogFilterShell
+        categories={mockFnbCategories}
+        labels={idChrome.catalog}
+        showSearch={false}
+      >
         {renderSlotCards()}
       </CatalogFilterShell>,
     )
@@ -454,7 +482,9 @@ describe('ProductCatalogCategoryBar keyboard navigation', () => {
 
   it('returns Tab focus to the currently active tab after leaving and re-entering the tablist', async () => {
     render(
-      <CatalogFilterShell categories={mockFnbCategories}>{renderSlotCards()}</CatalogFilterShell>,
+      <CatalogFilterShell categories={mockFnbCategories} labels={idChrome.catalog}>
+        {renderSlotCards()}
+      </CatalogFilterShell>,
     )
 
     const searchInput = page.getByRole('searchbox')
@@ -476,6 +506,7 @@ describe('ProductCatalogCategoryBar keyboard navigation', () => {
       render(
         <CatalogFilterShell
           categories={mockFnbCategories}
+          labels={idChrome.catalog}
           showCategoryBar={false}
           showSearch={false}
         >

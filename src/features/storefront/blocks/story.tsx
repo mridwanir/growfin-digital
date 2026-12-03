@@ -6,17 +6,15 @@ import type { BrandingContent } from '@/db/schema/storefront'
 import { cn } from 'cn'
 import { ArrowRight } from 'lucide-react'
 
-import { DEFAULT_STORY_LABELS } from '../i18n'
-
 export interface StoryBlockProps {
   block: StorefrontBlock<StoryContent>
   tenant: Tenant
-  labels?: Partial<StorefrontStoryLabels>
+  labels: StorefrontStoryLabels
   className?: string
 }
 
 export function StoryBlock({ block, tenant, labels, className }: StoryBlockProps) {
-  const resolvedLabels = { ...DEFAULT_STORY_LABELS, ...labels }
+  const resolvedLabels = labels
   const branding =
     'brandingContent' in tenant && tenant.brandingContent
       ? (tenant.brandingContent as BrandingContent)

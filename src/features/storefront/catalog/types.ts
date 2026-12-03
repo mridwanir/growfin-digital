@@ -72,25 +72,26 @@ export interface ProductCatalogCategoryBarProps extends Omit<ComponentProps<'div
   size?: 'sm' | 'default' | 'lg'
   showAll?: boolean
   allLabel?: string
-  ariaLabel?: string
+  ariaLabel: string
   categories?: Category[]
 }
 
 export interface ProductCatalogSearchInputProps extends Omit<
   ComponentProps<'input'>,
-  'value' | 'onChange'
+  'value' | 'onChange' | 'placeholder'
 > {
+  placeholder: string
   value?: string
   onChange?: (value: string) => void
   showIcon?: boolean
   clearable?: boolean
-  clearSearchLabel?: string
+  clearSearchLabel: string
 }
 
 export interface ProductCatalogEmptyProps extends ComponentProps<'div'> {
-  title?: string
-  description?: string
-  actionLabel?: string
+  title: string
+  description: string
+  actionLabel: string
   onReset?: () => void
   showReset?: boolean
   icon?: ReactNode

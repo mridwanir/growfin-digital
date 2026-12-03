@@ -221,6 +221,10 @@ describe('storefront engine rendering, theme manifest & cart domain (seam 3)', (
             categories: mockFnbCategories,
             products: mockFnbProducts,
             tenant: mockFnbTenant,
+            chrome: createTestStorefrontChromeLabels({
+              locale: 'id',
+              tenantName: mockFnbTenant.name,
+            }),
           }),
         ),
       )
@@ -256,6 +260,10 @@ describe('storefront engine rendering, theme manifest & cart domain (seam 3)', (
             config: retailConfig,
             products: mockRetailProducts,
             tenant: mockRetailTenant,
+            chrome: createTestStorefrontChromeLabels({
+              locale: 'id',
+              tenantName: mockRetailTenant.name,
+            }),
           }),
         ),
       )
@@ -316,6 +324,10 @@ describe('storefront engine rendering, theme manifest & cart domain (seam 3)', (
           config: legacyConfig,
           products: mockFnbProducts,
           tenant: mockFnbTenant,
+          chrome: createTestStorefrontChromeLabels({
+            locale: 'id',
+            tenantName: mockFnbTenant.name,
+          }),
         }),
       ),
     )

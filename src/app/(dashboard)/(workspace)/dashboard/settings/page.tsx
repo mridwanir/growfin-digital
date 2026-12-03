@@ -78,11 +78,21 @@ export default async function TenantSettingsPage() {
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
       messages={{
-        billing: messages.billing,
-        common: messages.common,
-        dashboard: messages.dashboard,
+        billing: {
+          checkout: messages.billing.checkout,
+          planBilling: messages.billing.planBilling,
+          statuses: messages.billing.statuses,
+          tierBadges: messages.billing.tierBadges,
+          tiers: messages.billing.tiers,
+        },
+        common: {
+          actions: messages.common.actions,
+        },
+        dashboard: {
+          errors: messages.dashboard.errors,
+          settings: messages.dashboard.settings,
+        },
       }}
     >
       <div className="flex flex-col gap-6">

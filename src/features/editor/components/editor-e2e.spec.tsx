@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 import type {
@@ -5,12 +7,14 @@ import type {
   MeracikPreviewUpdateMessage,
 } from '@/features/storefront'
 
+import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { MERACIK_PREVIEW_UPDATE, StorefrontPreviewClient } from '@/features/storefront'
 import { createTestStorefrontChromeLabels } from '@/features/storefront/__fixtures__/chrome-labels'
+import { getMessagesForLocale } from '@/lib/i18n/messages'
 
 import {
   discardStorefrontDraftAction,
@@ -20,6 +24,20 @@ import {
 import { StorefrontEditor } from './index'
 
 import '@/styles/globals.css'
+
+function renderEditor(ui: ReactNode) {
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ editor: getMessagesForLocale('en').editor }}
+        timeZone="Asia/Jakarta"
+      >
+        {children}
+      </NextIntlClientProvider>
+    ),
+  })
+}
 
 vi.mock('../actions', () => ({
   discardStorefrontDraftAction: vi.fn(),
@@ -163,7 +181,7 @@ const initialConfig: StorefrontConfig = {
 
 describe('Storefront Editor and Preview end-to-end browser integration', () => {
   it('emits MERACIK_PREVIEW_UPDATE postMessage to iframe when editing inspector form inputs', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={initialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <div className="flex">
@@ -295,7 +313,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect(latestDraft).not.toBeNull()
       return latestDraft as unknown as StorefrontConfig
     }
-    render(
+    renderEditor(
       <StorefrontEditor.Root
         initialConfig={initialConfig}
         tenant={mockTenant}
@@ -444,7 +462,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       )
     }
 
-    render(<IntegratedEditorAndPreview />)
+    renderEditor(<IntegratedEditorAndPreview />)
     const iframeLocator = page.getByTitle('Storefront Preview')
     await expect.element(iframeLocator).toBeInTheDocument()
     const iframe = iframeLocator.element() as HTMLIFrameElement
@@ -487,7 +505,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     mockDiscard.mockResolvedValue({ data: initialConfig })
     mockPublish.mockResolvedValue({ data: initialConfig })
 
-    await render(
+    await renderEditor(
       <div className="flex flex-col gap-4">
         <StorefrontEditor.Root initialConfig={initialConfig} tenant={mockTenant}>
           <StorefrontEditor.Toolbar />
@@ -556,7 +574,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       })
 
     try {
-      await render(
+      await renderEditor(
         <div className="flex flex-col gap-4">
           <StorefrontEditor.Root
             categories={mockFnbCategories}

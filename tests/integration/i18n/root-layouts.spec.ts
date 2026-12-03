@@ -1,5 +1,6 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
+import { NextIntlClientProvider, useMessages, useTimeZone } from 'next-intl'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
 import { useQueryState } from 'nuqs'
@@ -7,6 +8,12 @@ import React from 'react'
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import AuthRootLayout from '@/app/(auth)/layout'
+import { generateMetadata as generateLoginMetadata } from '@/app/(auth)/login/page'
+import { generateMetadata as generateOnboardingMetadata } from '@/app/(auth)/onboarding/page'
+import { generateMetadata as generateRegisterMetadata } from '@/app/(auth)/register/page'
+import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
+import DashboardRootLayout from '@/app/(dashboard)/layout'
 import MarketingLocaleLayout, { generateStaticParams } from '@/app/(marketing)/[locale]/layout'
 import MarketingHomePage, {
   generateMetadata as generateMarketingHomeMetadata,
@@ -87,6 +94,13 @@ vi.mock('next-intl/server', async () => {
     },
   }
 })
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  messages?: null
+  timeZone: string
+}>
 
 describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
   const fixtures: TestTenantFixture[] = []
@@ -214,6 +228,68 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(fallbackHtml).toContain('Pilih bahasa')
       expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
     })
+
+    it('serializes only picked auth and common.validation sub-objects and Asia/Jakarta timeZone', async () => {
+      function AuthPayloadProbe() {
+        const messages = useMessages() as Record<string, Record<string, unknown>>
+        const timeZone = useTimeZone()
+        return React.createElement(
+          'pre',
+          { 'data-testid': 'auth-intl-probe' },
+          JSON.stringify({
+            authKeys: Object.keys(messages.auth ?? {}).sort(),
+            commonKeys: Object.keys(messages.common ?? {}).sort(),
+            namespaces: Object.keys(messages).sort(),
+            timeZone,
+          }),
+        )
+      }
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const html = renderToStaticMarkup(
+        await AuthRootLayout({
+          children: React.createElement(AuthPayloadProbe),
+        }),
+      )
+      const match = html.match(/<pre data-testid="auth-intl-probe">([^<]+)<\/pre>/)
+      expect(match).not.toBeNull()
+      const parsed = JSON.parse(match![1]!.replaceAll('&quot;', '"')) as {
+        authKeys: string[]
+        commonKeys: string[]
+        namespaces: string[]
+        timeZone: string
+      }
+
+      expect(parsed.namespaces).toEqual(['auth', 'common'])
+      expect(parsed.authKeys).toEqual(['login', 'onboarding', 'register'])
+      expect(parsed.authKeys).not.toContain('emails')
+      expect(parsed.commonKeys).toEqual(['validation'])
+      expect(parsed.timeZone).toBe('Asia/Jakarta')
+    })
+
+    it('generates localized metadata for login, register, and onboarding in id and en', async () => {
+      mockCookieGet.mockReturnValue(undefined)
+      const idLogin = await generateLoginMetadata()
+      const idRegister = await generateRegisterMetadata()
+      const idOnboarding = await generateOnboardingMetadata()
+
+      expect(idLogin.title).toBe('Masuk ke MeracikWeb')
+      expect(idRegister.title).toBe('Buat Akun MeracikWeb')
+      expect(idOnboarding.title).toBe('Siapkan usaha Anda - MeracikWeb')
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enLogin = await generateLoginMetadata()
+      const enRegister = await generateRegisterMetadata()
+      const enOnboarding = await generateOnboardingMetadata()
+
+      expect(enLogin.title).toBe('Sign in to MeracikWeb')
+      expect(enRegister.title).toBe('Create your MeracikWeb account')
+      expect(enOnboarding.title).toBe('Set up your business - MeracikWeb')
+    })
   })
 
   describe('(dashboard)/layout.tsx', () => {
@@ -294,6 +370,62 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
         children: React.createElement(NuqsProbe),
       })
       expect(() => renderToStaticMarkup(authElement)).toThrow('NUQS-404')
+    })
+
+    it('sets messages={null} and timeZone="Asia/Jakarta" on (dashboard)/layout.tsx so nested providers inherit timezone without duplicating root messages', async () => {
+      const { auth } = await import('@/lib/auth/server')
+      const ownerUserId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Timezone Inheritance Tenant',
+        userId: ownerUserId,
+      })
+      fixtures.push(fixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
+          userId: ownerUserId,
+        }),
+      )
+
+      function DashboardTimezoneProbe() {
+        const timeZone = useTimeZone()
+        return React.createElement('span', null, `tz:${timeZone}`)
+      }
+      function DashboardMessagesProbe() {
+        useMessages()
+        return React.createElement('span', null, 'messages-present')
+      }
+
+      const rootElement = await DashboardRootLayout({
+        children: React.createElement(DashboardTimezoneProbe),
+      })
+      const rootStream = await renderToReadableStream(rootElement)
+      await rootStream.allReady
+      const rootHtml = await new Response(rootStream).text()
+      expect(rootHtml).toContain('tz:Asia/Jakarta')
+
+      const messagesProbeElement = await DashboardRootLayout({
+        children: React.createElement(DashboardMessagesProbe),
+      })
+      await expect(async () => {
+        const stream = await renderToReadableStream(messagesProbeElement)
+        await stream.allReady
+      }).rejects.toThrow('No messages found')
+
+      // Nested interactive route without explicit timeZone inherits Asia/Jakarta from parent provider
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const editorElement = await StorefrontEditorPage()
+      const nestedHtml = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'en', messages: null, timeZone: 'Asia/Jakarta' },
+          editorElement,
+        ),
+      )
+      expect(nestedHtml).toContain('Publish')
     })
   })
 

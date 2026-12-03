@@ -1,4 +1,3 @@
-import { NextIntlClientProvider } from 'next-intl'
 import { Suspense } from 'react'
 
 import { Skeleton } from '@/components/ui/skeleton'
@@ -7,7 +6,6 @@ import { DashboardOverview, loadDashboardSearchParams } from '@/features/dashboa
 import { getDashboardOverviewData } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
-import { getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 function DashboardOverviewFallback() {
@@ -40,30 +38,19 @@ export default async function DashboardPage(props?: {
   ])
 
   const { productCount } = await getTenantCatalogCounts(tenant.id)
-  const messages = getMessagesForLocale(platformLocale)
   const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
 
   return (
-    <NextIntlClientProvider
-      locale={platformLocale}
-      timeZone="Asia/Jakarta"
-      messages={{
-        billing: messages.billing,
-        common: messages.common,
-        dashboard: messages.dashboard,
-      }}
-    >
-      <Suspense fallback={<DashboardOverviewFallback />}>
-        <DashboardOverview
-          baseDomain={baseDomain}
-          locale={platformLocale}
-          metrics={metrics}
-          productCount={productCount}
-          range={resolvedRange}
-          tenant={tenant}
-          userName={userName}
-        />
-      </Suspense>
-    </NextIntlClientProvider>
+    <Suspense fallback={<DashboardOverviewFallback />}>
+      <DashboardOverview
+        baseDomain={baseDomain}
+        locale={platformLocale}
+        metrics={metrics}
+        productCount={productCount}
+        range={resolvedRange}
+        tenant={tenant}
+        userName={userName}
+      />
+    </Suspense>
   )
 }

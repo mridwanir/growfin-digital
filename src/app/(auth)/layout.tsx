@@ -26,8 +26,17 @@ export default async function AuthRootLayout({ children }: { children: ReactNode
       <body className="bg-page text-body min-h-screen">
         <NextIntlClientProvider
           locale={platformLocale}
-          messages={{ auth: messages.auth, common: messages.common }}
           timeZone="Asia/Jakarta"
+          messages={{
+            auth: {
+              login: messages.auth.login,
+              onboarding: messages.auth.onboarding,
+              register: messages.auth.register,
+            },
+            common: {
+              validation: messages.common.validation,
+            },
+          }}
         >
           <header className="border-separator bg-card border-b">
             <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">

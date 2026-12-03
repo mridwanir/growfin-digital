@@ -15,7 +15,7 @@ import {
   Loader2,
   Sparkles,
 } from 'lucide-react'
-import { useFormatter, useLocale, useTranslations } from 'next-intl'
+import { useFormatter, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
@@ -41,8 +41,8 @@ import {
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 import { formatCurrency } from '@/lib/i18n/format'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
+import { resolveTenantStatusBadgeKey, resolveTenantTierBadgeKey } from '../labels'
 import { TenantStatusBadge, TenantTierBadge } from '../tenant-badges'
 
 interface MidtransSnapCallbacks {
@@ -262,7 +262,6 @@ export function PlanBillingTab({
   const t = useTranslations('billing')
   const tDashboard = useTranslations('dashboard')
   const formatter = useFormatter()
-  const locale = resolveSupportedLocale(useLocale())
   const router = useRouter()
 
   const [pendingTier, setPendingTier] = useState<SubscriptionTier | null>(null)
@@ -565,10 +564,15 @@ export function PlanBillingTab({
             <div className="flex flex-wrap items-center gap-2">
               <TenantStatusBadge
                 isPlanExpired={entitlements.isPlanExpired}
-                locale={locale}
                 status={tenant.status}
+                label={t(
+                  `statuses.${resolveTenantStatusBadgeKey(tenant.status, entitlements.isPlanExpired)}`,
+                )}
               />
-              <TenantTierBadge locale={locale} tier={entitlements.tier} />
+              <TenantTierBadge
+                label={t(`tierBadges.${resolveTenantTierBadgeKey(entitlements.tier)}`)}
+                tier={entitlements.tier}
+              />
             </div>
           </div>
         </CardHeader>

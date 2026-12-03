@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 
+import type { OverviewKpiCardsLabels } from '../labels'
 import type { AnalyticsKpiSummary, AnalyticsRange } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -12,13 +13,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { resolveAnalyticsRange } from '@/features/analytics'
 import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { cn } from '@/lib/utils'
 
 import { formatSignedDelta, resolveDeltaTone } from './formatters'
 
+export type { OverviewKpiCardsLabels }
+
 export interface OverviewKpiCardsProps {
   kpis: AnalyticsKpiSummary
+  labels: OverviewKpiCardsLabels
   locale?: AppLocale
   range?: AnalyticsRange
 }
@@ -38,17 +41,16 @@ interface KpiCardItem {
   value: string
 }
 
-export function OverviewKpiCards({ kpis, locale, range }: OverviewKpiCardsProps) {
+export function OverviewKpiCards({ kpis, labels, locale, range }: OverviewKpiCardsProps) {
   const resolvedLocale = resolveSupportedLocale(locale)
   const resolvedRange = resolveAnalyticsRange(range)
-  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
   const formatter = createLocaleFormatter(resolvedLocale)
   const formatPercentValue = (value: number) =>
     formatter.number(value, { maximumFractionDigits: 1 })
   const formatPointsValue = (value: number) => formatter.number(value, { maximumFractionDigits: 2 })
 
-  const priorRangeContext = t(`overview.kpis.vsPriorRange.${resolvedRange}`)
-  const noPriorBaseline = t('overview.kpis.noPriorBaseline')
+  const priorRangeContext = labels.vsPriorRange[resolvedRange]
+  const noPriorBaseline = labels.noPriorBaseline
 
   const storefrontViewsDelta = formatSignedDelta(
     kpis.storefrontViewsDeltaPercent,
@@ -65,7 +67,7 @@ export function OverviewKpiCards({ kpis, locale, range }: OverviewKpiCardsProps)
   const conversionDeltaValue = kpis.uniqueDailyVisitsPrevious > 0 ? kpis.conversionRateDelta : null
   const conversionPointsRaw = formatSignedDelta(conversionDeltaValue, formatPointsValue, '')
   const conversionRateDelta = conversionPointsRaw
-    ? t('overview.kpis.conversionRatePts', { delta: conversionPointsRaw })
+    ? labels.conversionRatePtsTemplate.replace('{delta}', conversionPointsRaw)
     : null
 
   const formattedConversionRate = `${formatter.number(kpis.conversionRate, {
@@ -80,7 +82,7 @@ export function OverviewKpiCards({ kpis, locale, range }: OverviewKpiCardsProps)
       deltaNumeric: kpis.storefrontViewsDeltaPercent,
       icon: Eye,
       iconTileClass: 'bg-accent-subtle border-accent-border text-accent-text',
-      label: t('overview.kpis.storefrontViews'),
+      label: labels.storefrontViews,
       value: formatter.number(kpis.storefrontViews),
     },
     {
@@ -90,11 +92,11 @@ export function OverviewKpiCards({ kpis, locale, range }: OverviewKpiCardsProps)
       deltaNumeric: kpis.uniqueDailyVisitsDeltaPercent,
       icon: Users,
       iconTileClass: 'bg-info-subtle border-info-border text-info-text',
-      label: t('overview.kpis.uniqueDailyVisits'),
+      label: labels.uniqueDailyVisits,
       value: formatter.number(kpis.uniqueDailyVisits),
       tooltip: {
-        ariaLabel: t('overview.kpis.uniqueDailyVisitsInfoLabel'),
-        content: t('overview.kpis.uniqueDailyVisitsTooltip'),
+        ariaLabel: labels.uniqueDailyVisitsInfoLabel,
+        content: labels.uniqueDailyVisitsTooltip,
       },
     },
     {
@@ -103,24 +105,24 @@ export function OverviewKpiCards({ kpis, locale, range }: OverviewKpiCardsProps)
       deltaNumeric: kpis.whatsappDispatchesDeltaPercent,
       icon: MessageCircle,
       iconTileClass: 'bg-accent-subtle border-accent-border text-accent-text',
-      label: t('overview.kpis.whatsappDispatches'),
+      label: labels.whatsappDispatches,
       value: formatter.number(kpis.whatsappDispatches),
-      context: t('overview.kpis.whatsappDispatchesStarts', {
-        count: formatter.number(kpis.checkoutStarts),
-      }),
+      context: labels.whatsappDispatchesStartsTemplate.replace(
+        '{count}',
+        formatter.number(kpis.checkoutStarts),
+      ),
     },
     {
       key: 'conversionRate',
-      context: t('overview.kpis.conversionRateContext'),
+      context: labels.conversionRateContext,
       deltaFormatted: conversionRateDelta,
       deltaNumeric: conversionDeltaValue,
       icon: TrendingUp,
       iconTileClass: 'bg-success-subtle border-success-border text-success-text',
-      label: t('overview.kpis.conversionRate'),
+      label: labels.conversionRate,
       value: formattedConversionRate,
     },
   ]
-
   return (
     <TooltipProvider delay={0}>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -176,7 +178,7 @@ export function OverviewKpiCards({ kpis, locale, range }: OverviewKpiCardsProps)
                         <span>{card.deltaFormatted}</span>
                       </>
                     ) : (
-                      <span>{t('overview.kpis.noDelta')}</span>
+                      <span>{labels.noDelta}</span>
                     )}
                   </p>
                   <p className="text-secondary text-xs tabular-nums">{card.context}</p>

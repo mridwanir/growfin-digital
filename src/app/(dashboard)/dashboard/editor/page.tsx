@@ -19,11 +19,7 @@ export default async function StorefrontEditorPage() {
   const messages = getMessagesForLocale(platformLocale)
 
   return (
-    <NextIntlClientProvider
-      locale={platformLocale}
-      messages={{ common: messages.common, editor: messages.editor }}
-      timeZone="Asia/Jakarta"
-    >
+    <NextIntlClientProvider locale={platformLocale} messages={{ editor: messages.editor }}>
       <div className="flex h-dvh flex-col overflow-hidden">
         <StorefrontEditor.Root
           categories={categories}

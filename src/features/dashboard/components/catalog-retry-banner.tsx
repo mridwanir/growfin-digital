@@ -1,7 +1,8 @@
 'use client'
 
+import type { CatalogRetryBannerLabels } from './labels'
+
 import { AlertCircle, CheckCircle2, Sparkles } from 'lucide-react'
-import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -14,8 +15,13 @@ interface GenerateErrorResponse {
   error?: string
 }
 
-export function CatalogRetryBanner() {
-  const t = useTranslations('dashboard')
+export type { CatalogRetryBannerLabels }
+
+export interface CatalogRetryBannerProps {
+  labels: CatalogRetryBannerLabels
+}
+
+export function CatalogRetryBanner({ labels }: CatalogRetryBannerProps) {
   const router = useRouter()
 
   const [isPending, setIsPending] = useState(false)
@@ -41,14 +47,14 @@ export function CatalogRetryBanner() {
         } catch {
           serverError = undefined
         }
-        setErrorMessage(serverError || t('overview.catalogRetry.error'))
+        setErrorMessage(serverError || labels.error)
         return
       }
 
       setSucceeded(true)
       router.refresh()
     } catch {
-      setErrorMessage(t('overview.catalogRetry.error'))
+      setErrorMessage(labels.error)
     } finally {
       setIsPending(false)
     }
@@ -62,12 +68,8 @@ export function CatalogRetryBanner() {
             <Sparkles aria-hidden="true" className="size-5" />
           </div>
           <div className="flex flex-col gap-1">
-            <h2 className="text-primary text-sm font-semibold">
-              {t('overview.catalogRetry.title')}
-            </h2>
-            <p className="text-secondary text-xs text-pretty">
-              {t('overview.catalogRetry.description')}
-            </p>
+            <h2 className="text-primary text-sm font-semibold">{labels.title}</h2>
+            <p className="text-secondary text-xs text-pretty">{labels.description}</p>
             {errorMessage && (
               <Alert className="mt-1" variant="destructive">
                 <AlertCircle aria-hidden="true" className="size-4" />
@@ -81,7 +83,7 @@ export function CatalogRetryBanner() {
                 role="status"
               >
                 <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
-                {t('overview.catalogRetry.success')}
+                {labels.success}
               </p>
             )}
           </div>
@@ -92,12 +94,12 @@ export function CatalogRetryBanner() {
             {isPending ? (
               <>
                 <Spinner aria-hidden="true" className="mr-2" />
-                {t('overview.catalogRetry.loading')}
+                {labels.loading}
               </>
             ) : (
               <>
                 <Sparkles aria-hidden="true" className="mr-2 size-4" />
-                {t('overview.catalogRetry.button')}
+                {labels.button}
               </>
             )}
           </Button>

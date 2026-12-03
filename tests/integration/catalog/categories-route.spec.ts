@@ -1,9 +1,11 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq, inArray } from 'drizzle-orm'
+import { NextIntlClientProvider } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
+import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -61,6 +63,12 @@ vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'en'),
   setRequestLocale: vi.fn(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  timeZone: string
+}>
 
 describe('/dashboard/products/categories route & persistence integration', () => {
   const activeFixtures: TestTenantFixture[] = []
@@ -163,7 +171,9 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const element = await ProductCategoriesPage()
     expect(redirect).not.toHaveBeenCalled()
 
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
     expect(html).toContain('Categories')
     expect(html).toContain('Categories: 2 / 5')
     expect(html).toContain('Whole Bean Coffee')
@@ -187,7 +197,13 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       }),
     )
 
-    const cappedHtml = renderToStaticMarkup(await ProductCategoriesPage())
+    const cappedHtml = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        await ProductCategoriesPage(),
+      ),
+    )
     expect(cappedHtml).toContain('Categories: 5 / 5')
     expect(cappedHtml).toContain('Upgrade plan')
     expect(cappedHtml).toContain('href="/dashboard/settings?tab=billing"')
@@ -266,7 +282,13 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     expect(productAfterDelete).toBeDefined()
     expect(productAfterDelete.categoryId).toBeNull()
 
-    const pageHtml = renderToStaticMarkup(await ProductCategoriesPage())
+    const pageHtml = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        await ProductCategoriesPage(),
+      ),
+    )
     expect(pageHtml).toContain('Categories: 1 / 5')
     expect(pageHtml).toContain('Tea')
     expect(pageHtml).not.toContain('Espresso')

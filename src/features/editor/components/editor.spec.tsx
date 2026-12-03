@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
@@ -13,7 +15,7 @@ import {
   ROAST_CRAFT_MANIFEST,
   StorefrontConfigSchema,
 } from '@/features/storefront'
-import idEditor from '@/lib/i18n/messages/id/editor.json'
+import { getMessagesForLocale } from '@/lib/i18n/messages'
 
 import {
   discardStorefrontDraftAction,
@@ -23,6 +25,18 @@ import {
 import { StorefrontEditor, useStorefrontEditor } from './index'
 
 import '@/styles/globals.css'
+
+function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
+  return render(
+    <NextIntlClientProvider
+      locale={locale}
+      messages={{ editor: getMessagesForLocale(locale).editor }}
+      timeZone="Asia/Jakarta"
+    >
+      {ui}
+    </NextIntlClientProvider>,
+  )
+}
 
 vi.mock('../actions', () => ({
   discardStorefrontDraftAction: vi.fn(),
@@ -138,7 +152,7 @@ describe('StorefrontEditor compound components and context', () => {
       )
     }
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <ContextProbe />
         <StorefrontEditor.Toolbar />
@@ -182,7 +196,7 @@ describe('StorefrontEditor compound components and context', () => {
   it('reorders sections in Sidebar updating sortOrder sequentially', async () => {
     let capturedDraft: StorefrontConfig | null = null
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root
         initialConfig={mockInitialConfig}
         tenant={mockTenant}
@@ -213,7 +227,7 @@ describe('StorefrontEditor compound components and context', () => {
   it('toggles section visibility in Sidebar', async () => {
     let capturedDraft: StorefrontConfig | null = null
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root
         initialConfig={mockInitialConfig}
         tenant={mockTenant}
@@ -236,7 +250,7 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('selects a section and renders contextual form inputs in Inspector', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
@@ -258,7 +272,7 @@ describe('StorefrontEditor compound components and context', () => {
   it('updates section content when editing inspector inputs', async () => {
     let capturedDraft: StorefrontConfig | null = null
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root
         initialConfig={mockInitialConfig}
         tenant={mockTenant}
@@ -281,7 +295,7 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('renders canvas preview iframe and dispatches MERACIK_PREVIEW_UPDATE postMessage on draft changes', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Canvas />
         <StorefrontEditor.Inspector />
@@ -319,7 +333,7 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('switches viewports in Toolbar and applies dimensions to Canvas device container', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
@@ -348,7 +362,7 @@ describe('StorefrontEditor compound components and context', () => {
       data: mockInitialConfig,
     })
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Inspector />
@@ -389,7 +403,7 @@ describe('StorefrontEditor compound components and context', () => {
     }>()
     mockSave.mockReturnValue(savePromise)
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Inspector />
@@ -415,7 +429,7 @@ describe('StorefrontEditor compound components and context', () => {
       serverError: 'Database connection failed',
     })
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Inspector />
@@ -445,7 +459,7 @@ describe('StorefrontEditor compound components and context', () => {
       data: mockInitialConfig,
     })
 
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
@@ -485,7 +499,7 @@ describe('StorefrontEditor compound components and context', () => {
       serverError: 'Network connection lost during publish',
     })
 
-    const { rerender } = await render(
+    const { rerender } = await renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
@@ -514,9 +528,15 @@ describe('StorefrontEditor compound components and context', () => {
     mockSave.mockResolvedValueOnce({ data: mockInitialConfig })
     mockPublish.mockResolvedValueOnce({ data: mockInitialConfig })
     await rerender(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
-        <StorefrontEditor.Toolbar />
-      </StorefrontEditor.Root>,
+      <NextIntlClientProvider
+        locale="id"
+        messages={{ editor: getMessagesForLocale('id').editor }}
+        timeZone="Asia/Jakarta"
+      >
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+        </StorefrontEditor.Root>
+      </NextIntlClientProvider>,
     )
     await page.getByRole('button', { name: /publikasikan/i }).click()
     await expect
@@ -556,7 +576,7 @@ describe('StorefrontEditor compound components and context', () => {
       sections: ctaBlocks as unknown as StorefrontSection[],
     }
 
-    const { rerender } = await render(
+    const { rerender } = await renderEditor(
       <StorefrontEditor.Root initialConfig={ctaConfig} tenant={mockTenant}>
         <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
@@ -584,10 +604,16 @@ describe('StorefrontEditor compound components and context', () => {
       status: 'published',
     }
     await rerender(
-      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={starterTenant}>
-        <StorefrontEditor.Sidebar />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ editor: getMessagesForLocale('en').editor }}
+        timeZone="Asia/Jakarta"
+      >
+        <StorefrontEditor.Root initialConfig={ctaConfig} tenant={starterTenant}>
+          <StorefrontEditor.Sidebar />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>
+      </NextIntlClientProvider>,
     )
 
     await page.getByRole('button', { name: /^hero banner$/i }).click()
@@ -600,10 +626,16 @@ describe('StorefrontEditor compound components and context', () => {
       status: 'published',
     }
     await rerender(
-      <StorefrontEditor.Root initialConfig={ctaConfig} tenant={growthTenant}>
-        <StorefrontEditor.Sidebar />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ editor: getMessagesForLocale('en').editor }}
+        timeZone="Asia/Jakarta"
+      >
+        <StorefrontEditor.Root initialConfig={ctaConfig} tenant={growthTenant}>
+          <StorefrontEditor.Sidebar />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>
+      </NextIntlClientProvider>,
     )
 
     await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
@@ -619,10 +651,16 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(page.getByLabelText(/button label/i)).toBeEnabled()
 
     await rerender(
-      <StorefrontEditor.Root initialConfig={ctaConfig} locale="id" tenant={starterTenant}>
-        <StorefrontEditor.Sidebar />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
+      <NextIntlClientProvider
+        locale="id"
+        messages={{ editor: getMessagesForLocale('id').editor }}
+        timeZone="Asia/Jakarta"
+      >
+        <StorefrontEditor.Root initialConfig={ctaConfig} locale="id" tenant={starterTenant}>
+          <StorefrontEditor.Sidebar />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>
+      </NextIntlClientProvider>,
     )
 
     await expect
@@ -635,7 +673,7 @@ describe('StorefrontEditor compound components and context', () => {
     mockSave.mockReset()
     mockSave.mockResolvedValue({ data: mockInitialConfig })
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
@@ -763,7 +801,7 @@ describe('StorefrontEditor compound components and context', () => {
     }>()
     mockDiscard.mockReturnValueOnce(discardPromise)
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={publishedTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
@@ -825,7 +863,7 @@ describe('StorefrontEditor compound components and context', () => {
   it('groups blocks into 3 collapsible regions, adds allowlisted blocks without newsletter_signup, scopes repeatable catalog_grid by category, and deletes blocks', async () => {
     let capturedDraft: StorefrontConfig | null = null
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root
         categories={mockCategories}
         initialConfig={mockInitialConfig}
@@ -889,7 +927,7 @@ describe('StorefrontEditor compound components and context', () => {
       },
     }
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root
         initialConfig={emptyConfig}
         tenant={mockTenant}
@@ -916,7 +954,7 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('synchronizes MERACIK_PREVIEW_SELECT_BLOCK bidirectionally between editor and canvas iframe', async () => {
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Sidebar />
         <StorefrontEditor.Canvas />
@@ -965,7 +1003,7 @@ describe('StorefrontEditor compound components and context', () => {
       sections: allElevenBlocks,
     }
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root
         categories={mockCategories}
         initialConfig={allBlocksConfig}
@@ -1020,7 +1058,7 @@ describe('StorefrontEditor compound components and context', () => {
       sections: ROAST_CRAFT_MANIFEST.defaultBlocks,
     }
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root
         initialConfig={hoursConfig}
         tenant={mockTenant}
@@ -1059,7 +1097,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root
         initialConfig={mockInitialConfig}
         initialHasDraftChanges={true}
@@ -1080,7 +1118,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
 
-    await render(
+    await renderEditor(
       <StorefrontEditor.Root
         initialConfig={mockInitialConfig}
         initialHasDraftChanges={true}
@@ -1097,7 +1135,11 @@ describe('StorefrontEditor compound components and context', () => {
 
   it('consumes scoped NextIntlClientProvider editor messages when provided', async () => {
     await render(
-      <NextIntlClientProvider locale="id" messages={{ editor: idEditor }} timeZone="Asia/Jakarta">
+      <NextIntlClientProvider
+        locale="id"
+        messages={{ editor: getMessagesForLocale('id').editor }}
+        timeZone="Asia/Jakarta"
+      >
         <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
           <StorefrontEditor.Toolbar />
           <StorefrontEditor.Sidebar />

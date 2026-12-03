@@ -2,6 +2,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type * as DropdownMenuModule from '@/components/ui/dropdown-menu'
 
 import { eq, inArray } from 'drizzle-orm'
+import { NextIntlClientProvider, useMessages } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
@@ -26,6 +27,7 @@ import { session as sessionTable, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { resolveActiveTenantContext } from '@/features/auth/server'
 import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import { createTestDashboardSidebarLabels } from '@/features/dashboard/__fixtures__/labels'
 import { DashboardGuard, getDashboardOverviewData } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
@@ -74,6 +76,13 @@ vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'id'),
   setRequestLocale: vi.fn(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  messages?: null
+  timeZone: string
+}>
 
 vi.mock('@/components/ui/dropdown-menu', async importOriginal => {
   const actual = await importOriginal<typeof DropdownMenuModule>()
@@ -508,7 +517,9 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(
+        React.createElement(IntlProvider, { locale: 'id', timeZone: 'Asia/Jakarta' }, element),
+      )
       expect(html).toContain(singleTenantFixture.slug)
       expect(html).toContain('h-dvh')
       expect(html).not.toContain('data-slot="sidebar"')
@@ -526,7 +537,13 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
+      const html = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'id', timeZone: 'Asia/Jakarta' },
+          React.createElement(NuqsTestingAdapter, null, element),
+        ),
+      )
       expect(html).toContain('Produk')
       expect(html).toContain('Total Produk')
       expect(html).toContain('Minuman Kopi')
@@ -547,7 +564,13 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
+      const html = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'id', timeZone: 'Asia/Jakarta' },
+          React.createElement(NuqsTestingAdapter, null, element),
+        ),
+      )
       expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
       expect(html).toContain('Jl. Riau No. 45')
       expect(html).toContain('Bandung')
@@ -671,7 +694,13 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
+      const html = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'id', timeZone: 'Asia/Jakarta' },
+          React.createElement(NuqsTestingAdapter, null, element),
+        ),
+      )
       expect(html).toContain('Produk')
       expect(html).toContain('Total Produk')
       expect(html).toContain('Batik Pria')
@@ -740,7 +769,10 @@ describe('Dashboard Navigation Integration Seam', () => {
         React.createElement(
           SidebarProvider,
           null,
-          React.createElement(NavMain, { currentLocale: 'id' }),
+          React.createElement(NavMain, {
+            helpHref: '/help',
+            labels: createTestDashboardSidebarLabels('id').navMain,
+          }),
         ),
       )
 
@@ -763,7 +795,10 @@ describe('Dashboard Navigation Integration Seam', () => {
         React.createElement(
           SidebarProvider,
           null,
-          React.createElement(NavMain, { currentLocale: 'en' }),
+          React.createElement(NavMain, {
+            helpHref: '/en/help',
+            labels: createTestDashboardSidebarLabels('en').navMain,
+          }),
         ),
       )
       expect(enHtml).toContain('WORKSPACE')
@@ -780,6 +815,7 @@ describe('Dashboard Navigation Integration Seam', () => {
           null,
           React.createElement(TenantSwitcher, {
             currentTenant: multiTenantFixture1.tenant,
+            labels: createTestDashboardSidebarLabels('id').tenantSwitcher,
           }),
         ),
       )
@@ -799,6 +835,7 @@ describe('Dashboard Navigation Integration Seam', () => {
           null,
           React.createElement(DashboardSidebar, {
             currentTenant: multiTenantFixture1.tenant,
+            labels: createTestDashboardSidebarLabels('id'),
             user: {
               name: 'Test Merchant',
               email: 'merchant@growfin.test',
@@ -997,6 +1034,34 @@ describe('Dashboard Navigation Integration Seam', () => {
       const idOrdersHtml = renderToStaticMarkup(await OrdersPage())
       expect(idOrdersHtml).toContain('Fitur ini akan segera hadir')
       expect(idOrdersHtml).toContain('Kembali ke Ringkasan')
+    })
+
+    it('omits NextIntlClientProvider on (workspace)/layout.tsx and dashboard/page.tsx so messages={null} stays unserialized', async () => {
+      function WorkspaceMessagesProbe() {
+        useMessages()
+        return React.createElement('span', null, 'messages-present')
+      }
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          name: 'Sari',
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
+      )
+
+      const layoutElement = await DashboardLayout({
+        children: React.createElement(WorkspaceMessagesProbe),
+      })
+      expect(() =>
+        renderToStaticMarkup(
+          React.createElement(
+            IntlProvider,
+            { locale: 'en', messages: null, timeZone: 'Asia/Jakarta' },
+            layoutElement,
+          ),
+        ),
+      ).toThrow('No messages found')
     })
   })
 })

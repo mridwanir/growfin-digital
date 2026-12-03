@@ -1,0 +1,290 @@
+import type * as NextServer from 'next/server'
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  checkRateLimit,
+  createRateLimitResponse,
+  MAX_FALLBACK_ENTRIES,
+  resetRateLimitFallbackForTests,
+  scheduleBackgroundTask,
+} from './rate-limit'
+import {
+  getRawRedisClient,
+  getRedisClient,
+  isRedisConfigured,
+  resetRedisClientForTests,
+} from './redis'
+
+const { afterMock } = vi.hoisted(() => ({
+  afterMock: vi.fn((_fn: () => unknown): void => {
+    throw new Error('`after` was called outside a request scope.')
+  }),
+}))
+
+vi.mock('server-only', () => ({}))
+
+vi.mock('next/server', async importOriginal => {
+  const actual = await importOriginal<typeof NextServer>()
+  return {
+    ...actual,
+    after: afterMock,
+  }
+})
+
+describe('Redis client and distributed rate limiter', () => {
+  beforeEach(() => {
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
+    afterMock.mockReset()
+    afterMock.mockImplementation(() => {
+      throw new Error('`after` was called outside a request scope.')
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
+  })
+
+  describe('redis client configuration', () => {
+    it('returns false/null when Upstash credentials are unset', () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+
+      expect(isRedisConfigured()).toBe(false)
+      expect(getRedisClient()).toBeNull()
+      expect(getRawRedisClient()).toBeNull()
+    })
+
+    it('creates standard and raw Redis clients when configured and resets cleanly', async () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
+
+      expect(isRedisConfigured()).toBe(true)
+      const client = getRedisClient()
+      const rawClient = getRawRedisClient()
+      expect(client).not.toBeNull()
+      expect(rawClient).not.toBeNull()
+      expect(getRedisClient()).toBe(client)
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(
+          async () =>
+            new Response(JSON.stringify([{ result: '{"hello":"world"}' }]), { status: 200 }),
+        )
+
+      expect(await client!.get('key')).toEqual({ hello: 'world' })
+      expect(await rawClient!.get('key')).toBe('{"hello":"world"}')
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
+
+      resetRedisClientForTests()
+      expect(getRedisClient()).not.toBe(client)
+    })
+  })
+
+  describe('scheduleBackgroundTask and after() guard', () => {
+    it('schedules pending promise with next/server after() when inside a request context', async () => {
+      const scheduled: Array<Promise<unknown>> = []
+      afterMock.mockImplementationOnce(fn => {
+        scheduled.push(Promise.resolve(fn()))
+      })
+
+      let settled = false
+      const pending = Promise.resolve().then(() => {
+        settled = true
+      })
+
+      scheduleBackgroundTask(pending)
+      expect(afterMock).toHaveBeenCalledTimes(1)
+      await Promise.all(scheduled)
+      expect(settled).toBe(true)
+    })
+
+    it('guards safely outside a Next.js request context and swallows rejected pending tasks', async () => {
+      const rejected = Promise.reject(new Error('background analytics error'))
+      expect(() => scheduleBackgroundTask(rejected)).not.toThrow()
+      await Promise.resolve()
+    })
+  })
+
+  describe('createRateLimitResponse', () => {
+    it('returns HTTP 429 JSON with Retry-After and X-RateLimit headers', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
+
+      const response = createRateLimitResponse({
+        limit: 60,
+        remaining: 0,
+        reset: Date.now() + 12_300,
+      })
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('Retry-After')).toBe('13')
+      expect(response.headers.get('X-RateLimit-Limit')).toBe('60')
+      expect(response.headers.get('X-RateLimit-Remaining')).toBe('0')
+      expect(await response.json()).toEqual({ error: 'Too Many Requests' })
+    })
+
+    it('clamps Retry-After to at least 1 second', () => {
+      const response = createRateLimitResponse({
+        limit: 10,
+        remaining: 0,
+        reset: 0,
+      })
+      expect(response.headers.get('Retry-After')).toBe('1')
+    })
+  })
+
+  describe('offline bounded fallback policies (Redis unset)', () => {
+    beforeEach(() => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+    })
+
+    it('enforces analytics 60 req / 60s fixed window fallback and resets after 60s', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
+
+      for (let i = 0; i < 60; i++) {
+        const res = await checkRateLimit('analytics', '203.0.113.10')
+        expect(res.success).toBe(true)
+      }
+
+      const blocked = await checkRateLimit('analytics', '203.0.113.10')
+      expect(blocked.success).toBe(false)
+      expect(blocked.remaining).toBe(0)
+
+      vi.advanceTimersByTime(60_000)
+      const afterReset = await checkRateLimit('analytics', '203.0.113.10')
+      expect(afterReset.success).toBe(true)
+    })
+
+    it('enforces dual sliding windows (5 / 10m and 20 / 24h) for generate when Redis is unset', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
+
+      for (let batch = 0; batch < 4; batch++) {
+        for (let i = 0; i < 5; i++) {
+          const allowed = await checkRateLimit('generate', 'tenant-1')
+          expect(allowed.success).toBe(true)
+        }
+        const blockedBy10m = await checkRateLimit('generate', 'tenant-1')
+        expect(blockedBy10m.success).toBe(false)
+
+        vi.advanceTimersByTime(10 * 60_000 + 1)
+      }
+
+      // 20 requests consumed over ~40m; 21st within 24h must still be blocked by 24h cap
+      const blockedBy24h = await checkRateLimit('generate', 'tenant-1')
+      expect(blockedBy24h.success).toBe(false)
+
+      vi.advanceTimersByTime(24 * 60 * 60_000 + 1)
+      const allowedNextDay = await checkRateLimit('generate', 'tenant-1')
+      expect(allowedNextDay.success).toBe(true)
+    })
+
+    it('sweeps expired entries before evicting oldest entries at MAX_FALLBACK_ENTRIES', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
+
+      // Fill one expired entry, then advance past its window
+      expect((await checkRateLimit('checkout', 'expired-tenant')).success).toBe(true)
+      vi.advanceTimersByTime(61_000)
+
+      // Saturate active tenant ('active-victim') up to checkout limit (10)
+      for (let i = 0; i < 10; i++) {
+        expect((await checkRateLimit('checkout', 'active-victim')).success).toBe(true)
+      }
+      expect((await checkRateLimit('checkout', 'active-victim')).success).toBe(false)
+
+      // Add MAX_FALLBACK_ENTRIES - 1 more active keys; expired-tenant is swept so active-victim stays blocked
+      for (let i = 0; i < MAX_FALLBACK_ENTRIES - 1; i++) {
+        await checkRateLimit('checkout', `tenant-${i}`)
+      }
+      expect((await checkRateLimit('checkout', 'active-victim')).success).toBe(false)
+
+      // Add one more key while active-victim is oldest active -> forces eviction of oldest active
+      // First touch active-victim's neighbors? Wait: let's insert a fresh victim, fill MAX_FALLBACK_ENTRIES new keys so fresh victim is oldest and gets evicted
+      for (let i = 0; i < 10; i++) {
+        expect((await checkRateLimit('checkout', 'evict-me')).success).toBe(true)
+      }
+      expect((await checkRateLimit('checkout', 'evict-me')).success).toBe(false)
+
+      for (let i = 0; i < MAX_FALLBACK_ENTRIES; i++) {
+        await checkRateLimit('checkout', `overflow-${i}`)
+      }
+      expect((await checkRateLimit('checkout', 'evict-me')).success).toBe(true)
+    })
+  })
+
+  describe('redis-backed mode and outage fallbacks', () => {
+    beforeEach(() => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
+    })
+
+    it('fails open for analytics, slugAvailability, checkout, checkoutVerify, and storage on Redis 5xx', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 }),
+      )
+
+      for (const policy of [
+        'analytics',
+        'slugAvailability',
+        'checkout',
+        'checkoutVerify',
+        'storage',
+      ] as const) {
+        const res = await checkRateLimit(policy, 'id-500')
+        expect(res.success).toBe(true)
+      }
+    })
+
+    it('falls back to 15 req / 60s for onboardingLookup on Redis error', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ error: 'Redis unavailable' }), { status: 503 }),
+      )
+
+      for (let i = 0; i < 15; i++) {
+        const res = await checkRateLimit('onboardingLookup', 'user-1')
+        expect(res.success).toBe(true)
+      }
+      const blocked = await checkRateLimit('onboardingLookup', 'user-1')
+      expect(blocked.success).toBe(false)
+    })
+
+    it('enforces strict 2 req / 60s per-isolate fallback for generate on Redis error or timeout', async () => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(JSON.stringify({ error: 'Redis outage' }), { status: 500 }),
+      )
+
+      expect((await checkRateLimit('generate', 'tenant-outage')).success).toBe(true)
+      expect((await checkRateLimit('generate', 'tenant-outage')).success).toBe(true)
+      const third = await checkRateLimit('generate', 'tenant-outage')
+      expect(third.success).toBe(false)
+    })
+
+    it('triggers strict 2 req / 60s fallback for generate when Ratelimit times out (>1000ms)', async () => {
+      vi.useFakeTimers()
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        () => new Promise(() => {}), // Never resolves -> triggers Ratelimit 1000ms timeout
+      )
+
+      for (let i = 0; i < 2; i++) {
+        const p = checkRateLimit('generate', 'tenant-timeout')
+        await vi.advanceTimersByTimeAsync(1_050)
+        expect((await p).success).toBe(true)
+      }
+
+      const p3 = checkRateLimit('generate', 'tenant-timeout')
+      await vi.advanceTimersByTimeAsync(1_050)
+      const res3 = await p3
+      expect(res3.success).toBe(false)
+    })
+  })
+})

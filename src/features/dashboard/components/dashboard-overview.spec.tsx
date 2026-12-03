@@ -165,17 +165,11 @@ interface RenderOverviewNuqsOptions {
   searchParams?: string | Record<string, string> | URLSearchParams
 }
 
-function renderOverview(
-  ui: React.ReactElement<React.ComponentProps<typeof DashboardOverview>>,
-  nuqsOptions: RenderOverviewNuqsOptions = {},
-) {
-  const defaultSearchParams =
-    nuqsOptions.searchParams ??
-    (ui.props.range && ui.props.range !== '30d' ? { range: ui.props.range } : undefined)
+function renderOverview(ui: React.ReactElement, nuqsOptions: RenderOverviewNuqsOptions = {}) {
   return render(ui, {
     wrapper: withNuqsTestingAdapter({
       hasMemory: true,
-      searchParams: defaultSearchParams,
+      searchParams: nuqsOptions.searchParams,
       onUrlUpdate: nuqsOptions.onUrlUpdate,
     }),
   })
@@ -508,8 +502,8 @@ describe('DashboardOverview browser mode component', () => {
           transactionIntent: 'direct_order',
         }}
       />,
+      { searchParams: { range: '7d' } },
     )
-
     // Storefront Activity
     await expect.element(page.getByText('Storefront Activity')).toBeVisible()
     const activitySvg = page.getByRole('img', {
@@ -577,8 +571,8 @@ describe('DashboardOverview browser mode component', () => {
           status: 'published',
         }}
       />,
+      { searchParams: { range: 'today' } },
     )
-
     const activitySvg = page
       .getByRole('img', {
         name: 'Storefront views and WhatsApp dispatches activity chart',
@@ -624,8 +618,8 @@ describe('DashboardOverview browser mode component', () => {
           status: 'published',
         }}
       />,
+      { searchParams: { range: '7d' } },
     )
-
     const activitySvg = page
       .getByRole('img', {
         name: 'Storefront views and WhatsApp dispatches activity chart',
@@ -660,8 +654,8 @@ describe('DashboardOverview browser mode component', () => {
           transactionIntent: 'direct_order',
         }}
       />,
+      { searchParams: { range: '7d' } },
     )
-
     await expect.element(page.getByText('Storefront Profile & Readiness')).toBeVisible()
     await expect.element(page.getByText('Food & Beverage · Coffee Shop & Roastery')).toBeVisible()
     await expect.element(page.getByText('https://kopisenja.id')).toBeVisible()
@@ -692,8 +686,8 @@ describe('DashboardOverview browser mode component', () => {
           status: 'published',
         }}
       />,
+      { searchParams: { range: '7d' } },
     )
-
     await expect.element(page.getByText('WhatsApp mobile number missing or invalid')).toBeVisible()
     await expect
       .element(page.getByRole('link', { name: 'Configure WhatsApp in Settings' }))
@@ -718,8 +712,8 @@ describe('DashboardOverview browser mode component', () => {
           status: 'published',
         }}
       />,
+      { searchParams: { range: '7d' } },
     )
-
     await expect.element(page.getByText('Most Popular Products')).toBeVisible()
     const allProductsLink = page.getByRole('link', { name: 'All products' })
     await expect.element(allProductsLink).toHaveAttribute('href', '/dashboard/products')
@@ -768,8 +762,8 @@ describe('DashboardOverview browser mode component', () => {
           status: 'published',
         }}
       />,
+      { searchParams: { range: '7d' } },
     )
-
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-01T20:00:00.000Z'))
 

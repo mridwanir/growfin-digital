@@ -75,7 +75,7 @@ export default defineConfig({
     ],
     server: {
       deps: {
-        inline: ['@neon/auth', 'next-intl', 'nuqs'],
+        inline: ['next-intl', 'nuqs'],
       },
     },
   },

@@ -4,7 +4,7 @@ import type { Mock } from 'vitest'
 import { Agent } from 'undici'
 import { describe, expect, it, vi } from 'vitest'
 
-import { expandMapsUrlSafely, MapsUrlError } from '@/features/generator/maps-url'
+import { expandMapsUrlSafely, MapsUrlError } from './maps-url'
 
 function createSingleAddressLookup(ip: string, family: 4 | 6): typeof dns.lookup {
   const lookupImpl = (

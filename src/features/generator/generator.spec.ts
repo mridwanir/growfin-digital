@@ -395,7 +395,6 @@ describe('Generator feature slice - domain unit logic', () => {
       expect('slugAvailabilityQuerySchema' in clientIndex).toBe(true)
       expect('lookupGoogleMapsBusiness' in clientIndex).toBe(false)
       expect('parseGoogleMapsInput' in clientIndex).toBe(false)
-      expect('expandMapsUrlSafely' in clientIndex).toBe(false)
       expect('mapGooglePlaceToProfile' in clientIndex).toBe(false)
       expect('classifyGooglePlaceTypes' in clientIndex).toBe(false)
       expect(typeof parseGoogleMapsInput).toBe('function')

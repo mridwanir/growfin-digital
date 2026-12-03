@@ -1,5 +1,3 @@
-import type dns from 'node:dns'
-
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -299,82 +297,81 @@ describe('places-client — lookupGoogleMapsBusiness pipeline', () => {
     })
   })
 
-  it('resolves FTID URL via $0 ResolveMapsUrls first, then falls back to $0 ID-only Text Search (200m bias)', async () => {
+  it('resolves FTID URL via $0 ResolveMapsUrls first, logs 403 JSON error, and falls back to $0 ID-only Text Search (200m bias)', async () => {
     const ftidUrl =
       'https://www.google.com/maps/place/Kopi+Nusantara/@-6.2297,106.8295,17z/data=!3m1!4b1!4m6!3m5!1s0x2e69f3e945e34b4d:0x537894c6f1a2b3c4!8m2!3d-6.229728!4d106.829541'
 
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     let textSearchFieldMask: string | null = null
     let textSearchBody: Record<string, unknown> | null = null
 
-    server.use(
-      http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () =>
-        HttpResponse.json({ error: { message: 'API disabled' } }, { status: 403 }),
-      ),
-      http.post(TEXT_SEARCH_ENDPOINT, async ({ request }) => {
-        textSearchFieldMask = request.headers.get('X-Goog-FieldMask')
-        textSearchBody = (await request.json()) as Record<string, unknown>
-        return HttpResponse.json({
-          places: [{ id: 'ChIJfromIdOnlySearch' }],
-        })
-      }),
-      http.get(PLACES_DETAILS_URL_PATTERN, ({ params }) =>
-        HttpResponse.json({
-          id: decodeURIComponent(String(params[0] ?? '')),
-          displayName: { text: 'Kopi Nusantara' },
-          primaryType: 'coffee_shop',
-          types: ['coffee_shop'],
+    try {
+      server.use(
+        http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () =>
+          HttpResponse.json(
+            { error: { code: 403, message: 'API disabled', status: 'PERMISSION_DENIED' } },
+            { status: 403 },
+          ),
+        ),
+        http.post(TEXT_SEARCH_ENDPOINT, async ({ request }) => {
+          textSearchFieldMask = request.headers.get('X-Goog-FieldMask')
+          textSearchBody = (await request.json()) as Record<string, unknown>
+          return HttpResponse.json({
+            places: [{ id: 'ChIJfromIdOnlySearch' }],
+          })
         }),
-      ),
-    )
+        http.get(PLACES_DETAILS_URL_PATTERN, ({ params }) =>
+          HttpResponse.json({
+            id: decodeURIComponent(String(params[0] ?? '')),
+            displayName: { text: 'Kopi Nusantara' },
+            primaryType: 'coffee_shop',
+            types: ['coffee_shop'],
+          }),
+        ),
+      )
 
-    const result = await lookupGoogleMapsBusiness(ftidUrl)
+      const result = await lookupGoogleMapsBusiness(ftidUrl)
 
-    expect(textSearchFieldMask).toBe('places.id')
-    expect(textSearchBody).toEqual({
-      languageCode: 'id',
-      pageSize: 1,
-      regionCode: 'ID',
-      textQuery: 'Kopi Nusantara',
-      locationBias: {
-        circle: {
-          center: { latitude: -6.229728, longitude: 106.829541 },
-          radius: 200,
+      expect(textSearchFieldMask).toBe('places.id')
+      expect(textSearchBody).toEqual({
+        languageCode: 'id',
+        pageSize: 1,
+        regionCode: 'ID',
+        textQuery: 'Kopi Nusantara',
+        locationBias: {
+          circle: {
+            center: { latitude: -6.229728, longitude: 106.829541 },
+            radius: 200,
+          },
         },
-      },
-    })
-    expect(result).toMatchObject({
-      status: 'resolved',
-      profile: {
-        googlePlaceId: 'ChIJfromIdOnlySearch',
-      },
-    })
+      })
+      expect(result).toMatchObject({
+        status: 'resolved',
+        profile: {
+          googlePlaceId: 'ChIJfromIdOnlySearch',
+        },
+      })
+      const loggedText = errorSpy.mock.calls.map(call => call.join(' ')).join('\n')
+      expect(loggedText).toContain('API disabled')
+      expect(loggedText).toContain('PERMISSION_DENIED')
+      expect(loggedText).not.toContain(env.GOOGLE_MAPS_API_KEY)
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 
-  it('expands shortened maps.app.goo.gl links safely before resolving Place ID and Place Details', async () => {
-    const publicLookup = ((
-      _hostname: string,
-      _opts: unknown,
-      cb?: (...args: unknown[]) => void,
-    ) => {
-      const callback = typeof _opts === 'function' ? (_opts as (...args: unknown[]) => void) : cb!
-      callback(null, [{ address: '142.250.190.46', family: 4 }])
-    }) as unknown as typeof dns.lookup
-
-    const customFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString()
-      if (url === 'https://maps.app.goo.gl/AbCdEf') {
-        return new Response(null, {
-          status: 302,
-          headers: {
-            location:
-              'https://www.google.com/maps/place/Bakmi+GM/@-6.2,106.8,17z/data=!1sChIJexpandedShort123',
-          },
-        })
-      }
-      return fetch(input, init)
-    }) as unknown as typeof fetch
+  it('routes maps.app.goo.gl, goo.gl/maps, g.page, ?cid=, and &ftid= links directly to resolveMapsUrls first', async () => {
+    const resolvedRequests: string[] = []
 
     server.use(
+      http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, async ({ request }) => {
+        const body = (await request.json()) as { urls?: string[] }
+        const targetUrl = body.urls?.[0] ?? ''
+        resolvedRequests.push(targetUrl)
+        return HttpResponse.json({
+          entities: [{ place: 'places/ChIJdirectResolve123' }],
+        })
+      }),
       http.get(PLACES_DETAILS_URL_PATTERN, ({ params }) =>
         HttpResponse.json({
           id: decodeURIComponent(String(params[0] ?? '')),
@@ -385,18 +382,113 @@ describe('places-client — lookupGoogleMapsBusiness pipeline', () => {
       ),
     )
 
-    const result = await lookupGoogleMapsBusiness('https://maps.app.goo.gl/AbCdEf', {
-      fetchFn: customFetch,
-      lookup: publicLookup,
-    })
+    const shortLinkResult = await lookupGoogleMapsBusiness('https://maps.app.goo.gl/AbCdEf')
+    const gPageResult = await lookupGoogleMapsBusiness('https://g.page/bakmi-gm')
+    const cidResult = await lookupGoogleMapsBusiness(
+      'https://maps.google.com/?cid=6014720534821581764',
+    )
+    const queryFtidResult = await lookupGoogleMapsBusiness(
+      'https://maps.google.com/?q=Bakmi+GM&ftid=0x2e69f3e945e34b4d:0x537894c6f1a2b3c4',
+    )
 
-    expect(result).toMatchObject({
+    expect(resolvedRequests).toEqual([
+      'https://maps.app.goo.gl/AbCdEf',
+      'https://g.page/bakmi-gm',
+      'https://maps.google.com/?cid=6014720534821581764',
+      'https://maps.google.com/?q=Bakmi+GM&ftid=0x2e69f3e945e34b4d:0x537894c6f1a2b3c4',
+    ])
+    expect(shortLinkResult).toMatchObject({
+      profile: { name: 'Bakmi GM', googlePlaceId: 'ChIJdirectResolve123' },
       status: 'resolved',
-      profile: {
-        name: 'Bakmi GM',
-        googlePlaceId: 'ChIJexpandedShort123',
-      },
     })
+    expect(gPageResult.status).toBe('resolved')
+    expect(cidResult.status).toBe('resolved')
+    expect(queryFtidResult.status).toBe('resolved')
+  })
+
+  it('performs a single-item retry when resolveMapsUrls returns gRPC code 13 INTERNAL', async () => {
+    let attempts = 0
+
+    server.use(
+      http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () => {
+        attempts += 1
+        if (attempts === 1) {
+          return HttpResponse.json({
+            failedRequests: {
+              '0': { code: 13, message: 'Internal backend error', status: 'INTERNAL' },
+            },
+          })
+        }
+        return HttpResponse.json({
+          entities: [{ place: 'places/ChIJrecoveredGrpc13' }],
+        })
+      }),
+    )
+
+    const placeId = await resolvePlaceIdViaMapsTools('https://maps.app.goo.gl/RetryGrpc13')
+    expect(attempts).toBe(2)
+    expect(placeId).toBe('ChIJrecoveredGrpc13')
+  })
+
+  it('returns NOT_FOUND when resolveMapsUrls rejects an unsupported URL with INVALID_ARGUMENT and UPSTREAM_ERROR on short-link 403/5xx', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    try {
+      let invalidArgAttempts = 0
+      server.use(
+        http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () => {
+          invalidArgAttempts += 1
+          return HttpResponse.json({
+            failedRequests: {
+              '0': { code: 3, message: 'Unsupported legacy URL', status: 'INVALID_ARGUMENT' },
+            },
+          })
+        }),
+      )
+
+      const invalidArgResult = await lookupGoogleMapsBusiness(
+        'https://goo.gl/maps/LegacyUnsupported',
+      )
+      expect(invalidArgAttempts).toBe(1)
+      expect(invalidArgResult).toMatchObject({
+        code: 'NOT_FOUND',
+        status: 'error',
+      })
+
+      server.use(
+        http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () =>
+          HttpResponse.json(
+            { error: { code: 400, message: 'Invalid URL argument', status: 'INVALID_ARGUMENT' } },
+            { status: 400 },
+          ),
+        ),
+      )
+      expect(await lookupGoogleMapsBusiness('https://maps.google.com/?cid=99999')).toMatchObject({
+        code: 'NOT_FOUND',
+        status: 'error',
+      })
+
+      server.use(
+        http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () =>
+          HttpResponse.json(
+            {
+              error: { code: 403, message: 'MapsTools API disabled', status: 'PERMISSION_DENIED' },
+            },
+            { status: 403 },
+          ),
+        ),
+      )
+      const shortLink403 = await lookupGoogleMapsBusiness('https://maps.app.goo.gl/Short403')
+      expect(shortLink403).toMatchObject({
+        code: 'UPSTREAM_ERROR',
+        status: 'error',
+      })
+      const loggedText = errorSpy.mock.calls.map(call => call.join(' ')).join('\n')
+      expect(loggedText).toContain('MapsTools API disabled')
+      expect(loggedText).not.toContain(env.GOOGLE_MAPS_API_KEY)
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 
   it('returns up to 3 candidates for generic /maps/search/ and coordinate-only URLs', async () => {

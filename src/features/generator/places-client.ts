@@ -1,16 +1,12 @@
-import type { ExpandMapsUrlOptions, PlaceCoordinates, PlaceHints } from './maps-url'
+import type { PlaceCoordinates, PlaceHints } from './maps-url'
 import type { GooglePlaceApiResponse, VerifiedBusinessProfile } from './places-mapper'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { env } from '@/lib/env'
+import { fetchJsonWithResilience, HttpTimeoutError, HttpUpstreamError } from '@/lib/http/client'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
-import {
-  expandMapsUrlSafely,
-  extractPlaceHints,
-  MapsUrlError,
-  parseGoogleMapsInput,
-} from './maps-url'
+import { MapsUrlError, parseGoogleMapsInput } from './maps-url'
 import { ENTERPRISE_PLACE_FIELD_MASK, mapGooglePlaceToProfile } from './places-mapper'
 
 import 'server-only'
@@ -18,12 +14,14 @@ import 'server-only'
 export const PLACES_API_BASE_URL = 'https://places.googleapis.com/v1'
 export const MAPSTOOLS_RESOLVE_URLS_ENDPOINT = 'https://mapstools.googleapis.com/v1:resolveMapsUrls'
 
-const DEFAULT_PLACES_TIMEOUT_MS = 8000
+const PLACES_PER_ATTEMPT_TIMEOUT_MS = 8_000
+const PLACES_TOTAL_TIMEOUT_MS = 16_000
+const PLACES_MAX_RETRIES = 2
+const PLACES_RETRY_METHODS = ['GET', 'POST'] as const
 
 export type PlacesLookupErrorCode =
   | 'INVALID_INPUT'
   | 'UNSUPPORTED_HOST'
-  | 'SSRF_BLOCKED'
   | 'NOT_FOUND'
   | 'RATE_LIMITED'
   | 'UPSTREAM_ERROR'
@@ -85,7 +83,6 @@ export interface SearchPlaceCandidatesOptions {
 export interface LookupGoogleMapsBusinessOptions {
   fetchFn?: typeof fetch
   locale?: AppLocale
-  lookup?: ExpandMapsUrlOptions['lookup']
 }
 
 export class PlacesApiError extends Error {
@@ -118,36 +115,97 @@ function logStructuredPlacesError(
     }),
   )
 }
+interface GoogleApiErrorPayload {
+  error?: {
+    code?: number
+    message?: string
+    status?: string
+  }
+}
 
-function classifyHttpError(status: number, operation: string): PlacesApiError {
-  if (status === 404) {
+function parseGoogleApiError(bodyText: string): {
+  googleCode?: number
+  googleMessage?: string
+  googleStatus?: string
+} {
+  if (!bodyText) {
+    return {}
+  }
+  try {
+    const parsed = JSON.parse(bodyText) as GoogleApiErrorPayload
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !parsed.error ||
+      typeof parsed.error !== 'object'
+    ) {
+      return {}
+    }
+    return {
+      ...(typeof parsed.error.code === 'number' ? { googleCode: parsed.error.code } : {}),
+      ...(typeof parsed.error.message === 'string' && parsed.error.message.trim()
+        ? { googleMessage: parsed.error.message.trim() }
+        : {}),
+      ...(typeof parsed.error.status === 'string' && parsed.error.status.trim()
+        ? { googleStatus: parsed.error.status.trim() }
+        : {}),
+    }
+  } catch {
+    return {}
+  }
+}
+
+function classifyGoogleUpstreamError(
+  error: HttpUpstreamError,
+  operation: string,
+  ignoreStatusesForLogging?: readonly number[],
+): PlacesApiError {
+  const googleError = parseGoogleApiError(error.bodyText)
+  if (error.status === 404) {
     return new PlacesApiError('NOT_FOUND', 'Place was not found on Google Maps', {
-      httpStatus: status,
+      cause: error,
+      httpStatus: 404,
     })
   }
-  if (status === 429) {
-    logStructuredPlacesError(operation, 'RATE_LIMITED', { httpStatus: status })
+  if (error.status === 429) {
+    logStructuredPlacesError(operation, 'RATE_LIMITED', {
+      httpStatus: 429,
+      ...googleError,
+    })
     return new PlacesApiError(
       'RATE_LIMITED',
       'Google Places API rate limit reached; please enter business details manually',
-      { httpStatus: status },
+      { cause: error, httpStatus: 429 },
     )
   }
-
-  logStructuredPlacesError(operation, 'UPSTREAM_ERROR', { httpStatus: status })
-  return new PlacesApiError('UPSTREAM_ERROR', `Google Places API returned HTTP ${status}`, {
-    httpStatus: status,
+  if (!ignoreStatusesForLogging?.includes(error.status)) {
+    logStructuredPlacesError(operation, 'UPSTREAM_ERROR', {
+      httpStatus: error.status,
+      ...googleError,
+    })
+  }
+  return new PlacesApiError('UPSTREAM_ERROR', `Google Places API returned HTTP ${error.status}`, {
+    cause: error,
+    httpStatus: error.status,
   })
 }
 
-function classifyNetworkError(error: unknown, operation: string): PlacesApiError {
+function classifyGoogleFetchError(
+  error: unknown,
+  operation: string,
+  ignoreStatusesForLogging?: readonly number[],
+): PlacesApiError {
   if (error instanceof PlacesApiError) {
     return error
   }
-
-  const isTimeout =
-    error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
-  if (isTimeout) {
+  if (error instanceof HttpTimeoutError) {
+    logStructuredPlacesError(operation, 'TIMEOUT', { message: error.message })
+    return new PlacesApiError('TIMEOUT', 'Google Places API request timed out', { cause: error })
+  }
+  if (error instanceof HttpUpstreamError) {
+    return classifyGoogleUpstreamError(error, operation, ignoreStatusesForLogging)
+  }
+  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
     logStructuredPlacesError(operation, 'TIMEOUT', { message: error.message })
     return new PlacesApiError('TIMEOUT', 'Google Places API request timed out', { cause: error })
   }
@@ -157,6 +215,29 @@ function classifyNetworkError(error: unknown, operation: string): PlacesApiError
   return new PlacesApiError('UPSTREAM_ERROR', 'Failed to reach Google Places API', {
     cause: error,
   })
+}
+
+async function fetchGoogleJson<T>(
+  url: string,
+  init: RequestInit,
+  operation: string,
+  options?: {
+    fetchFn?: typeof fetch
+    ignoreStatusesForLogging?: readonly number[]
+    totalTimeoutMs?: number
+  },
+): Promise<T> {
+  try {
+    return await fetchJsonWithResilience<T>(url, init, {
+      fetchFn: options?.fetchFn,
+      maxRetries: PLACES_MAX_RETRIES,
+      perAttemptTimeoutMs: PLACES_PER_ATTEMPT_TIMEOUT_MS,
+      retryMethods: PLACES_RETRY_METHODS,
+      totalTimeoutMs: options?.totalTimeoutMs ?? PLACES_TOTAL_TIMEOUT_MS,
+    })
+  } catch (error) {
+    throw classifyGoogleFetchError(error, operation, options?.ignoreStatusesForLogging)
+  }
 }
 
 async function fetchSinglePlaceDetails(
@@ -169,33 +250,25 @@ async function fetchSinglePlaceDetails(
   url.searchParams.set('languageCode', locale)
   url.searchParams.set('regionCode', 'ID')
 
-  let response: Response
-  try {
-    response = await fetchImpl(url.toString(), {
+  const payload = await fetchGoogleJson<GooglePlaceApiResponse>(
+    url.toString(),
+    {
       method: 'GET',
-      signal: AbortSignal.timeout(DEFAULT_PLACES_TIMEOUT_MS),
       headers: {
         'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
         'X-Goog-FieldMask': ENTERPRISE_PLACE_FIELD_MASK,
       },
-    })
-  } catch (error) {
-    throw classifyNetworkError(error, 'fetchPlaceDetails')
-  }
+    },
+    'fetchPlaceDetails',
+    { fetchFn: fetchImpl },
+  )
 
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw classifyHttpError(response.status, 'fetchPlaceDetails')
-  }
-
-  const payload = (await response.json()) as GooglePlaceApiResponse
   if (!payload || typeof payload.id !== 'string' || !payload.id.trim()) {
     throw new PlacesApiError('NOT_FOUND', 'Google Places API returned an empty place payload')
   }
 
   return mapGooglePlaceToProfile(payload)
 }
-
 function buildProfileWarnings(
   profile: VerifiedBusinessProfile,
   movedFromPlaceId?: string,
@@ -280,51 +353,88 @@ export async function fetchPlaceDetails(
   }
 }
 
-const SHORTENER_HOSTS: Record<string, true> = {
-  'g.page': true,
-  'goo.gl': true,
-  'maps.app.goo.gl': true,
+interface MapsToolsFailedRequest {
+  code?: number
+  message?: string
+  status?: string
+}
+
+interface MapsToolsResolveResponse {
+  entities?: Array<{ place?: string }>
+  failedRequests?: Record<string, MapsToolsFailedRequest>
+}
+
+async function executeMapsToolsResolveAttempt(
+  requestInit: RequestInit,
+  remainingBudgetMs: number,
+  fetchFn?: typeof fetch,
+): Promise<MapsToolsResolveResponse | null> {
+  if (remainingBudgetMs <= 0) {
+    throw new PlacesApiError('TIMEOUT', 'Google Places API request timed out')
+  }
+  try {
+    return await fetchGoogleJson<MapsToolsResolveResponse>(
+      MAPSTOOLS_RESOLVE_URLS_ENDPOINT,
+      requestInit,
+      'resolvePlaceIdViaMapsTools',
+      {
+        fetchFn,
+        ignoreStatusesForLogging: [400],
+        totalTimeoutMs: remainingBudgetMs,
+      },
+    )
+  } catch (error) {
+    if (error instanceof PlacesApiError && error.httpStatus === 400) {
+      return null
+    }
+    throw error
+  }
 }
 
 export async function resolvePlaceIdViaMapsTools(
-  expandedUrl: string,
+  mapsUrl: string,
   options?: { fetchFn?: typeof fetch },
 ): Promise<string | null> {
-  const fetchImpl = options?.fetchFn ?? fetch
-  let response: Response
-  try {
-    response = await fetchImpl(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, {
-      body: JSON.stringify({ urls: [expandedUrl] }),
-      method: 'POST',
-      signal: AbortSignal.timeout(DEFAULT_PLACES_TIMEOUT_MS),
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
-      },
-    })
-  } catch (error) {
-    classifyNetworkError(error, 'resolvePlaceIdViaMapsTools')
-    return null
+  const deadlineAt = Date.now() + PLACES_TOTAL_TIMEOUT_MS
+  const requestInit: RequestInit = {
+    body: JSON.stringify({ urls: [mapsUrl] }),
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+    },
   }
 
-  if (!response.ok) {
-    await response.body?.cancel()
-    if (response.status === 429) {
-      throw classifyHttpError(429, 'resolvePlaceIdViaMapsTools')
+  for (let itemAttempt = 0; itemAttempt < 2; itemAttempt += 1) {
+    const payload = await executeMapsToolsResolveAttempt(
+      requestInit,
+      deadlineAt - Date.now(),
+      options?.fetchFn,
+    )
+    if (!payload) {
+      return null
     }
-    if (response.status >= 500) {
+
+    const rawPlace = payload.entities?.[0]?.place?.trim()
+    if (rawPlace) {
+      return rawPlace.replace(/^places\//, '')
+    }
+
+    const failed = payload.failedRequests?.['0']
+    if (failed?.code !== 13) {
+      return null
+    }
+    if (itemAttempt === 1) {
       logStructuredPlacesError('resolvePlaceIdViaMapsTools', 'UPSTREAM_ERROR', {
-        httpStatus: response.status,
+        googleCode: failed.code,
+        ...(failed.message ? { googleMessage: failed.message } : {}),
+        ...(failed.status ? { googleStatus: failed.status } : {}),
       })
+      throw new PlacesApiError('UPSTREAM_ERROR', 'Google MapsTools returned an internal error')
     }
-    return null
   }
 
-  const payload = (await response.json()) as {
-    entities?: Array<{ place?: string }>
-  }
-  const rawPlace = payload.entities?.[0]?.place?.trim()
-  return rawPlace ? rawPlace.replace(/^places\//, '') : null
+  return null
 }
 
 async function searchPlaceIdOnly(
@@ -336,7 +446,6 @@ async function searchPlaceIdOnly(
   },
 ): Promise<string | null> {
   const locale = resolveSupportedLocale(options?.locale)
-  const fetchImpl = options?.fetchFn ?? fetch
   const body: Record<string, unknown> = {
     languageCode: locale,
     pageSize: 1,
@@ -355,28 +464,21 @@ async function searchPlaceIdOnly(
     }
   }
 
-  let response: Response
-  try {
-    response = await fetchImpl(`${PLACES_API_BASE_URL}/places:searchText`, {
+  const payload = await fetchGoogleJson<{ places?: Array<{ id?: string }> }>(
+    `${PLACES_API_BASE_URL}/places:searchText`,
+    {
       body: JSON.stringify(body),
       method: 'POST',
-      signal: AbortSignal.timeout(DEFAULT_PLACES_TIMEOUT_MS),
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
         'X-Goog-FieldMask': 'places.id',
       },
-    })
-  } catch (error) {
-    throw classifyNetworkError(error, 'searchPlaceIdOnly')
-  }
+    },
+    'searchPlaceIdOnly',
+    { fetchFn: options?.fetchFn },
+  )
 
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw classifyHttpError(response.status, 'searchPlaceIdOnly')
-  }
-
-  const payload = (await response.json()) as { places?: Array<{ id?: string }> }
   const id = payload.places?.[0]?.id?.trim()
   return id ? id.replace(/^places\//, '') : null
 }
@@ -386,7 +488,6 @@ export async function searchPlaceCandidates(
   options?: SearchPlaceCandidatesOptions,
 ): Promise<PlaceCandidate[]> {
   const locale = resolveSupportedLocale(options?.locale)
-  const fetchImpl = options?.fetchFn ?? fetch
   const body: Record<string, unknown> = {
     languageCode: locale,
     pageSize: 3,
@@ -405,34 +506,26 @@ export async function searchPlaceCandidates(
     }
   }
 
-  let response: Response
-  try {
-    response = await fetchImpl(`${PLACES_API_BASE_URL}/places:searchText`, {
-      body: JSON.stringify(body),
-      method: 'POST',
-      signal: AbortSignal.timeout(DEFAULT_PLACES_TIMEOUT_MS),
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
-        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress',
-      },
-    })
-  } catch (error) {
-    throw classifyNetworkError(error, 'searchPlaceCandidates')
-  }
-
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw classifyHttpError(response.status, 'searchPlaceCandidates')
-  }
-
-  const payload = (await response.json()) as {
+  const payload = await fetchGoogleJson<{
     places?: Array<{
       id?: string
       displayName?: { text?: string }
       formattedAddress?: string
     }>
-  }
+  }>(
+    `${PLACES_API_BASE_URL}/places:searchText`,
+    {
+      body: JSON.stringify(body),
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': env.GOOGLE_MAPS_API_KEY,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress',
+      },
+    },
+    'searchPlaceCandidates',
+    { fetchFn: options?.fetchFn },
+  )
 
   return (payload.places ?? [])
     .slice(0, 3)
@@ -443,14 +536,6 @@ export async function searchPlaceCandidates(
     }))
     .filter(candidate => Boolean(candidate.id))
 }
-
-function mapMapsUrlErrorCode(error: MapsUrlError): PlacesLookupErrorCode {
-  if (error.code === 'REDIRECT_LIMIT' || error.code === 'UNRESOLVED_SHORT_LINK') {
-    return 'NOT_FOUND'
-  }
-  return error.code
-}
-
 async function resolveCandidatesForSearchUrl(
   hints: PlaceHints,
   locale: AppLocale,
@@ -510,27 +595,54 @@ async function fetchDetailsWithNotFoundFallback(
   }
 }
 
+async function resolvePlaceIdForUrl(
+  parsedUrl: URL,
+  hints: PlaceHints,
+  fallbackQuery: string | null,
+  locale: AppLocale,
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
+  if (hints.placeId) {
+    return hints.placeId
+  }
+
+  let mapsToolsUpstreamError: PlacesApiError | null = null
+  try {
+    const resolvedId = await resolvePlaceIdViaMapsTools(parsedUrl.toString(), {
+      fetchFn: fetchImpl,
+    })
+    if (resolvedId) {
+      return resolvedId
+    }
+  } catch (error) {
+    if (error instanceof PlacesApiError && error.code === 'UPSTREAM_ERROR') {
+      mapsToolsUpstreamError = error
+    } else {
+      throw error
+    }
+  }
+
+  if (fallbackQuery) {
+    return searchPlaceIdOnly(fallbackQuery, {
+      coordinates: hints.coordinates,
+      fetchFn: fetchImpl,
+      locale,
+    })
+  }
+
+  if (mapsToolsUpstreamError) {
+    throw mapsToolsUpstreamError
+  }
+  return null
+}
+
 async function lookupParsedUrlBusiness(
   parsedUrl: URL,
-  initialHints: PlaceHints,
+  hints: PlaceHints,
   locale: AppLocale,
   options?: LookupGoogleMapsBusinessOptions,
 ): Promise<LookupGoogleMapsBusinessResult> {
   const fetchImpl = options?.fetchFn ?? fetch
-  const hostname = parsedUrl.hostname.toLowerCase()
-  const shouldExpand =
-    Boolean(SHORTENER_HOSTS[hostname]) ||
-    Boolean(
-      initialHints.cid && !initialHints.placeId && !initialHints.ftid && !initialHints.placeName,
-    )
-
-  const targetUrl = shouldExpand
-    ? await expandMapsUrlSafely(parsedUrl, {
-        fetchFn: options?.fetchFn,
-        lookup: options?.lookup,
-      })
-    : parsedUrl
-  const hints = shouldExpand ? extractPlaceHints(targetUrl) : initialHints
 
   if (hints.isSearchOrCoordinateOnly) {
     return resolveCandidatesForSearchUrl(hints, locale, fetchImpl)
@@ -541,18 +653,7 @@ async function lookupParsedUrlBusiness(
     hints.searchQuery ??
     (hints.coordinates ? `${hints.coordinates.lat},${hints.coordinates.lng}` : null)
 
-  let placeId =
-    hints.placeId ??
-    (await resolvePlaceIdViaMapsTools(targetUrl.toString(), { fetchFn: fetchImpl }))
-
-  if (!placeId && fallbackQuery) {
-    placeId = await searchPlaceIdOnly(fallbackQuery, {
-      coordinates: hints.coordinates,
-      fetchFn: fetchImpl,
-      locale,
-    })
-  }
-
+  const placeId = await resolvePlaceIdForUrl(parsedUrl, hints, fallbackQuery, locale, fetchImpl)
   if (!placeId) {
     return {
       code: 'NOT_FOUND',
@@ -576,11 +677,7 @@ async function lookupParsedUrlBusiness(
 
 function formatLookupError(error: unknown): LookupGoogleMapsBusinessResult {
   if (error instanceof MapsUrlError) {
-    const code = mapMapsUrlErrorCode(error)
-    if (code === 'SSRF_BLOCKED' || code === 'TIMEOUT') {
-      logStructuredPlacesError('lookupGoogleMapsBusiness', code, { message: error.message })
-    }
-    return { code, message: error.message, status: 'error' }
+    return { code: error.code, message: error.message, status: 'error' }
   }
   if (error instanceof PlacesApiError) {
     return { code: error.code, message: error.message, status: 'error' }

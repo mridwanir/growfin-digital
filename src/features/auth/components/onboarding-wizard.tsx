@@ -36,7 +36,6 @@ const KNOWN_LOOKUP_ERROR_CODES: Record<PlacesLookupErrorCode, true> = {
   INVALID_INPUT: true,
   NOT_FOUND: true,
   RATE_LIMITED: true,
-  SSRF_BLOCKED: true,
   TIMEOUT: true,
   UNSUPPORTED_HOST: true,
   UPSTREAM_ERROR: true,
@@ -86,8 +85,6 @@ function resolveLookupErrorText(t: LocaleTranslator<'auth'>, code?: unknown): st
       return t('onboarding.step1.errors.NOT_FOUND')
     case 'RATE_LIMITED':
       return t('onboarding.step1.errors.RATE_LIMITED')
-    case 'SSRF_BLOCKED':
-      return t('onboarding.step1.errors.SSRF_BLOCKED')
     case 'TIMEOUT':
       return t('onboarding.step1.errors.TIMEOUT')
     case 'UNSUPPORTED_HOST':

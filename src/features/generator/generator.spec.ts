@@ -15,11 +15,11 @@ import {
   lookupGoogleMapsBusiness,
   mapGooglePlaceToProfile,
   OPENAI_RESPONSES_API_URL,
-  OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
   parseGoogleMapsInput,
   resolveMapsLinkInputSchema,
   ROAST_CRAFT_DEFAULTS,
   slugAvailabilityQuerySchema,
+  STOREFRONT_SEED_JSON_SCHEMA,
   validateGeneratedSeedForIntent,
 } from './server'
 
@@ -361,10 +361,13 @@ describe('Generator feature slice - domain unit logic', () => {
         if (node.type === 'array' && node.items) {
           return collectObjectSchemas(node.items as Record<string, unknown>)
         }
+        if (Array.isArray(node.anyOf)) {
+          return (node.anyOf as Array<Record<string, unknown>>).flatMap(collectObjectSchemas)
+        }
         return []
       }
 
-      const objectSchemas = collectObjectSchemas(OPENAI_STOREFRONT_SEED_JSON_SCHEMA)
+      const objectSchemas = collectObjectSchemas(STOREFRONT_SEED_JSON_SCHEMA)
       expect(objectSchemas.length).toBeGreaterThan(0)
 
       for (const objectSchema of objectSchemas) {
@@ -374,11 +377,17 @@ describe('Generator feature slice - domain unit logic', () => {
         expect(required).toEqual(Object.keys(properties).sort())
       }
       const productProps = (
-        (OPENAI_STOREFRONT_SEED_JSON_SCHEMA.properties as Record<string, Record<string, unknown>>)
-          .products.items as Record<string, Record<string, unknown>>
+        (STOREFRONT_SEED_JSON_SCHEMA.properties as Record<string, Record<string, unknown>>).products
+          .items as Record<string, Record<string, unknown>>
       ).properties as Record<string, Record<string, unknown>>
-      expect(productProps.originalPrice.type).toEqual(['integer', 'null'])
-      expect(productProps.duration.type).toEqual(['integer', 'null'])
+      expect(productProps.originalPrice.anyOf).toEqual([
+        expect.objectContaining({ type: 'integer', exclusiveMinimum: 0 }),
+        { type: 'null' },
+      ])
+      expect(productProps.duration.anyOf).toEqual([
+        expect.objectContaining({ type: 'integer', exclusiveMinimum: 0 }),
+        { type: 'null' },
+      ])
     })
   })
   describe('generator index public barrel', () => {
@@ -389,6 +398,7 @@ describe('Generator feature slice - domain unit logic', () => {
       expect('buildOpenAiSeedPrompt' in clientIndex).toBe(false)
       expect('generateStorefrontSeed' in clientIndex).toBe(false)
       expect('OPENAI_RESPONSES_API_URL' in clientIndex).toBe(false)
+      expect('STOREFRONT_SEED_JSON_SCHEMA' in clientIndex).toBe(false)
     })
     it('exports resolveMapsLinkInputSchema and slugAvailabilityQuerySchema without leaking places or maps-url runtime code', () => {
       expect('resolveMapsLinkInputSchema' in clientIndex).toBe(true)

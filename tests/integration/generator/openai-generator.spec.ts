@@ -1,14 +1,14 @@
 import { delay, http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   generateStorefrontSeed,
   OPENAI_RESPONSES_API_URL,
-  OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
+  STOREFRONT_SEED_JSON_SCHEMA,
 } from '@/features/generator/server'
 import { env } from '@/lib/env'
+import { HttpTimeoutError } from '@/lib/http/client'
 
-import { mockOpenAiError } from '../msw/handlers'
 import { server } from '../setup'
 
 const validIndonesianSeed = {
@@ -126,6 +126,10 @@ const validAppointmentEnglishSeed = {
 }
 
 describe('OpenAI Storefront Seed Client (Responses API)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('posts strict Responses API payload with reasoning effort low and parses Indonesian output_text', async () => {
     const captured: { authHeader: string | null; body: Record<string, unknown> | null } = {
       authHeader: null,
@@ -163,7 +167,7 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
       format: {
         name: 'storefront_seed',
         type: 'json_schema',
-        schema: OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
+        schema: STOREFRONT_SEED_JSON_SCHEMA,
         strict: true,
       },
     })
@@ -238,8 +242,14 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
     ).rejects.toThrow(/duration/i)
   })
 
-  it('throws descriptive error when OpenAI returns an HTTP error status', async () => {
-    server.use(mockOpenAiError(429, { error: { message: 'Rate limit exceeded' } }))
+  it('retries 429 up to maxRetries 2 and throws descriptive error when all attempts fail', async () => {
+    let attempts = 0
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        attempts += 1
+        return HttpResponse.json({ error: { message: 'Rate limit exceeded' } }, { status: 429 })
+      }),
+    )
 
     await expect(
       generateStorefrontSeed({
@@ -250,6 +260,142 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
         transactionIntent: 'direct_order',
       }),
     ).rejects.toThrow(/OpenAI API error \(429\)/)
+    expect(attempts).toBe(3)
+  })
+
+  it.each([408, 409, 429, 500, 502, 503, 504])(
+    'retries POST on transient HTTP %i within 25s total budget and succeeds on recovery',
+    async status => {
+      let attempts = 0
+      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
+      server.use(
+        http.post(OPENAI_RESPONSES_API_URL, () => {
+          attempts += 1
+          if (attempts < 3) {
+            return HttpResponse.json(
+              { error: { message: `Transient ${status}` } },
+              { headers: { 'retry-after-ms': '5' }, status },
+            )
+          }
+          return HttpResponse.json({
+            output_text: JSON.stringify(validIndonesianSeed),
+          })
+        }),
+      )
+
+      const result = await generateStorefrontSeed({
+        businessName: 'Warung Kopi',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        contentLanguage: 'id',
+        transactionIntent: 'direct_order',
+      })
+
+      expect(attempts).toBe(3)
+      expect(result.heroTitle).toBe('Kopi Senja Bandung')
+      expect(timeoutSpy).toHaveBeenCalledWith(25_000)
+      expect(timeoutSpy).toHaveBeenCalledWith(12_000)
+    },
+  )
+
+  it('honors x-should-retry true and false headers on POST retries', async () => {
+    let forceRetryAttempts = 0
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        forceRetryAttempts += 1
+        if (forceRetryAttempts === 1) {
+          return HttpResponse.json(
+            { error: { message: 'Temporary rejection' } },
+            { headers: { 'retry-after-ms': '5', 'x-should-retry': 'true' }, status: 422 },
+          )
+        }
+        return HttpResponse.json({
+          output_text: JSON.stringify(validIndonesianSeed),
+        })
+      }),
+    )
+
+    const recovered = await generateStorefrontSeed({
+      businessName: 'Warung Kopi',
+      businessType: 'fnb',
+      category: 'Coffee Shop & Roastery',
+      contentLanguage: 'id',
+      transactionIntent: 'direct_order',
+    })
+    expect(forceRetryAttempts).toBe(2)
+    expect(recovered.heroTitle).toBe('Kopi Senja Bandung')
+
+    let suppressedAttempts = 0
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        suppressedAttempts += 1
+        return HttpResponse.json(
+          { error: { message: 'Do not retry' } },
+          { headers: { 'x-should-retry': 'false' }, status: 503 },
+        )
+      }),
+    )
+
+    await expect(
+      generateStorefrontSeed({
+        businessName: 'Warung Kopi',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        contentLanguage: 'id',
+        transactionIntent: 'direct_order',
+      }),
+    ).rejects.toThrow(/OpenAI API error \(503\)/)
+    expect(suppressedAttempts).toBe(1)
+  })
+
+  it('rejects status === incomplete responses prior to JSON.parse even with partial output_text', async () => {
+    const parseSpy = vi.spyOn(JSON, 'parse')
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          incomplete_details: { reason: 'max_output_tokens' },
+          output_text: '{"heroTitle":"Truncated',
+          status: 'incomplete',
+        })
+      }),
+    )
+
+    await expect(
+      generateStorefrontSeed({
+        businessName: 'Warung Kopi',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        contentLanguage: 'id',
+        transactionIntent: 'direct_order',
+      }),
+    ).rejects.toThrow(/incomplete.*max_output_tokens/i)
+    expect(parseSpy).not.toHaveBeenCalledWith('{"heroTitle":"Truncated')
+  })
+
+  it('stops retrying and throws HttpTimeoutError when total 25s timeout budget is exhausted', async () => {
+    const baseNow = Date.now()
+    let now = baseNow
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+
+    let attempts = 0
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        attempts += 1
+        now = baseNow + 25_001
+        return HttpResponse.json({ error: { message: 'Slow upstream' } }, { status: 503 })
+      }),
+    )
+
+    await expect(
+      generateStorefrontSeed({
+        businessName: 'Warung Kopi',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        contentLanguage: 'id',
+        transactionIntent: 'direct_order',
+      }),
+    ).rejects.toThrow(/OpenAI API error \(503\)/)
+    expect(attempts).toBe(1)
   })
 
   it('throws when OpenAI returns empty, refusal, or non-JSON content', async () => {
@@ -309,7 +455,7 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
     ).rejects.toThrow(/Failed to parse OpenAI JSON output/)
   })
 
-  it('aborts and rejects when OpenAI exceeds timeoutMs', async () => {
+  it('aborts and throws HttpTimeoutError when OpenAI exceeds timeoutMs', async () => {
     server.use(
       http.post(OPENAI_RESPONSES_API_URL, async () => {
         await delay(250)
@@ -317,17 +463,17 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
       }),
     )
 
-    await expect(
-      generateStorefrontSeed(
-        {
-          businessName: 'Warung Kopi',
-          businessType: 'fnb',
-          category: 'Coffee Shop & Roastery',
-          contentLanguage: 'id',
-          transactionIntent: 'direct_order',
-        },
-        { timeoutMs: 25 },
-      ),
-    ).rejects.toThrow()
+    const promise = generateStorefrontSeed(
+      {
+        businessName: 'Warung Kopi',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        contentLanguage: 'id',
+        transactionIntent: 'direct_order',
+      },
+      { timeoutMs: 25 },
+    )
+
+    await expect(promise).rejects.toBeInstanceOf(HttpTimeoutError)
   })
 })

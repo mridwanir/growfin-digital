@@ -39,8 +39,7 @@ export async function POST(request: NextRequest) {
       token: result.token,
     })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to create checkout transaction'
     console.error('[Checkout Route Error]:', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to create checkout transaction' }, { status: 500 })
   }
 }

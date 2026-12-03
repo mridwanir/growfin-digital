@@ -11,6 +11,7 @@ import {
 } from '@/features/billing/server'
 import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
 
+export const maxDuration = 30
 export async function GET(request: NextRequest) {
   try {
     const authResult = await requireActiveTenantApiContext()
@@ -43,9 +44,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(result)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to verify checkout payment'
     console.error('[Checkout Verify GET Error]:', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to verify checkout payment' }, { status: 500 })
   }
 }
 
@@ -79,8 +79,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to verify checkout payment'
     console.error('[Checkout Verify POST Error]:', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to verify checkout payment' }, { status: 500 })
   }
 }

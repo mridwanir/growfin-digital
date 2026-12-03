@@ -34,6 +34,35 @@ export class InvalidSubscriptionTierError extends Error {
   }
 }
 
+export type MidtransApiErrorCode =
+  | 'EXPIRED'
+  | 'NOT_FOUND'
+  | 'TIMEOUT'
+  | 'UPSTREAM_ERROR'
+  | 'VALIDATION_ERROR'
+
+export class MidtransApiError extends Error {
+  readonly code: MidtransApiErrorCode
+  readonly httpStatus?: number
+  readonly upstreamStatusCode?: string
+
+  constructor(
+    params: {
+      code: MidtransApiErrorCode
+      httpStatus?: number
+      message: string
+      upstreamStatusCode?: string
+    },
+    options?: ErrorOptions,
+  ) {
+    super(params.message, options)
+    this.name = 'MidtransApiError'
+    this.code = params.code
+    this.httpStatus = params.httpStatus
+    this.upstreamStatusCode = params.upstreamStatusCode
+  }
+}
+
 export interface CreateSnapTransactionParams {
   orderId: string
   grossAmount: number

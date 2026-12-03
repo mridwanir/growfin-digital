@@ -7,6 +7,10 @@ import type {
 import crypto from 'node:crypto'
 
 import { env } from '@/lib/env'
+import { fetchWithResilience, HttpTimeoutError, HttpUpstreamError } from '@/lib/http/client'
+
+import { midtransSnapResponseSchema, midtransStatusResponseSchema } from './schemas'
+import { MidtransApiError } from './types'
 
 import 'server-only'
 
@@ -15,6 +19,10 @@ const MIDTRANS_SNAP_SANDBOX_URL = 'https://app.sandbox.midtrans.com/snap/v1/tran
 
 const MIDTRANS_STATUS_PRODUCTION_URL = 'https://api.midtrans.com/v2'
 const MIDTRANS_STATUS_SANDBOX_URL = 'https://api.sandbox.midtrans.com/v2'
+
+const MIDTRANS_SNAP_TIMEOUT_MS = 10_000
+const MIDTRANS_STATUS_ATTEMPT_TIMEOUT_MS = 6_000
+const MIDTRANS_STATUS_TOTAL_TIMEOUT_MS = 15_000
 
 function getBasicAuthHeader(): string {
   const serverKey = env.MIDTRANS_SERVER_KEY
@@ -36,6 +44,44 @@ function isMidtransProduction(): boolean {
   return false
 }
 
+function mapTransportError(error: unknown, operation: 'Snap' | 'Status'): MidtransApiError {
+  if (error instanceof MidtransApiError) {
+    return error
+  }
+  if (error instanceof HttpTimeoutError) {
+    console.error(`[Midtrans ${operation} Timeout]:`, error.message)
+    return new MidtransApiError(
+      {
+        code: 'TIMEOUT',
+        message: `Midtrans ${operation} request timed out`,
+      },
+      { cause: error },
+    )
+  }
+  if (error instanceof HttpUpstreamError) {
+    console.error(`[Midtrans ${operation} Error]:`, {
+      body: error.bodyText,
+      status: error.status,
+    })
+    return new MidtransApiError(
+      {
+        code: 'UPSTREAM_ERROR',
+        httpStatus: error.status,
+        message: `Midtrans ${operation} failed with status ${error.status}`,
+      },
+      { cause: error },
+    )
+  }
+  console.error(`[Midtrans ${operation} Network Error]:`, error)
+  return new MidtransApiError(
+    {
+      code: 'UPSTREAM_ERROR',
+      message: `Midtrans ${operation} request failed`,
+    },
+    { cause: error },
+  )
+}
+
 export async function createSnapTransaction(
   params: CreateSnapTransactionParams,
 ): Promise<SnapTransactionResponse> {
@@ -50,32 +96,56 @@ export async function createSnapTransaction(
     },
   }
 
-  const response = await fetch(endpoint, {
-    body: JSON.stringify(payload),
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      Authorization: getBasicAuthHeader(),
-      'Content-Type': 'application/json',
-    },
-  })
-
-  if (!response.ok) {
-    const errorBody = await response.text()
-    console.error('[Midtrans Snap Error]:', {
-      body: errorBody,
-      status: response.status,
-    })
-    throw new Error(
-      `Midtrans Snap transaction failed with status ${response.status}: ${errorBody || response.statusText}`,
+  let rawJson: unknown
+  let httpStatus: number
+  try {
+    const response = await fetchWithResilience(
+      endpoint,
+      {
+        body: JSON.stringify(payload),
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          Authorization: getBasicAuthHeader(),
+          'Content-Type': 'application/json',
+        },
+      },
+      {
+        maxRetries: 0,
+        perAttemptTimeoutMs: MIDTRANS_SNAP_TIMEOUT_MS,
+        totalTimeoutMs: MIDTRANS_SNAP_TIMEOUT_MS,
+      },
     )
+    httpStatus = response.status
+    try {
+      rawJson = await response.json()
+    } catch (parseError) {
+      throw new MidtransApiError(
+        {
+          code: 'VALIDATION_ERROR',
+          httpStatus,
+          message: 'Midtrans Snap returned invalid JSON',
+        },
+        { cause: parseError },
+      )
+    }
+  } catch (error) {
+    throw mapTransportError(error, 'Snap')
   }
 
-  const data = (await response.json()) as { redirect_url: string; token: string }
+  const parsed = midtransSnapResponseSchema.safeParse(rawJson)
+  if (!parsed.success) {
+    console.error('[Midtrans Snap Validation Error]:', parsed.error.issues)
+    throw new MidtransApiError({
+      code: 'VALIDATION_ERROR',
+      httpStatus,
+      message: 'Midtrans Snap response failed schema validation',
+    })
+  }
 
   return {
-    redirectUrl: data.redirect_url,
-    token: data.token,
+    redirectUrl: parsed.data.redirect_url,
+    token: parsed.data.token,
   }
 }
 
@@ -84,27 +154,106 @@ export async function fetchMidtransStatus(orderId: string): Promise<MidtransStat
   const baseUrl = isProd ? MIDTRANS_STATUS_PRODUCTION_URL : MIDTRANS_STATUS_SANDBOX_URL
   const endpoint = `${baseUrl}/${encodeURIComponent(orderId)}/status`
 
-  const response = await fetch(endpoint, {
-    method: 'GET',
-    headers: {
-      Accept: 'application/json',
-      Authorization: getBasicAuthHeader(),
-      'Content-Type': 'application/json',
-    },
-  })
-
-  if (!response.ok) {
-    const errorBody = await response.text()
-    console.error('[Midtrans Status Error]:', {
-      body: errorBody,
-      status: response.status,
-    })
-    throw new Error(
-      `Midtrans Status fetch failed with status ${response.status}: ${errorBody || response.statusText}`,
+  let rawJson: unknown
+  let httpStatus: number
+  try {
+    const response = await fetchWithResilience(
+      endpoint,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          Authorization: getBasicAuthHeader(),
+          'Content-Type': 'application/json',
+        },
+      },
+      {
+        maxRetries: 2,
+        perAttemptTimeoutMs: MIDTRANS_STATUS_ATTEMPT_TIMEOUT_MS,
+        retryMethods: ['GET'],
+        totalTimeoutMs: MIDTRANS_STATUS_TOTAL_TIMEOUT_MS,
+      },
     )
+    httpStatus = response.status
+    try {
+      rawJson = await response.json()
+    } catch (parseError) {
+      throw new MidtransApiError(
+        {
+          code: 'VALIDATION_ERROR',
+          httpStatus,
+          message: 'Midtrans Status returned invalid JSON',
+        },
+        { cause: parseError },
+      )
+    }
+  } catch (error) {
+    throw mapTransportError(error, 'Status')
   }
 
-  return (await response.json()) as MidtransStatusResponse
+  const parsed = midtransStatusResponseSchema.safeParse(rawJson)
+  if (!parsed.success) {
+    console.error('[Midtrans Status Validation Error]:', parsed.error.issues)
+    throw new MidtransApiError({
+      code: 'VALIDATION_ERROR',
+      httpStatus,
+      message: 'Midtrans Status response failed schema validation',
+    })
+  }
+
+  const data = parsed.data
+  if (data.status_code === '407') {
+    throw new MidtransApiError({
+      code: 'EXPIRED',
+      httpStatus,
+      message: data.status_message || 'Midtrans transaction expired',
+      upstreamStatusCode: '407',
+    })
+  }
+
+  if (data.status_code === '404') {
+    throw new MidtransApiError({
+      code: 'NOT_FOUND',
+      httpStatus,
+      message: data.status_message || 'Midtrans transaction not found',
+      upstreamStatusCode: '404',
+    })
+  }
+
+  const numericBodyStatus = Number(data.status_code)
+  if (!Number.isFinite(numericBodyStatus) || numericBodyStatus >= 400) {
+    console.error('[Midtrans Status Body Error]:', {
+      statusCode: data.status_code,
+      statusMessage: data.status_message,
+    })
+    throw new MidtransApiError({
+      code: 'UPSTREAM_ERROR',
+      httpStatus,
+      message: data.status_message || `Midtrans Status returned status_code ${data.status_code}`,
+      upstreamStatusCode: data.status_code,
+    })
+  }
+
+  if (!data.order_id || !data.transaction_status) {
+    throw new MidtransApiError({
+      code: 'VALIDATION_ERROR',
+      httpStatus,
+      message: 'Midtrans Status response missing order_id or transaction_status',
+    })
+  }
+
+  return {
+    fraud_status: data.fraud_status,
+    gross_amount: data.gross_amount !== undefined ? String(data.gross_amount) : undefined,
+    order_id: data.order_id,
+    payment_type: data.payment_type,
+    signature_key: data.signature_key,
+    status_code: data.status_code,
+    status_message: data.status_message,
+    transaction_id: data.transaction_id,
+    transaction_status: data.transaction_status,
+    transaction_time: data.transaction_time,
+  }
 }
 
 export function verifyMidtransSignature({

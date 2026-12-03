@@ -21,9 +21,42 @@ import {
 } from './midtrans-client'
 import { calculateCheckoutAmount } from './policy'
 import { midtransNotificationSchema, paymentUuidSchema } from './schemas'
-import { PaymentAmountMismatchError } from './types'
+import { MidtransApiError, PaymentAmountMismatchError } from './types'
 
 import 'server-only'
+
+async function handleSnapCheckoutError(
+  error: unknown,
+  paymentId: string,
+): Promise<CreateCheckoutSessionResult> {
+  if (error instanceof MidtransApiError) {
+    if (error.code === 'TIMEOUT') {
+      return {
+        error: 'Payment gateway timed out. Please try again.',
+        status: 504,
+        success: false,
+      }
+    }
+    if (error.httpStatus !== undefined && error.httpStatus >= 400 && error.httpStatus < 500) {
+      await markSubscriptionPaymentFailedOrExpired({
+        paymentId,
+        status: 'failed',
+      })
+    }
+    return {
+      error: 'Payment gateway is temporarily unavailable. Please try again.',
+      status: 502,
+      success: false,
+    }
+  }
+
+  console.error('[Checkout Snap Unexpected Error]:', error)
+  return {
+    error: 'Payment gateway is temporarily unavailable. Please try again.',
+    status: 502,
+    success: false,
+  }
+}
 
 export async function createCheckoutSession(
   params: CreateCheckoutSessionParams,
@@ -70,20 +103,24 @@ export async function createCheckoutSession(
     })
     .returning()
 
-  const snapResult = await createSnapTransaction({
-    grossAmount: pricingResult.amountIdr,
-    orderId: newPayment.id,
-    customerDetails: {
-      firstName: currentTenant.name,
-    },
-  })
+  try {
+    const snapResult = await createSnapTransaction({
+      grossAmount: pricingResult.amountIdr,
+      orderId: newPayment.id,
+      customerDetails: {
+        firstName: currentTenant.name,
+      },
+    })
 
-  return {
-    amount: pricingResult.amountIdr,
-    paymentId: newPayment.id,
-    redirectUrl: snapResult.redirectUrl,
-    success: true,
-    token: snapResult.token,
+    return {
+      amount: pricingResult.amountIdr,
+      paymentId: newPayment.id,
+      redirectUrl: snapResult.redirectUrl,
+      success: true,
+      token: snapResult.token,
+    }
+  } catch (error) {
+    return handleSnapCheckoutError(error, newPayment.id)
   }
 }
 
@@ -186,6 +223,73 @@ export async function getCheckoutPaymentStatus(
   }
 }
 
+async function handleVerifyMidtransError(
+  error: unknown,
+  payment: {
+    id: string
+    paymentGatewayRef: string | null
+    paymentMethod: string | null
+    snapshotTier: typeof subscriptionPayments.$inferSelect.snapshotTier
+    status: string
+  },
+  currentTenant: { id: string; slug: string },
+): Promise<VerifyCheckoutResult> {
+  if (!(error instanceof MidtransApiError)) {
+    console.error('[Checkout Verify Unexpected Error]:', error)
+    return {
+      error: 'Payment gateway is temporarily unavailable. Please try again.',
+      status: 502,
+      success: false,
+    }
+  }
+
+  if (error.code === 'NOT_FOUND') {
+    return {
+      error: 'Payment has not been initiated at gateway yet',
+      paymentGatewayRef: payment.paymentGatewayRef,
+      paymentId: payment.id,
+      paymentMethod: payment.paymentMethod,
+      status: payment.status === 'pending' ? 'pending' : payment.status,
+      success: false,
+      tenantId: currentTenant.id,
+      tenantSlug: currentTenant.slug,
+      tier: payment.snapshotTier,
+    }
+  }
+
+  if (error.code === 'EXPIRED') {
+    await markSubscriptionPaymentFailedOrExpired({
+      paymentId: payment.id,
+      status: 'expired',
+    })
+    return {
+      error: 'Payment transaction has expired',
+      paymentGatewayRef: payment.paymentGatewayRef,
+      paymentId: payment.id,
+      paymentMethod: payment.paymentMethod,
+      status: 'expired',
+      success: false,
+      tenantId: currentTenant.id,
+      tenantSlug: currentTenant.slug,
+      tier: payment.snapshotTier,
+    }
+  }
+
+  if (error.code === 'TIMEOUT') {
+    return {
+      error: 'Payment gateway timed out. Please try again.',
+      status: 504,
+      success: false,
+    }
+  }
+
+  return {
+    error: 'Payment gateway is temporarily unavailable. Please try again.',
+    status: 502,
+    success: false,
+  }
+}
+
 export async function verifyCheckoutPayment({
   paymentId,
   tenantContext: providedTenantContext,
@@ -213,8 +317,12 @@ export async function verifyCheckoutPayment({
     }
   }
 
-  const midtransStatus = await fetchMidtransStatus(payment.id)
-
+  let midtransStatus
+  try {
+    midtransStatus = await fetchMidtransStatus(payment.id)
+  } catch (error) {
+    return handleVerifyMidtransError(error, payment, currentTenant)
+  }
   if (isSettlementOrAccept(midtransStatus)) {
     const rawGrossAmount = midtransStatus.gross_amount
     const grossAmount =

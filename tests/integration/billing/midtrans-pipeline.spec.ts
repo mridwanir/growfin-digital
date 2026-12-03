@@ -1,7 +1,7 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq } from 'drizzle-orm'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -9,7 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import SitePage from '@/app/(storefront)/site/[slug]/page'
 import { POST as checkoutHandler } from '@/app/api/checkout/route'
-import { GET as verifyGetHandler, POST as verifyPostHandler } from '@/app/api/checkout/verify/route'
+import {
+  GET as verifyGetHandler,
+  maxDuration as verifyMaxDuration,
+  POST as verifyPostHandler,
+} from '@/app/api/checkout/verify/route'
 import { POST as notificationHandler } from '@/app/api/midtrans/notification/route'
 import { db } from '@/db'
 import { organization as tenants } from '@/db/schema/auth'
@@ -413,6 +417,116 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(timedPayment.fromTier).toBe('starter')
       expect(timedPayment.paymentKind).toBe('tier_activation')
       expect(timedPayment.snapshotTier).toBe('growth')
+    })
+
+    it('enforces maxRetries: 0 on Snap POST, marks pending row failed on 4xx, and preserves pending on 5xx and timeout with sanitized 502/504 responses', async () => {
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Snap Resilience',
+        category: 'Cafe & Coffee Shop',
+        packageTier: null,
+        status: 'draft',
+        userId,
+      })
+
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        // 1. Definitive 4xx -> marks row failed, returns sanitized 502, 1 attempt
+        let snapCalls4xx = 0
+        server.use(
+          http.post(/^https:\/\/app\.(?:sandbox\.)?midtrans\.com\/snap\/v1\/transactions$/, () => {
+            snapCalls4xx += 1
+            return HttpResponse.json(
+              { error_messages: ['secret-internal-midtrans-validation-detail'] },
+              { status: 400 },
+            )
+          }),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
+        const res4xx = await checkoutHandler(
+          new NextRequest('http://localhost:3000/api/checkout', {
+            body: JSON.stringify({ packageTier: 'starter' }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res4xx.status).toBe(502)
+        const data4xx = (await res4xx.json()) as { error: string }
+        expect(data4xx.error).not.toContain('secret-internal-midtrans-validation-detail')
+        expect(snapCalls4xx).toBe(1)
+
+        // 2. 5xx -> preserves pending row, returns sanitized 502, 1 attempt (maxRetries: 0)
+        let snapCalls5xx = 0
+        server.use(
+          http.post(/^https:\/\/app\.(?:sandbox\.)?midtrans\.com\/snap\/v1\/transactions$/, () => {
+            snapCalls5xx += 1
+            return HttpResponse.json({ error_messages: ['raw-503-upstream'] }, { status: 503 })
+          }),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
+        const res5xx = await checkoutHandler(
+          new NextRequest('http://localhost:3000/api/checkout', {
+            body: JSON.stringify({ packageTier: 'starter' }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res5xx.status).toBe(502)
+        const data5xx = (await res5xx.json()) as { error: string }
+        expect(data5xx.error).not.toContain('raw-503-upstream')
+        expect(snapCalls5xx).toBe(1)
+        // 3. Timeout -> preserves pending row, returns sanitized 504, 1 attempt (maxRetries: 0)
+        let snapCallsTimeout = 0
+        const origAbortTimeout = AbortSignal.timeout.bind(AbortSignal)
+        const timeoutSpy = vi
+          .spyOn(AbortSignal, 'timeout')
+          .mockImplementation(() => origAbortTimeout(20))
+        try {
+          server.use(
+            http.post(
+              /^https:\/\/app\.(?:sandbox\.)?midtrans\.com\/snap\/v1\/transactions$/,
+              async () => {
+                snapCallsTimeout += 1
+                await delay(200)
+                return HttpResponse.json({
+                  redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/late',
+                  token: 'late',
+                })
+              },
+            ),
+          )
+          vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+            createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+          )
+          const resTimeout = await checkoutHandler(
+            new NextRequest('http://localhost:3000/api/checkout', {
+              body: JSON.stringify({ packageTier: 'starter' }),
+              headers: { 'Content-Type': 'application/json' },
+              method: 'POST',
+            }),
+          )
+          expect(resTimeout.status).toBe(504)
+          const dataTimeout = (await resTimeout.json()) as { error: string }
+          expect(dataTimeout.error).not.toContain('DOMException')
+          expect(snapCallsTimeout).toBe(1)
+        } finally {
+          timeoutSpy.mockRestore()
+        }
+
+        const payments = await db
+          .select()
+          .from(subscriptionPayments)
+          .where(eq(subscriptionPayments.organizationId, fixture.tenant.id))
+        expect(payments).toHaveLength(3)
+        expect(payments.filter(p => p.status === 'failed')).toHaveLength(1)
+        expect(payments.filter(p => p.status === 'pending')).toHaveLength(2)
+      } finally {
+        errSpy.mockRestore()
+      }
     })
   })
 
@@ -1324,6 +1438,200 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(updatedTenant.status).toBe('published')
       expect(updatedTenant.packageTier).toBe('starter')
       expect(updatedTenant.siteActiveUntil).toBeNull()
+    })
+
+    it('exports maxDuration = 30, retries Status GET up to maxRetries: 2, and handles 404, 407, 5xx, and timeouts safely', async () => {
+      expect(verifyMaxDuration).toBe(30)
+
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Verify Resilience',
+        category: 'Cafe & Coffee Shop',
+        packageTier: null,
+        status: 'draft',
+        userId,
+      })
+      const testTenant = fixture.tenant
+
+      const [pendingPayment] = await db
+        .insert(subscriptionPayments)
+        .values({
+          amount: 299000,
+          organizationId: testTenant.id,
+          snapshotTier: 'starter',
+          status: 'pending',
+        })
+        .returning()
+
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const randSpy = vi.spyOn(Math, 'random').mockReturnValue(0)
+      try {
+        // 1. Status 404 (uninitiated in Midtrans) -> keeps pending and returns non-paid pending state
+        server.use(
+          http.get(/^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/, () => {
+            return HttpResponse.json({
+              status_code: '404',
+              status_message: "Transaction doesn't exist.",
+            })
+          }),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
+        const res404 = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify({ paymentId: pendingPayment.id }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res404.status).toBe(400)
+        expect(await res404.json()).toMatchObject({
+          paymentId: pendingPayment.id,
+          status: 'pending',
+          success: false,
+        })
+
+        // 2. Status 5xx (exhausts maxRetries: 2 = 3 attempts) -> returns sanitized 502
+        let attempts503 = 0
+        server.use(
+          http.get(/^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/, () => {
+            attempts503 += 1
+            return HttpResponse.json({ status_message: 'raw-midtrans-503' }, { status: 503 })
+          }),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
+        const res502 = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify({ paymentId: pendingPayment.id }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res502.status).toBe(502)
+        const body502 = (await res502.json()) as { error: string }
+        expect(body502.error).not.toContain('raw-midtrans-503')
+        expect(attempts503).toBe(3)
+        // 3. Status timeout -> returns sanitized 504
+        const origAbortTimeout = AbortSignal.timeout.bind(AbortSignal)
+        const timeoutSpy = vi
+          .spyOn(AbortSignal, 'timeout')
+          .mockImplementation(() => origAbortTimeout(20))
+        try {
+          server.use(
+            http.get(
+              /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/,
+              async () => {
+                await delay(200)
+                return HttpResponse.json({
+                  order_id: pendingPayment.id,
+                  status_code: '200',
+                  transaction_status: 'settlement',
+                })
+              },
+            ),
+          )
+          vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+            createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+          )
+          const res504 = await verifyPostHandler(
+            new NextRequest('http://localhost:3000/api/checkout/verify', {
+              body: JSON.stringify({ paymentId: pendingPayment.id }),
+              headers: { 'Content-Type': 'application/json' },
+              method: 'POST',
+            }),
+          )
+          expect(res504.status).toBe(504)
+        } finally {
+          timeoutSpy.mockRestore()
+        }
+        // 4. Status 407 (expired) -> marks payment row expired and returns expired state
+        server.use(
+          http.get(/^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/, () => {
+            return HttpResponse.json({
+              status_code: '407',
+              status_message: 'Transaction has expired',
+            })
+          }),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
+        const res407 = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify({ paymentId: pendingPayment.id }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res407.status).toBe(400)
+        expect(await res407.json()).toMatchObject({
+          paymentId: pendingPayment.id,
+          status: 'expired',
+          success: false,
+        })
+        const [expiredPayment] = await db
+          .select()
+          .from(subscriptionPayments)
+          .where(eq(subscriptionPayments.id, pendingPayment.id))
+        expect(expiredPayment.status).toBe('expired')
+
+        // 5. Status GET recovers after 2x 503 retries and activates a pending payment
+        const [retryPayment] = await db
+          .insert(subscriptionPayments)
+          .values({
+            amount: 299000,
+            organizationId: testTenant.id,
+            snapshotTier: 'starter',
+            status: 'pending',
+          })
+          .returning()
+
+        let recoveryAttempts = 0
+        server.use(
+          http.get(
+            /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/,
+            ({ params }) => {
+              recoveryAttempts += 1
+              if (recoveryAttempts <= 2) {
+                return HttpResponse.json({ status_message: 'busy' }, { status: 503 })
+              }
+              const orderId = (params.orderId ?? params[0]) as string
+              return HttpResponse.json({
+                fraud_status: 'accept',
+                gross_amount: '299000.00',
+                order_id: orderId,
+                payment_type: 'gopay',
+                status_code: '200',
+                transaction_id: 'midtrans-recovered-tx',
+                transaction_status: 'settlement',
+              })
+            },
+          ),
+        )
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
+        const resRecovered = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify({ paymentId: retryPayment.id }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(resRecovered.status).toBe(200)
+        expect(await resRecovered.json()).toMatchObject({
+          paymentId: retryPayment.id,
+          status: 'paid',
+          success: true,
+        })
+        expect(recoveryAttempts).toBe(3)
+      } finally {
+        randSpy.mockRestore()
+        errSpy.mockRestore()
+      }
     })
   })
 

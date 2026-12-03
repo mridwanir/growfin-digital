@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildSupportWhatsAppUrl,
@@ -27,7 +27,12 @@ import {
 } from './policy'
 import {
   buildInvoiceEmailPayload,
+  createSnapTransaction,
+  fetchMidtransStatus,
   isSettlementOrAccept,
+  MidtransApiError,
+  midtransSnapResponseSchema,
+  midtransStatusResponseSchema,
   PaymentAmountMismatchError,
   verifyMidtransSignature,
 } from './server'
@@ -1092,6 +1097,174 @@ describe('Billing feature slice - domain unit logic', () => {
       )
       expect(payload.html).toContain('ORD-&lt;123&gt;&amp;&quot;')
       expect(payload.html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    })
+  })
+  describe('midtrans response schemas and client resilience', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('validates Snap and Status payloads via Zod schemas including 404/407 body shapes', () => {
+      expect(
+        midtransSnapResponseSchema.safeParse({
+          redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-1',
+          token: 'tok-1',
+        }).success,
+      ).toBe(true)
+      expect(
+        midtransSnapResponseSchema.safeParse({
+          redirect_url: 'not-a-url',
+          token: '',
+        }).success,
+      ).toBe(false)
+
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          order_id: 'pay-1',
+          status_code: '200',
+          transaction_status: 'settlement',
+        }).success,
+      ).toBe(true)
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          status_code: '200',
+        }).success,
+      ).toBe(false)
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          status_code: '404',
+          status_message: "Transaction doesn't exist.",
+        }).success,
+      ).toBe(true)
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          status_code: '407',
+          status_message: 'Expired transaction',
+        }).success,
+      ).toBe(true)
+    })
+
+    it('enforces maxRetries: 0 on Snap POST and maps upstream 4xx/5xx, timeout, and invalid JSON to MidtransApiError', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const fetch503Spy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error_messages: ['gateway error'] }), { status: 503 }),
+        )
+
+      await expect(
+        createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-snap-503',
+        }),
+      ).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'UPSTREAM_ERROR',
+        httpStatus: 503,
+      })
+      expect(fetch503Spy).toHaveBeenCalledTimes(1)
+
+      fetch503Spy.mockRestore()
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+        new DOMException('The operation timed out.', 'TimeoutError'),
+      )
+      await expect(
+        createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-snap-timeout',
+        }),
+      ).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'TIMEOUT',
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ redirect_url: 'invalid', token: '' }), { status: 200 }),
+      )
+      await expect(
+        createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-snap-invalid',
+        }),
+      ).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'VALIDATION_ERROR',
+      })
+      errSpy.mockRestore()
+    })
+
+    it('retries GET status lookup up to maxRetries: 2 and classifies 407, 404, and >=400 status_code bodies', async () => {
+      vi.useFakeTimers()
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const retrySpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+        .mockResolvedValueOnce(new Response('busy', { status: 502 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              order_id: 'pay-retry-ok',
+              status_code: '200',
+              transaction_status: 'settlement',
+            }),
+            { status: 200 },
+          ),
+        )
+
+      const retryPromise = fetchMidtransStatus('pay-retry-ok')
+      await vi.runAllTimersAsync()
+      await expect(retryPromise).resolves.toMatchObject({
+        order_id: 'pay-retry-ok',
+        status_code: '200',
+        transaction_status: 'settlement',
+      })
+      expect(retrySpy).toHaveBeenCalledTimes(3)
+
+      retrySpy.mockRestore()
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status_code: '407',
+            status_message: 'Transaction has expired',
+          }),
+          { status: 200 },
+        ),
+      )
+      await expect(fetchMidtransStatus('pay-expired')).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'EXPIRED',
+        upstreamStatusCode: '407',
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status_code: '404',
+            status_message: "Transaction doesn't exist.",
+          }),
+          { status: 200 },
+        ),
+      )
+      await expect(fetchMidtransStatus('pay-missing')).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'NOT_FOUND',
+        upstreamStatusCode: '404',
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status_code: '500',
+            status_message: 'Internal error',
+          }),
+          { status: 200 },
+        ),
+      )
+      await expect(fetchMidtransStatus('pay-500-body')).rejects.toBeInstanceOf(MidtransApiError)
+      errSpy.mockRestore()
     })
   })
 })

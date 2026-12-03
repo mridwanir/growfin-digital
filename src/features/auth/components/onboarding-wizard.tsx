@@ -1,6 +1,6 @@
 'use client'
 
-import type { CreateStoreOnboardingInput } from '../actions'
+import type { CreateStoreOnboardingInput } from '../schemas'
 import type {
   BusinessType,
   GooglePlaceTypesPayload,

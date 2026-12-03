@@ -1,5 +1,7 @@
 'use client'
 
+import type { Options } from 'nuqs'
+
 import type { NormalizedCatalogFilterState } from '../filters'
 import type {
   CatalogCategory,
@@ -11,6 +13,7 @@ import type { ProductStatus } from '@/db/schema/catalog'
 
 import { ListFilterIcon, SearchIcon, XIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
+import { debounce } from 'nuqs'
 import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -35,10 +38,12 @@ export interface ToolbarFiltersProps {
   categories: CatalogCategory[]
   filterState: NormalizedCatalogFilterState
   onClearAll: () => void
-  onFilterChange: (patch: Partial<CatalogFilterState>) => void
+  onFilterChange: (
+    patch: Partial<CatalogFilterState>,
+    options?: Pick<Options, 'limitUrlUpdates'>,
+  ) => void
   statusCounts: Record<ProductStatus, number>
 }
-
 function toggleArrayValue<T extends string>(items: T[], value: T, checked: boolean): T[] {
   if (checked) {
     return items.includes(value) ? items : [...items, value]
@@ -168,7 +173,12 @@ export function ToolbarFilters({
             placeholder={t('table.searchPlaceholder')}
             type="search"
             value={filterState.q}
-            onChange={e => onFilterChange({ q: e.target.value })}
+            onChange={e =>
+              onFilterChange(
+                { q: e.target.value },
+                { limitUrlUpdates: e.target.value === '' ? undefined : debounce(300) },
+              )
+            }
           />
         </div>
 

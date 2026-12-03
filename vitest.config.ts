@@ -40,6 +40,9 @@ export default defineConfig({
         define: {
           'process.env': {},
         },
+        optimizeDeps: {
+          include: ['nuqs', 'nuqs/server', 'nuqs/adapters/testing'],
+        },
         resolve: {
           alias: {
             'next/image': fileURLToPath(
@@ -72,7 +75,7 @@ export default defineConfig({
     ],
     server: {
       deps: {
-        inline: ['@neon/auth', 'next-intl'],
+        inline: ['@neon/auth', 'next-intl', 'nuqs'],
       },
     },
   },

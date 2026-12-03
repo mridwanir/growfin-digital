@@ -1069,6 +1069,60 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
         },
       },
     })
+
+    const nestedProductId = await createProductAction({
+      name: 'Kopi Varian',
+      basePrice: 20000,
+      variants: [
+        { name: '   ', options: [{ label: '' }] },
+        { name: 'Ukuran', options: [] },
+      ],
+    })
+    expect(nestedProductId).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'variants.0.name': ['Nama varian wajib diisi'],
+          'variants.0.options.0.label': ['Label opsi varian wajib diisi'],
+          'variants.1.options': ['Varian harus memiliki minimal satu opsi'],
+        },
+      },
+    })
+
+    const bulkNestedId = await bulkUpdateProductsAction({
+      operation: { type: 'category', categoryId: 'bad-uuid' },
+      productIds: [],
+    })
+    expect(bulkNestedId).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'operation.categoryId': ['Format UUID tidak valid'],
+          productIds: ['Pilih minimal satu item terlebih dahulu'],
+        },
+      },
+    })
+
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+    const nestedProductEn = await updateProductAction({
+      productId: crypto.randomUUID(),
+      variants: [
+        { name: '', options: [{ label: ' ' }] },
+        { name: 'Size', options: [] },
+      ],
+    })
+    expect(nestedProductEn).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'variants.0.name': ['Variant name is required'],
+          'variants.0.options.0.label': ['Option label is required'],
+          'variants.1.options': ['Variant must have at least one option'],
+        },
+      },
+    })
   })
 
   it('returns serialized categories with productCount, serialized products, and counts from queries', async () => {

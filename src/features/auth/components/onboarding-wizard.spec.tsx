@@ -589,7 +589,12 @@ describe('OnboardingWizard browser mode component', () => {
         page.getByText('Dipilih otomatis untuk Lainnya — Anda dapat mengubahnya kapan saja.'),
       )
       .toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Buat etalase' })).toBeVisible()
+    const idSubmitButton = page.getByRole('button', { name: 'Buat etalase' })
+    await expect.element(idSubmitButton).toBeVisible()
+    await idSubmitButton.click()
+    await expect.element(page.getByText('Nama usaha wajib diisi')).toBeVisible()
+    await expect.element(page.getByText('Nomor WhatsApp wajib diisi')).toBeVisible()
+    expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
   })
 
   it('checks live slug availability with AbortController and surfaces reserved, taken, and invalid statuses', async () => {
@@ -693,7 +698,7 @@ describe('OnboardingWizard browser mode component', () => {
       .element(page.getByText('Pick a commercial business type below, or choose Other.'))
       .toBeVisible()
 
-    // Submit without choosing a business type or entering phone -> client-side createZodErrorMap prevents server action
+    // Submit without choosing a business type or entering phone -> client-side Zod schema prevents server action
     await userEvent.clear(page.getByLabelText('Phone number'))
     await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
 

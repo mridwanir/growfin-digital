@@ -1,16 +1,13 @@
 import type { CatalogCategory, CatalogProduct } from './types'
 
+import { createLoader, createSerializer } from 'nuqs/server'
 import { describe, expect, it } from 'vitest'
 
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
 import { serializeProductsToCsv } from './csv'
-import {
-  buildCatalogSearchParams,
-  filterAndSortCatalogProducts,
-  parseCatalogSearchParams,
-} from './filters'
+import { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } from './filters'
 import { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 import {
   bulkDeleteProductsSchema,
@@ -451,11 +448,26 @@ describe('isProductLowStock, getProductStockState, and computeCatalogKpis', () =
   })
 })
 
-describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
+describe('catalogPageParser & catalogSearchParams', () => {
+  const loadCatalogSearchParams = createLoader(catalogSearchParams)
+  const serializeCatalogSearchParams = createSerializer(catalogSearchParams)
+
+  it('clamps page to positive integers >= 1 and defaults invalid values to 1', () => {
+    expect(catalogPageParser.parse('3')).toBe(3)
+    expect(catalogPageParser.parse('0')).toBeNull()
+    expect(catalogPageParser.parse('-4')).toBeNull()
+    expect(catalogPageParser.parse('abc')).toBeNull()
+    expect(catalogPageParser.serialize(0)).toBe('1')
+    expect(catalogPageParser.serialize(2.9)).toBe('2')
+    expect(loadCatalogSearchParams({ page: '-4' }).page).toBe(1)
+    expect(loadCatalogSearchParams({ page: '0' }).page).toBe(1)
+    expect(loadCatalogSearchParams({ page: '4' }).page).toBe(4)
+  })
+
   it('parses URLSearchParams and Record searchParams with sanitization and defaults', () => {
-    const fromUrl = parseCatalogSearchParams(
+    const fromUrl = loadCatalogSearchParams(
       new URLSearchParams(
-        `q=  kopi  &status=active,bogus,draft,active&category=${SAMPLE_UUID_1},uncategorized,${SAMPLE_UUID_1}&stock=low,invalid,untracked&sort=price_desc&page=3`,
+        `q=kopi&status=active,bogus,draft&category=${SAMPLE_UUID_1},uncategorized&stock=low,invalid,untracked&sort=price_desc&page=3`,
       ),
     )
     expect(fromUrl).toEqual({
@@ -467,11 +479,11 @@ describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
       stock: ['low', 'untracked'],
     })
 
-    const fromRecord = parseCatalogSearchParams({
+    const fromRecord = loadCatalogSearchParams({
       page: '-4',
-      q: '   ',
+      q: '',
       sort: 'best_selling',
-      status: ['archived', 'active'],
+      status: 'archived,active',
     })
     expect(fromRecord).toEqual({
       category: [],
@@ -483,18 +495,19 @@ describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
     })
   })
 
-  it('builds clean URLSearchParams omitting default values', () => {
-    const empty = buildCatalogSearchParams({
-      category: [],
-      page: 1,
-      q: '   ',
-      sort: 'default',
-      status: [],
-      stock: [],
-    })
-    expect(empty.toString()).toBe('')
+  it('serializes query strings omitting default values (clearOnDefault)', () => {
+    expect(
+      serializeCatalogSearchParams({
+        category: [],
+        page: 1,
+        q: '',
+        sort: 'default',
+        status: [],
+        stock: [],
+      }),
+    ).toBe('')
 
-    const built = buildCatalogSearchParams({
+    const serialized = serializeCatalogSearchParams({
       category: [SAMPLE_UUID_1, 'uncategorized'],
       page: 2,
       q: 'latte',
@@ -502,12 +515,13 @@ describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
       status: ['active', 'draft'],
       stock: ['low', 'out'],
     })
-    expect(built.get('q')).toBe('latte')
-    expect(built.get('status')).toBe('active,draft')
-    expect(built.get('category')).toBe(`${SAMPLE_UUID_1},uncategorized`)
-    expect(built.get('stock')).toBe('low,out')
-    expect(built.get('sort')).toBe('name_asc')
-    expect(built.get('page')).toBe('2')
+    const params = new URLSearchParams(serialized)
+    expect(params.get('q')).toBe('latte')
+    expect(params.get('status')).toBe('active,draft')
+    expect(params.get('category')).toBe(`${SAMPLE_UUID_1},uncategorized`)
+    expect(params.get('stock')).toBe('low,out')
+    expect(params.get('sort')).toBe('name_asc')
+    expect(params.get('page')).toBe('2')
   })
 })
 

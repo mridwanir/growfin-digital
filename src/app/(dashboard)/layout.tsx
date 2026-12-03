@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { NextIntlClientProvider } from 'next-intl'
 import { setRequestLocale } from 'next-intl/server'
 import { cookies } from 'next/headers'
+import { NuqsAdapter } from 'nuqs/adapters/next/app'
 
 import { DashboardGuard } from '@/features/dashboard/server'
 import { rootFontClassName } from '@/lib/fonts'
@@ -21,7 +22,9 @@ export default async function DashboardRootLayout({ children }: { children: Reac
     <html className={rootFontClassName} lang={platformLocale}>
       <body>
         <NextIntlClientProvider locale={platformLocale} messages={null} timeZone="Asia/Jakarta">
-          <DashboardGuard>{children}</DashboardGuard>
+          <NuqsAdapter>
+            <DashboardGuard>{children}</DashboardGuard>
+          </NuqsAdapter>
         </NextIntlClientProvider>
       </body>
     </html>

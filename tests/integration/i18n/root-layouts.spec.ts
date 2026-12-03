@@ -2,6 +2,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
+import { useQueryState } from 'nuqs'
 import React from 'react'
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,8 +39,9 @@ vi.mock('next/headers', () => ({
   headers: () => mockHeaders(),
 }))
 
-vi.mock('next/navigation', () => ({
+const mockNavigation = vi.hoisted(() => ({
   usePathname: vi.fn(() => '/'),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND')
   }),
@@ -55,6 +57,9 @@ vi.mock('next/navigation', () => ({
     replace: vi.fn(),
   })),
 }))
+
+vi.mock('next/navigation', () => mockNavigation)
+vi.mock('next/navigation.js', () => mockNavigation)
 
 vi.mock('next/cache', () => ({
   cacheLife: vi.fn(),
@@ -249,6 +254,42 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Dashboard Child')
+    })
+    it('mounts NuqsAdapter in (dashboard)/layout.tsx without wrapping (auth)/layout.tsx', async () => {
+      const { auth } = await import('@/lib/auth/server')
+      const ownerUserId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Nuqs Adapter Layout Tenant',
+        userId: ownerUserId,
+      })
+      fixtures.push(fixture)
+
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
+          userId: ownerUserId,
+        }),
+      )
+
+      function NuqsProbe() {
+        const [query] = useQueryState('q', { defaultValue: 'all' })
+        return React.createElement('span', null, `nuqs:${query}`)
+      }
+
+      const { default: DashboardRootLayout } = await import('@/app/(dashboard)/layout')
+      const probeElement = await DashboardRootLayout({
+        children: React.createElement(NuqsProbe),
+      })
+      const probeStream = await renderToReadableStream(probeElement)
+      await probeStream.allReady
+      const probeHtml = await new Response(probeStream).text()
+      expect(probeHtml).toContain('nuqs:all')
+
+      const { default: AuthRootLayout } = await import('@/app/(auth)/layout')
+      const authElement = await AuthRootLayout({
+        children: React.createElement(NuqsProbe),
+      })
+      expect(() => renderToStaticMarkup(authElement)).toThrow('NUQS-404')
     })
   })
 

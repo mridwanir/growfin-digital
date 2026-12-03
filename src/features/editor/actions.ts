@@ -7,7 +7,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { and, eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
@@ -345,6 +345,12 @@ export const publishStorefrontDraftAction = tenantActionClient.action(
     revalidatePath('/site/[slug]')
     if (ctx.tenant.slug) {
       revalidatePath(`/site/${ctx.tenant.slug}`)
+      revalidatePath(`/preview/${ctx.tenant.slug}`)
+      updateTag(`storefront-${ctx.tenant.slug}`)
+    }
+    if (ctx.tenant.customDomain) {
+      revalidatePath(`/site/${ctx.tenant.customDomain}`)
+      updateTag(`storefront-${ctx.tenant.customDomain}`)
     }
     return publishedRecord
   },

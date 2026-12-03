@@ -1,7 +1,7 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,8 @@ import { createTestTenant } from '../../fixtures/tenant-fixture'
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 const mockCookieStore = {
   delete: vi.fn(),
@@ -88,6 +90,7 @@ describe('updateTenantSettingsAction seam', () => {
       serverError: 'Your session has expired. Please sign in again.',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('rejects unauthenticated requests when session user id is missing', async () => {
@@ -101,6 +104,7 @@ describe('updateTenantSettingsAction seam', () => {
       serverError: 'Your session has expired. Please sign in again.',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('rejects invalid schema inputs with field error details', async () => {
@@ -126,6 +130,7 @@ describe('updateTenantSettingsAction seam', () => {
       },
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('rejects modification of tenant owned by another user or non-existent tenant', async () => {
@@ -143,6 +148,7 @@ describe('updateTenantSettingsAction seam', () => {
       serverError: 'Tenant not found or forbidden',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('updates tenant settings, normalizes +62 phone, persists weekly schedules, and revalidates routes', async () => {
@@ -182,6 +188,9 @@ describe('updateTenantSettingsAction seam', () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/site/${tenantFixture.slug}`)
     expect(revalidatePath).toHaveBeenCalledWith(`/preview/${tenantFixture.slug}`)
     expect(revalidatePath).toHaveBeenCalledWith('/site/teststore.meracik.example')
+    expect(updateTag).toHaveBeenCalledWith(`storefront-${tenantFixture.slug}`)
+    expect(updateTag).toHaveBeenCalledWith('storefront-teststore.meracik.example')
+    expect(updateTag).toHaveBeenCalledTimes(2)
 
     expect(result.serverError).toBeUndefined()
     expect(result.validationErrors).toBeUndefined()
@@ -268,6 +277,7 @@ describe('updateTenantSettingsAction seam', () => {
         },
       })
       expect(revalidatePath).not.toHaveBeenCalled()
+      expect(updateTag).not.toHaveBeenCalled()
     },
   )
 
@@ -363,6 +373,36 @@ describe('updateTenantSettingsAction seam', () => {
       })
     } finally {
       consoleErrorSpy.mockRestore()
+    }
+  })
+
+  it('invalidates only slug storefront cache tag when customDomain is absent', async () => {
+    const noDomainFixture = await createTestTenant({
+      name: 'No Domain Settings Store',
+      customDomain: null,
+      status: 'published',
+      userId: mockUserId,
+    })
+
+    try {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: noDomainFixture.tenantId,
+          userId: mockUserId,
+        }),
+      )
+
+      const result = await updateTenantSettingsAction({
+        defaultLocale: 'en',
+      })
+      expect(result.data?.defaultLocale).toBe('en')
+
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${noDomainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/preview/${noDomainFixture.slug}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${noDomainFixture.slug}`)
+      expect(updateTag).toHaveBeenCalledTimes(1)
+    } finally {
+      await noDomainFixture.cleanup()
     }
   })
 })

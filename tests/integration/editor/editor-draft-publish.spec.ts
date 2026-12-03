@@ -2,7 +2,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type { StorefrontBlock, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 
 import { and, eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,6 +33,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 describe('Storefront Editor draft save and transactional publish integration suite (Ticket 06)', () => {
   const merchantUserId = crypto.randomUUID()
@@ -254,6 +256,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
     // 3. Verify editor cache path revalidation was requested
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('confirms draft edits are not visible in public loader getStorefrontDataBySlug until published', async () => {
@@ -378,6 +381,9 @@ describe('Storefront Editor draft save and transactional publish integration sui
     // 4. Verify cache revalidations triggered on publish
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
     expect(revalidatePath).toHaveBeenCalledWith(`/site/${fixture.slug}`)
+    expect(revalidatePath).toHaveBeenCalledWith(`/preview/${fixture.slug}`)
+    expect(updateTag).toHaveBeenCalledWith(`storefront-${fixture.slug}`)
+    expect(updateTag).toHaveBeenCalledTimes(1)
   })
 
   it('rejects unauthenticated and cross-tenant unauthorized draft operations with localized errors and zero database side-effects', async () => {
@@ -636,6 +642,49 @@ describe('Storefront Editor draft save and transactional publish integration sui
     } finally {
       await starterFixture.cleanup()
       await db.delete(user).where(eq(user.id, starterOwnerId))
+    }
+  })
+
+  it('revalidates customDomain storefront path and cache tag on publishStorefrontDraftAction when customDomain is set', async () => {
+    const domainOwnerId = crypto.randomUUID()
+    await db.insert(user).values({
+      id: domainOwnerId,
+      name: 'Domain Editor Merchant',
+      email: `domain-editor-${Date.now()}@growfin.test`,
+      emailVerified: true,
+    })
+
+    const domainFixture = await createTestTenant({
+      name: 'Domain Editor Store',
+      customDomain: `editor-${Date.now()}.example`,
+      draftSections: baselineSections,
+      draftTheme: baselineTheme,
+      packageTier: 'growth',
+      sections: baselineSections,
+      status: 'published',
+      theme: baselineTheme,
+      userId: domainOwnerId,
+    })
+
+    try {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: domainFixture.tenantId,
+          userId: domainOwnerId,
+        }),
+      )
+
+      const publishRes = await publishStorefrontDraftAction()
+      expect(publishRes.data).toBeDefined()
+
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${domainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/preview/${domainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${domainFixture.tenant.customDomain}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${domainFixture.slug}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${domainFixture.tenant.customDomain}`)
+    } finally {
+      await domainFixture.cleanup()
+      await db.delete(user).where(eq(user.id, domainOwnerId))
     }
   })
 })

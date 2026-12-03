@@ -2,7 +2,7 @@ import type { SubscriptionTier } from './plans'
 import type { ActivateSubscriptionPaymentParams, ActivationResult } from './types'
 
 import { and, eq, ne } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
@@ -177,8 +177,10 @@ export async function activateSubscriptionPayment({
       revalidatePath('/dashboard/editor')
       revalidatePath(`/site/${result.tenant.slug}`)
       revalidatePath(`/preview/${result.tenant.slug}`)
+      revalidateTag(`storefront-${result.tenant.slug}`, { expire: 0 })
       if (result.tenant.customDomain) {
         revalidatePath(`/site/${result.tenant.customDomain}`)
+        revalidateTag(`storefront-${result.tenant.customDomain}`, { expire: 0 })
       }
     } catch {
       // Revalidation errors are non-critical outside server request context

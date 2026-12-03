@@ -4,7 +4,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { S3Client } from '@aws-sdk/client-s3'
 import { eq, inArray } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,6 +35,8 @@ import { createTestTenant } from '../../fixtures/tenant-fixture'
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 
 const mockCookieStore = {
@@ -125,6 +127,7 @@ describe('createProductCategoryAction seam', () => {
       serverError: 'Your session has expired. Please sign in again.',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('rejects invalid schema inputs and invalid slug with field error details', async () => {
@@ -151,6 +154,7 @@ describe('createProductCategoryAction seam', () => {
       },
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
   it('rejects creation when tenant is not found or forbidden', async () => {
     vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
@@ -163,6 +167,7 @@ describe('createProductCategoryAction seam', () => {
       serverError: 'Tenant not found or forbidden',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('creates category with serialized DTO, normalizes blank slug, and revalidates catalog routes', async () => {
@@ -182,6 +187,8 @@ describe('createProductCategoryAction seam', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
     expect(revalidatePath).toHaveBeenCalledWith(`/site/${tenantFixture.slug}`)
     expect(revalidatePath).toHaveBeenCalledWith(`/preview/${tenantFixture.slug}`)
+    expect(updateTag).toHaveBeenCalledWith(`storefront-${tenantFixture.slug}`)
+    expect(updateTag).toHaveBeenCalledTimes(1)
 
     expect(result).toEqual({
       data: {
@@ -1147,5 +1154,46 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
     expect(await getTenantCategories(mockTenantId, foreignUserId)).toBeNull()
     expect(await getTenantProducts(mockTenantId, foreignUserId)).toBeNull()
     expect(await getProductById(mockTenantId, mockUserId, 'not-a-uuid')).toBeNull()
+  })
+
+  it('invalidates both slug and customDomain storefront cache tags on catalog mutation when customDomain is set', async () => {
+    const domainOwnerId = crypto.randomUUID()
+    await db.insert(user).values({
+      id: domainOwnerId,
+      name: 'Domain Catalog Merchant',
+      email: `domain-catalog-${Date.now()}@example.com`,
+      emailVerified: true,
+    })
+
+    const domainFixture = await createTestTenant({
+      name: 'Custom Domain Catalog Store',
+      customDomain: `catalog-${Date.now()}.example`,
+      packageTier: 'growth',
+      status: 'published',
+      userId: domainOwnerId,
+    })
+
+    try {
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: domainFixture.tenantId,
+          userId: domainOwnerId,
+        }),
+      )
+
+      const res = await createProductCategoryAction({
+        name: 'Kopi Spesial Domain',
+      })
+      expect(res.data).toBeDefined()
+
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${domainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/preview/${domainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${domainFixture.tenant.customDomain}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${domainFixture.slug}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${domainFixture.tenant.customDomain}`)
+    } finally {
+      await domainFixture.cleanup()
+      await db.delete(user).where(eq(user.id, domainOwnerId))
+    }
   })
 })

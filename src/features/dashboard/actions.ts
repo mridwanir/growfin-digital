@@ -2,7 +2,7 @@
 
 import type { TenantSettings } from './types'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { ActionTenantError, resolveActionLocale, tenantActionClient } from '@/lib/safe-action'
@@ -32,8 +32,10 @@ export const updateTenantSettingsAction = tenantActionClient
     revalidatePath('/dashboard/settings')
     revalidatePath(`/site/${updated.slug}`)
     revalidatePath(`/preview/${updated.slug}`)
+    updateTag(`storefront-${updated.slug}`)
     if (updated.customDomain) {
       revalidatePath(`/site/${updated.customDomain}`)
+      updateTag(`storefront-${updated.customDomain}`)
     }
     return updated
   })

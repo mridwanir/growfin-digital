@@ -5,6 +5,7 @@ import { eq, inArray } from 'drizzle-orm'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -509,7 +510,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain('Produk')
       expect(html).toContain('Total Produk')
       expect(html).toContain('Minuman Kopi')
@@ -654,7 +655,7 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain('Produk')
       expect(html).toContain('Total Produk')
       expect(html).toContain('Batik Pria')

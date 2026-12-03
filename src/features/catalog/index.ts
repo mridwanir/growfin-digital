@@ -10,11 +10,7 @@ export type {
   ExportCatalogScope,
   SerializeProductsToCsvOptions,
 } from './csv'
-export {
-  buildCatalogSearchParams,
-  filterAndSortCatalogProducts,
-  parseCatalogSearchParams,
-} from './filters'
+export { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } from './filters'
 export type { FilteredCatalogResult, NormalizedCatalogFilterState } from './filters'
 export { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 export type { CatalogKpis, ProductStockState } from './kpis'

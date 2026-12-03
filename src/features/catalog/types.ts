@@ -1,4 +1,14 @@
 import type {
+  BulkUpdateOperationInput,
+  BulkUpdateProductsInput,
+  CreateProductCategoryInput,
+  CreateProductInput,
+  UpdateProductCategoryInput,
+  UpdateProductFieldsInput,
+  UpdateProductInput,
+  UpdateStockInput,
+} from './schemas'
+import type {
   Category,
   Product,
   ProductStatus,
@@ -42,76 +52,19 @@ export interface ProductVariantInput {
 
 export type SpecificationInput = SpecificationItem
 
-export interface CreateProductInput {
-  basePrice: number
-  categoryId?: string | null
-  description?: string | null
-  duration?: number | null
-  imageGallery?: string[]
-  imageStorageKey?: string | null
-  imageUrl?: string | null
-  lowStockThreshold?: number | null
-  name: string
-  originalPrice?: number | null
-  sku?: string | null
-  sortOrder?: number
-  specifications?: SpecificationInput[]
-  status?: ProductStatus
-  stock?: number | null
-  variants?: ProductVariantInput[]
+export type {
+  BulkUpdateProductsInput,
+  CreateProductInput,
+  UpdateProductFieldsInput,
+  UpdateProductInput,
+  UpdateStockInput,
 }
 
-export interface UpdateProductFieldsInput {
-  basePrice?: number
-  categoryId?: string | null
-  description?: string | null
-  duration?: number | null
-  imageGallery?: string[]
-  imageStorageKey?: string | null
-  imageUrl?: string | null
-  lowStockThreshold?: number | null
-  name?: string
-  originalPrice?: number | null
-  sku?: string | null
-  sortOrder?: number
-  specifications?: SpecificationInput[]
-  status?: ProductStatus
-  stock?: number | null
-  variants?: ProductVariantInput[]
-}
+export type CreateCategoryInput = CreateProductCategoryInput
 
-export interface UpdateProductInput extends UpdateProductFieldsInput {
-  productId: string
-}
+export type UpdateCategoryInput = UpdateProductCategoryInput
 
-export interface CreateCategoryInput {
-  name: string
-  slug?: string
-  sortOrder?: number
-}
-
-export interface UpdateCategoryInput {
-  categoryId: string
-  name?: string
-  slug?: string
-  sortOrder?: number
-}
-
-export type BulkUpdateProductsOperation =
-  | { type: 'status'; status: ProductStatus }
-  | { type: 'category'; categoryId: string | null }
-  | { type: 'stock'; mode: StockAdjustmentMode; quantity: number }
-
-export interface BulkUpdateProductsInput {
-  operation: BulkUpdateProductsOperation
-  productIds: string[]
-}
-
-export interface UpdateStockInput {
-  mode: StockAdjustmentMode
-  productIds: string[]
-  quantity: number
-}
+export type BulkUpdateProductsOperation = BulkUpdateOperationInput
 
 export interface CatalogCounts {
   categoryCount: number

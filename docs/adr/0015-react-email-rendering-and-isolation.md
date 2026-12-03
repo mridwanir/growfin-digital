@@ -1,6 +1,6 @@
 # 0015. React Email rendering and Next.js 16 runtime isolation
 
-> Status: Accepted (Track 1 security and foundation plan)
+> Status: Accepted
 
 MeracikWeb authors and renders transactional emails (`Better Auth` verification and password reset emails plus Midtrans subscription invoice emails) with `react-email` (`6.x`), passing pre-rendered HTML via `await render(<Email />)` into `resend.emails.send({ html })` inside Node-only modules under `src/lib/email/` and `src/emails/`, isolated from Next.js 16 `react-server` modules.
 

@@ -291,6 +291,70 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
           },
         },
       })
+
+      mockCookieGet.mockReturnValue(undefined)
+      const duplicatedAndThemeErrorsId = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'bad-1',
+            type: 'unknown_a',
+            isVisible: true,
+            sortOrder: 1,
+          },
+          {
+            id: 'bad-2',
+            type: 'unknown_b',
+            isVisible: true,
+            sortOrder: 2,
+          },
+        ],
+        theme: {
+          fbType: 'INVALID_FB_TYPE',
+          themeColor: 123,
+        },
+      } as never)
+      expect(duplicatedAndThemeErrorsId).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Input tidak valid'],
+            theme: ['Tipe data tidak sesuai (diharapkan string)', 'Pilihan tidak valid'],
+          },
+        },
+      })
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const duplicatedAndThemeErrorsEn = await saveStorefrontDraftAction({
+        sections: [
+          {
+            id: 'bad-1',
+            type: 'unknown_a',
+            isVisible: true,
+            sortOrder: 1,
+          },
+          {
+            id: 'bad-2',
+            type: 'unknown_b',
+            isVisible: true,
+            sortOrder: 2,
+          },
+        ],
+        theme: {
+          fbType: 'INVALID_FB_TYPE',
+          themeColor: 123,
+        },
+      } as never)
+      expect(duplicatedAndThemeErrorsEn).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            sections: ['Invalid input'],
+            theme: ['Invalid value type (expected string)', 'Invalid selection'],
+          },
+        },
+      })
     })
 
     it('accepts empty or undefined input and rejects invalid block content via StorefrontConfigSchema in id and en', async () => {

@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 
 import { buildMarketingMetadata } from './metadata'
 
+vi.mock('server-only', () => ({}))
 describe('buildMarketingMetadata', () => {
   const expectedBaseUrl = `https://${env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN}`
 

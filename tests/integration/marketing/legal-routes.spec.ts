@@ -1,5 +1,14 @@
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToReadableStream } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import MarketingLocaleLayout from '@/app/(marketing)/[locale]/layout'
+import PrivacyPage, {
+  generateMetadata as generatePrivacyMetadata,
+} from '@/app/(marketing)/[locale]/privacy/page'
+import TermsPage, {
+  generateMetadata as generateTermsMetadata,
+} from '@/app/(marketing)/[locale]/terms/page'
+import { getLegalRoutesForLocale } from '@/features/auth'
 
 const mockRootLocale = vi.fn<() => Promise<string | undefined>>(async () => 'id')
 const mockCookies = vi.fn(async () => ({
@@ -69,12 +78,8 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
   })
 
   describe('/terms and /en/terms', () => {
-    it('renders localized /terms and /en/terms under LegalPageShell without calling cookies() or headers()', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
-      const { default: TermsPage, generateMetadata } =
-        await import('@/app/(marketing)/[locale]/terms/page')
-
-      const idMeta = await generateMetadata({ params: Promise.resolve({ locale: 'id' }) })
+    it('renders localized /terms and /en/terms under LegalPageShell without calling setRequestLocale(), cookies(), or headers()', async () => {
+      const idMeta = await generateTermsMetadata({ params: Promise.resolve({ locale: 'id' }) })
       expect(idMeta.alternates?.canonical).toBe('/terms')
       expect(idMeta.alternates?.languages).toEqual({
         id: '/terms',
@@ -84,7 +89,7 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(idMeta.openGraph?.locale).toBe('id_ID')
       expect(idMeta.openGraph?.alternateLocale).toEqual(['en_US'])
 
-      const enMeta = await generateMetadata({ params: Promise.resolve({ locale: 'en' }) })
+      const enMeta = await generateTermsMetadata({ params: Promise.resolve({ locale: 'en' }) })
       expect(enMeta.alternates?.canonical).toBe('/en/terms')
       expect(enMeta.alternates?.languages).toEqual({
         id: '/terms',
@@ -95,11 +100,13 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(enMeta.openGraph?.alternateLocale).toEqual(['id_ID'])
 
       mockRootLocale.mockResolvedValue('id')
-      const idHtml = renderToStaticMarkup(
+      const idStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await TermsPage(),
         }),
       )
+      await idStream.allReady
+      const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Syarat &amp; Ketentuan')
       expect(idHtml).toContain('href="/#features"')
@@ -113,14 +120,15 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(idHtml).toContain('.id')
       expect(idHtml).toContain('WhatsApp')
       expect(idHtml).toContain('Midtrans')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
 
       mockRootLocale.mockResolvedValue('en')
-      const enHtml = renderToStaticMarkup(
+      const enStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await TermsPage(),
         }),
       )
+      await enStream.allReady
+      const enHtml = await new Response(enStream).text()
       expect(enHtml).toContain('lang="en"')
       expect(enHtml).toContain('Terms of Service')
       expect(enHtml).toContain('href="/en#features"')
@@ -134,14 +142,12 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(enHtml).toContain('.id')
       expect(enHtml).toContain('WhatsApp')
       expect(enHtml).toContain('Midtrans')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('en')
-
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
 
     it('invokes notFound() for unsupported locale on /terms', async () => {
-      const { default: TermsPage } = await import('@/app/(marketing)/[locale]/terms/page')
       mockRootLocale.mockResolvedValueOnce('fr')
 
       await expect(TermsPage()).rejects.toThrow('NEXT_NOT_FOUND')
@@ -149,12 +155,8 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
   })
 
   describe('/privacy and /en/privacy', () => {
-    it('renders localized /privacy and /en/privacy under LegalPageShell without calling cookies() or headers()', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
-      const { default: PrivacyPage, generateMetadata } =
-        await import('@/app/(marketing)/[locale]/privacy/page')
-
-      const idMeta = await generateMetadata({ params: Promise.resolve({ locale: 'id' }) })
+    it('renders localized /privacy and /en/privacy under LegalPageShell without calling setRequestLocale(), cookies(), or headers()', async () => {
+      const idMeta = await generatePrivacyMetadata({ params: Promise.resolve({ locale: 'id' }) })
       expect(idMeta.alternates?.canonical).toBe('/privacy')
       expect(idMeta.alternates?.languages).toEqual({
         id: '/privacy',
@@ -164,7 +166,7 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(idMeta.openGraph?.locale).toBe('id_ID')
       expect(idMeta.openGraph?.alternateLocale).toEqual(['en_US'])
 
-      const enMeta = await generateMetadata({ params: Promise.resolve({ locale: 'en' }) })
+      const enMeta = await generatePrivacyMetadata({ params: Promise.resolve({ locale: 'en' }) })
       expect(enMeta.alternates?.canonical).toBe('/en/privacy')
       expect(enMeta.alternates?.languages).toEqual({
         id: '/privacy',
@@ -175,11 +177,13 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(enMeta.openGraph?.alternateLocale).toEqual(['id_ID'])
 
       mockRootLocale.mockResolvedValue('id')
-      const idHtml = renderToStaticMarkup(
+      const idStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await PrivacyPage(),
         }),
       )
+      await idStream.allReady
+      const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Kebijakan Privasi')
       expect(idHtml).toContain('href="/#features"')
@@ -193,14 +197,15 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(idHtml).toContain('Google Places')
       expect(idHtml).toContain('S3/R2')
       expect(idHtml).toContain('Visitor Hash')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
 
       mockRootLocale.mockResolvedValue('en')
-      const enHtml = renderToStaticMarkup(
+      const enStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await PrivacyPage(),
         }),
       )
+      await enStream.allReady
+      const enHtml = await new Response(enStream).text()
       expect(enHtml).toContain('lang="en"')
       expect(enHtml).toContain('Privacy Policy')
       expect(enHtml).toContain('href="/en#features"')
@@ -214,14 +219,12 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
       expect(enHtml).toContain('Google Places')
       expect(enHtml).toContain('S3/R2')
       expect(enHtml).toContain('Visitor Hash')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('en')
-
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
 
     it('invokes notFound() for unsupported locale on /privacy', async () => {
-      const { default: PrivacyPage } = await import('@/app/(marketing)/[locale]/privacy/page')
       mockRootLocale.mockResolvedValueOnce('fr')
 
       await expect(PrivacyPage()).rejects.toThrow('NEXT_NOT_FOUND')
@@ -229,9 +232,7 @@ describe('Marketing legal routes (/terms and /privacy)', () => {
   })
 
   describe('auth onboarding legal routes parity', () => {
-    it('matches getLegalRoutesForLocale paths for id and en', async () => {
-      const { getLegalRoutesForLocale } = await import('@/features/auth/utils')
-
+    it('matches getLegalRoutesForLocale paths for id and en', () => {
       expect(getLegalRoutesForLocale('id')).toEqual({
         privacyHref: '/privacy',
         termsHref: '/terms',

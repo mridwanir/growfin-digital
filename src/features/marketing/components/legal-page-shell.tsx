@@ -1,44 +1,30 @@
 import type { ReactNode } from 'react'
 
-import type { FooterLabels } from './footer'
-import type { NavbarLabels } from './navbar'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { ArrowLeft } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 
 import { Link as MarketingLink } from '@/i18n/navigation'
 
+import { buildNavbarLabels } from '../labels'
 import { Footer } from './footer'
 import { Navbar } from './navbar'
 
-export interface LegalShellLabels {
-  backToHome: string
-  lastUpdatedLabel: string
-  lastUpdatedValue: string
-}
+export type LegalDocumentType = 'privacy' | 'terms'
 
 export interface LegalPageShellProps {
   children: ReactNode
-  description: string
-  footerLabels: FooterLabels
-  heading: string
-  labels: LegalShellLabels
+  document: LegalDocumentType
   locale: AppLocale
-  navbarLabels: NavbarLabels
 }
 
-export function LegalPageShell({
-  children,
-  description,
-  footerLabels,
-  heading,
-  labels,
-  locale,
-  navbarLabels,
-}: LegalPageShellProps) {
+export async function LegalPageShell({ children, document, locale }: LegalPageShellProps) {
+  const t = await getTranslations({ locale, namespace: 'marketing' })
+
   return (
     <div className="bg-page text-body flex min-h-screen flex-col">
-      <Navbar anchorPrefix="/" labels={navbarLabels} locale={locale} />
+      <Navbar anchorPrefix="/" labels={buildNavbarLabels(t)} locale={locale} />
 
       <main className="bg-page flex-1" id="main-content">
         <article className="mx-auto w-full max-w-prose px-4 py-16">
@@ -48,14 +34,16 @@ export function LegalPageShell({
               href="/"
             >
               <ArrowLeft aria-hidden="true" className="size-4" />
-              <span>{labels.backToHome}</span>
+              <span>{t('legal.backToHome')}</span>
             </MarketingLink>
             <h1 className="font-heading text-h2 sm:text-h1 text-primary font-bold text-balance">
-              {heading}
+              {t(`pages.${document}.heading`)}
             </h1>
-            <p className="text-body-l text-secondary text-pretty">{description}</p>
+            <p className="text-body-l text-secondary text-pretty">
+              {t(`pages.${document}.subtitle`)}
+            </p>
             <p className="text-caption text-secondary">
-              {labels.lastUpdatedLabel}: {labels.lastUpdatedValue}
+              {t('legal.lastUpdatedLabel')}: {t('legal.lastUpdatedValue')}
             </p>
           </header>
 
@@ -63,7 +51,7 @@ export function LegalPageShell({
         </article>
       </main>
 
-      <Footer anchorPrefix="/" labels={footerLabels} />
+      <Footer anchorPrefix="/" locale={locale} />
     </div>
   )
 }

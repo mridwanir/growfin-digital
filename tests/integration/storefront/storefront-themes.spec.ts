@@ -9,11 +9,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildCartItemHash,
-  buildOrderSummary,
+  buildFulfillmentSchema,
+  buildOrderSummaryWithLabels,
   calculateItemSubtotal,
   createCartStore,
   formatCurrency,
-  FulfillmentSchema,
   getThemeManifest,
   normalizeStorefrontBlocks,
   normalizeWaNumber,
@@ -22,6 +22,7 @@ import {
   StorefrontCartProvider,
   StorefrontConfigSchema,
 } from '@/features/storefront'
+import { createTestStorefrontChromeLabels } from '@/features/storefront/__fixtures__/chrome-labels'
 
 // ---------------------------------------------------------------------------
 // Relational Drizzle Fixtures
@@ -341,23 +342,24 @@ describe('storefront engine rendering, theme manifest & cart domain (seam 3)', (
       expect(normalizeWaNumber('6281234567890')).toBe('6281234567890')
       expect(normalizeWaNumber('+62 0812-3456-7890')).toBe('6281234567890')
     })
-
     it('validates fulfillment payloads using discriminated union schema', () => {
-      const validDineIn = FulfillmentSchema.safeParse({
+      const idChrome = createTestStorefrontChromeLabels('id')
+      const fulfillmentSchema = buildFulfillmentSchema(idChrome.validation)
+      const validDineIn = fulfillmentSchema.safeParse({
         customerName: 'Budi',
         mode: 'DINE_IN',
         tableNumber: 'Meja 05',
       })
       expect(validDineIn.success).toBe(true)
 
-      const invalidDineIn = FulfillmentSchema.safeParse({
+      const invalidDineIn = fulfillmentSchema.safeParse({
         customerName: 'Budi',
         mode: 'DINE_IN',
         tableNumber: '',
       })
       expect(invalidDineIn.success).toBe(false)
 
-      const validDelivery = FulfillmentSchema.safeParse({
+      const validDelivery = fulfillmentSchema.safeParse({
         address: 'Jl. Riau No. 12, Bandung',
         customerName: 'Siti',
         mode: 'DELIVERY',
@@ -366,7 +368,10 @@ describe('storefront engine rendering, theme manifest & cart domain (seam 3)', (
     })
 
     it('generates properly formatted WhatsApp ordering link with catalog items and fulfillment', () => {
-      const result = buildOrderSummary({
+      const idChrome = createTestStorefrontChromeLabels('id')
+      const result = buildOrderSummaryWithLabels({
+        messages: idChrome.whatsapp,
+        whatsappIntents: idChrome.whatsappIntents,
         cartItems: [
           {
             id: 'item-1',

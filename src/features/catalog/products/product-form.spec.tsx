@@ -566,4 +566,45 @@ describe('ProductForm', () => {
       }),
     )
   })
+
+  it('validates localized Indonesian fields and nested variant errors and renders server nested variant fieldErrors', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'variants.0.name': ['Nama varian wajib diisi'],
+          'variants.0.options.0.label': ['Label opsi varian wajib diisi'],
+        },
+      },
+    })
+
+    const idView = await renderForm({ mode: 'create' }, 'id')
+
+    await page.getByRole('button', { name: 'Publikasikan produk' }).click()
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: 'Perbaiki 2 kolom sebelum menyimpan' }))
+      .toBeVisible()
+    await expect.element(page.getByText('Nama produk wajib diisi').first()).toBeVisible()
+    await expect
+      .element(page.getByText('Harga dasar harus berupa bilangan bulat lebih dari 0').first())
+      .toBeVisible()
+
+    await page.getByLabelText(/Nama produk/i).fill('Kopi Tubruk')
+    await page.getByLabelText(/Harga dasar/i).fill('18000')
+    await page.getByRole('button', { name: 'Tambah varian' }).click()
+    await page.getByRole('button', { name: 'Publikasikan produk' }).click()
+
+    await expect.element(page.getByText('Nama varian wajib diisi').first()).toBeVisible()
+    await expect.element(page.getByText('Label opsi varian wajib diisi').first()).toBeVisible()
+    expect(createProductAction).not.toHaveBeenCalled()
+
+    // Valid client variant inputs still surface server nested variant fieldErrors cleanly
+    await page.getByLabelText('Nama varian').fill('Ukuran')
+    await page.getByLabelText('Opsi').nth(0).fill('Regular')
+    await page.getByRole('button', { name: 'Publikasikan produk' }).click()
+
+    await expect.element(page.getByText('Nama varian wajib diisi').first()).toBeVisible()
+    await expect.element(page.getByText('Label opsi varian wajib diisi').first()).toBeVisible()
+    await idView.unmount()
+  })
 })

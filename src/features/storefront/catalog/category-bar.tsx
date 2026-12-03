@@ -4,6 +4,7 @@ import type { VariantProps } from 'class-variance-authority'
 
 import type { ProductCatalogCategoryBarProps } from './types'
 
+import { Tabs } from '@base-ui/react/tabs'
 import { cva } from 'class-variance-authority'
 import { cn } from 'cn'
 
@@ -57,64 +58,77 @@ export function ProductCatalogCategoryBar({
 
   const categories = explicitCategories ?? contextCategories
   const resolvedAllLabel = allLabel ?? allCategoryLabel
+  const resolvedVariant = variant ?? 'pills'
 
   const isAllActive =
     !activeCategory ||
     activeCategory === 'all' ||
     activeCategory.toLowerCase() === resolvedAllLabel.toLowerCase()
 
+  const normalizedActiveCategory = activeCategory.toLowerCase()
+  const matchedCategory = activeCategory
+    ? categories.find(
+        category =>
+          category.id === activeCategory ||
+          category.slug === activeCategory ||
+          category.name.toLowerCase() === normalizedActiveCategory,
+      )
+    : undefined
+
+  const activeTabValue: string | null =
+    isAllActive && showAll ? 'all' : (matchedCategory?.id ?? null)
+
   return (
-    <div
-      aria-label={ariaLabel}
-      data-slot="catalog-category-bar"
-      role="tablist"
-      className={cn(
-        'flex w-full min-w-0 scrollbar-none items-center gap-2 overflow-x-auto scroll-smooth py-1 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
-        variant === 'tabs' && 'border-separator border-b pb-0',
-        className,
-      )}
+    <Tabs.Root
       {...props}
+      className="w-full min-w-0"
+      data-slot="catalog-category-bar"
+      value={activeTabValue}
+      onValueChange={nextValue => {
+        if (nextValue != null) {
+          setActiveCategory(String(nextValue))
+        }
+      }}
     >
-      {showAll && (
-        <button
-          key="all"
-          aria-selected={isAllActive}
-          role="tab"
-          tabIndex={isAllActive ? 0 : -1}
-          type="button"
-          onClick={() => setActiveCategory('all')}
-          className={cn(
-            categoryBarVariants({ size, variant }),
-            isAllActive && activeVariants[variant ?? 'pills'],
-          )}
-        >
-          {resolvedAllLabel}
-        </button>
-      )}
-
-      {categories.map(category => {
-        const isActive =
-          activeCategory === category.id ||
-          activeCategory === category.slug ||
-          activeCategory.toLowerCase() === category.name.toLowerCase()
-
-        return (
-          <button
-            key={category.id}
-            aria-selected={isActive}
-            role="tab"
-            tabIndex={isActive ? 0 : -1}
-            type="button"
-            onClick={() => setActiveCategory(category.id)}
+      <Tabs.List
+        activateOnFocus
+        loopFocus
+        aria-label={ariaLabel}
+        className={cn(
+          'flex w-full min-w-0 scrollbar-none items-center gap-2 overflow-x-auto scroll-smooth py-1 [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden',
+          variant === 'tabs' && 'border-separator border-b pb-0',
+          className,
+        )}
+      >
+        {showAll && (
+          <Tabs.Tab
+            value="all"
             className={cn(
               categoryBarVariants({ size, variant }),
-              isActive && activeVariants[variant ?? 'pills'],
+              activeTabValue === 'all' && activeVariants[resolvedVariant],
             )}
           >
-            {category.name}
-          </button>
-        )
-      })}
-    </div>
+            {resolvedAllLabel}
+          </Tabs.Tab>
+        )}
+
+        {categories.map(category => {
+          const isActive = activeTabValue === category.id
+
+          return (
+            <Tabs.Tab
+              key={category.id}
+              value={category.id}
+              className={cn(
+                categoryBarVariants({ size, variant }),
+                isActive && activeVariants[resolvedVariant],
+              )}
+            >
+              {category.name}
+            </Tabs.Tab>
+          )
+        })}
+      </Tabs.List>
+    </Tabs.Root>
   )
 }

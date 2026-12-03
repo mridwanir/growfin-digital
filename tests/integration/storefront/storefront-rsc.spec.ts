@@ -610,6 +610,30 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect('defaultReviews' in idChrome.reviews).toBe(false)
     })
 
+    it('pre-formats static Tenant-scoped Storefront Chrome strings server-side when tenantName is provided', () => {
+      const enChrome = getStorefrontChromeLabels('en', { tenantName: 'Kopi Senja', year: 2026 })
+      const idChrome = getStorefrontChromeLabels('id', { tenantName: 'Kopi Senja', year: 2026 })
+
+      expect(enChrome.footer.copyright).toBe('© 2026 Kopi Senja. All rights reserved.')
+      expect(idChrome.footer.copyright).toBe('© 2026 Kopi Senja. Seluruh hak cipta dilindungi.')
+      expect(enChrome.whatsappButton.defaultGreeting).toBe(
+        'Hello Kopi Senja, I would like to ask a question.',
+      )
+      expect(idChrome.whatsappButton.defaultGreeting).toBe(
+        'Halo Kopi Senja, saya ingin bertanya lebih lanjut.',
+      )
+      expect(enChrome.hero.defaultWhatsAppGreeting).toBe(
+        'Hello Kopi Senja, I am interested in your products.',
+      )
+      expect(idChrome.hero.defaultWhatsAppGreeting).toBe(
+        'Halo Kopi Senja, saya tertarik dengan produk Anda.',
+      )
+      expect(enChrome.expired.description).toContain('The storefront for Kopi Senja is currently')
+      expect(idChrome.expired.description).toContain('Website Kopi Senja sedang dalam masa')
+      expect(enChrome.expired.supportWhatsAppGreeting).toContain('website for Kopi Senja')
+      expect(idChrome.expired.supportWhatsAppGreeting).toContain('website Kopi Senja')
+    })
+
     it('ships zero "use client" directives across all 11 Roast Craft pure RSC block files', () => {
       const blocksDir = path.resolve(process.cwd(), 'src/features/storefront/blocks')
       const pureBlockFiles = [

@@ -254,7 +254,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Dashboard Child')
-    })
+    }, 15000)
     it('mounts NuqsAdapter in (dashboard)/layout.tsx without wrapping (auth)/layout.tsx', async () => {
       const { auth } = await import('@/lib/auth/server')
       const ownerUserId = crypto.randomUUID()

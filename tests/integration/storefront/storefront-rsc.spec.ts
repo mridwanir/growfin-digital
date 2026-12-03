@@ -610,6 +610,18 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idChrome.whatsappButton.defaultLabel).toBe('Chat WhatsApp')
       expect('defaultReviews' in enChrome.reviews).toBe(false)
       expect('defaultReviews' in idChrome.reviews).toBe(false)
+      expect(enChrome.expired.description).not.toContain('{businessName}')
+      expect(enChrome.expired.supportWhatsAppGreeting).not.toContain('{businessName}')
+      expect(enChrome.footer.copyright).not.toContain('{name}')
+      expect(enChrome.footer.copyright).not.toContain('{year}')
+      expect(enChrome.hero.defaultWhatsAppGreeting).not.toContain('{name}')
+      expect(enChrome.whatsappButton.defaultGreeting).not.toContain('{name}')
+      expect(idChrome.expired.description).not.toContain('{businessName}')
+      expect(idChrome.expired.supportWhatsAppGreeting).not.toContain('{businessName}')
+      expect(idChrome.footer.copyright).not.toContain('{name}')
+      expect(idChrome.footer.copyright).not.toContain('{year}')
+      expect(idChrome.hero.defaultWhatsAppGreeting).not.toContain('{name}')
+      expect(idChrome.whatsappButton.defaultGreeting).not.toContain('{name}')
     })
 
     it('pre-formats static Tenant-scoped Storefront Chrome strings server-side when tenantName is provided', () => {

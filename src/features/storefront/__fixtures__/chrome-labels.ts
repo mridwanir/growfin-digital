@@ -3,8 +3,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createTranslator } from 'use-intl/core'
 
-import enStorefront from '@/lib/i18n/messages/en/storefront.json'
-import idStorefront from '@/lib/i18n/messages/id/storefront.json'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from '../i18n'
 
@@ -31,13 +30,13 @@ export function createTestStorefrontChromeLabels(
   const locale =
     typeof localeOrOptions === 'string' ? localeOrOptions : (localeOrOptions.locale ?? 'id')
   const resolvedOptions = typeof localeOrOptions === 'string' ? options : localeOrOptions
-  const storefront = locale === 'en' ? enStorefront : idStorefront
+  const storefront = getTestMessagesForLocale(locale).storefront
   const chrome = mapStorefrontMessagesToChromeLabels(storefront)
 
-  const tenantName = resolvedOptions?.tenantName?.trim() || resolvedOptions?.brandName?.trim()
-  if (!tenantName) {
-    return chrome
-  }
+  const tenantName =
+    resolvedOptions?.tenantName?.trim() ||
+    resolvedOptions?.brandName?.trim() ||
+    chrome.expired.fallbackBusinessName
 
   const year = resolvedOptions?.year ?? resolveCurrentJakartaYear()
   const t = createTranslator({

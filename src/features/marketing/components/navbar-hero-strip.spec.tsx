@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import enMarketing from '@/lib/i18n/messages/en/marketing.json'
-import idMarketing from '@/lib/i18n/messages/id/marketing.json'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { Navbar } from './navbar'
 
@@ -15,6 +14,8 @@ import '@/styles/globals.css'
 const marketingReplaceMock = vi.fn()
 const platformRefreshMock = vi.fn()
 let mockedLocale: 'en' | 'id' = 'en'
+const enMarketing = getTestMessagesForLocale('en').marketing
+const idMarketing = getTestMessagesForLocale('id').marketing
 
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, ...props }: ComponentProps<'a'> & { href: string }) => {

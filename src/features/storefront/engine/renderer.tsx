@@ -131,7 +131,7 @@ export function RoastCraftRenderer({
   categories = [],
   products = [],
   chrome,
-  locale: _locale,
+  locale,
   selectedBlockId,
   onSelectBlock,
   blockLabels,
@@ -291,7 +291,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<GalleryBlockContent>(entry, 'sections', 'gallery')}
             labels={resolvedChrome.gallery}
-            locale={_locale}
+            locale={locale}
             tenant={tenant}
           />,
         )

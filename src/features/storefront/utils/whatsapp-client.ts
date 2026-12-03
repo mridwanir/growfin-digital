@@ -78,12 +78,7 @@ export function buildFulfillmentSchema(validationLabels: StorefrontValidationLab
   ])
 }
 
-export type FulfillmentInput =
-  | { customerName: string; mode: 'DINE_IN'; tableNumber: string }
-  | { customerName: string; mode: 'TAKEAWAY'; pickupPreferences?: string }
-  | { customerName: string; mode: 'PICKUP'; pickupPreferences?: string }
-  | { address: string; customerName: string; mode: 'DELIVERY' }
-
+export type FulfillmentInput = z.infer<ReturnType<typeof buildFulfillmentSchema>>
 export type FulfillmentData = FulfillmentInput
 
 export function buildAppointmentBookingIntakeSchema(validationLabels: StorefrontValidationLabels) {
@@ -139,25 +134,13 @@ export function buildReservationIntakeSchema(validationLabels: StorefrontValidat
   })
 }
 
-export interface AppointmentBookingIntake {
-  customerName: string
-  notes?: string
-  preferredDate: string
-  preferredTime: string
-}
+export type AppointmentBookingIntake = z.infer<
+  ReturnType<typeof buildAppointmentBookingIntakeSchema>
+>
 
-export interface InquiryQuoteIntake {
-  companyOrProject: string
-  customerName: string
-  notes?: string
-}
+export type InquiryQuoteIntake = z.infer<ReturnType<typeof buildInquiryQuoteIntakeSchema>>
 
-export interface ReservationIntake {
-  checkInOrDate: string
-  customerName: string
-  guestCount: number
-  notes?: string
-}
+export type ReservationIntake = z.infer<ReturnType<typeof buildReservationIntakeSchema>>
 
 export interface TenantContactInfo {
   name: string

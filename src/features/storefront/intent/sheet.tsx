@@ -418,6 +418,147 @@ function ReservationFields({
   )
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function hasNonEmptyStringKeys<const K extends string>(
+  value: unknown,
+  keys: readonly K[],
+): value is Record<K, string> {
+  if (!isPlainRecord(value)) {
+    return false
+  }
+  return keys.every(key => typeof value[key] === 'string' && value[key].length > 0)
+}
+
+const CART_MODE_KEYS = ['DELIVERY', 'DINE_IN', 'PICKUP', 'TAKEAWAY'] as const
+
+const CART_LABEL_KEYS = [
+  'checkoutButton',
+  'closeButtonLabel',
+  'customerNameLabel',
+  'customerNamePlaceholder',
+  'decreaseQuantityLabel',
+  'deliveryAddressLabel',
+  'deliveryAddressPlaceholder',
+  'emptyCta',
+  'emptyDescription',
+  'emptyTitle',
+  'fulfillmentModeLabel',
+  'increaseQuantityLabel',
+  'invalidWhatsAppNotice',
+  'optionalBadge',
+  'orderTotalLabel',
+  'pickupPreferencesLabel',
+  'pickupPreferencesPlaceholder',
+  'removeItemLabel',
+  'tableNumberLabel',
+  'tableNumberPlaceholder',
+  'title',
+] as const
+
+const INTAKE_LABEL_KEYS = [
+  'checkInOrDateLabel',
+  'checkInOrDatePlaceholder',
+  'companyOrProjectLabel',
+  'companyOrProjectPlaceholder',
+  'guestCountLabel',
+  'guestCountPlaceholder',
+  'notesLabel',
+  'notesPlaceholder',
+  'preferredDateLabel',
+  'preferredTimeLabel',
+] as const
+
+const VALIDATION_LABEL_KEYS = [
+  'addressMinLength',
+  'checkInOrDateRequired',
+  'companyOrProjectRequired',
+  'customerNameRequired',
+  'guestCountMin',
+  'preferredDateRequired',
+  'preferredTimeRequired',
+  'tableNumberRequired',
+] as const
+
+const WHATSAPP_LABEL_KEYS = [
+  'addonsLabel',
+  'addressLabel',
+  'customerHeading',
+  'customerNameLabel',
+  'greeting',
+  'modeLabel',
+  'notesLabel',
+  'preferencesLabel',
+  'subtotalLabel',
+  'tableNumberLabel',
+  'totalLabel',
+  'variantsLabel',
+] as const
+
+const WHATSAPP_APPOINTMENT_KEYS = [
+  'detailsHeading',
+  'greeting',
+  'notesLabel',
+  'preferredDateLabel',
+  'preferredTimeLabel',
+] as const
+
+const WHATSAPP_INQUIRY_KEYS = [
+  'companyOrProjectLabel',
+  'detailsHeading',
+  'greeting',
+  'notesLabel',
+] as const
+
+const WHATSAPP_RESERVATION_KEYS = [
+  'checkInOrDateLabel',
+  'detailsHeading',
+  'greeting',
+  'guestCountLabel',
+  'notesLabel',
+] as const
+
+function isCompleteCartLabels(value: unknown): value is StorefrontCartLabels {
+  if (!isPlainRecord(value)) {
+    return false
+  }
+  return (
+    hasNonEmptyStringKeys(value.modes, CART_MODE_KEYS) &&
+    hasNonEmptyStringKeys(value, CART_LABEL_KEYS)
+  )
+}
+
+function isCompleteIntakeLabels(value: unknown): value is StorefrontIntakeLabels {
+  return hasNonEmptyStringKeys(value, INTAKE_LABEL_KEYS)
+}
+
+function isCompleteValidationLabels(value: unknown): value is StorefrontValidationLabels {
+  return hasNonEmptyStringKeys(value, VALIDATION_LABEL_KEYS)
+}
+
+function isCompleteWhatsAppLabels(value: unknown): value is WhatsAppOrderMessages {
+  if (!isPlainRecord(value)) {
+    return false
+  }
+  return (
+    hasNonEmptyStringKeys(value.modes, CART_MODE_KEYS) &&
+    hasNonEmptyStringKeys(value, WHATSAPP_LABEL_KEYS)
+  )
+}
+
+function isCompleteWhatsAppIntentsLabels(value: unknown): value is StorefrontWhatsAppIntentsLabels {
+  if (!isPlainRecord(value)) {
+    return false
+  }
+  return (
+    hasNonEmptyStringKeys(value.appointment_booking, WHATSAPP_APPOINTMENT_KEYS) &&
+    hasNonEmptyStringKeys(value.inquiry_quote, WHATSAPP_INQUIRY_KEYS) &&
+    hasNonEmptyStringKeys(value.reservation, WHATSAPP_RESERVATION_KEYS)
+  )
+}
+
 function resolveSheetLabelBundle({
   adapter,
   baseChrome,
@@ -437,27 +578,22 @@ function resolveSheetLabelBundle({
 }) {
   if (!baseChrome) {
     if (
-      !labels?.title ||
-      !labels.checkoutButton ||
-      !labels.emptyTitle ||
-      !labels.emptyDescription ||
-      !labels.emptyCta ||
-      !labels.modes ||
-      !intakeLabels ||
-      !validationLabels ||
-      !whatsappLabels ||
-      !whatsappIntentsLabels
+      !isCompleteCartLabels(labels) ||
+      !isCompleteIntakeLabels(intakeLabels) ||
+      !isCompleteValidationLabels(validationLabels) ||
+      !isCompleteWhatsAppLabels(whatsappLabels) ||
+      !isCompleteWhatsAppIntentsLabels(whatsappIntentsLabels)
     ) {
       throw new Error(
         'StorefrontIntent.Sheet requires StorefrontIntent.Root or explicit chrome/label props',
       )
     }
     return {
-      resolvedIntakeLabels: intakeLabels as StorefrontIntakeLabels,
-      resolvedLabels: labels as StorefrontCartLabels,
-      resolvedValidationLabels: validationLabels as StorefrontValidationLabels,
-      resolvedWhatsappIntentsLabels: whatsappIntentsLabels as StorefrontWhatsAppIntentsLabels,
-      resolvedWhatsappLabels: whatsappLabels as WhatsAppOrderMessages,
+      resolvedIntakeLabels: intakeLabels,
+      resolvedLabels: labels,
+      resolvedValidationLabels: validationLabels,
+      resolvedWhatsappIntentsLabels: whatsappIntentsLabels,
+      resolvedWhatsappLabels: whatsappLabels,
     }
   }
 

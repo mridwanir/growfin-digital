@@ -5,13 +5,14 @@ import type {
   StorefrontRegion,
 } from '../types'
 import type { StorefrontSection } from '@/db/schema/storefront'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { getThemeManifest } from '../theme/manifest'
 import {
+  buildStorefrontConfigSchema,
   LEGACY_SECTION_TYPES,
   STOREFRONT_BLOCK_TYPES,
   STOREFRONT_REGIONS,
-  StorefrontConfigSchema,
 } from './schema'
 
 type RawBlockRecord = Record<string, unknown>
@@ -113,6 +114,7 @@ function toPendingBlock(
   entry: RawBlockRecord,
   index: number,
   existingIds: Set<string>,
+  tCommon?: LocaleTranslator<'common'>,
 ): PendingBlock {
   const rawType = entry.type
   const resolvedType =
@@ -129,7 +131,7 @@ function toPendingBlock(
 
   if (!isValidRegion(resolvedRegion) || !MODERN_TYPE_SET.has(resolvedType)) {
     // Delegate to StorefrontConfigSchema so callers receive a structured ZodError
-    StorefrontConfigSchema.parse({
+    buildStorefrontConfigSchema(tCommon).parse({
       sections: [
         {
           id: typeof entry.id === 'string' ? entry.id : '',
@@ -160,6 +162,7 @@ function toPendingBlock(
 
 export function normalizeStorefrontBlocks(
   rawBlocks: readonly (StorefrontBlock | StorefrontSection | RawBlockRecord)[] | null | undefined,
+  tCommon?: LocaleTranslator<'common'>,
 ): StorefrontBlock[] {
   if (!Array.isArray(rawBlocks) || rawBlocks.length === 0) {
     return []
@@ -189,7 +192,7 @@ export function normalizeStorefrontBlocks(
   let hasHeaderNav = false
 
   entries.forEach((entry, index) => {
-    const pending = toPendingBlock(entry, index, existingIds)
+    const pending = toPendingBlock(entry, index, existingIds, tCommon)
     if (pending.type === 'header_nav') {
       hasHeaderNav = true
     }
@@ -234,7 +237,8 @@ export function normalizeStorefrontBlocks(
     })
   }
 
-  return StorefrontConfigSchema.parse({ sections: normalized }).sections as StorefrontBlock[]
+  return buildStorefrontConfigSchema(tCommon).parse({ sections: normalized })
+    .sections as StorefrontBlock[]
 }
 
 export function getRegionBlocks(

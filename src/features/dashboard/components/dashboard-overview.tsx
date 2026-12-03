@@ -1,3 +1,4 @@
+import type { DashboardOverviewTenant } from '../types'
 import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -32,21 +33,7 @@ import { PopularProductsCard } from './overview/popular-products-card'
 import { StorefrontProfileCard } from './overview/storefront-profile-card'
 import { TrafficSourcesCard } from './overview/traffic-sources-card'
 
-export interface DashboardOverviewTenant {
-  businessType?: string | null
-  category?: string | null
-  city?: string | null
-  customDomain?: string | null
-  domainActiveUntil?: Date | null
-  id: string
-  name: string
-  packageTier?: string | null
-  phone?: string | null
-  siteActiveUntil?: Date | null
-  slug: string
-  status?: string | null
-  transactionIntent?: string | null
-}
+export type { DashboardOverviewTenant }
 
 export interface DashboardOverviewProps {
   baseDomain?: string
@@ -114,7 +101,7 @@ export function DashboardOverview({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Suspense fallback={<Skeleton className="h-10 min-w-36 rounded-md" />}>
-            <OverviewRangeSelect labels={buildOverviewRangeSelectLabels(t)} range={resolvedRange} />
+            <OverviewRangeSelect labels={buildOverviewRangeSelectLabels(t)} />
           </Suspense>
           <ExportCsvButton
             csvLabels={buildOverviewCsvLabels(t)}

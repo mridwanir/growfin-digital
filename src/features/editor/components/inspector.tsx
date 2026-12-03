@@ -38,9 +38,9 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
 import { normalizeWeekdayKey, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
-import { buildDashboardSettingsHref } from '@/lib/config/routing'
 
 import { useStorefrontEditor } from './context'
 import { useEditorTranslator } from './editor-i18n'

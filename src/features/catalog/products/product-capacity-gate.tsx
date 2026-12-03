@@ -15,7 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { buildDashboardSettingsHref } from '@/lib/config/routing'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 
 export interface ProductCapacityGateProps {
   isDraftPreview: boolean

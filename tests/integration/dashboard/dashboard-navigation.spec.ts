@@ -26,9 +26,13 @@ import { analyticsEvents } from '@/db/schema/analytics'
 import { session as sessionTable, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { resolveActiveTenantContext } from '@/features/auth/server'
-import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import { DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
 import { createTestDashboardSidebarLabels } from '@/features/dashboard/__fixtures__/labels'
-import { DashboardGuard, getDashboardOverviewData } from '@/features/dashboard/server'
+import {
+  DashboardGuard,
+  DashboardOverview,
+  getDashboardOverviewData,
+} from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 

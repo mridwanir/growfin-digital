@@ -867,6 +867,46 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       await expect(render(<StorefrontIntent.Sheet />)).rejects.toThrow(
         /requires StorefrontIntent\.Root/i,
       )
+
+      await expect(
+        render(
+          <StorefrontIntent.Sheet
+            intakeLabels={idChrome.intake}
+            open={true}
+            tenant={mockStorefrontTenant}
+            validationLabels={idChrome.validation}
+            whatsappIntentsLabels={idChrome.whatsappIntents}
+            whatsappLabels={idChrome.whatsapp}
+            labels={{
+              ...idChrome.cart,
+              modes: {
+                ...idChrome.cart.modes,
+                DELIVERY: '',
+              },
+            }}
+          />,
+        ),
+      ).rejects.toThrow(/requires StorefrontIntent\.Root/i)
+
+      await expect(
+        render(
+          <StorefrontIntent.Sheet
+            intakeLabels={idChrome.intake}
+            labels={idChrome.cart}
+            open={true}
+            tenant={mockStorefrontTenant}
+            validationLabels={idChrome.validation}
+            whatsappLabels={idChrome.whatsapp}
+            whatsappIntentsLabels={{
+              ...idChrome.whatsappIntents,
+              reservation: {
+                ...idChrome.whatsappIntents.reservation,
+                guestCountLabel: '',
+              },
+            }}
+          />,
+        ),
+      ).rejects.toThrow(/requires StorefrontIntent\.Root/i)
     })
   })
 })

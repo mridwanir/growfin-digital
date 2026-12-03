@@ -33,11 +33,8 @@ export function getStorefrontChromeLabels(
   const storefront = getMessagesForLocale(resolvedLocale).storefront
   const chrome = mapStorefrontMessagesToChromeLabels(storefront)
 
-  const tenantName = options?.tenantName?.trim() || options?.brandName?.trim()
-  if (!tenantName) {
-    return chrome
-  }
-
+  const tenantName =
+    options?.tenantName?.trim() || options?.brandName?.trim() || chrome.expired.fallbackBusinessName
   const year = options?.year ?? resolveCurrentJakartaYear()
   const t = createTranslator({
     locale: resolvedLocale,

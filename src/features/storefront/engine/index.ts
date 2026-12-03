@@ -2,6 +2,9 @@ export { getRegionBlocks, hasVisibleHeaderNav, normalizeStorefrontBlocks } from 
 export { RoastCraftRenderer, type RoastCraftRendererProps } from './renderer'
 export {
   AnnouncementBarContentSchema,
+  buildStorefrontBlockSchema,
+  buildStorefrontConfigSchema,
+  buildStorefrontThemeSchema,
   CatalogGridContentSchema,
   FeaturedCategoriesContentSchema,
   GalleryBlockContentSchema,

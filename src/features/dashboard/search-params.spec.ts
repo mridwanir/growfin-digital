@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildDashboardSettingsHref, DASHBOARD_SETTINGS_TABS } from '@/lib/config/routing'
-
 import {
+  buildDashboardSettingsHref,
+  DASHBOARD_SETTINGS_TABS,
   dashboardSearchParams,
   loadDashboardSearchParams,
   serializeSettingsTabHref,

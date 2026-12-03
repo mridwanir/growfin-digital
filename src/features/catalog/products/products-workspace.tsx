@@ -23,7 +23,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { buildDashboardSettingsHref } from '@/lib/config/routing'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 
 import { catalogSearchParams, filterAndSortCatalogProducts } from '../filters'
 import { computeCatalogKpis } from '../kpis'

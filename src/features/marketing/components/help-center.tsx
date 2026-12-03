@@ -17,7 +17,7 @@ import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { buildDashboardSettingsHref } from '@/lib/config/routing'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
 import { cn } from '@/lib/utils'
 

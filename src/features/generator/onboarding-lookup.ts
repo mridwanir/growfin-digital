@@ -10,7 +10,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { checkRateLimit, resetRateLimitFallbackForTests } from '@/lib/rate-limit'
-import { getRedisClient } from '@/lib/redis'
+import { createRedisTtlCache } from '@/lib/redis'
 
 import { MapsUrlError, parseGoogleMapsInput } from './maps-url'
 import { lookupGoogleMapsBusiness } from './places-client'
@@ -20,8 +20,6 @@ import 'server-only'
 export const ONBOARDING_LOOKUP_RATE_LIMIT_MAX = 15
 export const ONBOARDING_LOOKUP_CACHE_TTL_MS = 15 * 60_000
 const ONBOARDING_LOOKUP_CACHE_TTL_SECONDS = 900
-const FALLBACK_LOOKUP_CACHE_MAX_ENTRIES = 500
-const LOOKUP_CACHE_KEY_PREFIX = 'onboarding:lookup:'
 type CachedLookupValue =
   | {
       movedFromPlaceId?: string
@@ -33,11 +31,6 @@ type CachedLookupValue =
       candidates: PlaceCandidate[]
       status: 'candidates'
     }
-
-interface CachedLookupEntry {
-  expiresAt: number
-  value: CachedLookupValue
-}
 
 export type OnboardingLookupResponse =
   | (CachedLookupValue & { cached: boolean })
@@ -57,13 +50,6 @@ export interface ResolveOnboardingMapsLinkParams {
   userId: string
 }
 
-const fallbackLookupCache = new Map<string, CachedLookupEntry>()
-
-export function resetOnboardingLookupStateForTests(): void {
-  fallbackLookupCache.clear()
-  resetRateLimitFallbackForTests()
-}
-
 function isCachedLookupValue(value: unknown): value is CachedLookupValue {
   return (
     typeof value === 'object' &&
@@ -73,61 +59,17 @@ function isCachedLookupValue(value: unknown): value is CachedLookupValue {
   )
 }
 
-async function readLookupCache(key: string): Promise<CachedLookupValue | null> {
-  const redis = getRedisClient()
-  if (redis) {
-    try {
-      const cached = await redis.get<unknown>(`${LOOKUP_CACHE_KEY_PREFIX}${key}`)
-      if (isCachedLookupValue(cached)) {
-        return cached
-      }
-      return null
-    } catch {
-      // Degrade cleanly to per-isolate fallback cache on Redis outage
-    }
-  }
+const lookupCache = createRedisTtlCache<CachedLookupValue>({
+  keyPrefix: 'onboarding:lookup:',
+  maxFallbackEntries: 500,
+  ttlSeconds: ONBOARDING_LOOKUP_CACHE_TTL_SECONDS,
+  validate: isCachedLookupValue,
+})
 
-  const now = Date.now()
-  const entry = fallbackLookupCache.get(key)
-  if (!entry) {
-    return null
-  }
-  if (entry.expiresAt <= now) {
-    fallbackLookupCache.delete(key)
-    return null
-  }
-  return entry.value
+export function resetOnboardingLookupStateForTests(): void {
+  lookupCache.clearFallback()
+  resetRateLimitFallbackForTests()
 }
-
-async function writeLookupCache(key: string, value: CachedLookupValue): Promise<void> {
-  const redis = getRedisClient()
-  if (redis) {
-    try {
-      await redis.set(`${LOOKUP_CACHE_KEY_PREFIX}${key}`, value, {
-        ex: ONBOARDING_LOOKUP_CACHE_TTL_SECONDS,
-      })
-      return
-    } catch {
-      // Degrade cleanly to per-isolate fallback cache on Redis outage
-    }
-  }
-
-  const now = Date.now()
-  if (fallbackLookupCache.has(key)) {
-    fallbackLookupCache.delete(key)
-  } else if (fallbackLookupCache.size >= FALLBACK_LOOKUP_CACHE_MAX_ENTRIES) {
-    const oldestKey = fallbackLookupCache.keys().next().value
-    if (oldestKey !== undefined) {
-      fallbackLookupCache.delete(oldestKey)
-    }
-  }
-
-  fallbackLookupCache.set(key, {
-    expiresAt: now + ONBOARDING_LOOKUP_CACHE_TTL_MS,
-    value,
-  })
-}
-
 function mapErrorCodeToHttpStatus(code: PlacesLookupErrorCode): 400 | 404 | 429 | 502 | 504 {
   switch (code) {
     case 'INVALID_INPUT':
@@ -171,8 +113,8 @@ export async function resolveOnboardingMapsLink(
   const placeCacheKey = hintPlaceId ? `${scopeKey}:${locale}:place:${hintPlaceId}` : null
 
   const cachedValue =
-    (await readLookupCache(primaryCacheKey)) ??
-    (placeCacheKey ? await readLookupCache(placeCacheKey) : null)
+    (await lookupCache.get(primaryCacheKey)) ??
+    (placeCacheKey ? await lookupCache.get(placeCacheKey) : null)
 
   if (cachedValue) {
     return {
@@ -208,8 +150,8 @@ export async function resolveOnboardingMapsLink(
       ...(result.movedFromPlaceId ? { movedFromPlaceId: result.movedFromPlaceId } : {}),
     }
     await Promise.all([
-      writeLookupCache(primaryCacheKey, value),
-      writeLookupCache(`${scopeKey}:${locale}:place:${result.profile.googlePlaceId}`, value),
+      lookupCache.set(primaryCacheKey, value),
+      lookupCache.set(`${scopeKey}:${locale}:place:${result.profile.googlePlaceId}`, value),
     ])
     return {
       ...value,
@@ -222,7 +164,7 @@ export async function resolveOnboardingMapsLink(
       candidates: result.candidates,
       status: 'candidates',
     }
-    await writeLookupCache(primaryCacheKey, value)
+    await lookupCache.set(primaryCacheKey, value)
     return {
       ...value,
       cached: false,

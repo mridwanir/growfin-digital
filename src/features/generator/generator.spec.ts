@@ -1,6 +1,7 @@
 import type { GeneratedSeed } from './server'
 
 import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import * as clientIndex from './index'
 import {
@@ -438,7 +439,9 @@ describe('Generator feature slice - domain unit logic', () => {
     it('rejects missing or whitespace-only inputs with a field error on input', () => {
       const emptyResult = resolveMapsLinkInputSchema.safeParse({ input: '   ' })
       expect(emptyResult.success).toBe(false)
-      expect(emptyResult.error?.flatten().fieldErrors.input?.length).toBeGreaterThan(0)
+      expect(
+        emptyResult.error ? z.flattenError(emptyResult.error).fieldErrors.input?.length : 0,
+      ).toBeGreaterThan(0)
 
       const missingResult = resolveMapsLinkInputSchema.safeParse({})
       expect(missingResult.success).toBe(false)

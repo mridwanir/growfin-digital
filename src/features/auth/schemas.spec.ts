@@ -1,6 +1,7 @@
 import type { CreateStoreOnboardingInput } from './schemas'
 
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
@@ -78,7 +79,7 @@ describe('buildCreateStoreOnboardingSchema', () => {
     })
 
     expect(emptyResult.success).toBe(false)
-    expect(emptyResult.error?.flatten().fieldErrors).toEqual({
+    expect(emptyResult.error ? z.flattenError(emptyResult.error).fieldErrors : undefined).toEqual({
       name: ['Nama usaha wajib diisi'],
       category: ['Tipe usaha wajib dipilih'],
       googleMapsUrl: ['Format tautan Google Maps tidak valid'],
@@ -95,7 +96,9 @@ describe('buildCreateStoreOnboardingSchema', () => {
     )
 
     expect(overflowResult.success).toBe(false)
-    expect(overflowResult.error?.flatten().fieldErrors).toEqual({
+    expect(
+      overflowResult.error ? z.flattenError(overflowResult.error).fieldErrors : undefined,
+    ).toEqual({
       name: ['Nama usaha maksimal 100 karakter'],
       slug: ['Alamat link maksimal 50 karakter'],
       phone: [
@@ -120,7 +123,7 @@ describe('buildCreateStoreOnboardingSchema', () => {
     })
 
     expect(emptyResult.success).toBe(false)
-    expect(emptyResult.error?.flatten().fieldErrors).toEqual({
+    expect(emptyResult.error ? z.flattenError(emptyResult.error).fieldErrors : undefined).toEqual({
       name: ['Business name is required'],
       category: ['Business type is required'],
       googleMapsUrl: ['Invalid Google Maps URL format'],
@@ -137,7 +140,9 @@ describe('buildCreateStoreOnboardingSchema', () => {
     )
 
     expect(overflowResult.success).toBe(false)
-    expect(overflowResult.error?.flatten().fieldErrors).toEqual({
+    expect(
+      overflowResult.error ? z.flattenError(overflowResult.error).fieldErrors : undefined,
+    ).toEqual({
       name: ['Business name must be at most 100 characters'],
       slug: ['Link slug must be at most 50 characters'],
       phone: [
@@ -176,7 +181,7 @@ describe('buildCreateStoreOnboardingSchema', () => {
 
     const idResult = idSchema.safeParse(invalidInput)
     expect(idResult.success).toBe(false)
-    expect(idResult.error?.flatten().fieldErrors).toEqual({
+    expect(idResult.error ? z.flattenError(idResult.error).fieldErrors : undefined).toEqual({
       address: ['Maksimal 500 karakter'],
       businessType: ['Pilihan tidak valid'],
       city: ['Maksimal 100 karakter'],
@@ -190,7 +195,7 @@ describe('buildCreateStoreOnboardingSchema', () => {
 
     const enResult = enSchema.safeParse(invalidInput)
     expect(enResult.success).toBe(false)
-    expect(enResult.error?.flatten().fieldErrors).toEqual({
+    expect(enResult.error ? z.flattenError(enResult.error).fieldErrors : undefined).toEqual({
       address: ['Must be at most 500 characters'],
       businessType: ['Invalid selection'],
       city: ['Must be at most 100 characters'],

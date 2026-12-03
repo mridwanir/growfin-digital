@@ -23,7 +23,7 @@ Code is organized by vertical domain slices (`src/features/`), thin App Router s
 - **No cross-feature deep imports.** Features may only import another feature's explicit public entry points—never its internal `components/` or private helpers.
 - **Split client and server entry points.** Never mix `'use client'` exports and server-only (`@/db`, `next/headers`) exports in the same `index.ts` barrel. Expose `index.ts` for client/shared exports and `server.ts` (or `actions.ts` / `queries.ts`) for server-only code.
 - **Keep `src/components/ui/`, `src/components/shared/`, `src/components/brand/`, and `src/hooks/` truly shared.** Keep `src/components/ui/` strictly for pure `shadcn` (`base-nova`) primitives styled with FigCraft Tier 2 tokens, with zero imports from `@/features/*`, `@/db*`, `@/i18n/*`, or `next/*`. Place app-composed controls shared across features (such as `ChoiceCard` and `LocaleSwitcher`) in `src/components/shared/`. Do not place feature-specific components in `src/components/`.
-- **Keep `src/lib/` for infrastructure adapters and shared utilities only.** (`auth/`, `email/`, `storage/`, `csv.ts`, `csv-download.ts`, `safe-action.ts`, `env.ts`, `utils.ts`). Feature-specific logic belongs in `src/features/<name>/`.
+- **Keep `src/lib/` for infrastructure adapters and shared utilities only.** (`auth/`, `config/`, `email/`, `http/`, `i18n/`, `storage/`, `csv.ts`, `csv-download.ts`, `env.ts`, `rate-limit.ts`, `redis.ts`, `safe-action.ts`, `utils.ts`). Feature-specific logic belongs in `src/features/<name>/`.
 - **Isolate transactional email templates and delivery.** Author `react-email` JSX templates in `src/emails/` with `use-intl/core`, render HTML explicitly via `renderEmailHtml` in `src/lib/email/render.ts`, and dispatch through `sendTransactionalEmail` in `src/lib/email/resend.ts`.
 - **Contain Better Auth's `organization` at the boundary.** `Tenant` is the canonical domain term (`GLOSSARY.md`). Keep `organization` references inside `src/db/schema/auth.ts` and `src/lib/auth/`, and expose only `Tenant` types and helpers to `src/features/` and `src/app/`.
 - **Mirror features in tests.** Keep unit (`.spec.ts`) and component (`.spec.tsx`) tests colocated inside `src/features/<name>/`, and organize `tests/integration/<name>/` by feature.
@@ -56,9 +56,9 @@ Internal state changes run through `next-safe-action` Server Actions in `src/fea
 - **Keep `setRequestLocale` out of `[locale]` routes and features.** Routes under `(marketing)/[locale]` read `locale` via `next/root-params` and `generateStaticParams` without calling `setRequestLocale`. Reserve `setRequestLocale` solely for the cookie-driven `(auth)` and `(dashboard)` root boundaries and `getPlatformRequestLocale`.
 - **Separate public `Storefront` chrome from `NextIntlClientProvider` and server utilities.** Keep public `Storefront` routes free of `NextIntlClientProvider`, resolve `StorefrontChromeMessages` on the server via `src/features/storefront/server.ts` (`i18n.server.ts`, `seo.ts`), and isolate client-safe phone and WhatsApp formatting helpers in `src/features/storefront/utils/phone.ts` and `whatsapp-client.ts` using `use-intl/core` `createTranslator` for dynamic interpolation.
 
-### Route handlers serve external consumers only
+### Route handlers serve external consumers and HTTP-status client lookups
 
-Route handlers under `src/app/api/` exist strictly for external consumers:
+Route handlers under `src/app/api/` exist for external consumers and client lookups that depend on HTTP status codes:
 
 - Webhooks: `api/midtrans/notification`
 - Auth handler: `api/auth/[...all]`
@@ -66,8 +66,26 @@ Route handlers under `src/app/api/` exist strictly for external consumers:
 - Checkout session creation: `api/checkout`, `api/checkout/verify`
 - Storage: `api/storage/upload`, `api/storage/delete`
 - AI generation: `api/generate`
+- Authenticated onboarding lookups: `api/onboarding/resolve-maps-link`, `api/onboarding/slug-availability`
 
-Validate request bodies with Zod, verify cryptographic signatures on webhooks, and return typed responses using `NextResponse.json`.
+Validate request bodies with Zod, flatten validation errors with `z.flattenError()`, verify cryptographic signatures on webhooks, export `maxDuration = 30` on external API routes (`api/generate`, `api/onboarding/resolve-maps-link`, `api/checkout/verify`), and return typed responses using `NextResponse.json`.
+
+### Distributed rate limiting, caching, and trusted IP extraction
+
+See `docs/adr/0016-serverless-rate-limiting-and-caching.md`.
+
+- **Ban module-level `Map` caches and rate limiters in `src/features/` and `src/app/api/`.** Route distributed rate limits through `@/lib/rate-limit` (`@upstash/ratelimit`) and TTL caches through `@/lib/redis` (`@upstash/redis` or `createRedisTtlCache`). Keep bounded per-isolate `Map` fallbacks strictly inside `src/lib/`.
+- **Extract client IPs through `getTrustedClientIp`.** Never parse leftmost `x-forwarded-for` values in features or routes. Use `getTrustedClientIp` in `src/lib/http/client-ip.ts` (and matching `advanced.ipAddress` config in `src/lib/auth/server.ts`), passing IPv6 `/64`-masked `rateLimitIp` to rate limiters and canonical unmasked `rawIp` to `computeVisitorHash()`.
+- **Schedule background `pending` promises with `after()`.** Pass non-blocking promises from rate limiters and analytics handlers to `after()` from `next/server` via `scheduleBackgroundTask()`, guarded safely when invoked outside a Next.js request scope in tests.
+- **Keep `updateTag` and `revalidateTag` in parity with `revalidatePath()`.** Whenever a mutation invalidates public `Storefront` data tagged with `cacheTag(\`storefront-${slugOrDomain}\`)`, call `updateTag()`inside Server Actions and`revalidateTag(tag, { expire: 0 })`inside Route Handlers or shared helpers for both`tenant.slug`and`tenant.customDomain` when present.
+
+### Outbound HTTP clients, Zod v4 schemas, and URL resolution
+
+See `docs/adr/0017-external-http-clients-and-maps-resolution.md`.
+
+- **Use `z.flattenError()` and `z.toJSONSchema()`.** Replace deprecated `error.flatten()` with `z.flattenError(error)`. Derive external structured-output JSON Schemas via `z.toJSONSchema(schema, { target: 'draft-07' })` instead of duplicating hand-rolled schemas, and keep post-parse `.parse()` validation for `.superRefine()` rules.
+- **Route server-to-server JSON calls through `@/lib/http/client`.** Enforce bounded per-attempt and total `AbortSignal` timeouts, set `maxRetries: 0` on non-idempotent `POST` calls without upstream idempotency keys, opt into retries only for idempotent or stateless calls, and cancel response bodies on non-OK errors.
+- **Ban server-side HTTP fetching of user-supplied URLs.** Resolve external resources through first-party vendor APIs (such as `mapstools.googleapis.com/v1:resolveMapsUrls`) rather than fetching or chasing redirects on user-supplied URLs. Any future feature that requires arbitrary outbound URL fetches requires an explicit ADR plus `redirect: 'manual'`, a DNS-pinned `undici` dispatcher, and `node:net` `BlockList`.
 
 ### CSV exports and transactional email delivery
 

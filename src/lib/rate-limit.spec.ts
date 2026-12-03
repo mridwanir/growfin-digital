@@ -10,6 +10,7 @@ import {
   scheduleBackgroundTask,
 } from './rate-limit'
 import {
+  createRedisTtlCache,
   getRawRedisClient,
   getRedisClient,
   isRedisConfigured,
@@ -285,6 +286,100 @@ describe('Redis client and distributed rate limiter', () => {
       await vi.advanceTimersByTimeAsync(1_050)
       const res3 = await p3
       expect(res3.success).toBe(false)
+    })
+  })
+
+  describe('createRedisTtlCache', () => {
+    interface SampleEntry {
+      label: string
+      status: 'ok'
+    }
+
+    const isSampleEntry = (value: unknown): value is SampleEntry =>
+      typeof value === 'object' &&
+      value !== null &&
+      'status' in value &&
+      value.status === 'ok' &&
+      'label' in value &&
+      typeof value.label === 'string'
+
+    it('stores, expires, evicts oldest entry beyond maxFallbackEntries, and resets in offline fallback mode', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+
+      const cache = createRedisTtlCache<SampleEntry>({
+        keyPrefix: 'sample:cache:',
+        maxFallbackEntries: 2,
+        ttlSeconds: 60,
+        validate: isSampleEntry,
+      })
+
+      await cache.set('a', { label: 'A', status: 'ok' })
+      await cache.set('b', { label: 'B', status: 'ok' })
+      expect(await cache.get('a')).toEqual({ label: 'A', status: 'ok' })
+
+      // Updating 'a' refreshes its recency; adding 'c' evicts 'b'
+      await cache.set('a', { label: 'A2', status: 'ok' })
+      await cache.set('c', { label: 'C', status: 'ok' })
+      expect(await cache.get('b')).toBeNull()
+      expect(await cache.get('a')).toEqual({ label: 'A2', status: 'ok' })
+      expect(await cache.get('c')).toEqual({ label: 'C', status: 'ok' })
+
+      vi.advanceTimersByTime(60_000)
+      expect(await cache.get('a')).toBeNull()
+
+      await cache.set('d', { label: 'D', status: 'ok' })
+      cache.clearFallback()
+      expect(await cache.get('d')).toBeNull()
+
+      await cache.set('e', { label: 'E', status: 'ok' })
+      resetRedisClientForTests()
+      expect(await cache.get('e')).toBeNull()
+    })
+
+    it('uses Redis with prefix, TTL ex, and validator, degrading to fallback on Redis errors', async () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
+
+      const cache = createRedisTtlCache<SampleEntry>({
+        keyPrefix: 'sample:cache:',
+        maxFallbackEntries: 5,
+        ttlSeconds: 900,
+        validate: isSampleEntry,
+      })
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response(JSON.stringify([{ result: 'OK' }]), { status: 200 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify([{ result: JSON.stringify({ label: 'Hit', status: 'ok' }) }]),
+            {
+              status: 200,
+            },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify([{ result: JSON.stringify({ status: 'corrupt' }) }]), {
+            status: 200,
+          }),
+        )
+        .mockResolvedValue(new Response(JSON.stringify({ error: 'Redis down' }), { status: 503 }))
+
+      await cache.set('k1', { label: 'Hit', status: 'ok' })
+      const setCallBody = JSON.parse(
+        String(fetchSpy.mock.calls[0]?.[1]?.body ?? '[]'),
+      ) as unknown[][]
+      expect(setCallBody[0]?.slice(0, 2)).toEqual(['set', 'sample:cache:k1'])
+      expect(setCallBody[0]).toContain(900)
+
+      expect(await cache.get('k1')).toEqual({ label: 'Hit', status: 'ok' })
+      expect(await cache.get('corrupt')).toBeNull()
+
+      await cache.set('k2', { label: 'OutageFallback', status: 'ok' })
+      expect(await cache.get('k2')).toEqual({ label: 'OutageFallback', status: 'ok' })
     })
   })
 })

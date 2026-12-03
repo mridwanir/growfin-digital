@@ -2,6 +2,7 @@ import type { CatalogCategory, CatalogProduct } from './types'
 
 import { createLoader, createSerializer } from 'nuqs/server'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
@@ -116,7 +117,7 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     })
     expect(zeroPriceEn.success).toBe(false)
     if (zeroPriceEn.success) throw new Error('Expected zeroPriceEn to fail')
-    expect(zeroPriceEn.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(zeroPriceEn.error).fieldErrors).toEqual({
       name: ['Product name is required'],
       basePrice: ['Base price must be a positive integer greater than 0'],
     })
@@ -127,7 +128,7 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     })
     expect(zeroPriceId.success).toBe(false)
     if (zeroPriceId.success) throw new Error('Expected zeroPriceId to fail')
-    expect(zeroPriceId.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(zeroPriceId.error).fieldErrors).toEqual({
       name: ['Nama produk wajib diisi'],
       basePrice: ['Harga dasar harus berupa bilangan bulat lebih dari 0'],
     })
@@ -140,7 +141,7 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     if (equalCompareAt.success) {
       throw new Error('Expected equalCompareAt to fail')
     }
-    expect(equalCompareAt.error.flatten().fieldErrors.originalPrice).toEqual([
+    expect(z.flattenError(equalCompareAt.error).fieldErrors.originalPrice).toEqual([
       'Compare-at price must be greater than base price',
     ])
 
@@ -153,7 +154,7 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     if (lowerCompareAtId.success) {
       throw new Error('Expected lowerCompareAtId to fail')
     }
-    expect(lowerCompareAtId.error.flatten().fieldErrors.originalPrice).toEqual([
+    expect(z.flattenError(lowerCompareAtId.error).fieldErrors.originalPrice).toEqual([
       'Harga coret harus lebih besar dari harga dasar',
     ])
 
@@ -208,7 +209,9 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     const badProductId = enUpdate.safeParse({ name: 'Kopi', productId: 'not-a-uuid' })
     expect(badProductId.success).toBe(false)
     if (badProductId.success) throw new Error('Expected badProductId to fail')
-    expect(badProductId.error.flatten().fieldErrors.productId).toEqual(['Invalid UUID format'])
+    expect(z.flattenError(badProductId.error).fieldErrors.productId).toEqual([
+      'Invalid UUID format',
+    ])
     expect(enDelete.safeParse({ productId: 'not-a-uuid' }).success).toBe(false)
     expect(enUpdateFields.parse({ lowStockThreshold: 10, stock: null })).toEqual({
       lowStockThreshold: null,
@@ -223,7 +226,7 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     })
     expect(negInventoryId.success).toBe(false)
     if (negInventoryId.success) throw new Error('Expected negInventoryId to fail')
-    expect(negInventoryId.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(negInventoryId.error).fieldErrors).toEqual({
       lowStockThreshold: ['Batas peringatan stok harus berupa bilangan bulat non-negatif'],
       stock: ['Stok harus berupa bilangan bulat non-negatif'],
     })
@@ -356,13 +359,13 @@ describe('category, reorder, bulk, and stock schema factories', () => {
     const badUuid = enUpdate.safeParse({ name: 'Kopi', categoryId: 'not-a-uuid' })
     expect(badUuid.success).toBe(false)
     if (badUuid.success) throw new Error('Expected badUuid to fail')
-    expect(badUuid.error.flatten().fieldErrors.categoryId).toEqual(['Invalid UUID format'])
+    expect(z.flattenError(badUuid.error).fieldErrors.categoryId).toEqual(['Invalid UUID format'])
     expect(enDelete.safeParse({ categoryId: 'not-a-uuid' }).success).toBe(false)
 
     const badSlugEn = enCreate.safeParse({ name: '', slug: 'Bad Slug!' })
     expect(badSlugEn.success).toBe(false)
     if (badSlugEn.success) throw new Error('Expected badSlugEn to fail')
-    expect(badSlugEn.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(badSlugEn.error).fieldErrors).toEqual({
       name: ['Category name is required'],
       slug: ['Slug may only contain lowercase letters, numbers, and hyphens'],
     })
@@ -370,7 +373,7 @@ describe('category, reorder, bulk, and stock schema factories', () => {
     const badSlugId = idCreate.safeParse({ name: '', slug: 'Bad Slug!' })
     expect(badSlugId.success).toBe(false)
     if (badSlugId.success) throw new Error('Expected badSlugId to fail')
-    expect(badSlugId.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(badSlugId.error).fieldErrors).toEqual({
       name: ['Nama kategori wajib diisi'],
       slug: ['Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung'],
     })
@@ -389,12 +392,14 @@ describe('category, reorder, bulk, and stock schema factories', () => {
     const emptyRes = enReorder.safeParse({ orderedIds: [] })
     expect(emptyRes.success).toBe(false)
     if (emptyRes.success) throw new Error('Expected emptyRes to fail')
-    expect(emptyRes.error.flatten().fieldErrors.orderedIds).toEqual(['Select at least one item'])
+    expect(z.flattenError(emptyRes.error).fieldErrors.orderedIds).toEqual([
+      'Select at least one item',
+    ])
 
     const dupResId = idReorder.safeParse({ orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_1] })
     expect(dupResId.success).toBe(false)
     if (dupResId.success) throw new Error('Expected dupResId to fail')
-    expect(dupResId.error.flatten().fieldErrors.orderedIds).toEqual([
+    expect(z.flattenError(dupResId.error).fieldErrors.orderedIds).toEqual([
       'Daftar urutan kategori tidak boleh memiliki duplikasi',
     ])
     expect(
@@ -457,14 +462,14 @@ describe('category, reorder, bulk, and stock schema factories', () => {
     })
     expect(badStockId.success).toBe(false)
     if (badStockId.success) throw new Error('Expected badStockId to fail')
-    expect(badStockId.error.flatten().fieldErrors.quantity).toEqual([
+    expect(z.flattenError(badStockId.error).fieldErrors.quantity).toEqual([
       'Stok harus berupa bilangan bulat non-negatif',
     ])
 
     const emptyDeleteId = idBulkDelete.safeParse({ productIds: [] })
     expect(emptyDeleteId.success).toBe(false)
     if (emptyDeleteId.success) throw new Error('Expected emptyDeleteId to fail')
-    expect(emptyDeleteId.error.flatten().fieldErrors.productIds).toEqual([
+    expect(z.flattenError(emptyDeleteId.error).fieldErrors.productIds).toEqual([
       'Pilih minimal satu item terlebih dahulu',
     ])
   })

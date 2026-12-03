@@ -7,6 +7,7 @@ import type {
 import type { TenantContextResult } from '@/features/auth'
 
 import { and, eq } from 'drizzle-orm'
+import { z } from 'zod'
 
 import { db } from '@/db'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
@@ -399,7 +400,7 @@ export async function handleMidtransNotification(
   if (!parsed.success) {
     return {
       error: 'Missing or invalid required notification fields',
-      fieldErrors: parsed.error.flatten().fieldErrors,
+      fieldErrors: z.flattenError(parsed.error).fieldErrors,
       status: 400,
     }
   }

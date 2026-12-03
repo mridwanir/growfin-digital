@@ -4,6 +4,7 @@ import type { AnalyticsEventData } from '@/db/schema/analytics'
 
 import { eq, or } from 'drizzle-orm'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
@@ -42,7 +43,7 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
     return NextResponse.json(
       {
         error: errorMessage,
-        fieldErrors: parsed.error.flatten().fieldErrors,
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
       },
       { status: 400 },
     )

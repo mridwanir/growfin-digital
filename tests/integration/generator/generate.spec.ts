@@ -628,14 +628,27 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
         }),
       )
 
+      const sumCountersForPrefix = (prefix: string): number => {
+        let total = 0
+        for (const [key, value] of counters.entries()) {
+          if (key.startsWith(prefix)) {
+            total += value
+          }
+        }
+        return total
+      }
+
       for (let i = 0; i < 5; i++) {
         const res = await sendGenerate()
         expect(res.status).toBe(200)
       }
+      expect(sumCountersForPrefix('ratelimit:generate:24h:')).toBe(5)
+
       const blocked10m = await sendGenerate()
       expect(blocked10m.status).toBe(429)
       expect(Number(blocked10m.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
       expect(blocked10m.headers.get('X-RateLimit-Limit')).toBe('5')
+      expect(sumCountersForPrefix('ratelimit:generate:24h:')).toBe(5)
 
       // Advance past 24h so the 24h window resets, then consume 20 requests across 4 x 10m windows
       now += 24 * 60 * 60_000 + 1

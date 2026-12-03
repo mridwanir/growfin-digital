@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 import {
   fetchJsonWithResilience,
@@ -27,12 +28,13 @@ describe('shared resilient HTTP fetch client', () => {
       }),
     )
 
-    const payload = await fetchJsonWithResilience<{ ok: boolean }>(
+    const payload = await fetchJsonWithResilience(
       'https://api.example.test/v1/items',
       {
         headers: { Authorization: 'Bearer secret' },
         method: 'GET',
       },
+      { schema: z.object({ ok: z.boolean() }) },
     )
 
     expect(payload).toEqual({ ok: true })
@@ -46,6 +48,20 @@ describe('shared resilient HTTP fetch client', () => {
       }),
     )
     expect(typeof fetchSpy.mock.calls[0]?.[0]).toBe('string')
+  })
+
+  it('validates parsed JSON through options.schema and rejects invalid payloads', async () => {
+    const fetchFn = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: 'not-a-boolean' }), { status: 200 }))
+
+    await expect(
+      fetchJsonWithResilience(
+        'https://api.example.test/v1/invalid-shape',
+        { method: 'GET' },
+        { fetchFn, maxRetries: 0, schema: z.object({ ok: z.boolean() }) },
+      ),
+    ).rejects.toThrow()
   })
 
   it('throws HttpUpstreamError with diagnostics and cancels body on terminal non-OK response', async () => {
@@ -118,7 +134,7 @@ describe('shared resilient HTTP fetch client', () => {
 
     vi.spyOn(Math, 'random').mockReturnValue(0.5)
 
-    const promise = fetchJsonWithResilience<{ id: string }>(
+    const promise = fetchJsonWithResilience(
       'https://api.example.test/v1/idempotent-post',
       { body: '{}', method: 'POST' },
       {
@@ -127,6 +143,7 @@ describe('shared resilient HTTP fetch client', () => {
         maxDelayMs: 1000,
         maxRetries: 2,
         retryMethods: ['POST'],
+        schema: z.object({ id: z.string() }),
       },
     )
 
@@ -146,7 +163,7 @@ describe('shared resilient HTTP fetch client', () => {
       .mockResolvedValueOnce(new Response('conflict', { status: 409 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ recovered: true }), { status: 200 }))
 
-    const promise = fetchJsonWithResilience<{ recovered: boolean }>(
+    const promise = fetchJsonWithResilience(
       'https://api.example.test/v1/status',
       { method: 'GET' },
       {
@@ -154,6 +171,7 @@ describe('shared resilient HTTP fetch client', () => {
         fetchFn,
         maxDelayMs: 5000,
         maxRetries: 3,
+        schema: z.object({ recovered: z.boolean() }),
       },
     )
 

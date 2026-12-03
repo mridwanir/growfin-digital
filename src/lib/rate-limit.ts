@@ -1,13 +1,22 @@
 import type { Redis } from '@upstash/redis'
 
+import type { BoundedCounterEntry } from '@/lib/bounded-map'
+
 import { Ratelimit } from '@upstash/ratelimit'
 import { after, NextResponse } from 'next/server'
 
+import {
+  BoundedExpirationMap,
+  consumeBoundedFixedWindow,
+  DEFAULT_MAX_BOUNDED_ENTRIES,
+  pruneAndBoundExpiringMap,
+  setBoundedExpiringEntry,
+} from '@/lib/bounded-map'
 import { getRedisClient } from '@/lib/redis'
 
 import 'server-only'
 
-export const MAX_FALLBACK_ENTRIES = 10_000
+export const MAX_FALLBACK_ENTRIES = DEFAULT_MAX_BOUNDED_ENTRIES
 
 const RATELIMIT_TIMEOUT_MS = 1_000
 
@@ -20,6 +29,8 @@ export type RateLimitPolicy =
   | 'onboardingLookup'
   | 'generate'
 
+type SingleRateLimitPolicy = Exclude<RateLimitPolicy, 'generate'>
+
 export interface RateLimitResult {
   success: boolean
   limit: number
@@ -29,183 +40,239 @@ export interface RateLimitResult {
   reason?: 'timeout' | 'cacheBlock' | 'denyList' | 'fallback' | 'failOpen'
 }
 
-interface LocalFixedEntry {
-  count: number
-  resetAt: number
-}
-
 interface LocalSlidingEntry {
   timestamps: number[]
   resetAt: number
 }
 
-const ephemeralCaches = {
-  analytics: new Map<string, number>(),
-  slugAvailability: new Map<string, number>(),
+interface SinglePolicyDescriptor {
+  algorithm: 'fixed' | 'sliding'
+  limit: number
+  outageBehavior: 'failOpen' | 'fallback'
+  prefix: string
+  useEphemeralCache: boolean
+  window: `${number} ${'s' | 'm' | 'h'}`
+  windowMs: number
 }
 
-const localFixedMaps = {
-  analytics: new Map<string, LocalFixedEntry>(),
-  slugAvailability: new Map<string, LocalFixedEntry>(),
+const SINGLE_POLICY_DESCRIPTORS: Record<SingleRateLimitPolicy, SinglePolicyDescriptor> = {
+  analytics: {
+    algorithm: 'fixed',
+    limit: 60,
+    outageBehavior: 'failOpen',
+    prefix: 'ratelimit:analytics',
+    useEphemeralCache: true,
+    window: '60 s',
+    windowMs: 60_000,
+  },
+  checkout: {
+    algorithm: 'sliding',
+    limit: 10,
+    outageBehavior: 'failOpen',
+    prefix: 'ratelimit:checkout',
+    useEphemeralCache: false,
+    window: '60 s',
+    windowMs: 60_000,
+  },
+  checkoutVerify: {
+    algorithm: 'sliding',
+    limit: 30,
+    outageBehavior: 'failOpen',
+    prefix: 'ratelimit:checkout-verify',
+    useEphemeralCache: false,
+    window: '60 s',
+    windowMs: 60_000,
+  },
+  onboardingLookup: {
+    algorithm: 'sliding',
+    limit: 15,
+    outageBehavior: 'fallback',
+    prefix: 'ratelimit:onboarding-lookup',
+    useEphemeralCache: false,
+    window: '60 s',
+    windowMs: 60_000,
+  },
+  slugAvailability: {
+    algorithm: 'fixed',
+    limit: 60,
+    outageBehavior: 'failOpen',
+    prefix: 'ratelimit:slug-availability',
+    useEphemeralCache: true,
+    window: '60 s',
+    windowMs: 60_000,
+  },
+  storage: {
+    algorithm: 'sliding',
+    limit: 30,
+    outageBehavior: 'failOpen',
+    prefix: 'ratelimit:storage',
+    useEphemeralCache: false,
+    window: '60 s',
+    windowMs: 60_000,
+  },
 }
 
-const localSlidingMaps = {
-  checkout: new Map<string, LocalSlidingEntry>(),
-  checkoutVerify: new Map<string, LocalSlidingEntry>(),
-  generate10m: new Map<string, LocalSlidingEntry>(),
-  generate24h: new Map<string, LocalSlidingEntry>(),
-  generateOutage: new Map<string, LocalSlidingEntry>(),
-  onboardingLookup: new Map<string, LocalSlidingEntry>(),
-  storage: new Map<string, LocalSlidingEntry>(),
+const GENERATE_POLICY_DESCRIPTOR = {
+  outage: {
+    limit: 2,
+    windowMs: 60_000,
+  },
+  window10m: {
+    limit: 5,
+    prefix: 'ratelimit:generate:10m',
+    window: '10 m' as const,
+    windowMs: 10 * 60_000,
+  },
+  window24h: {
+    limit: 20,
+    prefix: 'ratelimit:generate:24h',
+    window: '24 h' as const,
+    windowMs: 24 * 60 * 60_000,
+  },
+}
+
+type SinglePolicyState =
+  | {
+      algorithm: 'fixed'
+      descriptor: SinglePolicyDescriptor
+      ephemeralCache: BoundedExpirationMap | false
+      map: Map<string, BoundedCounterEntry>
+    }
+  | {
+      algorithm: 'sliding'
+      descriptor: SinglePolicyDescriptor
+      ephemeralCache: BoundedExpirationMap | false
+      map: Map<string, LocalSlidingEntry>
+    }
+
+function createSinglePolicyState(descriptor: SinglePolicyDescriptor): SinglePolicyState {
+  const ephemeralCache = descriptor.useEphemeralCache
+    ? new BoundedExpirationMap(MAX_FALLBACK_ENTRIES)
+    : false
+
+  if (descriptor.algorithm === 'fixed') {
+    return {
+      algorithm: 'fixed',
+      descriptor,
+      ephemeralCache,
+      map: new Map<string, BoundedCounterEntry>(),
+    }
+  }
+  return {
+    algorithm: 'sliding',
+    descriptor,
+    ephemeralCache,
+    map: new Map<string, LocalSlidingEntry>(),
+  }
+}
+
+const singlePolicyStates: Record<SingleRateLimitPolicy, SinglePolicyState> = {
+  analytics: createSinglePolicyState(SINGLE_POLICY_DESCRIPTORS.analytics),
+  checkout: createSinglePolicyState(SINGLE_POLICY_DESCRIPTORS.checkout),
+  checkoutVerify: createSinglePolicyState(SINGLE_POLICY_DESCRIPTORS.checkoutVerify),
+  onboardingLookup: createSinglePolicyState(SINGLE_POLICY_DESCRIPTORS.onboardingLookup),
+  slugAvailability: createSinglePolicyState(SINGLE_POLICY_DESCRIPTORS.slugAvailability),
+  storage: createSinglePolicyState(SINGLE_POLICY_DESCRIPTORS.storage),
+}
+
+const generateLocalMaps = {
+  outage: new Map<string, LocalSlidingEntry>(),
+  window10m: new Map<string, LocalSlidingEntry>(),
+  window24h: new Map<string, LocalSlidingEntry>(),
 }
 
 interface LimiterBundle {
-  analytics: Ratelimit
-  slugAvailability: Ratelimit
-  checkout: Ratelimit
-  checkoutVerify: Ratelimit
-  storage: Ratelimit
-  onboardingLookup: Ratelimit
   generate10m: Ratelimit
   generate24h: Ratelimit
+  single: Record<SingleRateLimitPolicy, Ratelimit>
 }
 
 let limiterCache = new WeakMap<Redis, LimiterBundle>()
+
+function createRatelimitInstance(
+  redis: Redis,
+  config: Pick<SinglePolicyDescriptor, 'algorithm' | 'limit' | 'prefix' | 'window'>,
+  ephemeralCache: BoundedExpirationMap | false,
+): Ratelimit {
+  return new Ratelimit({
+    ephemeralCache,
+    prefix: config.prefix,
+    redis,
+    timeout: RATELIMIT_TIMEOUT_MS,
+    limiter:
+      config.algorithm === 'fixed'
+        ? Ratelimit.fixedWindow(config.limit, config.window)
+        : Ratelimit.slidingWindow(config.limit, config.window),
+  })
+}
 
 function getLimiterBundle(redis: Redis): LimiterBundle {
   const existing = limiterCache.get(redis)
   if (existing) return existing
 
   const bundle: LimiterBundle = {
-    analytics: new Ratelimit({
-      ephemeralCache: ephemeralCaches.analytics,
-      limiter: Ratelimit.fixedWindow(60, '60 s'),
-      prefix: 'ratelimit:analytics',
+    generate10m: createRatelimitInstance(
       redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    checkout: new Ratelimit({
-      ephemeralCache: false,
-      limiter: Ratelimit.slidingWindow(10, '60 s'),
-      prefix: 'ratelimit:checkout',
+      { algorithm: 'sliding', ...GENERATE_POLICY_DESCRIPTOR.window10m },
+      false,
+    ),
+    generate24h: createRatelimitInstance(
       redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    checkoutVerify: new Ratelimit({
-      ephemeralCache: false,
-      limiter: Ratelimit.slidingWindow(30, '60 s'),
-      prefix: 'ratelimit:checkout-verify',
-      redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    generate10m: new Ratelimit({
-      ephemeralCache: false,
-      limiter: Ratelimit.slidingWindow(5, '10 m'),
-      prefix: 'ratelimit:generate:10m',
-      redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    generate24h: new Ratelimit({
-      ephemeralCache: false,
-      limiter: Ratelimit.slidingWindow(20, '24 h'),
-      prefix: 'ratelimit:generate:24h',
-      redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    onboardingLookup: new Ratelimit({
-      ephemeralCache: false,
-      limiter: Ratelimit.slidingWindow(15, '60 s'),
-      prefix: 'ratelimit:onboarding-lookup',
-      redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    slugAvailability: new Ratelimit({
-      ephemeralCache: ephemeralCaches.slugAvailability,
-      limiter: Ratelimit.fixedWindow(60, '60 s'),
-      prefix: 'ratelimit:slug-availability',
-      redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
-    storage: new Ratelimit({
-      ephemeralCache: false,
-      limiter: Ratelimit.slidingWindow(30, '60 s'),
-      prefix: 'ratelimit:storage',
-      redis,
-      timeout: RATELIMIT_TIMEOUT_MS,
-    }),
+      { algorithm: 'sliding', ...GENERATE_POLICY_DESCRIPTOR.window24h },
+      false,
+    ),
+    single: {
+      analytics: createRatelimitInstance(
+        redis,
+        singlePolicyStates.analytics.descriptor,
+        singlePolicyStates.analytics.ephemeralCache,
+      ),
+      checkout: createRatelimitInstance(
+        redis,
+        singlePolicyStates.checkout.descriptor,
+        singlePolicyStates.checkout.ephemeralCache,
+      ),
+      checkoutVerify: createRatelimitInstance(
+        redis,
+        singlePolicyStates.checkoutVerify.descriptor,
+        singlePolicyStates.checkoutVerify.ephemeralCache,
+      ),
+      onboardingLookup: createRatelimitInstance(
+        redis,
+        singlePolicyStates.onboardingLookup.descriptor,
+        singlePolicyStates.onboardingLookup.ephemeralCache,
+      ),
+      slugAvailability: createRatelimitInstance(
+        redis,
+        singlePolicyStates.slugAvailability.descriptor,
+        singlePolicyStates.slugAvailability.ephemeralCache,
+      ),
+      storage: createRatelimitInstance(
+        redis,
+        singlePolicyStates.storage.descriptor,
+        singlePolicyStates.storage.ephemeralCache,
+      ),
+    },
   }
 
   limiterCache.set(redis, bundle)
   return bundle
 }
 
-function pruneAndBoundMap<T extends { resetAt: number }>(
-  map: Map<string, T>,
-  incomingKey: string,
-  now: number,
-): void {
-  if (map.has(incomingKey) || map.size < MAX_FALLBACK_ENTRIES) {
-    return
-  }
-
-  for (const [key, entry] of map) {
-    if (entry.resetAt <= now) {
-      map.delete(key)
-    }
-  }
-
-  while (map.size >= MAX_FALLBACK_ENTRIES) {
-    const oldestKey = map.keys().next().value
-    if (oldestKey === undefined) break
-    map.delete(oldestKey)
-  }
-}
-
 function checkLocalFixedWindow(
-  map: Map<string, LocalFixedEntry>,
+  map: Map<string, BoundedCounterEntry>,
   identifier: string,
   limit: number,
   windowMs: number,
 ): RateLimitResult {
-  const now = Date.now()
-  pruneAndBoundMap(map, identifier, now)
-
-  const existing = map.get(identifier)
-  if (!existing || now >= existing.resetAt) {
-    const resetAt = now + windowMs
-    map.delete(identifier)
-    map.set(identifier, { count: 1, resetAt })
-    return {
-      limit,
-      pending: Promise.resolve(),
-      reason: 'fallback',
-      remaining: Math.max(0, limit - 1),
-      reset: resetAt,
-      success: true,
-    }
-  }
-
-  if (existing.count >= limit) {
-    return {
-      limit,
-      pending: Promise.resolve(),
-      reason: 'fallback',
-      remaining: 0,
-      reset: existing.resetAt,
-      success: false,
-    }
-  }
-
-  const nextCount = existing.count + 1
-  map.delete(identifier)
-  map.set(identifier, { count: nextCount, resetAt: existing.resetAt })
+  const consumed = consumeBoundedFixedWindow(map, identifier, limit, windowMs, MAX_FALLBACK_ENTRIES)
   return {
     limit,
     pending: Promise.resolve(),
     reason: 'fallback',
-    remaining: Math.max(0, limit - nextCount),
-    reset: existing.resetAt,
-    success: true,
+    remaining: consumed.remaining,
+    reset: consumed.resetAt,
+    success: consumed.success,
   }
 }
 
@@ -222,8 +289,14 @@ function evaluateSlidingWindow(
 
   if (active.length >= limit) {
     const resetAt = (active[0] ?? now) + windowMs
-    map.delete(identifier)
-    map.set(identifier, { resetAt, timestamps: active })
+    setBoundedExpiringEntry(
+      map,
+      identifier,
+      { resetAt, timestamps: active },
+      MAX_FALLBACK_ENTRIES,
+      entry => entry.resetAt,
+      now,
+    )
     return { allowed: false, resetAt, timestamps: active }
   }
 
@@ -238,7 +311,7 @@ function checkLocalSlidingWindow(
   windowMs: number,
 ): RateLimitResult {
   const now = Date.now()
-  pruneAndBoundMap(map, identifier, now)
+  pruneAndBoundExpiringMap(map, identifier, MAX_FALLBACK_ENTRIES, entry => entry.resetAt, now)
 
   const evaluation = evaluateSlidingWindow(map, identifier, limit, windowMs, now)
   if (!evaluation.allowed) {
@@ -254,8 +327,14 @@ function checkLocalSlidingWindow(
 
   const nextTimestamps = [...evaluation.timestamps, now]
   const resetAt = nextTimestamps[0] + windowMs
-  map.delete(identifier)
-  map.set(identifier, { resetAt, timestamps: nextTimestamps })
+  setBoundedExpiringEntry(
+    map,
+    identifier,
+    { resetAt, timestamps: nextTimestamps },
+    MAX_FALLBACK_ENTRIES,
+    entry => entry.resetAt,
+    now,
+  )
 
   return {
     limit,
@@ -269,18 +348,35 @@ function checkLocalSlidingWindow(
 
 function checkLocalGenerateDualWindow(identifier: string): RateLimitResult {
   const now = Date.now()
-  const window10m = 10 * 60_000
-  const window24h = 24 * 60 * 60_000
+  const { window10m, window24h } = GENERATE_POLICY_DESCRIPTOR
 
-  pruneAndBoundMap(localSlidingMaps.generate10m, identifier, now)
-  pruneAndBoundMap(localSlidingMaps.generate24h, identifier, now)
-
-  const eval10m = evaluateSlidingWindow(localSlidingMaps.generate10m, identifier, 5, window10m, now)
-  const eval24h = evaluateSlidingWindow(
-    localSlidingMaps.generate24h,
+  pruneAndBoundExpiringMap(
+    generateLocalMaps.window10m,
     identifier,
-    20,
-    window24h,
+    MAX_FALLBACK_ENTRIES,
+    entry => entry.resetAt,
+    now,
+  )
+  pruneAndBoundExpiringMap(
+    generateLocalMaps.window24h,
+    identifier,
+    MAX_FALLBACK_ENTRIES,
+    entry => entry.resetAt,
+    now,
+  )
+
+  const eval10m = evaluateSlidingWindow(
+    generateLocalMaps.window10m,
+    identifier,
+    window10m.limit,
+    window10m.windowMs,
+    now,
+  )
+  const eval24h = evaluateSlidingWindow(
+    generateLocalMaps.window24h,
+    identifier,
+    window24h.limit,
+    window24h.windowMs,
     now,
   )
 
@@ -293,7 +389,7 @@ function checkLocalGenerateDualWindow(identifier: string): RateLimitResult {
           : eval24h.resetAt
 
     return {
-      limit: !eval10m.allowed ? 5 : 20,
+      limit: !eval10m.allowed ? window10m.limit : window24h.limit,
       pending: Promise.resolve(),
       reason: 'fallback',
       remaining: 0,
@@ -304,53 +400,70 @@ function checkLocalGenerateDualWindow(identifier: string): RateLimitResult {
 
   const next10m = [...eval10m.timestamps, now]
   const next24h = [...eval24h.timestamps, now]
-  localSlidingMaps.generate10m.delete(identifier)
-  localSlidingMaps.generate10m.set(identifier, {
-    resetAt: next10m[0] + window10m,
-    timestamps: next10m,
-  })
-  localSlidingMaps.generate24h.delete(identifier)
-  localSlidingMaps.generate24h.set(identifier, {
-    resetAt: next24h[0] + window24h,
-    timestamps: next24h,
-  })
+  setBoundedExpiringEntry(
+    generateLocalMaps.window10m,
+    identifier,
+    { resetAt: next10m[0] + window10m.windowMs, timestamps: next10m },
+    MAX_FALLBACK_ENTRIES,
+    entry => entry.resetAt,
+    now,
+  )
+  setBoundedExpiringEntry(
+    generateLocalMaps.window24h,
+    identifier,
+    { resetAt: next24h[0] + window24h.windowMs, timestamps: next24h },
+    MAX_FALLBACK_ENTRIES,
+    entry => entry.resetAt,
+    now,
+  )
 
   return {
-    limit: 5,
+    limit: window10m.limit,
     pending: Promise.resolve(),
     reason: 'fallback',
-    remaining: Math.min(5 - next10m.length, 20 - next24h.length),
-    reset: next10m[0] + window10m,
+    remaining: Math.min(window10m.limit - next10m.length, window24h.limit - next24h.length),
+    reset: next10m[0] + window10m.windowMs,
     success: true,
   }
 }
 
 function checkLocalFallback(policy: RateLimitPolicy, identifier: string): RateLimitResult {
-  switch (policy) {
-    case 'analytics':
-      return checkLocalFixedWindow(localFixedMaps.analytics, identifier, 60, 60_000)
-    case 'slugAvailability':
-      return checkLocalFixedWindow(localFixedMaps.slugAvailability, identifier, 60, 60_000)
-    case 'checkout':
-      return checkLocalSlidingWindow(localSlidingMaps.checkout, identifier, 10, 60_000)
-    case 'checkoutVerify':
-      return checkLocalSlidingWindow(localSlidingMaps.checkoutVerify, identifier, 30, 60_000)
-    case 'storage':
-      return checkLocalSlidingWindow(localSlidingMaps.storage, identifier, 30, 60_000)
-    case 'onboardingLookup':
-      return checkLocalSlidingWindow(localSlidingMaps.onboardingLookup, identifier, 15, 60_000)
-    case 'generate':
-      return checkLocalGenerateDualWindow(identifier)
+  if (policy === 'generate') {
+    return checkLocalGenerateDualWindow(identifier)
   }
+
+  const state = singlePolicyStates[policy]
+  if (state.algorithm === 'fixed') {
+    return checkLocalFixedWindow(
+      state.map,
+      identifier,
+      state.descriptor.limit,
+      state.descriptor.windowMs,
+    )
+  }
+  return checkLocalSlidingWindow(
+    state.map,
+    identifier,
+    state.descriptor.limit,
+    state.descriptor.windowMs,
+  )
 }
 
 function handleRedisOutage(policy: RateLimitPolicy, identifier: string): RateLimitResult {
   if (policy === 'generate') {
-    return checkLocalSlidingWindow(localSlidingMaps.generateOutage, identifier, 2, 60_000)
+    return checkLocalSlidingWindow(
+      generateLocalMaps.outage,
+      identifier,
+      GENERATE_POLICY_DESCRIPTOR.outage.limit,
+      GENERATE_POLICY_DESCRIPTOR.outage.windowMs,
+    )
   }
-  if (policy === 'onboardingLookup') {
-    return checkLocalSlidingWindow(localSlidingMaps.onboardingLookup, identifier, 15, 60_000)
+
+  const state = singlePolicyStates[policy]
+  if (state.descriptor.outageBehavior === 'fallback') {
+    return checkLocalFallback(policy, identifier)
   }
+
   return {
     limit: 0,
     pending: Promise.resolve(),
@@ -366,32 +479,39 @@ async function checkGenerateWithRedis(
   identifier: string,
 ): Promise<RateLimitResult> {
   try {
-    const [res10m, res24h] = await Promise.all([
-      bundle.generate10m.limit(identifier),
-      bundle.generate24h.limit(identifier),
-    ])
+    const res10m = await bundle.generate10m.limit(identifier)
+    scheduleBackgroundTask(res10m.pending)
 
-    const pending = Promise.all([res10m.pending, res24h.pending])
-    scheduleBackgroundTask(pending)
-
-    if (res10m.reason === 'timeout' || res24h.reason === 'timeout') {
+    if (res10m.reason === 'timeout') {
       return handleRedisOutage('generate', identifier)
     }
 
-    if (!res10m.success || !res24h.success) {
-      const blockingReset =
-        !res10m.success && !res24h.success
-          ? Math.max(res10m.reset, res24h.reset)
-          : !res10m.success
-            ? res10m.reset
-            : res24h.reset
-
+    if (!res10m.success) {
       return {
-        limit: !res10m.success ? res10m.limit : res24h.limit,
-        pending,
-        reason: !res10m.success ? res10m.reason : res24h.reason,
+        limit: res10m.limit,
+        pending: res10m.pending,
+        reason: res10m.reason,
         remaining: 0,
-        reset: blockingReset,
+        reset: res10m.reset,
+        success: false,
+      }
+    }
+
+    const res24h = await bundle.generate24h.limit(identifier)
+    scheduleBackgroundTask(res24h.pending)
+    const pending = Promise.all([res10m.pending, res24h.pending])
+
+    if (res24h.reason === 'timeout') {
+      return handleRedisOutage('generate', identifier)
+    }
+
+    if (!res24h.success) {
+      return {
+        limit: res24h.limit,
+        pending,
+        reason: res24h.reason,
+        remaining: 0,
+        reset: res24h.reset,
         success: false,
       }
     }
@@ -432,7 +552,7 @@ export async function checkRateLimit(
   }
 
   try {
-    const response = await bundle[policy].limit(identifier)
+    const response = await bundle.single[policy].limit(identifier)
     scheduleBackgroundTask(response.pending)
 
     if (response.reason === 'timeout') {
@@ -471,13 +591,13 @@ export function createRateLimitResponse(
 }
 
 export function resetRateLimitFallbackForTests(): void {
-  for (const map of Object.values(ephemeralCaches)) {
-    map.clear()
+  for (const state of Object.values(singlePolicyStates)) {
+    if (state.ephemeralCache) {
+      state.ephemeralCache.clear()
+    }
+    state.map.clear()
   }
-  for (const map of Object.values(localFixedMaps)) {
-    map.clear()
-  }
-  for (const map of Object.values(localSlidingMaps)) {
+  for (const map of Object.values(generateLocalMaps)) {
     map.clear()
   }
   limiterCache = new WeakMap<Redis, LimiterBundle>()

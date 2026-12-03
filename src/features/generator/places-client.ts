@@ -1,6 +1,9 @@
 import type { PlaceCoordinates, PlaceHints } from './maps-url'
-import type { GooglePlaceApiResponse, VerifiedBusinessProfile } from './places-mapper'
+import type { VerifiedBusinessProfile } from './places-mapper'
+import type { JsonSchemaParser } from '@/lib/http/client'
 import type { AppLocale } from '@/lib/i18n/locales'
+
+import { z } from 'zod'
 
 import { env } from '@/lib/env'
 import { fetchJsonWithResilience, HttpTimeoutError, HttpUpstreamError } from '@/lib/http/client'
@@ -115,13 +118,119 @@ function logStructuredPlacesError(
     }),
   )
 }
-interface GoogleApiErrorPayload {
-  error?: {
-    code?: number
-    message?: string
-    status?: string
-  }
-}
+const googleApiErrorPayloadSchema = z
+  .object({
+    error: z
+      .object({
+        code: z.number().optional(),
+        message: z.string().optional(),
+        status: z.string().optional(),
+      })
+      .loose()
+      .optional(),
+  })
+  .loose()
+
+const localizedTextSchema = z
+  .object({
+    languageCode: z.string().optional(),
+    text: z.string().optional(),
+  })
+  .loose()
+
+const openingHoursPointSchema = z
+  .object({
+    day: z.number(),
+    hour: z.number(),
+    minute: z.number(),
+  })
+  .loose()
+
+const googlePlaceDetailsSchema = z
+  .object({
+    id: z.string().optional(),
+    businessStatus: z.string().optional(),
+    displayName: localizedTextSchema.optional(),
+    formattedAddress: z.string().optional(),
+    googleMapsUri: z.string().optional(),
+    internationalPhoneNumber: z.string().optional(),
+    movedPlaceId: z.string().optional(),
+    nationalPhoneNumber: z.string().optional(),
+    primaryType: z.string().optional(),
+    primaryTypeDisplayName: localizedTextSchema.optional(),
+    types: z.array(z.string()).optional(),
+    addressComponents: z
+      .array(
+        z
+          .object({
+            longText: z.string().optional(),
+            shortText: z.string().optional(),
+            types: z.array(z.string()).optional(),
+          })
+          .loose(),
+      )
+      .optional(),
+    regularOpeningHours: z
+      .object({
+        openNow: z.boolean().optional(),
+        weekdayDescriptions: z.array(z.string()).optional(),
+        periods: z
+          .array(
+            z
+              .object({
+                close: openingHoursPointSchema.optional(),
+                open: openingHoursPointSchema,
+              })
+              .loose(),
+          )
+          .optional(),
+      })
+      .loose()
+      .optional(),
+  })
+  .loose()
+
+const mapsToolsResolveResponseSchema = z
+  .object({
+    entities: z.array(z.object({ place: z.string().optional() }).loose()).optional(),
+    failedRequests: z
+      .record(
+        z.string(),
+        z
+          .object({
+            code: z.number().optional(),
+            message: z.string().optional(),
+            status: z.string().optional(),
+          })
+          .loose(),
+      )
+      .optional(),
+  })
+  .loose()
+
+const searchPlaceIdResponseSchema = z
+  .object({
+    places: z.array(z.object({ id: z.string().optional() }).loose()).optional(),
+  })
+  .loose()
+
+const searchPlaceCandidatesResponseSchema = z
+  .object({
+    places: z
+      .array(
+        z
+          .object({
+            id: z.string().optional(),
+            displayName: localizedTextSchema.optional(),
+            formattedAddress: z.string().optional(),
+          })
+          .loose(),
+      )
+      .optional(),
+  })
+  .loose()
+
+type MapsToolsResolveResponse = z.infer<typeof mapsToolsResolveResponseSchema>
 
 function parseGoogleApiError(bodyText: string): {
   googleCode?: number
@@ -132,23 +241,16 @@ function parseGoogleApiError(bodyText: string): {
     return {}
   }
   try {
-    const parsed = JSON.parse(bodyText) as GoogleApiErrorPayload
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      !parsed.error ||
-      typeof parsed.error !== 'object'
-    ) {
+    const raw: unknown = JSON.parse(bodyText)
+    const result = googleApiErrorPayloadSchema.safeParse(raw)
+    if (!result.success || !result.data.error) {
       return {}
     }
+    const { error } = result.data
     return {
-      ...(typeof parsed.error.code === 'number' ? { googleCode: parsed.error.code } : {}),
-      ...(typeof parsed.error.message === 'string' && parsed.error.message.trim()
-        ? { googleMessage: parsed.error.message.trim() }
-        : {}),
-      ...(typeof parsed.error.status === 'string' && parsed.error.status.trim()
-        ? { googleStatus: parsed.error.status.trim() }
-        : {}),
+      ...(error.code !== undefined ? { googleCode: error.code } : {}),
+      ...(error.message?.trim() ? { googleMessage: error.message.trim() } : {}),
+      ...(error.status?.trim() ? { googleStatus: error.status.trim() } : {}),
     }
   } catch {
     return {}
@@ -221,22 +323,24 @@ async function fetchGoogleJson<T>(
   url: string,
   init: RequestInit,
   operation: string,
-  options?: {
+  options: {
     fetchFn?: typeof fetch
     ignoreStatusesForLogging?: readonly number[]
+    schema: JsonSchemaParser<T>
     totalTimeoutMs?: number
   },
 ): Promise<T> {
   try {
-    return await fetchJsonWithResilience<T>(url, init, {
-      fetchFn: options?.fetchFn,
+    return await fetchJsonWithResilience(url, init, {
+      fetchFn: options.fetchFn,
       maxRetries: PLACES_MAX_RETRIES,
       perAttemptTimeoutMs: PLACES_PER_ATTEMPT_TIMEOUT_MS,
       retryMethods: PLACES_RETRY_METHODS,
-      totalTimeoutMs: options?.totalTimeoutMs ?? PLACES_TOTAL_TIMEOUT_MS,
+      schema: options.schema,
+      totalTimeoutMs: options.totalTimeoutMs ?? PLACES_TOTAL_TIMEOUT_MS,
     })
   } catch (error) {
-    throw classifyGoogleFetchError(error, operation, options?.ignoreStatusesForLogging)
+    throw classifyGoogleFetchError(error, operation, options.ignoreStatusesForLogging)
   }
 }
 
@@ -250,7 +354,7 @@ async function fetchSinglePlaceDetails(
   url.searchParams.set('languageCode', locale)
   url.searchParams.set('regionCode', 'ID')
 
-  const payload = await fetchGoogleJson<GooglePlaceApiResponse>(
+  const payload = await fetchGoogleJson(
     url.toString(),
     {
       method: 'GET',
@@ -260,14 +364,14 @@ async function fetchSinglePlaceDetails(
       },
     },
     'fetchPlaceDetails',
-    { fetchFn: fetchImpl },
+    { fetchFn: fetchImpl, schema: googlePlaceDetailsSchema },
   )
 
-  if (!payload || typeof payload.id !== 'string' || !payload.id.trim()) {
+  if (!payload.id || !payload.id.trim()) {
     throw new PlacesApiError('NOT_FOUND', 'Google Places API returned an empty place payload')
   }
 
-  return mapGooglePlaceToProfile(payload)
+  return mapGooglePlaceToProfile({ ...payload, id: payload.id })
 }
 function buildProfileWarnings(
   profile: VerifiedBusinessProfile,
@@ -353,17 +457,6 @@ export async function fetchPlaceDetails(
   }
 }
 
-interface MapsToolsFailedRequest {
-  code?: number
-  message?: string
-  status?: string
-}
-
-interface MapsToolsResolveResponse {
-  entities?: Array<{ place?: string }>
-  failedRequests?: Record<string, MapsToolsFailedRequest>
-}
-
 async function executeMapsToolsResolveAttempt(
   requestInit: RequestInit,
   remainingBudgetMs: number,
@@ -373,13 +466,14 @@ async function executeMapsToolsResolveAttempt(
     throw new PlacesApiError('TIMEOUT', 'Google Places API request timed out')
   }
   try {
-    return await fetchGoogleJson<MapsToolsResolveResponse>(
+    return await fetchGoogleJson(
       MAPSTOOLS_RESOLVE_URLS_ENDPOINT,
       requestInit,
       'resolvePlaceIdViaMapsTools',
       {
         fetchFn,
         ignoreStatusesForLogging: [400],
+        schema: mapsToolsResolveResponseSchema,
         totalTimeoutMs: remainingBudgetMs,
       },
     )
@@ -464,7 +558,7 @@ async function searchPlaceIdOnly(
     }
   }
 
-  const payload = await fetchGoogleJson<{ places?: Array<{ id?: string }> }>(
+  const payload = await fetchGoogleJson(
     `${PLACES_API_BASE_URL}/places:searchText`,
     {
       body: JSON.stringify(body),
@@ -476,7 +570,7 @@ async function searchPlaceIdOnly(
       },
     },
     'searchPlaceIdOnly',
-    { fetchFn: options?.fetchFn },
+    { fetchFn: options?.fetchFn, schema: searchPlaceIdResponseSchema },
   )
 
   const id = payload.places?.[0]?.id?.trim()
@@ -506,13 +600,7 @@ export async function searchPlaceCandidates(
     }
   }
 
-  const payload = await fetchGoogleJson<{
-    places?: Array<{
-      id?: string
-      displayName?: { text?: string }
-      formattedAddress?: string
-    }>
-  }>(
+  const payload = await fetchGoogleJson(
     `${PLACES_API_BASE_URL}/places:searchText`,
     {
       body: JSON.stringify(body),
@@ -524,7 +612,7 @@ export async function searchPlaceCandidates(
       },
     },
     'searchPlaceCandidates',
-    { fetchFn: options?.fetchFn },
+    { fetchFn: options?.fetchFn, schema: searchPlaceCandidatesResponseSchema },
   )
 
   return (payload.places ?? [])

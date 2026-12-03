@@ -1,6 +1,7 @@
 import type { Redis } from '@upstash/redis'
 import type { SecondaryStorage } from 'better-auth'
 
+import type { BoundedCounterEntry } from '@/lib/bounded-map'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { betterAuth } from 'better-auth'
@@ -13,6 +14,7 @@ import { cache } from 'react'
 
 import { db } from '@/db'
 import * as authSchema from '@/db/schema/auth'
+import { incrementBoundedFixedWindow } from '@/lib/bounded-map'
 import {
   DEFAULT_BASE_DOMAIN,
   extractHostnameWithoutPort,
@@ -34,49 +36,15 @@ import 'server-only'
 const BETTER_AUTH_KEY_PREFIX = 'better-auth:'
 const MAX_AUTH_FALLBACK_ENTRIES = 10_000
 
-interface LocalCounterEntry {
-  count: number
-  resetAt: number
-}
-
-const authRateLimitFallback = new Map<string, LocalCounterEntry>()
-
-function pruneExpiredFallbackCounters(incomingKey: string, now: number): void {
-  if (
-    authRateLimitFallback.has(incomingKey) ||
-    authRateLimitFallback.size < MAX_AUTH_FALLBACK_ENTRIES
-  ) {
-    return
-  }
-
-  for (const [key, entry] of authRateLimitFallback) {
-    if (now >= entry.resetAt) {
-      authRateLimitFallback.delete(key)
-    }
-  }
-
-  while (authRateLimitFallback.size >= MAX_AUTH_FALLBACK_ENTRIES) {
-    const oldestKey = authRateLimitFallback.keys().next().value
-    if (oldestKey === undefined) break
-    authRateLimitFallback.delete(oldestKey)
-  }
-}
+const authRateLimitFallback = new Map<string, BoundedCounterEntry>()
 
 function incrementLocalAuthCounter(prefixedKey: string, ttlSeconds: number): number {
-  const now = Date.now()
-  pruneExpiredFallbackCounters(prefixedKey, now)
-
-  const existing = authRateLimitFallback.get(prefixedKey)
-  if (existing && now < existing.resetAt) {
-    existing.count += 1
-    return existing.count
-  }
-
-  authRateLimitFallback.set(prefixedKey, {
-    count: 1,
-    resetAt: now + ttlSeconds * 1_000,
-  })
-  return 1
+  return incrementBoundedFixedWindow(
+    authRateLimitFallback,
+    prefixedKey,
+    ttlSeconds * 1_000,
+    MAX_AUTH_FALLBACK_ENTRIES,
+  ).count
 }
 
 function formatSecondaryStorageValue(value: unknown): string | null {

@@ -1,4 +1,4 @@
-import { env } from '@/lib/env'
+import { getServerEnvString } from '@/lib/server-env'
 
 import 'server-only'
 
@@ -17,14 +17,6 @@ interface ParsedCidr {
   version: 4 | 6
   network: bigint
   mask: bigint
-}
-
-function getEnvString(key: 'TRUSTED_PROXIES' | 'TRUSTED_PROXY_HEADER'): string | undefined {
-  if (process.env.NODE_ENV === 'test') {
-    const val = process.env[key]?.trim()
-    return val ? val : undefined
-  }
-  return env[key]?.trim() || undefined
 }
 
 function parsePort(portStr: string): boolean {
@@ -302,8 +294,8 @@ export function getTrustedProxyConfig(): {
   ipv6Subnet: 64
   trustedProxies: string[]
 } {
-  const customHeader = getEnvString('TRUSTED_PROXY_HEADER')?.toLowerCase()
-  const rawProxies = getEnvString('TRUSTED_PROXIES')
+  const customHeader = getServerEnvString('TRUSTED_PROXY_HEADER')?.toLowerCase()
+  const rawProxies = getServerEnvString('TRUSTED_PROXIES')
 
   const ipAddressHeaders = customHeader
     ? [customHeader, ...DEFAULT_IP_HEADERS.filter(h => h !== customHeader)]

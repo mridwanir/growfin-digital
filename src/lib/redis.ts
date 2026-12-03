@@ -1,16 +1,12 @@
 import { Redis } from '@upstash/redis'
 
-import { env } from '@/lib/env'
+import { BoundedTtlMap } from '@/lib/bounded-map'
+import { getServerEnvString } from '@/lib/server-env'
 
 import 'server-only'
 
 const REDIS_COMMAND_TIMEOUT_MS = 1_000
 const DEFAULT_MAX_FALLBACK_CACHE_ENTRIES = 500
-
-interface FallbackCacheEntry<T> {
-  expiresAt: number
-  value: T
-}
 
 export interface RedisTtlCache<T> {
   clearFallback: () => void
@@ -22,7 +18,7 @@ export interface CreateRedisTtlCacheOptions<T> {
   keyPrefix: string
   maxFallbackEntries?: number
   ttlSeconds: number
-  validate?: (value: unknown) => value is T
+  validate: (value: unknown) => value is T
 }
 
 const fallbackCacheClearers = new Set<() => void>()
@@ -30,19 +26,9 @@ let cachedStandardClient: Redis | null = null
 let cachedRawClient: Redis | null = null
 let cachedSignature: string | null = null
 
-function getEnvString(
-  key: 'UPSTASH_REDIS_REST_URL' | 'UPSTASH_REDIS_REST_TOKEN',
-): string | undefined {
-  if (process.env.NODE_ENV === 'test') {
-    const val = process.env[key]?.trim()
-    return val ? val : undefined
-  }
-  return env[key]?.trim() || undefined
-}
-
 function getRedisCredentials(): { token: string; url: string } | null {
-  const url = getEnvString('UPSTASH_REDIS_REST_URL')
-  const token = getEnvString('UPSTASH_REDIS_REST_TOKEN')
+  const url = getServerEnvString('UPSTASH_REDIS_REST_URL')
+  const token = getServerEnvString('UPSTASH_REDIS_REST_TOKEN')
   if (!url || !token) return null
   return { token, url }
 }
@@ -98,7 +84,7 @@ export function getRawRedisClient(): Redis | null {
 export function createRedisTtlCache<T>(options: CreateRedisTtlCacheOptions<T>): RedisTtlCache<T> {
   const maxFallbackEntries = options.maxFallbackEntries ?? DEFAULT_MAX_FALLBACK_CACHE_ENTRIES
   const ttlMs = options.ttlSeconds * 1_000
-  const fallbackMap = new Map<string, FallbackCacheEntry<T>>()
+  const fallbackMap = new BoundedTtlMap<T>(maxFallbackEntries)
   const clearFallback = (): void => {
     fallbackMap.clear()
   }
@@ -114,25 +100,13 @@ export function createRedisTtlCache<T>(options: CreateRedisTtlCacheOptions<T>): 
           if (cached === null || cached === undefined) {
             return null
           }
-          if (options.validate) {
-            return options.validate(cached) ? cached : null
-          }
-          return cached as T
+          return options.validate(cached) ? cached : null
         } catch {
           // Degrade cleanly to per-isolate fallback cache on Redis outage
         }
       }
 
-      const now = Date.now()
-      const entry = fallbackMap.get(key)
-      if (!entry) {
-        return null
-      }
-      if (entry.expiresAt <= now) {
-        fallbackMap.delete(key)
-        return null
-      }
-      return entry.value
+      return fallbackMap.get(key)
     },
     async set(key: string, value: T): Promise<void> {
       const redis = getRedisClient()
@@ -147,27 +121,7 @@ export function createRedisTtlCache<T>(options: CreateRedisTtlCacheOptions<T>): 
         }
       }
 
-      const now = Date.now()
-      if (fallbackMap.has(key)) {
-        fallbackMap.delete(key)
-      } else if (fallbackMap.size >= maxFallbackEntries) {
-        for (const [entryKey, entry] of fallbackMap) {
-          if (entry.expiresAt <= now) {
-            fallbackMap.delete(entryKey)
-          }
-        }
-        if (fallbackMap.size >= maxFallbackEntries) {
-          const oldestKey = fallbackMap.keys().next().value
-          if (oldestKey !== undefined) {
-            fallbackMap.delete(oldestKey)
-          }
-        }
-      }
-
-      fallbackMap.set(key, {
-        expiresAt: now + ttlMs,
-        value,
-      })
+      fallbackMap.set(key, value, ttlMs)
     },
   }
 }

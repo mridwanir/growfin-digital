@@ -435,6 +435,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         status: 'draft',
         userId,
       })
+      activeFixtures.push(fixture)
 
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
@@ -1620,6 +1621,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         status: 'draft',
         userId,
       })
+      activeFixtures.push(fixture)
       const testTenant = fixture.tenant
 
       const [pendingPayment] = await db

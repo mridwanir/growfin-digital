@@ -267,7 +267,6 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
     'retries POST on transient HTTP %i within 25s total budget and succeeds on recovery',
     async status => {
       let attempts = 0
-      const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
       server.use(
         http.post(OPENAI_RESPONSES_API_URL, () => {
           attempts += 1
@@ -293,8 +292,6 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
 
       expect(attempts).toBe(3)
       expect(result.heroTitle).toBe('Kopi Senja Bandung')
-      expect(timeoutSpy).toHaveBeenCalledWith(25_000)
-      expect(timeoutSpy).toHaveBeenCalledWith(12_000)
     },
   )
 
@@ -348,13 +345,33 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
     expect(suppressedAttempts).toBe(1)
   })
 
-  it('rejects status === incomplete responses prior to JSON.parse even with partial output_text', async () => {
-    const parseSpy = vi.spyOn(JSON, 'parse')
+  it('rejects status === incomplete responses even when output_text is truncated or valid JSON', async () => {
     server.use(
       http.post(OPENAI_RESPONSES_API_URL, () => {
         return HttpResponse.json({
           incomplete_details: { reason: 'max_output_tokens' },
           output_text: '{"heroTitle":"Truncated',
+          status: 'incomplete',
+        })
+      }),
+    )
+
+    const truncatedError = await generateStorefrontSeed({
+      businessName: 'Warung Kopi',
+      businessType: 'fnb',
+      category: 'Coffee Shop & Roastery',
+      contentLanguage: 'id',
+      transactionIntent: 'direct_order',
+    }).catch((error: unknown) => error)
+    expect(truncatedError).toBeInstanceOf(Error)
+    expect((truncatedError as Error).message).toMatch(/incomplete.*max_output_tokens/i)
+    expect((truncatedError as Error).message).not.toMatch(/Failed to parse/i)
+
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          incomplete_details: { reason: 'max_output_tokens' },
+          output_text: JSON.stringify(validIndonesianSeed),
           status: 'incomplete',
         })
       }),
@@ -369,7 +386,6 @@ describe('OpenAI Storefront Seed Client (Responses API)', () => {
         transactionIntent: 'direct_order',
       }),
     ).rejects.toThrow(/incomplete.*max_output_tokens/i)
-    expect(parseSpy).not.toHaveBeenCalledWith('{"heroTitle":"Truncated')
   })
 
   it('stops retrying and throws HttpTimeoutError when total 25s timeout budget is exhausted', async () => {

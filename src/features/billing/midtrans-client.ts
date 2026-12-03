@@ -1,8 +1,11 @@
+import type { z } from 'zod'
+
 import type {
   CreateSnapTransactionParams,
   MidtransStatusResponse,
   SnapTransactionResponse,
 } from './types'
+import type { ResilientFetchOptions } from '@/lib/http/client'
 
 import crypto from 'node:crypto'
 
@@ -82,6 +85,59 @@ function mapTransportError(error: unknown, operation: 'Snap' | 'Status'): Midtra
   )
 }
 
+async function fetchMidtransJson<TSchema extends z.ZodType>(params: {
+  endpoint: string
+  init: RequestInit
+  operation: 'Snap' | 'Status'
+  resilience: ResilientFetchOptions
+  schema: TSchema
+}): Promise<{ data: z.infer<TSchema>; httpStatus: number }> {
+  let rawJson: unknown
+  let httpStatus: number
+  try {
+    const response = await fetchWithResilience(
+      params.endpoint,
+      {
+        ...params.init,
+        headers: {
+          Accept: 'application/json',
+          Authorization: getBasicAuthHeader(),
+          'Content-Type': 'application/json',
+          ...params.init.headers,
+        },
+      },
+      params.resilience,
+    )
+    httpStatus = response.status
+    try {
+      rawJson = await response.json()
+    } catch (parseError) {
+      throw new MidtransApiError(
+        {
+          code: 'VALIDATION_ERROR',
+          httpStatus,
+          message: `Midtrans ${params.operation} returned invalid JSON`,
+        },
+        { cause: parseError },
+      )
+    }
+  } catch (error) {
+    throw mapTransportError(error, params.operation)
+  }
+
+  const parsed = params.schema.safeParse(rawJson)
+  if (!parsed.success) {
+    console.error(`[Midtrans ${params.operation} Validation Error]:`, parsed.error.issues)
+    throw new MidtransApiError({
+      code: 'VALIDATION_ERROR',
+      httpStatus,
+      message: `Midtrans ${params.operation} response failed schema validation`,
+    })
+  }
+
+  return { data: parsed.data, httpStatus }
+}
+
 export async function createSnapTransaction(
   params: CreateSnapTransactionParams,
 ): Promise<SnapTransactionResponse> {
@@ -96,56 +152,24 @@ export async function createSnapTransaction(
     },
   }
 
-  let rawJson: unknown
-  let httpStatus: number
-  try {
-    const response = await fetchWithResilience(
-      endpoint,
-      {
-        body: JSON.stringify(payload),
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          Authorization: getBasicAuthHeader(),
-          'Content-Type': 'application/json',
-        },
-      },
-      {
-        maxRetries: 0,
-        perAttemptTimeoutMs: MIDTRANS_SNAP_TIMEOUT_MS,
-        totalTimeoutMs: MIDTRANS_SNAP_TIMEOUT_MS,
-      },
-    )
-    httpStatus = response.status
-    try {
-      rawJson = await response.json()
-    } catch (parseError) {
-      throw new MidtransApiError(
-        {
-          code: 'VALIDATION_ERROR',
-          httpStatus,
-          message: 'Midtrans Snap returned invalid JSON',
-        },
-        { cause: parseError },
-      )
-    }
-  } catch (error) {
-    throw mapTransportError(error, 'Snap')
-  }
-
-  const parsed = midtransSnapResponseSchema.safeParse(rawJson)
-  if (!parsed.success) {
-    console.error('[Midtrans Snap Validation Error]:', parsed.error.issues)
-    throw new MidtransApiError({
-      code: 'VALIDATION_ERROR',
-      httpStatus,
-      message: 'Midtrans Snap response failed schema validation',
-    })
-  }
+  const { data } = await fetchMidtransJson({
+    endpoint,
+    operation: 'Snap',
+    schema: midtransSnapResponseSchema,
+    init: {
+      body: JSON.stringify(payload),
+      method: 'POST',
+    },
+    resilience: {
+      maxRetries: 0,
+      perAttemptTimeoutMs: MIDTRANS_SNAP_TIMEOUT_MS,
+      totalTimeoutMs: MIDTRANS_SNAP_TIMEOUT_MS,
+    },
+  })
 
   return {
-    redirectUrl: parsed.data.redirect_url,
-    token: parsed.data.token,
+    redirectUrl: data.redirect_url,
+    token: data.token,
   }
 }
 
@@ -154,54 +178,20 @@ export async function fetchMidtransStatus(orderId: string): Promise<MidtransStat
   const baseUrl = isProd ? MIDTRANS_STATUS_PRODUCTION_URL : MIDTRANS_STATUS_SANDBOX_URL
   const endpoint = `${baseUrl}/${encodeURIComponent(orderId)}/status`
 
-  let rawJson: unknown
-  let httpStatus: number
-  try {
-    const response = await fetchWithResilience(
-      endpoint,
-      {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: getBasicAuthHeader(),
-          'Content-Type': 'application/json',
-        },
-      },
-      {
-        maxRetries: 2,
-        perAttemptTimeoutMs: MIDTRANS_STATUS_ATTEMPT_TIMEOUT_MS,
-        retryMethods: ['GET'],
-        totalTimeoutMs: MIDTRANS_STATUS_TOTAL_TIMEOUT_MS,
-      },
-    )
-    httpStatus = response.status
-    try {
-      rawJson = await response.json()
-    } catch (parseError) {
-      throw new MidtransApiError(
-        {
-          code: 'VALIDATION_ERROR',
-          httpStatus,
-          message: 'Midtrans Status returned invalid JSON',
-        },
-        { cause: parseError },
-      )
-    }
-  } catch (error) {
-    throw mapTransportError(error, 'Status')
-  }
-
-  const parsed = midtransStatusResponseSchema.safeParse(rawJson)
-  if (!parsed.success) {
-    console.error('[Midtrans Status Validation Error]:', parsed.error.issues)
-    throw new MidtransApiError({
-      code: 'VALIDATION_ERROR',
-      httpStatus,
-      message: 'Midtrans Status response failed schema validation',
-    })
-  }
-
-  const data = parsed.data
+  const { data, httpStatus } = await fetchMidtransJson({
+    endpoint,
+    operation: 'Status',
+    schema: midtransStatusResponseSchema,
+    init: {
+      method: 'GET',
+    },
+    resilience: {
+      maxRetries: 2,
+      perAttemptTimeoutMs: MIDTRANS_STATUS_ATTEMPT_TIMEOUT_MS,
+      retryMethods: ['GET'],
+      totalTimeoutMs: MIDTRANS_STATUS_TOTAL_TIMEOUT_MS,
+    },
+  })
   if (data.status_code === '407') {
     throw new MidtransApiError({
       code: 'EXPIRED',

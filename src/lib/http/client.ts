@@ -40,6 +40,14 @@ export interface ResilientFetchOptions {
   totalTimeoutMs?: number
 }
 
+export interface JsonSchemaParser<T> {
+  parse: (data: unknown) => T
+}
+
+export interface ResilientJsonFetchOptions<T> extends ResilientFetchOptions {
+  schema: JsonSchemaParser<T>
+}
+
 function isTimeoutError(error: unknown): boolean {
   return (
     (error instanceof Error ||
@@ -255,11 +263,12 @@ export async function fetchWithResilience(
   throw new HttpTimeoutError('HTTP request timed out')
 }
 
-export async function fetchJsonWithResilience<T = unknown>(
+export async function fetchJsonWithResilience<T>(
   url: string,
-  init?: RequestInit,
-  options?: ResilientFetchOptions,
+  init: RequestInit | undefined,
+  options: ResilientJsonFetchOptions<T>,
 ): Promise<T> {
   const response = await fetchWithResilience(url, init, options)
-  return (await response.json()) as T
+  const rawJson: unknown = await response.json()
+  return options.schema.parse(rawJson)
 }

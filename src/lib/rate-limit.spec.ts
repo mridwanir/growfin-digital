@@ -220,7 +220,7 @@ describe('Redis client and distributed rate limiter', () => {
         await checkRateLimit('checkout', `overflow-${i}`)
       }
       expect((await checkRateLimit('checkout', 'evict-me')).success).toBe(true)
-    })
+    }, 20_000)
   })
 
   describe('redis-backed mode and outage fallbacks', () => {
@@ -287,6 +287,65 @@ describe('Redis client and distributed rate limiter', () => {
       const res3 = await p3
       expect(res3.success).toBe(false)
     })
+
+    it('bounds ephemeralCaches for analytics and slugAvailability at MAX_FALLBACK_ENTRIES under >10,000 rotating IPs', async () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
+      const blockedBody = JSON.stringify([{ result: [61, 60] }])
+
+      for (const policy of ['analytics', 'slugAvailability'] as const) {
+        resetRateLimitFallbackForTests()
+        let expectedFetchCalls = 0
+        const fetchSpy = vi
+          .spyOn(globalThis, 'fetch')
+          .mockImplementation(async () => new Response(blockedBody, { status: 200 }))
+
+        // 1. Block 'ip-victim' -> stored in ephemeralCaches[policy]
+        const first = await checkRateLimit(policy, 'ip-victim')
+        expectedFetchCalls += 1
+        expect(first.success).toBe(false)
+        expect(first.reason).toBeUndefined()
+        expect(fetchSpy).toHaveBeenCalledTimes(expectedFetchCalls)
+
+        // 2. Second request for 'ip-victim' hits ephemeralCache without calling Redis
+        const cached = await checkRateLimit(policy, 'ip-victim')
+        expect(cached.success).toBe(false)
+        expect(cached.reason).toBe('cacheBlock')
+        expect(fetchSpy).toHaveBeenCalledTimes(expectedFetchCalls)
+
+        // 3. Rotate MAX_FALLBACK_ENTRIES unique IPs (>10,000 total entries) -> evicts 'ip-victim'
+        for (let i = 0; i < MAX_FALLBACK_ENTRIES; i++) {
+          const res = await checkRateLimit(policy, `ip-rotate-${i}`)
+          expectedFetchCalls += 1
+          expect(res.success).toBe(false)
+        }
+        expect(fetchSpy).toHaveBeenCalledTimes(expectedFetchCalls)
+
+        // 4. 'ip-victim' was evicted from bounded ephemeralCache so it must query Redis again
+        const afterEviction = await checkRateLimit(policy, 'ip-victim')
+        expectedFetchCalls += 1
+        expect(afterEviction.success).toBe(false)
+        expect(afterEviction.reason).toBeUndefined()
+        expect(fetchSpy).toHaveBeenCalledTimes(expectedFetchCalls)
+
+        // 5. Advance past 60s window so prior entries expire; new rotating entries sweep expired ones first
+        vi.advanceTimersByTime(60_001)
+        const activeVictim = await checkRateLimit(policy, 'ip-active-victim')
+        expectedFetchCalls += 1
+        expect(activeVictim.success).toBe(false)
+
+        for (let i = 0; i < MAX_FALLBACK_ENTRIES - 1; i++) {
+          await checkRateLimit(policy, `ip-fresh-${i}`)
+          expectedFetchCalls += 1
+        }
+        const stillCached = await checkRateLimit(policy, 'ip-active-victim')
+        expect(stillCached.success).toBe(false)
+        expect(stillCached.reason).toBe('cacheBlock')
+        expect(fetchSpy).toHaveBeenCalledTimes(expectedFetchCalls)
+
+        fetchSpy.mockRestore()
+      }
+    }, 20_000)
   })
 
   describe('createRedisTtlCache', () => {

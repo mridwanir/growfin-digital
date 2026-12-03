@@ -36,7 +36,7 @@ Code is organized by vertical domain slices (`src/features/`), thin App Router s
 - **Client Components are isolated interactive islands.** Use `'use client'` only on interactive leaves, such as cart drawers, customization dialogs, and search inputs.
 - **Guard server modules with `import 'server-only'`.** Add `import 'server-only'` at the top of server-only modules (`src/db/index.ts`, `src/lib/auth/server.ts`, feature `server.ts` / `queries.ts` / `loader.ts`) so accidental imports into Client Components fail at build time.
 - **Never import database clients into Client Components.** Files containing `'use client'` must never import `@/db`, `drizzle-orm`, or server authentication modules.
-- **Pass native `Date` instances and minimal serialized records across boundaries.** Native `Date` objects pass across React Server Components, `'use cache'`, and Server Actions via React 19 Flight (`$D` encoding), with prices stored as integer IDR. Keep explicit minimal field projections that omit `organizationId` and sensitive columns, never pass custom class instances, `Symbol`s, or non-action functions across boundaries, pin client date formatters (`NextIntlClientProvider` and `createLocaleFormatter`) to `Asia/Jakarta`, and convert `Date` values to ISO-8601 strings at `JSON.stringify` boundaries (API Route Handlers, `localStorage` persistence, and CSV exports).
+- **Pass native `Date` instances and minimal serialized records across boundaries.** Native `Date` objects pass across React Server Components, `'use cache'`, and Server Actions via React 19 Flight (`$D` encoding), with prices stored as integer IDR. Keep explicit minimal field projections that omit `organizationId` and sensitive columns, never pass custom class instances, `Symbol`s, or non-action functions across boundaries, centralize `timeZone: 'Asia/Jakarta'` in `src/i18n/request.ts` so `NextIntlClientProvider` and `createLocaleFormatter` stay pinned to WIB, and convert `Date` values to ISO-8601 strings at `JSON.stringify` boundaries (API Route Handlers, `localStorage` persistence, and CSV exports).
 
 ### Internal mutations run in Server Actions
 
@@ -44,10 +44,17 @@ Internal state changes run through `next-safe-action` Server Actions in `src/fea
 
 - **Centralize `createSafeActionClient` in `src/lib/safe-action.ts`.** Import `publicActionClient`, `authActionClient`, and `tenantActionClient` from `@/lib/safe-action` (`import 'server-only'`). Never call `createSafeActionClient` inside feature modules.
 - **Return native `SafeActionResult` directly.** Do not define feature-local `ActionResult<T>` types. `src/lib/safe-action.ts` configures `defaultValidationErrorsShape: 'flattened'`, and client callers consume `SafeActionResult` via `useTransition` or `next-safe-action` hooks (`useAction`, `useStateAction`).
-- **Validate inputs with async localized Zod v4 schemas.** Use `next-safe-action`'s `.inputSchema(async () => ...)` pattern with schema factories so validation errors resolve the current request locale (`NEXT_LOCALE` cookie or explicit input locale) per invocation.
+- **Validate inputs with async localized Zod v4 schema factories.** Pass pure schema factories (`build<Name>Schema(t)` taking `LocaleTranslator<Namespace>`) directly into `next-safe-action`'s `.inputSchema(async () => ...)` callback so validation errors resolve the current request locale per invocation without `localizeSchema` or global error maps. Attach `{ handleValidationErrorsShape: flattenNestedValidationErrors }` from `@/lib/safe-action` on actions with multi-segment nested inputs such as product variants and options so nested field paths stay intact. Reserve `zod/v4/locales/<locale>.js` subpath imports strictly for external Route Handlers when localized technical diagnostics are needed; never import the `zod` `locales` barrel under Turbopack and never call `z.config()` per request.
 - **Use single-object payloads for entity updates.** Pass the target record ID inside the single validated input object so invalid identifier checks report structured `validationErrors.fieldErrors`.
 - **Enforce auth, `Tenant` scoping, and error mapping in shared middleware.** `authActionClient` and `tenantActionClient` verify sessions and active `Tenant` ownership before mutations run. `handleServerError` re-throws Next.js navigation control-flow errors, maps PostgreSQL SQLSTATE codes (`23505`, `23503`, `22P02`) to safe localized messages, and logs unexpected exceptions on the server.
 - **Keep internal database mutation helpers outside `'use server'` modules.** Place non-action mutation helpers (such as `updateTenantSettings` in `src/features/dashboard/mutations.ts`) in `server-only` `mutations.ts` modules so unauthenticated helpers are never exposed as callable Server Function endpoints.
+
+### Internationalization and client bundle isolation
+
+- **Guard `src/lib/i18n/messages.ts` with `import 'server-only'`.** Client components, client-imported barrels, and `.spec.tsx` browser tests must never import `@/lib/i18n/messages` at runtime or raw `@/lib/i18n/messages/**/*.json` files. Use `import type { LocaleTranslator }` for shared schema factories and label builders.
+- **Prefer Server Component translated props and scoped `NextIntlClientProvider` leaves.** Keep `messages={null}` on `(dashboard)` and `(marketing)` root layouts, resolve static Server Components directly with `getTranslations` or `createLocaleTranslator`, and pass pre-translated `labels` props (`Option 1`, typed in `labels.ts`) to static dashboard and marketing client controls. Only wrap `NextIntlClientProvider` on interactive form or editor routes (`(auth)` layout, settings, product forms, and `Storefront Editor`), picking only the exact consumed message sub-objects and inheriting `timeZone: 'Asia/Jakarta'` from `src/i18n/request.ts`.
+- **Keep `setRequestLocale` out of `[locale]` routes and features.** Routes under `(marketing)/[locale]` read `locale` via `next/root-params` and `generateStaticParams` without calling `setRequestLocale`. Reserve `setRequestLocale` solely for the cookie-driven `(auth)` and `(dashboard)` root boundaries and `getPlatformRequestLocale`.
+- **Separate public `Storefront` chrome from `NextIntlClientProvider` and server utilities.** Keep public `Storefront` routes free of `NextIntlClientProvider`, resolve `StorefrontChromeMessages` on the server via `src/features/storefront/server.ts` (`i18n.server.ts`, `seo.ts`), and isolate client-safe phone and WhatsApp formatting helpers in `src/features/storefront/utils/phone.ts` and `whatsapp-client.ts` using `use-intl/core` `createTranslator` for dynamic interpolation.
 
 ### Route handlers serve external consumers only
 
@@ -72,7 +79,8 @@ Validate request bodies with Zod, verify cryptographic signatures on webhooks, a
 
 ### State lives at the narrowest scope
 
-- **Route state lives in URL search parameters.** Filters, search queries, pagination, and active tabs belong in `searchParams` for server rendering and bookmarking.
+- **Scope URL search parameter state with `nuqs` to `(dashboard)`.** Mount `NuqsAdapter` strictly in `src/app/(dashboard)/layout.tsx`. Use `useQueryState` or `useQueryStates` with `shallow: true` and `history: 'replace'` for client-filtered views such as catalog products and settings tabs, and use `shallow: false` with `useTransition` for server-queried views such as overview date ranges. On the server, resolve query parameters with `nuqs/server` `createSearchParamsCache` or `createLoader` outside any `'use cache'` boundary, and wrap URL-reading client islands in explicit `<Suspense>` boundaries so Next.js 16 `cacheComponents: true` static shells remain valid. Keep `(auth)` plan hints server-only via `await searchParams`.
+- **Exempt public `Storefront` filters from URL state.** Coordinate header search, featured category triggers, and unscoped catalog grids through `StorefrontCatalogFilterProvider` React Context and `@base-ui/react/tabs` (`activateOnFocus={true}`, `loopFocus={true}`) inside `RoastCraftRenderer` with zero `window` `CustomEvent` buses. Keep `/site/[slug]` URLs unparameterized so `'use cache'` stays single-keyed per tenant and locale.
 - **Mutation state uses React 19 action hooks.** Manage loading and optimistic states with `useTransition`, `useActionState`, and `useOptimistic`.
 - **Zustand is restricted to the visitor shopping cart.** Do not create global stores for server state or simple component state.
 - **Scope storage keys by tenant ID.** Use `growfin_cart_${tenantId}` to prevent cross-tenant data leaks.
@@ -100,7 +108,7 @@ Database schema definitions and migrations stay centralized in `src/db/schema/`.
 
 ## Name casing conventions
 
-- **Filenames**: kebab-case (`cart-drawer.tsx`, `whatsapp.ts`, `customization-dialog.tsx`).
+- **Filenames**: kebab-case (`cart-drawer.tsx`, `whatsapp-client.ts`, `customization-dialog.tsx`).
 - **Components and types**: PascalCase (`ProductCatalog`, `StorefrontCartDrawer`, `CartLineItem`).
 - **Functions and database columns**: camelCase (`calculateItemSubtotal`, `basePrice`, `tenantId`).
 - **Constants**: uppercase snake case (`DATABASE_URL`, `ANALYTICS_HASH_SECRET`).

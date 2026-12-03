@@ -38,6 +38,7 @@ import {
   StoryBlock,
   WhatsAppButtonBlock,
 } from '../blocks'
+import { StorefrontCatalogFilterProvider } from '../catalog'
 import { mergeStorefrontChromeLabels } from '../i18n'
 import { PreviewBlockFrame } from '../preview/preview-block-frame'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
@@ -358,19 +359,21 @@ export function RoastCraftRenderer({
       className={cn(resolvedFontFamily, className)}
       themeColor={resolvedThemeColor}
     >
-      <div
-        data-slot="storefront-layout-shell"
-        data-theme={manifest.id}
-        className={cn(
-          'relative flex min-h-screen flex-col overflow-x-hidden bg-(--rc-ivory,#FBF8F3) text-(--rc-espresso,#110D0A) antialiased',
-          containerClassName,
-        )}
-      >
-        {headerEntries.map(renderEntry)}
-        <main className="flex-1">{sectionEntries.map(renderEntry)}</main>
-        {footerEntries.map(renderEntry)}
-        {children}
-      </div>
+      <StorefrontCatalogFilterProvider>
+        <div
+          data-slot="storefront-layout-shell"
+          data-theme={manifest.id}
+          className={cn(
+            'relative flex min-h-screen flex-col overflow-x-hidden bg-(--rc-ivory,#FBF8F3) text-(--rc-espresso,#110D0A) antialiased',
+            containerClassName,
+          )}
+        >
+          {headerEntries.map(renderEntry)}
+          <main className="flex-1">{sectionEntries.map(renderEntry)}</main>
+          {footerEntries.map(renderEntry)}
+          {children}
+        </div>
+      </StorefrontCatalogFilterProvider>
     </DynamicThemeProvider>
   )
 }

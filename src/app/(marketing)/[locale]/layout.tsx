@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { locale as getRootLocale } from 'next/root-params'
 
@@ -25,8 +24,6 @@ export default async function MarketingLocaleLayout({ children }: MarketingLocal
   if (!isSupportedLocale(rawLocale)) {
     notFound()
   }
-
-  setRequestLocale(rawLocale)
 
   return (
     <html className={cn(rootFontClassName, 'scroll-smooth')} lang={rawLocale}>

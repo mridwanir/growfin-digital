@@ -67,23 +67,6 @@ export interface ProductCatalogContextValue {
   resetFilters: () => void
 }
 
-export interface ProductCatalogRootProps {
-  products: ProductWithVariants[]
-  categories?: Category[]
-  activeCategory?: string
-  defaultCategory?: string
-  onCategoryChange?: (category: string) => void
-  searchQuery?: string
-  defaultSearchQuery?: string
-  onSearchQueryChange?: (query: string) => void
-  onAddToCart?: (product: ProductWithVariants) => void
-  onSelect?: (product: ProductWithVariants) => void
-  allCategoryLabel?: string
-  className?: string
-  tenantSlug?: string
-  children: ReactNode | ((context: ProductCatalogContextValue) => ReactNode)
-}
-
 export interface ProductCatalogCategoryBarProps extends Omit<ComponentProps<'div'>, 'children'> {
   variant?: 'pills' | 'tabs' | 'ghost'
   size?: 'sm' | 'default' | 'lg'
@@ -102,31 +85,6 @@ export interface ProductCatalogSearchInputProps extends Omit<
   showIcon?: boolean
   clearable?: boolean
   clearSearchLabel?: string
-}
-
-export interface ProductCatalogGridProps extends Omit<ComponentProps<'div'>, 'children'> {
-  cols?: 1 | 2 | 3 | 4
-  gap?: 'sm' | 'default' | 'lg'
-  cardRadius?: 'none' | 'sm' | 'default' | 'lg' | 'full'
-  cardDensity?: 'compact' | 'default' | 'spacious'
-  cardVariant?: 'outline' | 'elevated' | 'ghost' | 'horizontal'
-  addLabel?: string
-  customizeLabel?: string
-  children?: ReactNode | ((product: ProductWithVariants) => ReactNode)
-}
-
-export interface ProductCatalogCardProps extends Omit<ComponentProps<'div'>, 'onSelect'> {
-  product: ProductWithVariants
-  onAddToCart?: (product: ProductWithVariants) => void
-  onSelect?: (product: ProductWithVariants) => void
-  radius?: 'none' | 'sm' | 'default' | 'lg' | 'full'
-  density?: 'compact' | 'default' | 'spacious'
-  variant?: 'outline' | 'elevated' | 'ghost' | 'horizontal'
-  showDescription?: boolean
-  showDiscountBadge?: boolean
-  showCategoryBadge?: boolean
-  addLabel?: string
-  customizeLabel?: string
 }
 
 export interface ProductCatalogEmptyProps extends ComponentProps<'div'> {

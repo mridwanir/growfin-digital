@@ -76,8 +76,6 @@ export function StorefrontIntentActionTrigger({
         onSelect(product)
       } else if (intent) {
         intent.setCustomizingProduct(product)
-      } else if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('growfin:select-product', { detail: product }))
       }
       return
     }
@@ -101,8 +99,6 @@ export function StorefrontIntentActionTrigger({
         productId: product.id,
         quantity: 1,
       })
-    } else if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('growfin:add-to-cart', { detail: product }))
     }
   }
 

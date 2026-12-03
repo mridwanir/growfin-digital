@@ -1,38 +1,21 @@
-import type { FaqItem } from './faq-accordion'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { ArrowRight } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { buildFaqItems } from '../labels'
 import { FaqAccordion } from './faq-accordion'
 
-export type FaqItemKey = 'faq-1' | 'faq-2' | 'faq-3' | 'faq-4' | 'faq-5'
-
-export interface FaqItemLabels {
-  answer: string
-  question: string
-}
-
-export interface FaqSectionLabels {
-  cta: string
-  headline: string
-  items: Record<FaqItemKey, FaqItemLabels>
-  subhead: string
-}
-
 export interface FaqSectionProps {
-  labels: FaqSectionLabels
+  locale: AppLocale
 }
 
-const FAQ_ITEM_KEYS: readonly FaqItemKey[] = ['faq-1', 'faq-2', 'faq-3', 'faq-4', 'faq-5']
-
-export function FaqSection({ labels }: FaqSectionProps) {
-  const items: readonly FaqItem[] = FAQ_ITEM_KEYS.map(id => ({
-    id,
-    answer: labels.items[id].answer,
-    question: labels.items[id].question,
-  }))
+export async function FaqSection({ locale }: FaqSectionProps) {
+  const t = await getTranslations({ locale, namespace: 'marketing' })
+  const items = buildFaqItems(t, 'landing')
 
   return (
     <section
@@ -46,11 +29,11 @@ export function FaqSection({ labels }: FaqSectionProps) {
             className="font-heading text-h2 lg:text-h1 text-primary font-bold text-balance"
             id="faq-heading"
           >
-            {labels.headline}
+            {t('faq.headline')}
           </h2>
-          <p className="text-body-l text-secondary text-pretty">{labels.subhead}</p>
+          <p className="text-body-l text-secondary text-pretty">{t('faq.subhead')}</p>
           <a className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))} href="#pricing">
-            {labels.cta}
+            {t('faq.cta')}
             <ArrowRight aria-hidden="true" data-icon="inline-end" />
           </a>
         </div>

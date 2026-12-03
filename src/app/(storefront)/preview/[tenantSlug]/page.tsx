@@ -61,7 +61,7 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
   }
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const chrome = getStorefrontChromeLabels(tenantLocale)
+  const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
 
   return (
     <StorefrontPreviewClient

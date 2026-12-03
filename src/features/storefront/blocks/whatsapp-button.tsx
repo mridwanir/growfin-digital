@@ -5,13 +5,12 @@ import type { Tenant } from '@/db/schema/auth'
 import { cn } from 'cn'
 import { MessageCircle } from 'lucide-react'
 
-import { DEFAULT_WHATSAPP_BUTTON_LABELS, formatChromeTemplate } from '../i18n'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface WhatsAppButtonBlockProps {
   block: StorefrontBlock<WhatsAppButtonContent>
   tenant: Tenant
-  labels?: Partial<StorefrontWhatsAppButtonLabels>
+  labels: StorefrontWhatsAppButtonLabels
   className?: string
 }
 
@@ -26,11 +25,9 @@ export function WhatsAppButtonBlock({
     return null
   }
 
-  const resolvedLabels = { ...DEFAULT_WHATSAPP_BUTTON_LABELS, ...labels }
+  const resolvedLabels = labels
   const label = block.content?.label?.trim() || resolvedLabels.defaultLabel
-  const prefill =
-    block.content?.prefillMessage?.trim() ||
-    formatChromeTemplate(resolvedLabels.defaultGreeting, { name: tenant.name })
+  const prefill = block.content?.prefillMessage?.trim() || resolvedLabels.defaultGreeting
   const href = `https://wa.me/${waNumber}?text=${encodeURIComponent(prefill)}`
 
   return (

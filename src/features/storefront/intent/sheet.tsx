@@ -2,12 +2,15 @@
 
 import type {
   StorefrontCartLabels,
+  StorefrontChromeLabels,
   StorefrontIntakeLabels,
+  StorefrontIntentChromeLabels,
   StorefrontValidationLabels,
   StorefrontWhatsAppIntentsLabels,
 } from '../i18n'
 import type { FulfillmentMode } from '../utils/fulfillment'
 import type { WhatsAppOrderMessages } from '../utils/whatsapp-client'
+import type { TransactionIntentAdapter } from './adapter'
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -37,7 +40,7 @@ import {
   useCartStoreApi,
   useCartTotal,
 } from '../cart'
-import { mergeStorefrontChromeLabels } from '../i18n'
+import { pickStorefrontIntentChrome } from '../i18n'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 import { getTransactionIntentAdapter } from './adapter'
 import { useOptionalStorefrontIntent } from './context'
@@ -54,6 +57,7 @@ export interface StorefrontIntentSheetTenant {
 }
 
 export interface StorefrontIntentSheetProps {
+  chrome?: StorefrontIntentChromeLabels | StorefrontChromeLabels
   initialAddress?: string
   initialCheckInOrDate?: string
   initialCompanyOrProject?: string
@@ -414,7 +418,91 @@ function ReservationFields({
   )
 }
 
+function resolveSheetLabelBundle({
+  adapter,
+  baseChrome,
+  intakeLabels,
+  labels,
+  validationLabels,
+  whatsappIntentsLabels,
+  whatsappLabels,
+}: {
+  adapter: TransactionIntentAdapter
+  baseChrome: StorefrontIntentChromeLabels | null
+  intakeLabels?: Partial<StorefrontIntakeLabels>
+  labels?: Partial<StorefrontCartLabels>
+  validationLabels?: Partial<StorefrontValidationLabels>
+  whatsappIntentsLabels?: Partial<StorefrontWhatsAppIntentsLabels>
+  whatsappLabels?: Partial<WhatsAppOrderMessages>
+}) {
+  if (!baseChrome) {
+    if (
+      !labels?.title ||
+      !labels.checkoutButton ||
+      !labels.emptyTitle ||
+      !labels.emptyDescription ||
+      !labels.emptyCta ||
+      !labels.modes ||
+      !intakeLabels ||
+      !validationLabels ||
+      !whatsappLabels ||
+      !whatsappIntentsLabels
+    ) {
+      throw new Error(
+        'StorefrontIntent.Sheet requires StorefrontIntent.Root or explicit chrome/label props',
+      )
+    }
+    return {
+      resolvedIntakeLabels: intakeLabels as StorefrontIntakeLabels,
+      resolvedLabels: labels as StorefrontCartLabels,
+      resolvedValidationLabels: validationLabels as StorefrontValidationLabels,
+      resolvedWhatsappIntentsLabels: whatsappIntentsLabels as StorefrontWhatsAppIntentsLabels,
+      resolvedWhatsappLabels: whatsappLabels as WhatsAppOrderMessages,
+    }
+  }
+
+  const sheetCopy = adapter.getSheetCopy(baseChrome)
+  const baseCartLabels = baseChrome.cart
+  return {
+    resolvedIntakeLabels: { ...baseChrome.intake, ...intakeLabels },
+    resolvedValidationLabels: { ...baseChrome.validation, ...validationLabels },
+    resolvedLabels: {
+      ...baseCartLabels,
+      checkoutButton: sheetCopy.submitButton,
+      emptyCta: sheetCopy.emptyCta,
+      emptyDescription: sheetCopy.emptyDescription,
+      emptyTitle: sheetCopy.emptyTitle,
+      title: sheetCopy.sheetTitle,
+      ...labels,
+      modes: {
+        ...baseCartLabels.modes,
+        ...labels?.modes,
+      },
+    },
+    resolvedWhatsappIntentsLabels: {
+      appointment_booking: {
+        ...baseChrome.whatsappIntents.appointment_booking,
+        ...whatsappIntentsLabels?.appointment_booking,
+      },
+      inquiry_quote: {
+        ...baseChrome.whatsappIntents.inquiry_quote,
+        ...whatsappIntentsLabels?.inquiry_quote,
+      },
+      reservation: {
+        ...baseChrome.whatsappIntents.reservation,
+        ...whatsappIntentsLabels?.reservation,
+      },
+    },
+    resolvedWhatsappLabels: {
+      ...baseChrome.whatsapp,
+      ...whatsappLabels,
+      modes: { ...baseChrome.whatsapp.modes, ...whatsappLabels?.modes },
+    },
+  }
+}
+
 export function StorefrontIntentSheet({
+  chrome,
   initialAddress,
   initialCheckInOrDate,
   initialCompanyOrProject,
@@ -452,8 +540,8 @@ export function StorefrontIntentSheet({
   }
 
   const baseChrome = useMemo(
-    () => intent?.chrome ?? mergeStorefrontChromeLabels(),
-    [intent?.chrome],
+    () => (chrome ? pickStorefrontIntentChrome(chrome) : (intent?.chrome ?? null)),
+    [chrome, intent?.chrome],
   )
 
   const transactionIntent: TransactionIntent = resolvedTenant.transactionIntent ?? 'direct_order'
@@ -465,28 +553,21 @@ export function StorefrontIntentSheet({
     [intent, transactionIntent],
   )
 
-  const sheetCopy = adapter.getSheetCopy(baseChrome)
-  const baseCartLabels = baseChrome.cart
-  const resolvedLabels: StorefrontCartLabels = {
-    ...baseCartLabels,
-    checkoutButton: sheetCopy.submitButton,
-    emptyCta: sheetCopy.emptyCta,
-    emptyDescription: sheetCopy.emptyDescription,
-    emptyTitle: sheetCopy.emptyTitle,
-    title: sheetCopy.sheetTitle,
-    ...labels,
-    modes: {
-      ...baseCartLabels.modes,
-      ...labels?.modes,
-    },
-  }
-  const resolvedIntakeLabels: StorefrontIntakeLabels = {
-    ...baseChrome.intake,
-    ...intakeLabels,
-  }
-  const resolvedValidationLabels = validationLabels ?? baseChrome.validation
-  const resolvedWhatsappLabels = whatsappLabels ?? baseChrome.whatsapp
-  const resolvedWhatsappIntentsLabels = whatsappIntentsLabels ?? baseChrome.whatsappIntents
+  const {
+    resolvedIntakeLabels,
+    resolvedLabels,
+    resolvedValidationLabels,
+    resolvedWhatsappIntentsLabels,
+    resolvedWhatsappLabels,
+  } = resolveSheetLabelBundle({
+    adapter,
+    baseChrome,
+    intakeLabels,
+    labels,
+    validationLabels,
+    whatsappIntentsLabels,
+    whatsappLabels,
+  })
 
   const whatsappValid = tenant
     ? Boolean(resolveTenantWhatsAppNumber(tenant))

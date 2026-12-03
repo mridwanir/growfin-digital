@@ -8,7 +8,6 @@ import { Tabs } from '@base-ui/react/tabs'
 import { cva } from 'class-variance-authority'
 import { cn } from 'cn'
 
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { useProductCatalog } from './context'
 
 const categoryBarVariants = cva(
@@ -44,7 +43,7 @@ export function ProductCatalogCategoryBar({
   size = 'default',
   showAll = true,
   allLabel,
-  ariaLabel = DEFAULT_CATALOG_LABELS.categoryFilterAriaLabel,
+  ariaLabel,
   categories: explicitCategories,
   className,
   ...props

@@ -6,11 +6,7 @@ import { createTranslator } from 'next-intl'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
 
-import {
-  mapStorefrontMessagesToChromeLabels,
-  mergeStorefrontChromeLabels,
-  pickStorefrontIntentChrome,
-} from './i18n'
+import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from './i18n'
 
 import 'server-only'
 
@@ -78,10 +74,94 @@ export function getStorefrontIntentChromeLabels(
   return pickStorefrontIntentChrome(getStorefrontChromeLabels(locale, options))
 }
 
+function mergeChromeLabels(
+  baseChrome: StorefrontChromeLabels,
+  chrome?: Partial<StorefrontChromeLabels>,
+): StorefrontChromeLabels {
+  if (!chrome) {
+    return baseChrome
+  }
+
+  return {
+    ...baseChrome,
+    ...chrome,
+    catalog: { ...baseChrome.catalog, ...chrome.catalog },
+    customization: { ...baseChrome.customization, ...chrome.customization },
+    expired: { ...baseChrome.expired, ...chrome.expired },
+    featuredCategories: { ...baseChrome.featuredCategories, ...chrome.featuredCategories },
+    gallery: { ...baseChrome.gallery, ...chrome.gallery },
+    headerNav: { ...baseChrome.headerNav, ...chrome.headerNav },
+    hero: { ...baseChrome.hero, ...chrome.hero },
+    intake: { ...baseChrome.intake, ...chrome.intake },
+    mobileCartBar: { ...baseChrome.mobileCartBar, ...chrome.mobileCartBar },
+    reviews: { ...baseChrome.reviews, ...chrome.reviews },
+    story: { ...baseChrome.story, ...chrome.story },
+    validation: { ...baseChrome.validation, ...chrome.validation },
+    watermark: { ...baseChrome.watermark, ...chrome.watermark },
+    whatsappButton: { ...baseChrome.whatsappButton, ...chrome.whatsappButton },
+    cart: {
+      ...baseChrome.cart,
+      ...chrome.cart,
+      modes: { ...baseChrome.cart.modes, ...chrome.cart?.modes },
+    },
+    floatingSafetyTrigger: {
+      ...baseChrome.floatingSafetyTrigger,
+      ...chrome.floatingSafetyTrigger,
+    },
+    footer: {
+      ...baseChrome.footer,
+      ...chrome.footer,
+      navigation: { ...baseChrome.footer.navigation, ...chrome.footer?.navigation },
+    },
+    intents: {
+      appointment_booking: {
+        ...baseChrome.intents.appointment_booking,
+        ...chrome.intents?.appointment_booking,
+      },
+      direct_order: {
+        ...baseChrome.intents.direct_order,
+        ...chrome.intents?.direct_order,
+      },
+      inquiry_quote: {
+        ...baseChrome.intents.inquiry_quote,
+        ...chrome.intents?.inquiry_quote,
+      },
+      reservation: {
+        ...baseChrome.intents.reservation,
+        ...chrome.intents?.reservation,
+      },
+    },
+    operatingHours: {
+      ...baseChrome.operatingHours,
+      ...chrome.operatingHours,
+      weekdays: chrome.operatingHours?.weekdays ?? baseChrome.operatingHours.weekdays,
+    },
+    whatsapp: {
+      ...baseChrome.whatsapp,
+      ...chrome.whatsapp,
+      modes: { ...baseChrome.whatsapp.modes, ...chrome.whatsapp?.modes },
+    },
+    whatsappIntents: {
+      appointment_booking: {
+        ...baseChrome.whatsappIntents.appointment_booking,
+        ...chrome.whatsappIntents?.appointment_booking,
+      },
+      inquiry_quote: {
+        ...baseChrome.whatsappIntents.inquiry_quote,
+        ...chrome.whatsappIntents?.inquiry_quote,
+      },
+      reservation: {
+        ...baseChrome.whatsappIntents.reservation,
+        ...chrome.whatsappIntents?.reservation,
+      },
+    },
+  }
+}
+
 export function resolveStorefrontChromeLabels(
   locale?: AppLocale | string | null,
   chrome?: Partial<StorefrontChromeLabels>,
   options?: StorefrontChromeLabelOptions,
 ): StorefrontChromeLabels {
-  return mergeStorefrontChromeLabels(chrome, getStorefrontChromeLabels(locale, options))
+  return mergeChromeLabels(getStorefrontChromeLabels(locale, options), chrome)
 }

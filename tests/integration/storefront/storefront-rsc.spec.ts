@@ -859,8 +859,10 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
     })
 
     it('omits HeroBlock description when content.description is empty instead of duplicating branding.heroTitle', () => {
+      const enChrome = getStorefrontChromeLabels('en', { tenantName: 'Kopi Senja' })
       const markup = renderToStaticMarkup(
         createElement(HeroBlock, {
+          labels: enChrome.hero,
           block: {
             id: 'blk-hero-no-dup',
             type: 'hero',

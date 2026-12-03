@@ -26,7 +26,7 @@ export interface StorefrontPreviewClientProps {
   config: StorefrontConfig
   products?: ProductWithVariants[]
   tenant: Tenant
-  chrome?: StorefrontChromeLabels
+  chrome: StorefrontChromeLabels
   locale?: AppLocale
   blockLabels?: Partial<Record<StorefrontBlockType, string>>
 }
@@ -154,7 +154,7 @@ export function StorefrontPreviewClient({
         <StorefrontIntent.CustomizationModal />
         <StorefrontIntent.Sheet />
         {!entitlements.capabilities.removeBranding && (
-          <MeracikWatermark labels={chrome?.watermark} />
+          <MeracikWatermark labels={chrome.watermark} />
         )}
       </RoastCraftRenderer>
     </StorefrontIntent.Root>

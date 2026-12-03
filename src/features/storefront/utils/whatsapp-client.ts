@@ -15,12 +15,6 @@ import { z } from 'zod'
 import { formatCurrency } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
-import {
-  DEFAULT_VALIDATION_LABELS,
-  DEFAULT_WHATSAPP_INTENTS_LABELS,
-  DEFAULT_WHATSAPP_LABELS,
-} from '../i18n'
-
 export const INDONESIAN_MOBILE_REGEX = /^628\d{7,12}$/
 
 export function isIndonesianMobileNumber(phone?: string | null): boolean {
@@ -92,19 +86,12 @@ export function resolveTenantWhatsAppNumber(
   return ''
 }
 
-function resolveValidationLabels(
-  validationLabels?: Partial<StorefrontValidationLabels>,
-): StorefrontValidationLabels {
-  return { ...DEFAULT_VALIDATION_LABELS, ...validationLabels }
-}
-
 /**
  * Zod v4 discriminated union schema factory for storefront checkout fulfillment details. Supports
  * DINE_IN, TAKEAWAY, PICKUP, and DELIVERY modes.
  */
-export function buildFulfillmentSchema(validationLabels?: Partial<StorefrontValidationLabels>) {
-  const resolved = resolveValidationLabels(validationLabels)
-
+export function buildFulfillmentSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
   return z.discriminatedUnion('mode', [
     z.object({
       mode: z.literal('DINE_IN'),
@@ -155,11 +142,8 @@ export type FulfillmentInput =
 
 export type FulfillmentData = FulfillmentInput
 
-export function buildAppointmentBookingIntakeSchema(
-  validationLabels?: Partial<StorefrontValidationLabels>,
-) {
-  const resolved = resolveValidationLabels(validationLabels)
-
+export function buildAppointmentBookingIntakeSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
   return z.object({
     notes: z.string().trim().optional(),
     customerName: z
@@ -177,11 +161,8 @@ export function buildAppointmentBookingIntakeSchema(
   })
 }
 
-export function buildInquiryQuoteIntakeSchema(
-  validationLabels?: Partial<StorefrontValidationLabels>,
-) {
-  const resolved = resolveValidationLabels(validationLabels)
-
+export function buildInquiryQuoteIntakeSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
   return z.object({
     notes: z.string().trim().optional(),
     companyOrProject: z
@@ -195,11 +176,8 @@ export function buildInquiryQuoteIntakeSchema(
   })
 }
 
-export function buildReservationIntakeSchema(
-  validationLabels?: Partial<StorefrontValidationLabels>,
-) {
-  const resolved = resolveValidationLabels(validationLabels)
-
+export function buildReservationIntakeSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
   return z.object({
     notes: z.string().trim().optional(),
     checkInOrDate: z
@@ -258,17 +236,17 @@ export interface BuildOrderSummaryParams {
   intake?: TransactionIntakePayload
   items?: CartLineItem[]
   locale?: AppLocale
-  messages?: Partial<WhatsAppOrderMessages>
+  messages: WhatsAppOrderMessages
   tenant: TenantContactInfo
   transactionIntent?: TransactionIntent
-  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
+  whatsappIntents: StorefrontWhatsAppIntentsLabels
 }
 
 export type CartInput = CartLineItem[] | { items: CartLineItem[] } | { cartItems: CartLineItem[] }
 
 export function parseFulfillmentWithLabels(
   input: unknown,
-  validationLabels?: Partial<StorefrontValidationLabels>,
+  validationLabels: StorefrontValidationLabels,
 ) {
   return buildFulfillmentSchema(validationLabels).safeParse(input)
 }
@@ -280,7 +258,7 @@ export type ParsedTransactionIntakeResult =
 export function parseTransactionIntakeWithLabels(
   intent: TransactionIntent,
   input: unknown,
-  validationLabels?: Partial<StorefrontValidationLabels>,
+  validationLabels: StorefrontValidationLabels,
 ): ParsedTransactionIntakeResult {
   switch (intent) {
     case 'appointment_booking': {
@@ -357,29 +335,8 @@ export function buildOrderSummaryWithLabels(params: BuildOrderSummaryParams): {
 
   const resolvedLocale = resolveSupportedLocale(params.locale)
   const formatAmount = params.formatPrice ?? formatCurrency
-  const messages: WhatsAppOrderMessages = {
-    ...DEFAULT_WHATSAPP_LABELS,
-    ...params.messages,
-    modes: {
-      ...DEFAULT_WHATSAPP_LABELS.modes,
-      ...params.messages?.modes,
-    },
-  }
-  const intentMessages: StorefrontWhatsAppIntentsLabels = {
-    appointment_booking: {
-      ...DEFAULT_WHATSAPP_INTENTS_LABELS.appointment_booking,
-      ...params.whatsappIntents?.appointment_booking,
-    },
-    inquiry_quote: {
-      ...DEFAULT_WHATSAPP_INTENTS_LABELS.inquiry_quote,
-      ...params.whatsappIntents?.inquiry_quote,
-    },
-    reservation: {
-      ...DEFAULT_WHATSAPP_INTENTS_LABELS.reservation,
-      ...params.whatsappIntents?.reservation,
-    },
-  }
-
+  const messages = params.messages
+  const intentMessages = params.whatsappIntents
   const t = createTranslator({
     locale: resolvedLocale,
     messages: { whatsapp: messages },

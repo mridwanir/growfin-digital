@@ -7,15 +7,14 @@ import type { BrandingContent } from '@/db/schema/storefront'
 import { cn } from 'cn'
 import { Clock } from 'lucide-react'
 
-import { DEFAULT_FOOTER_LABELS, DEFAULT_HEADER_NAV_LABELS } from '../i18n'
 import { StorefrontIntent } from '../intent'
 import { HeaderNavSearchTrigger } from './header-nav-triggers'
 
 export interface HeaderNavBlockProps {
   block: StorefrontBlock<HeaderNavContent>
   tenant: Tenant
-  labels?: Partial<StorefrontHeaderNavLabels>
-  navigationLabels?: Partial<StorefrontFooterLabels['navigation']>
+  labels: StorefrontHeaderNavLabels
+  navigationLabels: StorefrontFooterLabels['navigation']
   className?: string
 }
 
@@ -26,8 +25,8 @@ export function HeaderNavBlock({
   navigationLabels,
   className,
 }: HeaderNavBlockProps) {
-  const resolvedLabels = { ...DEFAULT_HEADER_NAV_LABELS, ...labels }
-  const resolvedNavLabels = { ...DEFAULT_FOOTER_LABELS.navigation, ...navigationLabels }
+  const resolvedLabels = labels
+  const resolvedNavLabels = navigationLabels
   const branding =
     'brandingContent' in tenant && tenant.brandingContent
       ? (tenant.brandingContent as BrandingContent)

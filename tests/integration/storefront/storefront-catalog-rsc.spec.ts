@@ -307,7 +307,7 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
       createElement(FeaturedCategoriesBlock, {
         block: featuredBlock,
         categories: categoriesList,
-        defaultTitle: 'Browse Categories',
+        labels: { browseLabel: 'Browse', defaultTitle: 'Browse Categories' },
       }),
     )
 
@@ -358,9 +358,23 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
       createElement(GalleryBlock, {
         block: galleryBlock,
         labels: enChrome.gallery,
+        locale: 'en',
       }),
     )
     expect(enMarkup).toContain('Photo Gallery')
     expect(enMarkup).toContain('Gallery photo 2')
+
+    const emptyGalleryBlock: StorefrontBlock<GalleryBlockContent> = {
+      ...galleryBlock,
+      content: {},
+    }
+    const defaultCaptionMarkup = renderToStaticMarkup(
+      createElement(GalleryBlock, {
+        block: emptyGalleryBlock,
+        labels: enChrome.gallery,
+        locale: 'en',
+      }),
+    )
+    expect(defaultCaptionMarkup).toContain('Atmosphere photo 1')
   })
 })

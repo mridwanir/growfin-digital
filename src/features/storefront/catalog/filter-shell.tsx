@@ -2,14 +2,13 @@
 
 import type { ReactNode } from 'react'
 
-import type { StorefrontCatalogLabels, StorefrontChromeLabels } from '../i18n'
+import type { StorefrontCatalogLabels } from '../i18n'
 import type { ProductCatalogContextValue } from './types'
 import type { Category } from '@/db/schema/catalog'
 
 import { cn } from 'cn'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { ProductCatalogCategoryBar } from './category-bar'
 import { ProductCatalogContext } from './context'
 import { ProductCatalogEmpty } from './empty'
@@ -18,7 +17,7 @@ import { ProductCatalogSearchInput } from './search-input'
 
 export interface CatalogFilterShellProps {
   categories: Category[]
-  labels?: Partial<StorefrontCatalogLabels> | Partial<StorefrontChromeLabels['catalog']>
+  labels: StorefrontCatalogLabels
   showCategoryBar?: boolean
   showSearch?: boolean
   searchPlaceholder?: string
@@ -72,7 +71,7 @@ export function CatalogFilterShell({
 }: CatalogFilterShellProps) {
   const generatedId = useId()
   const sharedFilterContext = useOptionalStorefrontCatalogFilter()
-  const resolvedLabels = useMemo(() => ({ ...DEFAULT_CATALOG_LABELS, ...labels }), [labels])
+  const resolvedLabels = labels
   const resolvedScopeId = scopeCategoryId?.trim() || null
   const useSharedFilter = !resolvedScopeId && sharedFilterContext !== null
 

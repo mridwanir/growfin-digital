@@ -12,8 +12,8 @@ import { useProductCatalog } from './context'
 export function ProductCatalogSearchInput({
   value: controlledValue,
   onChange: controlledOnChange,
-  placeholder = 'Cari produk...',
-  clearSearchLabel = 'Hapus pencarian',
+  placeholder,
+  clearSearchLabel,
   showIcon = true,
   clearable = true,
   className,

@@ -7,18 +7,17 @@ import type { BrandingContent } from '@/db/schema/storefront'
 import { cn } from 'cn'
 import { ArrowRight, ShoppingBag } from 'lucide-react'
 
-import { DEFAULT_HERO_LABELS } from '../i18n'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface HeroBlockProps {
   block: StorefrontBlock<HeroBlockContent>
   tenant: Tenant
-  labels?: Partial<StorefrontHeroLabels>
+  labels: StorefrontHeroLabels
   className?: string
 }
 
 export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) {
-  const resolvedLabels = { ...DEFAULT_HERO_LABELS, ...labels }
+  const resolvedLabels = labels
   const branding =
     'brandingContent' in tenant && tenant.brandingContent
       ? (tenant.brandingContent as BrandingContent)

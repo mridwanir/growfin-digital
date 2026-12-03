@@ -8,7 +8,6 @@ import { useContext } from 'react'
 import { useStore } from 'zustand'
 
 import { CartStoreContext } from '../cart'
-import { DEFAULT_HEADER_NAV_LABELS } from '../i18n'
 import { useOptionalStorefrontIntent } from './context'
 
 function ConnectedTrayCount({ store }: { store: CartStore }) {
@@ -46,10 +45,12 @@ export function StorefrontIntentTrayTrigger({
   const intent = useOptionalStorefrontIntent()
   const store = useContext(CartStoreContext)
   const resolvedLabel =
-    label ??
-    (intent ? intent.adapter.getTrayLabel(intent.chrome) : undefined) ??
-    fallbackLabel ??
-    DEFAULT_HEADER_NAV_LABELS.trayLabel
+    label ?? (intent ? intent.adapter.getTrayLabel(intent.chrome) : undefined) ?? fallbackLabel
+  if (!resolvedLabel) {
+    throw new Error(
+      'StorefrontIntent.TrayTrigger requires StorefrontIntent.Root or an explicit label/fallbackLabel prop',
+    )
+  }
 
   return (
     <button

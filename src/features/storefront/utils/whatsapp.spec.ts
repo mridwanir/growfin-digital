@@ -452,6 +452,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Nama: Siti Aminah')
@@ -471,6 +472,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Preferensi: Bungkus terpisah ya')
@@ -488,6 +490,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Preferensi: Ambil sore jam 17:00')
@@ -504,6 +507,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Nama: Ferry Salim')
@@ -523,6 +527,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Nama: Rina Nose')
@@ -541,6 +546,7 @@ describe('WhatsApp Domain Engine', () => {
         cartItems: [],
         fulfillment,
         messages: idChrome.whatsapp,
+        whatsappIntents: idChrome.whatsappIntents,
         tenant: {
           name: 'Warung Bu Joko',
           phone: '0856-7890-1234',
@@ -561,6 +567,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Total: Rp 0')
@@ -577,6 +584,7 @@ describe('WhatsApp Domain Engine', () => {
         cartItems: [],
         fulfillment,
         messages: idChrome.whatsapp,
+        whatsappIntents: idChrome.whatsappIntents,
         tenant: {
           name: 'Toko Offline',
         },
@@ -595,6 +603,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
         cartItems: [
           {
             id: 'h1',
@@ -620,6 +629,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
         cartItems: [
           {
             id: 'h1',
@@ -646,6 +656,7 @@ describe('WhatsApp Domain Engine', () => {
         items: mockCartItems,
         messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Total: Rp 72.000')
@@ -690,6 +701,7 @@ describe('WhatsApp Domain Engine', () => {
         locale: 'en',
         messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           customerName: 'Bob',
           mode: 'TAKEAWAY',
@@ -704,6 +716,7 @@ describe('WhatsApp Domain Engine', () => {
         locale: 'en',
         messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           customerName: 'Charlie',
           mode: 'PICKUP',
@@ -718,6 +731,7 @@ describe('WhatsApp Domain Engine', () => {
         locale: 'en',
         messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           address: 'Jl. Kemang Raya No. 12',
           customerName: 'Dana',
@@ -755,6 +769,7 @@ describe('WhatsApp Domain Engine', () => {
         locale: 'en',
         messages: customMessages,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           address: 'Jl. Jenderal Sudirman Kav 1',
           customerName: 'Eko',
@@ -792,6 +807,7 @@ describe('WhatsApp Domain Engine', () => {
         fulfillment,
         messages: idChrome.whatsapp,
         tenant: landlineTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
       expect(summaryWithLabels.waUrl.startsWith('https://wa.me/?text=')).toBe(true)
     })

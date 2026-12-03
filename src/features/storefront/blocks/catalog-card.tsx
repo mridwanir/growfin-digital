@@ -1,18 +1,17 @@
 /* oxlint-disable next/no-img-element, tailwindcss/no-hardcoded-colors -- Dynamic CDN images and Roast Craft Variant B theme palette */
 import type { ProductWithVariants } from '../catalog'
+import type { StorefrontCatalogLabels } from '../i18n'
 
 import { cn } from 'cn'
 
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { StorefrontIntent } from '../intent'
 import { formatCurrency, getDiscountPercentage, hasValidDiscount } from '../utils/currency'
 
 export interface CatalogCardProps {
   product: ProductWithVariants
+  labels: Pick<StorefrontCatalogLabels, 'add' | 'chooseOptions'>
   addLabel?: string
   customizeLabel?: string
-  fallbackAddLabel?: string
-  fallbackCustomizeLabel?: string
   tenantSlug?: string
   categoryName?: string
   showDescription?: boolean
@@ -23,10 +22,9 @@ export interface CatalogCardProps {
 
 export function CatalogCard({
   product,
+  labels,
   addLabel,
   customizeLabel,
-  fallbackAddLabel = DEFAULT_CATALOG_LABELS.add,
-  fallbackCustomizeLabel = DEFAULT_CATALOG_LABELS.chooseOptions,
   tenantSlug,
   categoryName,
   showDescription = true,
@@ -121,8 +119,8 @@ export function CatalogCard({
         <StorefrontIntent.ActionTrigger
           addLabel={addLabel}
           customizeLabel={customizeLabel}
-          fallbackAddLabel={fallbackAddLabel}
-          fallbackCustomizeLabel={fallbackCustomizeLabel}
+          fallbackAddLabel={labels.add}
+          fallbackCustomizeLabel={labels.chooseOptions}
           product={product}
           tenantSlug={tenantSlug}
         />

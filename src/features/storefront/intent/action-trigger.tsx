@@ -12,7 +12,6 @@ import { trackEvent } from '@/features/analytics'
 
 import { useOptionalCartActions } from '../cart'
 import { hasProductCustomizations } from '../catalog/helpers'
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { useOptionalStorefrontIntent } from './context'
 
 export interface StorefrontIntentActionTriggerProps {
@@ -46,15 +45,18 @@ export function StorefrontIntentActionTrigger({
     (intent
       ? intent.adapter.getActionLabel({ chrome: intent.chrome, isCustomizable: false })
       : undefined) ??
-    fallbackAddLabel ??
-    DEFAULT_CATALOG_LABELS.add
+    fallbackAddLabel
   const resolvedCustomizeLabel =
     customizeLabel ??
     (intent
       ? intent.adapter.getActionLabel({ chrome: intent.chrome, isCustomizable: true })
       : undefined) ??
-    fallbackCustomizeLabel ??
-    DEFAULT_CATALOG_LABELS.chooseOptions
+    fallbackCustomizeLabel
+  if (!resolvedAddLabel || !resolvedCustomizeLabel) {
+    throw new Error(
+      'StorefrontIntent.ActionTrigger requires StorefrontIntent.Root or explicit addLabel/customizeLabel props',
+    )
+  }
   const actionText = isCustomizable ? resolvedCustomizeLabel : resolvedAddLabel
   const resolvedTenantSlug = tenantSlug ?? intent?.tenant.slug
 

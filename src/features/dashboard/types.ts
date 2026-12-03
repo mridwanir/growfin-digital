@@ -8,10 +8,13 @@ import type {
 } from '@/db/schema/auth'
 import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { MerchantTenantSummary } from '@/features/auth'
+import type { DashboardSettingsTab } from '@/lib/config/routing'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-export const SETTINGS_TABS = ['general', 'hours', 'billing', 'domain'] as const
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
+import { DASHBOARD_SETTINGS_TABS } from '@/lib/config/routing'
+
+export const SETTINGS_TABS = DASHBOARD_SETTINGS_TABS
+export type SettingsTab = DashboardSettingsTab
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 

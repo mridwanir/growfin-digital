@@ -32,6 +32,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { buildDashboardSettingsHref } from '@/lib/config/routing'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { reorderProductCategoriesAction } from '../actions'
@@ -280,7 +281,7 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
             <span>{t('limitReached')}</span>
             <Link
               className="text-accent-text hover:text-accent-text-active focus-visible:outline-focus rounded-xs font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-              href="/dashboard/settings?tab=billing"
+              href={buildDashboardSettingsHref('billing')}
             >
               {t('upgradePlan')}
             </Link>

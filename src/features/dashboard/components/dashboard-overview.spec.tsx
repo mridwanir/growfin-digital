@@ -1,8 +1,11 @@
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing'
+
 import type { TenantAnalyticsMetrics } from '@/features/analytics'
 
 import { NextIntlClientProvider } from 'next-intl'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
+import { cleanup, render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
 import { createEmptyAnalyticsMetrics } from '@/features/analytics'
@@ -12,17 +15,9 @@ import { DashboardOverview } from './dashboard-overview'
 
 import '@/styles/globals.css'
 
-const mockReplace = vi.fn()
-const mockRefresh = vi.fn()
-let currentPathname = '/dashboard'
-
 vi.mock('next/navigation', () => ({
-  usePathname: () => currentPathname,
   useRouter: () => ({
-    prefetch: vi.fn(),
-    push: vi.fn(),
-    refresh: mockRefresh,
-    replace: mockReplace,
+    refresh: vi.fn(),
   }),
 }))
 
@@ -159,19 +154,39 @@ function createRichAnalyticsMetrics(): TenantAnalyticsMetrics {
     },
   }
 }
+interface RenderOverviewNuqsOptions {
+  onUrlUpdate?: OnUrlUpdateFunction
+  searchParams?: string | Record<string, string> | URLSearchParams
+}
+
+function renderOverview(
+  ui: React.ReactElement<React.ComponentProps<typeof DashboardOverview>>,
+  nuqsOptions: RenderOverviewNuqsOptions = {},
+) {
+  const defaultSearchParams =
+    nuqsOptions.searchParams ??
+    (ui.props.range && ui.props.range !== '30d' ? { range: ui.props.range } : undefined)
+  return render(ui, {
+    wrapper: withNuqsTestingAdapter({
+      hasMemory: true,
+      searchParams: defaultSearchParams,
+      onUrlUpdate: nuqsOptions.onUrlUpdate,
+    }),
+  })
+}
 
 describe('DashboardOverview browser mode component', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    currentPathname = '/dashboard'
   })
 
-  afterEach(() => {
+  afterEach(async () => {
+    await cleanup()
     vi.restoreAllMocks()
   })
 
   it('renders localized greeting fallback vs userName without heading badges or Storefront Editor header action, and shows Preview Draft vs Open Storefront links', async () => {
-    const draftScreen = await render(
+    const draftScreen = await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -188,7 +203,6 @@ describe('DashboardOverview browser mode component', () => {
         }}
       />,
     )
-
     const heading = page.getByRole('heading', { level: 1 })
     await expect.element(heading).toHaveTextContent('Welcome back!')
     expect(page.getByText('Draft', { exact: true }).query()).toBeNull()
@@ -198,7 +212,7 @@ describe('DashboardOverview browser mode component', () => {
 
     await draftScreen.unmount()
 
-    const customDomainScreen = await render(
+    const customDomainScreen = await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -231,7 +245,7 @@ describe('DashboardOverview browser mode component', () => {
 
     await customDomainScreen.unmount()
 
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="id"
@@ -258,8 +272,9 @@ describe('DashboardOverview browser mode component', () => {
       .toHaveAttribute('href', 'https://kopi-senja.meracikweb.id')
   })
 
-  it('updates ?range= URL search param when selecting Today, Last 7 days, or Last 30 days', async () => {
-    await render(
+  it('updates ?range= URL search param with shallow: false, clears default 30d, shows transition pending state, and preserves keyboard focus', async () => {
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -275,44 +290,90 @@ describe('DashboardOverview browser mode component', () => {
           status: 'published',
         }}
       />,
+      { onUrlUpdate },
     )
 
     const rangeTrigger = page.getByRole('combobox', { name: 'Date range' })
     await expect.element(rangeTrigger).toHaveTextContent('Last 30 days')
+    await expect.element(rangeTrigger).toHaveAttribute('aria-busy', 'false')
+    let sawPendingBusy = false
+    const observer = new MutationObserver(() => {
+      if (rangeTrigger.element().getAttribute('aria-busy') === 'true') {
+        sawPendingBusy = true
+      }
+    })
+    observer.observe(rangeTrigger.element(), {
+      attributeFilter: ['aria-busy', 'data-pending'],
+      attributes: true,
+    })
 
-    await rangeTrigger.click()
-    const sevenDaysOption = page.getByRole('option', { name: 'Last 7 days' })
-    await expect.element(sevenDaysOption).toBeVisible()
-    await userEvent.click(sevenDaysOption)
+    try {
+      await rangeTrigger.click()
+      const sevenDaysOption = page.getByRole('option', { name: 'Last 7 days' })
+      await expect.element(sevenDaysOption).toBeVisible()
+      await userEvent.click(sevenDaysOption)
 
-    expect(mockReplace).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^\/dashboard\?.*range=7d/),
-      { scroll: false },
-    )
+      await expect.element(rangeTrigger).toHaveTextContent('Last 7 days')
+      await expect.element(rangeTrigger).toHaveFocus()
 
-    await rangeTrigger.click()
+      await vi.waitFor(() => {
+        expect(onUrlUpdate).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            queryString: '?range=7d',
+            options: expect.objectContaining({
+              history: 'replace',
+              shallow: false,
+            }),
+          }),
+        )
+      })
+      expect(sawPendingBusy).toBe(true)
+      await expect.element(rangeTrigger).toHaveAttribute('aria-busy', 'false')
+    } finally {
+      observer.disconnect()
+    }
+    await userEvent.keyboard('{Enter}')
     const todayOption = page.getByRole('option', { name: 'Today' })
     await expect.element(todayOption).toBeVisible()
-    await userEvent.click(todayOption)
+    await userEvent.keyboard('{ArrowUp}{Enter}')
+    await expect.element(rangeTrigger).toHaveTextContent('Today')
+    await expect.element(rangeTrigger).toHaveFocus()
 
-    expect(mockReplace).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^\/dashboard\?.*range=today/),
-      { scroll: false },
-    )
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '?range=today',
+          options: expect.objectContaining({
+            history: 'replace',
+            shallow: false,
+          }),
+        }),
+      )
+    })
 
     await rangeTrigger.click()
     const thirtyDaysOption = page.getByRole('option', { name: 'Last 30 days' })
     await expect.element(thirtyDaysOption).toBeVisible()
     await userEvent.click(thirtyDaysOption)
 
-    expect(mockReplace).toHaveBeenLastCalledWith(
-      expect.stringMatching(/^\/dashboard\?.*range=30d/),
-      { scroll: false },
-    )
+    await expect.element(rangeTrigger).toHaveTextContent('Last 30 days')
+    await expect.element(rangeTrigger).toHaveFocus()
+
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '',
+          options: expect.objectContaining({
+            history: 'replace',
+            shallow: false,
+          }),
+        }),
+      )
+    })
   })
 
   it('shows unpaid draft launch banner with 3 checklist links and hides it for live paid tenants', async () => {
-    const draftRender = await render(
+    const draftRender = await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -345,7 +406,7 @@ describe('DashboardOverview browser mode component', () => {
 
     await draftRender.unmount()
 
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -367,7 +428,7 @@ describe('DashboardOverview browser mode component', () => {
   })
 
   it('renders 4 behavioral KPI cards with icon tiles, Bricolage values, range-aware deltas, pts conversion delta, and zero revenue placeholders', async () => {
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -420,7 +481,7 @@ describe('DashboardOverview browser mode component', () => {
   })
 
   it('renders Storefront Activity, Category Interest, Traffic Sources, and 5-column Checkout Funnel without card subtitles', async () => {
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -493,7 +554,7 @@ describe('DashboardOverview browser mode component', () => {
       { bucketKey: '23:00', bucketLabel: '23:00', dispatches: 0, views: 0 },
     ]
 
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -540,7 +601,7 @@ describe('DashboardOverview browser mode component', () => {
       { bucketKey: '2026-11-30', bucketLabel: '2026-11-30', dispatches: 0, views: 0 },
     ]
 
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -571,7 +632,7 @@ describe('DashboardOverview browser mode component', () => {
   })
 
   it('renders Storefront Profile & Readiness with valid WhatsApp vs missing/invalid WhatsApp warning alert', async () => {
-    const validRender = await render(
+    const validRender = await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -608,7 +669,7 @@ describe('DashboardOverview browser mode component', () => {
 
     await validRender.unmount()
 
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -634,7 +695,7 @@ describe('DashboardOverview browser mode component', () => {
   })
 
   it('renders Most Popular Products table with thumbnail, fallback icon, IDR basePrice, clicks, WhatsApp counts, and All products accent link', async () => {
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -684,7 +745,7 @@ describe('DashboardOverview browser mode component', () => {
         capturedFilename = this.download
       })
 
-    await render(
+    await renderOverview(
       <DashboardOverview
         baseDomain="meracikweb.id"
         locale="en"
@@ -758,6 +819,11 @@ describe('DashboardOverview browser mode component', () => {
           }}
         />
       </NextIntlClientProvider>,
+      {
+        wrapper: withNuqsTestingAdapter({
+          hasMemory: true,
+        }),
+      },
     )
 
     await expect.element(page.getByText('Starter catalog is empty')).toBeVisible()

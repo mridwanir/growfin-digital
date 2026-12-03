@@ -8,6 +8,8 @@ import { buttonVariants } from '@/components/ui/button'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
+import { serializeSettingsTabHref } from '../../search-params'
+
 export interface DraftLaunchBannerProps {
   baseDomain: string
   locale?: AppLocale
@@ -42,7 +44,7 @@ export function DraftLaunchBanner({ baseDomain, locale, slug }: DraftLaunchBanne
           </Link>
           <Link
             className={buttonVariants({ size: 'sm', variant: 'default' })}
-            href="/dashboard/settings?tab=billing"
+            href={serializeSettingsTabHref('billing')}
           >
             {t('overview.draftBanner.steps.choosePlan')}
           </Link>

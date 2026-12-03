@@ -14,6 +14,7 @@ import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
+import { serializeSettingsTabHref } from '../../search-params'
 import { TenantTierBadge } from '../tenant-badges'
 
 export interface TenantSwitcherTenant {
@@ -115,7 +116,7 @@ export function TenantSwitcher({
             <div className="flex flex-col gap-1">
               <Link
                 className="text-body hover:bg-sunken hover:text-primary focus-visible:outline-focus flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-                href="/dashboard/settings?tab=general"
+                href={serializeSettingsTabHref('general')}
               >
                 <Settings className="size-4 shrink-0" />
                 <span>{dashboardT('sidebar.businessSettings')}</span>

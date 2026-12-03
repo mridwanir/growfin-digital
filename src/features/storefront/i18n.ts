@@ -281,7 +281,7 @@ export function formatChromeTemplate(
   )
 }
 
-export interface StorefrontCatalogMessages {
+export interface StorefrontChromeMessages {
   readonly cart: StorefrontCartLabels
   readonly catalog: StorefrontCatalogLabels
   readonly customization: StorefrontCustomizationLabels
@@ -316,7 +316,7 @@ export interface StorefrontCatalogMessages {
 }
 
 export function mapStorefrontMessagesToChromeLabels(
-  storefront: StorefrontCatalogMessages,
+  storefront: StorefrontChromeMessages,
 ): StorefrontChromeLabels {
   return {
     catalog: { ...storefront.catalog },

@@ -14,6 +14,7 @@ import type {
   TransactionIntakePayload,
 } from '../utils/whatsapp-client'
 import type { TransactionIntent } from '@/db/schema/auth'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { DEFAULT_INTENTS_LABELS } from '../i18n'
 import {
@@ -32,6 +33,7 @@ export interface TransactionIntentSubmitPayload {
   cartItems: CartLineItem[]
   intake: unknown
   tenant: TenantContactInfo
+  locale?: AppLocale
   validationLabels?: Partial<StorefrontValidationLabels>
   whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
   whatsappLabels?: Partial<StorefrontWhatsAppLabels>
@@ -109,6 +111,7 @@ function createWhatsAppIntentAdapter(intent: TransactionIntent): TransactionInte
       const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: payload.cartItems,
         intake: parseResult.data,
+        locale: payload.locale,
         messages: payload.whatsappLabels,
         tenant: payload.tenant,
         transactionIntent: intent,

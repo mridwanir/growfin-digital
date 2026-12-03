@@ -7,7 +7,6 @@ import {
   buildLocalBusinessJsonLd,
   buildSiteMetadata,
   ExpiredSiteScreen,
-  formatChromeTemplate,
   hasVisibleHeaderNav,
   MeracikWatermark,
   pickStorefrontIntentChrome,
@@ -40,9 +39,9 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
-    const chrome = getStorefrontChromeLabels(tenantLocale)
+    const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
     return {
-      description: formatChromeTemplate(chrome.expired.description, { businessName: tenant.name }),
+      description: chrome.expired.description,
       robots: { follow: false, index: false },
       title: `${tenant.name} - ${chrome.expired.heading}`,
     }
@@ -74,7 +73,7 @@ export default async function SitePage({ params }: SitePageProps) {
 
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const chrome = getStorefrontChromeLabels(tenantLocale)
+  const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {

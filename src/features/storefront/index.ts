@@ -7,6 +7,7 @@ export type {
   StorefrontCartLabels,
   StorefrontCatalogLabels,
   StorefrontChromeLabels,
+  StorefrontChromeMessages,
   StorefrontCustomizationLabels,
   StorefrontFeaturedCategoriesLabels,
   StorefrontFloatingSafetyTriggerLabels,

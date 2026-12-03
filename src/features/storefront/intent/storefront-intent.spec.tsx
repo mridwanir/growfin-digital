@@ -4,23 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import enStorefront from '@/lib/i18n/messages/en/storefront.json'
-
 import {
+  createTestStorefrontIntentChromeLabels,
   mockFnbProduct,
   mockSimpleProduct,
   mockStorefrontTenant,
 } from '../__fixtures__/storefront-fixtures'
 import { WhatsAppButtonBlock } from '../blocks/whatsapp-button'
 import { createCartStore, useCartItemCount } from '../cart'
-import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from '../i18n'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { StorefrontIntent } from './index'
 
 import '@/styles/globals.css'
 
-const enIntentChrome = pickStorefrontIntentChrome(mapStorefrontMessagesToChromeLabels(enStorefront))
-
+const enIntentChrome = createTestStorefrontIntentChromeLabels('en')
 function CartCountBadge() {
   const count = useCartItemCount()
   return <output data-testid="intent-cart-count">{count}</output>
@@ -230,6 +227,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       await expect.element(page.getByText('Add-ons (Optional)')).toBeVisible()
       await expect.element(page.getByText('Special Notes (Optional)')).toBeVisible()
       await expect.element(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
+      await expect.element(page.getByAltText('Kopi Susu Gula Aren gallery').first()).toBeVisible()
     })
   })
 

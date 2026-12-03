@@ -1,14 +1,9 @@
 import type { Metadata } from 'next'
 
-import { getTranslations, setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { locale as getRootLocale } from 'next/root-params'
 
-import {
-  buildLandingPageLabels,
-  buildMarketingMetadata,
-  MarketingLandingPage,
-} from '@/features/marketing'
+import { buildMarketingMetadata, MarketingLandingPage } from '@/features/marketing/server'
 import { isSupportedLocale, resolveSupportedLocale } from '@/lib/i18n/locales'
 
 interface MarketingHomePageProps {
@@ -28,8 +23,5 @@ export default async function Home() {
     notFound()
   }
 
-  setRequestLocale(rawLocale)
-  const t = await getTranslations({ locale: rawLocale, namespace: 'marketing' })
-
-  return <MarketingLandingPage {...buildLandingPageLabels(t, rawLocale)} locale={rawLocale} />
+  return <MarketingLandingPage locale={rawLocale} />
 }

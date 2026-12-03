@@ -1,7 +1,10 @@
+import type { AppLocale } from '@/lib/i18n/locales'
+
 import { cn } from 'cn'
+import { getTranslations } from 'next-intl/server'
 import Image from 'next/image'
 
-export type ThemeItemKey =
+type ThemeItemKey =
   | 'roastCraft'
   | 'botanicalBrew'
   | 'warmEditorial'
@@ -11,23 +14,15 @@ export type ThemeItemKey =
   | 'pantryList'
   | 'monoMinimal'
 
-export interface ThemeItemLabels {
+interface ThemeItemCopy {
   description: string
   imageAlt: string
   title: string
 }
 
-export interface ThemesMarqueeLabels {
-  headline: string
-  items: Record<ThemeItemKey, ThemeItemLabels>
-  regionLabel: string
-  subhead: string
-}
-
 export interface ThemesMarqueeProps {
-  labels: ThemesMarqueeLabels
+  locale: AppLocale
 }
-
 interface ThemeCardConfig {
   key: ThemeItemKey
   src: string
@@ -48,12 +43,12 @@ function ThemeCardList({
   ariaHidden,
   className,
   inert,
-  labels,
+  items,
 }: {
   ariaHidden?: boolean
   className?: string
   inert?: boolean
-  labels: ThemesMarqueeLabels
+  items: Record<ThemeItemKey, ThemeItemCopy>
 }) {
   return (
     <ul
@@ -62,7 +57,7 @@ function ThemeCardList({
       inert={inert}
     >
       {THEME_CARDS.map(theme => {
-        const itemLabels = labels.items[theme.key]
+        const itemCopy = items[theme.key]
 
         return (
           <li
@@ -71,7 +66,7 @@ function ThemeCardList({
           >
             <div className="outline-image-outline overflow-hidden rounded-md outline-1 -outline-offset-1">
               <Image
-                alt={ariaHidden ? '' : itemLabels.imageAlt}
+                alt={ariaHidden ? '' : itemCopy.imageAlt}
                 className="block h-auto w-full"
                 height={854}
                 loading="eager"
@@ -83,9 +78,9 @@ function ThemeCardList({
             </div>
             <div className="mt-3 px-1">
               <h3 className="font-heading text-primary text-base font-semibold">
-                {itemLabels.title}
+                {itemCopy.title}
               </h3>
-              <p className="text-ui text-secondary mt-0.5">{itemLabels.description}</p>
+              <p className="text-ui text-secondary mt-0.5">{itemCopy.description}</p>
             </div>
           </li>
         )
@@ -94,7 +89,51 @@ function ThemeCardList({
   )
 }
 
-export function ThemesMarquee({ labels }: ThemesMarqueeProps) {
+export async function ThemesMarquee({ locale }: ThemesMarqueeProps) {
+  const t = await getTranslations({ locale, namespace: 'marketing' })
+  const items: Record<ThemeItemKey, ThemeItemCopy> = {
+    botanicalBrew: {
+      description: t('themes.items.botanicalBrew.description'),
+      imageAlt: t('themes.items.botanicalBrew.imageAlt'),
+      title: t('themes.items.botanicalBrew.title'),
+    },
+    brightRetail: {
+      description: t('themes.items.brightRetail.description'),
+      imageAlt: t('themes.items.brightRetail.imageAlt'),
+      title: t('themes.items.brightRetail.title'),
+    },
+    darkKinetic: {
+      description: t('themes.items.darkKinetic.description'),
+      imageAlt: t('themes.items.darkKinetic.imageAlt'),
+      title: t('themes.items.darkKinetic.title'),
+    },
+    galleryGrid: {
+      description: t('themes.items.galleryGrid.description'),
+      imageAlt: t('themes.items.galleryGrid.imageAlt'),
+      title: t('themes.items.galleryGrid.title'),
+    },
+    monoMinimal: {
+      description: t('themes.items.monoMinimal.description'),
+      imageAlt: t('themes.items.monoMinimal.imageAlt'),
+      title: t('themes.items.monoMinimal.title'),
+    },
+    pantryList: {
+      description: t('themes.items.pantryList.description'),
+      imageAlt: t('themes.items.pantryList.imageAlt'),
+      title: t('themes.items.pantryList.title'),
+    },
+    roastCraft: {
+      description: t('themes.items.roastCraft.description'),
+      imageAlt: t('themes.items.roastCraft.imageAlt'),
+      title: t('themes.items.roastCraft.title'),
+    },
+    warmEditorial: {
+      description: t('themes.items.warmEditorial.description'),
+      imageAlt: t('themes.items.warmEditorial.imageAlt'),
+      title: t('themes.items.warmEditorial.title'),
+    },
+  }
+
   return (
     <section
       className="bg-page border-separator scroll-mt-24 overflow-hidden border-y pt-20 pb-24"
@@ -103,14 +142,14 @@ export function ThemesMarquee({ labels }: ThemesMarqueeProps) {
       <div className="max-w-content desktop:px-24 mx-auto px-4 md:px-8">
         <div className="flex max-w-[840px] flex-col gap-2">
           <h2 className="font-heading text-h2 lg:text-h1 text-primary font-bold text-balance">
-            {labels.headline}
+            {t('themes.headline')}
           </h2>
-          <p className="text-body-l text-secondary text-pretty">{labels.subhead}</p>
+          <p className="text-body-l text-secondary text-pretty">{t('themes.subhead')}</p>
         </div>
       </div>
 
       <div
-        aria-label={labels.regionLabel}
+        aria-label={t('themes.regionLabel')}
         aria-roledescription="carousel"
         className="relative mt-12"
         role="region"
@@ -133,8 +172,8 @@ export function ThemesMarquee({ labels }: ThemesMarqueeProps) {
             className="animate-marquee group-focus-within:paused group-hover:paused flex w-max motion-reduce:w-auto motion-reduce:animate-none"
             data-marquee-track=""
           >
-            <ThemeCardList labels={labels} />
-            <ThemeCardList ariaHidden inert className="motion-reduce:hidden" labels={labels} />
+            <ThemeCardList items={items} />
+            <ThemeCardList ariaHidden inert className="motion-reduce:hidden" items={items} />
           </div>
         </div>
       </div>

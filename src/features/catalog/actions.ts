@@ -21,7 +21,7 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 import {
   ActionServerError,
   extractPgErrorInfo,
-  localizeSchema,
+  flattenNestedValidationErrors,
   resolveActionLocale,
   returnValidationErrors,
   tenantActionClient,
@@ -29,20 +29,18 @@ import {
 
 import { getProductById, getTenantCatalogCounts, getTenantCategories } from './queries'
 import {
-  bulkDeleteProductsSchema,
-  bulkUpdateProductsSchema,
-  CATEGORY_FIELD_MESSAGES,
-  createProductCategorySchema,
-  createProductSchema,
+  buildBulkDeleteProductsSchema,
+  buildBulkUpdateProductsSchema,
+  buildCreateCategorySchema,
+  buildCreateProductSchema,
+  buildDeleteCategorySchema,
+  buildDeleteProductSchema,
+  buildReorderProductCategoriesSchema,
+  buildUpdateCategorySchema,
+  buildUpdateProductSchema,
+  buildUpdateStockSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
-  deleteProductCategorySchema,
-  deleteProductSchema,
-  PRODUCT_FIELD_MESSAGES,
-  reorderProductCategoriesSchema,
   slugifyCategoryName,
-  updateProductCategorySchema,
-  updateProductSchema,
-  updateStockSchema,
 } from './schemas'
 import { toCatalogCategory } from './serializers'
 import {
@@ -165,7 +163,6 @@ function buildProductUpdateValues(
 function rethrowCategoryPgSlugError(
   actionName: string,
   error: unknown,
-  schema: typeof createProductCategorySchema | typeof updateProductCategorySchema,
   t: LocaleTranslator<'catalog'>,
 ): never {
   const pgError = extractPgErrorInfo(error)
@@ -177,7 +174,7 @@ function rethrowCategoryPgSlugError(
     ) {
       console.error(`[CatalogAction:${actionName}]`, error)
       const message = t('errors.categorySlugExists')
-      returnValidationErrors(schema, {
+      returnValidationErrors(z.object({ slug: z.string() }), {
         slug: { _errors: [message] },
       })
     }
@@ -188,10 +185,9 @@ function rethrowCategoryPgSlugError(
 export const createProductCategoryAction = tenantActionClient
   .inputSchema(async () => {
     const locale = await resolveActionLocale()
-    return localizeSchema(
-      createProductCategorySchema,
-      createLocaleTranslator(locale),
-      CATEGORY_FIELD_MESSAGES,
+    return buildCreateCategorySchema(
+      createLocaleTranslator(locale, 'catalog'),
+      createLocaleTranslator(locale, 'common'),
     )
   })
   .action(async ({ ctx, parsedInput }): Promise<CatalogCategory> => {
@@ -222,12 +218,7 @@ export const createProductCategoryAction = tenantActionClient
         .returning()
       created = row
     } catch (error) {
-      rethrowCategoryPgSlugError(
-        'createProductCategoryAction',
-        error,
-        createProductCategorySchema,
-        t,
-      )
+      rethrowCategoryPgSlugError('createProductCategoryAction', error, t)
     }
 
     revalidateCatalogPaths(ctx.tenant)
@@ -238,10 +229,9 @@ export const createProductCategoryAction = tenantActionClient
 export const updateProductCategoryAction = tenantActionClient
   .inputSchema(async () => {
     const locale = await resolveActionLocale()
-    return localizeSchema(
-      updateProductCategorySchema,
-      createLocaleTranslator(locale),
-      CATEGORY_FIELD_MESSAGES,
+    return buildUpdateCategorySchema(
+      createLocaleTranslator(locale, 'catalog'),
+      createLocaleTranslator(locale, 'common'),
     )
   })
   .action(async ({ ctx, parsedInput }): Promise<CatalogCategory> => {
@@ -280,12 +270,7 @@ export const updateProductCategoryAction = tenantActionClient
                 .limit(1)
             )[0]
     } catch (error) {
-      rethrowCategoryPgSlugError(
-        'updateProductCategoryAction',
-        error,
-        updateProductCategorySchema,
-        t,
-      )
+      rethrowCategoryPgSlugError('updateProductCategoryAction', error, t)
     }
 
     if (!updated) {
@@ -303,14 +288,16 @@ export const updateProductCategoryAction = tenantActionClient
   })
 
 export const reorderProductCategoriesAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return localizeSchema(
-      reorderProductCategoriesSchema,
-      createLocaleTranslator(locale),
-      CATEGORY_FIELD_MESSAGES,
-    )
-  })
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildReorderProductCategoriesSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<CatalogCategory[]> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     const ids = parsedInput.orderedIds
@@ -337,7 +324,7 @@ export const reorderProductCategoriesAction = tenantActionClient
     })
 
     if (mismatch) {
-      returnValidationErrors(reorderProductCategoriesSchema, {
+      returnValidationErrors(z.object({ orderedIds: z.array(z.string()) }), {
         orderedIds: { _errors: [t('errors.invalidCategoryOrder')] },
       })
     }
@@ -355,11 +342,7 @@ export const reorderProductCategoriesAction = tenantActionClient
 export const deleteProductCategoryAction = tenantActionClient
   .inputSchema(async () => {
     const locale = await resolveActionLocale()
-    return localizeSchema(
-      deleteProductCategorySchema,
-      createLocaleTranslator(locale),
-      CATEGORY_FIELD_MESSAGES,
-    )
+    return buildDeleteCategorySchema(createLocaleTranslator(locale, 'common'))
   })
   .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
@@ -386,7 +369,6 @@ export const deleteProductCategoryAction = tenantActionClient
 function rethrowProductPgError(
   actionName: string,
   error: unknown,
-  schema: typeof createProductSchema | typeof updateProductSchema,
   t: LocaleTranslator<'catalog'>,
 ): never {
   const pgError = extractPgErrorInfo(error)
@@ -399,7 +381,7 @@ function rethrowProductPgError(
     ) {
       console.error(`[CatalogAction:${actionName}]`, error)
       const message = t('errors.productSkuExists')
-      returnValidationErrors(schema, {
+      returnValidationErrors(z.object({ sku: z.string() }), {
         sku: { _errors: [message] },
       })
     }
@@ -411,7 +393,7 @@ function rethrowProductPgError(
       pgError.detail?.includes('category_id'))
   ) {
     console.error(`[CatalogAction:${actionName}]`, error)
-    returnValidationErrors(schema, {
+    returnValidationErrors(z.object({ categoryId: z.string().nullable() }), {
       categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
     })
   }
@@ -419,14 +401,16 @@ function rethrowProductPgError(
 }
 
 export const createProductAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return localizeSchema(
-      createProductSchema,
-      createLocaleTranslator(locale),
-      PRODUCT_FIELD_MESSAGES,
-    )
-  })
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildCreateProductSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<CatalogProduct> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     const entitlements = resolveTenantEntitlements(ctx.tenant)
@@ -487,11 +471,11 @@ export const createProductAction = tenantActionClient
         return { missingCategory: false as const, productId: createdProduct.id }
       })
     } catch (error) {
-      rethrowProductPgError('createProductAction', error, createProductSchema, t)
+      rethrowProductPgError('createProductAction', error, t)
     }
 
     if (txResult.missingCategory) {
-      returnValidationErrors(createProductSchema, {
+      returnValidationErrors(z.object({ categoryId: z.string().nullable() }), {
         categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
       })
     }
@@ -507,16 +491,17 @@ export const createProductAction = tenantActionClient
   })
 
 export const updateProductAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return localizeSchema(
-      updateProductSchema,
-      createLocaleTranslator(locale),
-      PRODUCT_FIELD_MESSAGES,
-    )
-  })
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildUpdateProductSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<CatalogProduct> => {
-    const rootT = createLocaleTranslator(ctx.locale)
     const t = createLocaleTranslator(ctx.locale, 'catalog')
 
     let txResult:
@@ -591,19 +576,19 @@ export const updateProductAction = tenantActionClient
         }
       })
     } catch (error) {
-      rethrowProductPgError('updateProductAction', error, updateProductSchema, t)
+      rethrowProductPgError('updateProductAction', error, t)
     }
 
     if (txResult.kind === 'not_found') {
       throw new ActionServerError(t('errors.productNotFound'))
     }
     if (txResult.kind === 'invalid_original_price') {
-      returnValidationErrors(updateProductSchema, {
-        originalPrice: { _errors: [rootT('catalog.validation.originalPriceMustExceedBase')] },
+      returnValidationErrors(z.object({ originalPrice: z.number().nullable() }), {
+        originalPrice: { _errors: [t('validation.originalPriceMustExceedBase')] },
       })
     }
     if (txResult.kind === 'missing_category') {
-      returnValidationErrors(updateProductSchema, {
+      returnValidationErrors(z.object({ categoryId: z.string().nullable() }), {
         categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
       })
     }
@@ -628,11 +613,7 @@ export const updateProductAction = tenantActionClient
 export const deleteProductAction = tenantActionClient
   .inputSchema(async () => {
     const locale = await resolveActionLocale()
-    return localizeSchema(
-      deleteProductSchema,
-      createLocaleTranslator(locale),
-      PRODUCT_FIELD_MESSAGES,
-    )
+    return buildDeleteProductSchema(createLocaleTranslator(locale, 'common'))
   })
   .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
@@ -765,24 +746,32 @@ async function executeBulkUpdateProducts(
 }
 
 export const bulkUpdateProductsAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return localizeSchema(
-      bulkUpdateProductsSchema,
-      createLocaleTranslator(locale),
-      PRODUCT_FIELD_MESSAGES,
-    )
-  })
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildBulkUpdateProductsSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<{ updatedCount: number }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     return await executeBulkUpdateProducts(ctx.tenant, parsedInput, t)
   })
 
 export const updateStockAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return localizeSchema(updateStockSchema, createLocaleTranslator(locale), PRODUCT_FIELD_MESSAGES)
-  })
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildUpdateStockSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<{ updatedCount: number }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     return await executeBulkUpdateProducts(
@@ -800,14 +789,16 @@ export const updateStockAction = tenantActionClient
   })
 
 export const bulkDeleteProductsAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return localizeSchema(
-      bulkDeleteProductsSchema,
-      createLocaleTranslator(locale),
-      PRODUCT_FIELD_MESSAGES,
-    )
-  })
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildBulkDeleteProductsSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<{ deletedCount: number }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     const uniqueIds = Array.from(new Set(parsedInput.productIds))

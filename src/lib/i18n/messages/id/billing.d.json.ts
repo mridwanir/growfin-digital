@@ -132,10 +132,5 @@ declare const messages: {
     scale: 'Paket Scale'
     starter: 'Paket Starter'
   }
-  validation: {
-    invalidOrderId: 'Format ID pesanan tidak valid'
-    orderIdRequired: 'ID pesanan wajib diisi'
-    packageTierRequired: 'Paket langganan wajib dipilih'
-  }
 }
 export default messages

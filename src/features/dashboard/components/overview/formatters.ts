@@ -1,3 +1,4 @@
+import type { TrafficChannelLabels } from '../labels'
 import type { AnalyticsRange, TrafficSourceItem } from '@/features/analytics'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
@@ -29,27 +30,21 @@ export function formatActivityBucketLabel(
 
 export function resolveTrafficChannelLabel(
   item: Pick<TrafficSourceItem, 'channelKey' | 'isCanonicalGroup' | 'label'>,
-  t: LocaleTranslator<'dashboard'>,
+  translatorOrLabels: LocaleTranslator<'dashboard'> | TrafficChannelLabels,
 ): string {
   if (!item.isCanonicalGroup) {
     return item.label
   }
 
   switch (item.channelKey) {
-    case 'direct': {
-      return t('overview.traffic.channels.direct')
-    }
-    case 'organic': {
-      return t('overview.traffic.channels.organic')
-    }
-    case 'social': {
-      return t('overview.traffic.channels.social')
-    }
-    case 'utm': {
-      return t('overview.traffic.channels.utm')
-    }
+    case 'direct':
+    case 'organic':
+    case 'social':
+    case 'utm':
     case 'whatsapp': {
-      return t('overview.traffic.channels.whatsapp')
+      return typeof translatorOrLabels === 'function'
+        ? translatorOrLabels(`overview.traffic.channels.${item.channelKey}`)
+        : translatorOrLabels[item.channelKey]
     }
     default: {
       return item.label

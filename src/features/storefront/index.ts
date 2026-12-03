@@ -7,6 +7,7 @@ export type {
   StorefrontCartLabels,
   StorefrontCatalogLabels,
   StorefrontChromeLabels,
+  StorefrontChromeMessages,
   StorefrontCustomizationLabels,
   StorefrontFeaturedCategoriesLabels,
   StorefrontFloatingSafetyTriggerLabels,
@@ -28,11 +29,7 @@ export type {
   StorefrontWhatsAppIntentsLabels,
   StorefrontWhatsAppLabels,
 } from './i18n'
-export {
-  formatChromeTemplate,
-  mapStorefrontMessagesToChromeLabels,
-  pickStorefrontIntentChrome,
-} from './i18n'
+export { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from './i18n'
 export * from './intent'
 export * from './preview'
 export * from './sections'

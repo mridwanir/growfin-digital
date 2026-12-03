@@ -1,16 +1,11 @@
 'use server'
 
+import type { CreateStoreOnboardingInput } from './schemas'
 import type { Tenant } from './types'
-import type {
-  BusinessType,
-  GooglePlaceTypesPayload,
-  OperatingHours,
-  TransactionIntent,
-} from '@/db/schema/auth'
 import type { GeneratedSeed } from '@/features/generator/server'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 
 import { db } from '@/db'
 import { member, organization } from '@/db/schema/auth'
@@ -35,31 +30,18 @@ import {
   authActionClient,
   extractPgErrorInfo,
   isNavigationError,
-  localizeSchema,
   resolveActionLocale,
   returnValidationErrors,
 } from '@/lib/safe-action'
 
-import { createStoreOnboardingSchema, ONBOARDING_FIELD_MESSAGES } from './schemas'
+import { buildCreateStoreOnboardingSchema } from './schemas'
 import { isTenantSlugTaken } from './server'
 
 import 'server-only'
 
-export interface CreateStoreOnboardingInput {
-  address?: string | null
-  businessType?: BusinessType | null
-  category: string
-  city?: string | null
-  googleMapsUrl?: string | null
-  googlePlaceId?: string | null
-  googlePlaceTypes?: GooglePlaceTypesPayload | null
-  locale?: AppLocale
-  name: string
-  operatingHours?: OperatingHours | null
-  phone: string
-  slug: string
-  transactionIntent?: TransactionIntent
-}
+export type { CreateStoreOnboardingInput }
+
+const slugValidationErrorSchema = z.object({ slug: z.string() })
 
 export interface CreateStoreOnboardingData {
   aiSeedSucceeded: boolean
@@ -78,10 +60,9 @@ export const createStoreOnboardingAction = authActionClient
         ? clientInput.locale
         : undefined
     const activeLocale = await resolveActionLocale(overrideLocale)
-    return localizeSchema(
-      createStoreOnboardingSchema,
+    return buildCreateStoreOnboardingSchema(
       createLocaleTranslator(activeLocale, 'auth'),
-      ONBOARDING_FIELD_MESSAGES,
+      createLocaleTranslator(activeLocale, 'common'),
     )
   })
   .action(async ({ ctx, parsedInput }): Promise<CreateStoreOnboardingData> => {
@@ -115,14 +96,14 @@ export const createStoreOnboardingAction = authActionClient
     const resolvedIntent = transactionIntent ?? getDefaultIntentForCategory(category)
 
     if (isReservedSlug(normalizedSlug)) {
-      returnValidationErrors(createStoreOnboardingSchema, {
+      returnValidationErrors(slugValidationErrorSchema, {
         slug: { _errors: [t('onboarding.errors.reservedSlug')] },
       })
     }
 
     // Validate slug uniqueness before calling OpenAI
     if (await isTenantSlugTaken(normalizedSlug)) {
-      returnValidationErrors(createStoreOnboardingSchema, {
+      returnValidationErrors(slugValidationErrorSchema, {
         slug: { _errors: [t('onboarding.errors.slugTaken')] },
       })
     }
@@ -232,7 +213,7 @@ export const createStoreOnboardingAction = authActionClient
         const detailLower = pgError.detail?.toLowerCase() ?? ''
         if (constraintLower.includes('slug') || detailLower.includes('slug')) {
           console.error('Failed to create store onboarding (slug conflict):', err)
-          returnValidationErrors(createStoreOnboardingSchema, {
+          returnValidationErrors(slugValidationErrorSchema, {
             slug: { _errors: [t('onboarding.errors.slugTaken')] },
           })
         }

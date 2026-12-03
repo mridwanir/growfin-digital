@@ -20,8 +20,8 @@ describe('TenantStatusBadge component', () => {
   it('renders localized Live status in id and en with >= 4.5:1 contrast', async () => {
     render(
       <div className="bg-page flex gap-2 p-4">
-        <TenantStatusBadge locale="id" status="published" />
-        <TenantStatusBadge locale="en" status="published" />
+        <TenantStatusBadge label="Aktif" status="published" />
+        <TenantStatusBadge label="Live" status="published" />
       </div>,
     )
 
@@ -38,8 +38,8 @@ describe('TenantStatusBadge component', () => {
   it('renders localized Expired status when isPlanExpired is true even if status is published', async () => {
     render(
       <div className="bg-page flex gap-2 p-4">
-        <TenantStatusBadge isPlanExpired locale="id" status="published" />
-        <TenantStatusBadge isPlanExpired locale="en" status="published" />
+        <TenantStatusBadge isPlanExpired label="Kedaluwarsa" status="published" />
+        <TenantStatusBadge isPlanExpired label="Expired" status="published" />
       </div>,
     )
 
@@ -55,8 +55,8 @@ describe('TenantStatusBadge component', () => {
   it('renders localized Locked status in id and en with >= 4.5:1 contrast', async () => {
     render(
       <div className="bg-page flex gap-2 p-4">
-        <TenantStatusBadge locale="id" status="locked" />
-        <TenantStatusBadge locale="en" status="locked" />
+        <TenantStatusBadge label="Terkunci" status="locked" />
+        <TenantStatusBadge label="Locked" status="locked" />
       </div>,
     )
 
@@ -72,8 +72,8 @@ describe('TenantStatusBadge component', () => {
   it('renders localized Draft status and supports explicit label override', async () => {
     render(
       <div className="bg-page flex gap-2 p-4">
-        <TenantStatusBadge locale="id" status="draft" />
-        <TenantStatusBadge locale="en" status="draft" />
+        <TenantStatusBadge label="Draf" status="draft" />
+        <TenantStatusBadge label="Draft" status="draft" />
         <TenantStatusBadge label="Custom Status" status="draft" />
       </div>,
     )
@@ -92,8 +92,8 @@ describe('TenantTierBadge component', () => {
   it('renders localized Draft badge for null tier in id and en with >= 4.5:1 contrast', async () => {
     render(
       <div className="bg-card flex gap-2 p-4">
-        <TenantTierBadge locale="id" tier={null} />
-        <TenantTierBadge locale="en" tier={null} />
+        <TenantTierBadge label="Draf" tier={null} />
+        <TenantTierBadge label="Draft" tier={null} />
       </div>,
     )
 
@@ -110,10 +110,10 @@ describe('TenantTierBadge component', () => {
   it('renders Starter, Growth, Scale, and Enterprise badges with >= 4.5:1 contrast', async () => {
     render(
       <div className="bg-card flex gap-2 p-4">
-        <TenantTierBadge locale="en" tier="starter" />
-        <TenantTierBadge locale="en" tier="growth" />
-        <TenantTierBadge locale="en" tier="scale" />
-        <TenantTierBadge locale="en" tier="enterprise" />
+        <TenantTierBadge label="Starter" tier="starter" />
+        <TenantTierBadge label="Growth" tier="growth" />
+        <TenantTierBadge label="Scale" tier="scale" />
+        <TenantTierBadge label="Enterprise" tier="enterprise" />
         <TenantTierBadge label="Partner" tier="enterprise" />
       </div>,
     )

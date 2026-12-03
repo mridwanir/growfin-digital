@@ -4,6 +4,7 @@ import { inArray } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -571,7 +572,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(singleTenantFixture.slug)
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -590,7 +591,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(multiTenantFixtureA.slug)
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -738,7 +739,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain(singleTenantFixture.tenant.name)
         expect(html).toContain(singleTenantFixture.slug)
         expect(html).toContain('Bandung')
@@ -781,7 +782,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
         expect(html).toContain('Bandung')
         expect(html).toContain('+62')
@@ -821,7 +822,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain('Produk')
         expect(html).toContain('Total Produk')
         expect(html).toContain('Kopi Susu Spesial')

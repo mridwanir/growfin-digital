@@ -38,7 +38,7 @@ import {
   StoryBlock,
   WhatsAppButtonBlock,
 } from '../blocks'
-import { mergeStorefrontChromeLabels } from '../i18n'
+import { StorefrontCatalogFilterProvider } from '../catalog'
 import { PreviewBlockFrame } from '../preview/preview-block-frame'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { getThemeManifest } from '../theme/manifest'
@@ -49,7 +49,7 @@ export interface RoastCraftRendererProps {
   config?: StorefrontConfig
   categories?: Category[]
   products?: ProductWithVariants[]
-  chrome?: Partial<StorefrontChromeLabels>
+  chrome: StorefrontChromeLabels
   locale?: AppLocale
   children?: ReactNode
   className?: string
@@ -59,7 +59,7 @@ export interface RoastCraftRendererProps {
   blockLabels?: Partial<Record<StorefrontBlockType, string>>
 }
 
-const DEFAULT_BLOCK_LABELS: Record<StorefrontBlockType, string> = {
+const PREVIEW_BLOCK_LABELS: Record<StorefrontBlockType, string> = {
   announcement_bar: 'Announcement bar',
   catalog_grid: 'Catalog grid',
   featured_categories: 'Featured categories',
@@ -131,7 +131,7 @@ export function RoastCraftRenderer({
   categories = [],
   products = [],
   chrome,
-  locale: _locale,
+  locale,
   selectedBlockId,
   onSelectBlock,
   blockLabels,
@@ -142,9 +142,9 @@ export function RoastCraftRenderer({
   const manifest = getThemeManifest(config?.theme?.layoutId)
   const resolvedFontFamily = config?.theme?.fontFamily || 'font-sans'
   const resolvedThemeColor = config?.theme?.themeColor || manifest.defaultTokens.accent
-  const resolvedChrome = mergeStorefrontChromeLabels(chrome)
+  const resolvedChrome = chrome
   const isInteractivePreview = onSelectBlock !== undefined || selectedBlockId !== undefined
-  const resolvedBlockLabels = { ...DEFAULT_BLOCK_LABELS, ...blockLabels }
+  const resolvedBlockLabels = { ...PREVIEW_BLOCK_LABELS, ...blockLabels }
 
   const rawEntries: RenderableEntry[] =
     config?.sections && config.sections.length > 0
@@ -233,7 +233,7 @@ export function RoastCraftRenderer({
           <FeaturedCategoriesBlock
             key={entry.id}
             categories={categories}
-            defaultTitle={resolvedChrome.featuredCategories.defaultTitle}
+            labels={resolvedChrome.featuredCategories}
             targetCatalogId={primaryCatalogBlock ? 'catalog' : undefined}
             block={toTypedBlock<FeaturedCategoriesContent>(
               entry,
@@ -291,6 +291,7 @@ export function RoastCraftRenderer({
             key={entry.id}
             block={toTypedBlock<GalleryBlockContent>(entry, 'sections', 'gallery')}
             labels={resolvedChrome.gallery}
+            locale={locale}
             tenant={tenant}
           />,
         )
@@ -358,19 +359,21 @@ export function RoastCraftRenderer({
       className={cn(resolvedFontFamily, className)}
       themeColor={resolvedThemeColor}
     >
-      <div
-        data-slot="storefront-layout-shell"
-        data-theme={manifest.id}
-        className={cn(
-          'relative flex min-h-screen flex-col overflow-x-hidden bg-(--rc-ivory,#FBF8F3) text-(--rc-espresso,#110D0A) antialiased',
-          containerClassName,
-        )}
-      >
-        {headerEntries.map(renderEntry)}
-        <main className="flex-1">{sectionEntries.map(renderEntry)}</main>
-        {footerEntries.map(renderEntry)}
-        {children}
-      </div>
+      <StorefrontCatalogFilterProvider>
+        <div
+          data-slot="storefront-layout-shell"
+          data-theme={manifest.id}
+          className={cn(
+            'relative flex min-h-screen flex-col overflow-x-hidden bg-(--rc-ivory,#FBF8F3) text-(--rc-espresso,#110D0A) antialiased',
+            containerClassName,
+          )}
+        >
+          {headerEntries.map(renderEntry)}
+          <main className="flex-1">{sectionEntries.map(renderEntry)}</main>
+          {footerEntries.map(renderEntry)}
+          {children}
+        </div>
+      </StorefrontCatalogFilterProvider>
     </DynamicThemeProvider>
   )
 }

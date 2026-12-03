@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
 
+import { createTestDashboardSidebarLabels } from '../../__fixtures__/labels'
 import { DashboardSidebar } from './dashboard-sidebar'
 import { NavMain } from './nav-main'
 import { NavUser } from './nav-user'
@@ -48,7 +49,7 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
 
     await render(
       <SidebarProvider>
-        <NavMain currentLocale="en" />
+        <NavMain helpHref="/en/help" labels={createTestDashboardSidebarLabels('en').navMain} />
       </SidebarProvider>,
     )
 
@@ -93,7 +94,7 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
 
     await render(
       <SidebarProvider>
-        <NavMain currentLocale="en" />
+        <NavMain helpHref="/en/help" labels={createTestDashboardSidebarLabels('en').navMain} />
       </SidebarProvider>,
     )
 
@@ -107,7 +108,7 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
 
     await render(
       <SidebarProvider>
-        <NavMain currentLocale="id" />
+        <NavMain helpHref="/help" labels={createTestDashboardSidebarLabels('id').navMain} />
       </SidebarProvider>,
     )
 
@@ -134,6 +135,7 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
         <DashboardSidebar
           baseDomain="meracikweb.id"
           currentLocale="en"
+          labels={createTestDashboardSidebarLabels('en')}
           currentTenant={{
             id: 'tenant-1',
             name: 'Kopi Senja',
@@ -165,7 +167,7 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
     await render(
       <SidebarProvider>
         <NavUser
-          currentLocale="en"
+          labels={createTestDashboardSidebarLabels('en').navUser}
           user={{
             name: 'Sari Dewi',
             email: 'owner@kopisenja.id',

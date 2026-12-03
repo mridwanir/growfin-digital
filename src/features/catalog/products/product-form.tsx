@@ -59,15 +59,13 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront'
-import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { createProductAction, updateProductAction } from '../actions'
 import {
-  createProductSchema,
+  buildCreateProductSchema,
+  buildUpdateProductFieldsSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
-  PRODUCT_FIELD_MESSAGES,
-  updateProductFieldsSchema,
 } from '../schemas'
 import { DeleteProductsDialog } from './delete-products-dialog'
 import { MediaGalleryField } from './media-gallery-field'
@@ -481,7 +479,7 @@ function validateAndBuildProductPayload(
     mergeFieldErrors(inventory.errors, mergeFieldErrors(additional.errors, variantsErrors)),
   )
 
-  const candidatePayload: CreateProductInput | UpdateProductFieldsInput = {
+  const candidatePayload = {
     name: input.name.trim(),
     basePrice: pricing.basePrice,
     categoryId: input.categoryId,
@@ -498,46 +496,10 @@ function validateAndBuildProductPayload(
     stock: inventory.stock,
     ...(shouldIncludeVariants ? { variants: input.variants } : {}),
   }
-
-  const translateZodKey = (key: string, values?: Record<string, number | string>) => {
-    if (key.startsWith('catalog.validation.')) {
-      const subKey = key.slice('catalog.'.length)
-      return tCatalog(subKey as 'validation.productNameRequired')
-    }
-    if (key === 'common.validation.invalidType') {
-      return tCommon('validation.invalidType', { expected: String(values?.expected ?? '') })
-    }
-    if (
-      key === 'common.validation.exactLength' ||
-      key === 'common.validation.minItems' ||
-      key === 'common.validation.minLength' ||
-      key === 'common.validation.minNumber'
-    ) {
-      const subKey = key.slice('common.'.length) as 'validation.minNumber'
-      return tCommon(subKey, { minimum: String(values?.minimum ?? 0) })
-    }
-    if (
-      key === 'common.validation.maxItems' ||
-      key === 'common.validation.maxLength' ||
-      key === 'common.validation.maxNumber'
-    ) {
-      const subKey = key.slice('common.'.length) as 'validation.maxNumber'
-      return tCommon(subKey, { maximum: String(values?.maximum ?? 0) })
-    }
-    if (key.startsWith('common.validation.')) {
-      const subKey = key.slice('common.'.length)
-      return tCommon(subKey as 'validation.required')
-    }
-    return undefined
-  }
-
-  const zodOptions = {
-    error: createZodErrorMap(translateZodKey, { fieldMessages: PRODUCT_FIELD_MESSAGES }),
-  }
   const hasCustomVariantErrors = Boolean(variantsErrors.variants?.length)
 
   if (input.mode === 'create') {
-    const parsed = createProductSchema.safeParse(candidatePayload, zodOptions)
+    const parsed = buildCreateProductSchema(tCatalog, tCommon).safeParse(candidatePayload)
     const errors = collectCombinedSchemaErrors(parsed, preValidationErrors, hasCustomVariantErrors)
     if (errors || !parsed.success) {
       return { errors: errors ?? preValidationErrors, success: false }
@@ -545,7 +507,7 @@ function validateAndBuildProductPayload(
     return { data: parsed.data, mode: 'create', success: true }
   }
 
-  const parsed = updateProductFieldsSchema.safeParse(candidatePayload, zodOptions)
+  const parsed = buildUpdateProductFieldsSchema(tCatalog, tCommon).safeParse(candidatePayload)
   const errors = collectCombinedSchemaErrors(parsed, preValidationErrors, hasCustomVariantErrors)
   if (errors || !parsed.success) {
     return { errors: errors ?? preValidationErrors, success: false }
@@ -1409,9 +1371,16 @@ export function ProductForm({
 
   const clearFieldError = (field: string) => {
     setFieldErrors(prev => {
-      if (!prev[field]) return prev
+      const prefix = `${field}.`
+      const hasMatch = Boolean(prev[field]) || Object.keys(prev).some(key => key.startsWith(prefix))
+      if (!hasMatch) return prev
       const next = { ...prev }
       delete next[field]
+      for (const key of Object.keys(next)) {
+        if (key.startsWith(prefix)) {
+          delete next[key]
+        }
+      }
       return next
     })
   }

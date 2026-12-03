@@ -7,8 +7,6 @@ import { Clock, ExternalLink, MapPin, Phone } from 'lucide-react'
 
 import { WEEKDAY_KEYS } from '@/lib/config/operating-hours'
 
-import { DEFAULT_OPERATING_HOURS_LABELS } from '../i18n'
-
 const WEEKDAY_INDEX_BY_KEY: Record<string, number> = {
   friday: 4,
   monday: 0,
@@ -37,7 +35,7 @@ function resolveScheduleDayLabel(
 export interface OperatingHoursBlockProps {
   block: StorefrontBlock<OperatingHoursBlockContent>
   tenant: Tenant
-  labels?: Partial<StorefrontOperatingHoursLabels>
+  labels: StorefrontOperatingHoursLabels
   className?: string
 }
 
@@ -47,7 +45,7 @@ export function OperatingHoursBlock({
   labels,
   className,
 }: OperatingHoursBlockProps) {
-  const resolvedLabels = { ...DEFAULT_OPERATING_HOURS_LABELS, ...labels }
+  const resolvedLabels = labels
   const operatingHours = (tenant.operatingHours as OperatingHours | null) ?? {}
 
   const sectionTitle = block.content?.title?.trim() || resolvedLabels.defaultTitle

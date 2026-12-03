@@ -6,7 +6,6 @@ import type { BrandingContent } from '@/db/schema/storefront'
 import { cn } from 'cn'
 import { ExternalLink, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react'
 
-import { DEFAULT_FOOTER_LABELS, formatChromeTemplate } from '../i18n'
 import {
   isIndonesianMobileNumber,
   normalizeWaNumber,
@@ -34,12 +33,10 @@ function InstagramIcon({ className }: { className?: string }) {
   )
 }
 
-const CURRENT_YEAR = new Date().getFullYear()
-
 export interface StorefrontFooterBlockProps {
   block: StorefrontBlock<StorefrontFooterContent>
   tenant: Tenant
-  labels?: Partial<StorefrontFooterLabels>
+  labels: StorefrontFooterLabels
   className?: string
 }
 
@@ -49,14 +46,7 @@ export function StorefrontFooterBlock({
   labels,
   className,
 }: StorefrontFooterBlockProps) {
-  const resolvedLabels: StorefrontFooterLabels = {
-    ...DEFAULT_FOOTER_LABELS,
-    ...labels,
-    navigation: {
-      ...DEFAULT_FOOTER_LABELS.navigation,
-      ...labels?.navigation,
-    },
-  }
+  const resolvedLabels = labels
   const branding =
     'brandingContent' in tenant && tenant.brandingContent
       ? (tenant.brandingContent as BrandingContent)
@@ -251,9 +241,7 @@ export function StorefrontFooterBlock({
         </div>
 
         <div className="flex flex-col items-center justify-between gap-2 border-t border-(--rc-border-dark,#2A221C) pt-6 text-xs text-white/45 sm:flex-row">
-          <span>
-            {formatChromeTemplate(resolvedLabels.copyright, { name, year: CURRENT_YEAR })}
-          </span>
+          <span>{resolvedLabels.copyright}</span>
           <span>{resolvedLabels.poweredBy}</span>
         </div>
       </div>

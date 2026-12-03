@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
 import { DeleteProductsDialog } from './delete-products-dialog'
@@ -19,7 +19,7 @@ function renderDialog(
   props: Partial<React.ComponentProps<typeof DeleteProductsDialog>> = {},
   locale: 'id' | 'en' = 'en',
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   const onOpenChange = props.onOpenChange ?? vi.fn()
   const onDeleted = props.onDeleted ?? vi.fn()
 

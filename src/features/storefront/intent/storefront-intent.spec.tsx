@@ -4,23 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import enStorefront from '@/lib/i18n/messages/en/storefront.json'
-
 import {
+  createTestStorefrontChromeLabels,
+  createTestStorefrontIntentChromeLabels,
   mockFnbProduct,
   mockSimpleProduct,
   mockStorefrontTenant,
 } from '../__fixtures__/storefront-fixtures'
 import { WhatsAppButtonBlock } from '../blocks/whatsapp-button'
 import { createCartStore, useCartItemCount } from '../cart'
-import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from '../i18n'
 import { DynamicThemeProvider } from '../theme/dynamic-theme-provider'
 import { StorefrontIntent } from './index'
 
 import '@/styles/globals.css'
 
-const enIntentChrome = pickStorefrontIntentChrome(mapStorefrontMessagesToChromeLabels(enStorefront))
-
+const idChrome = createTestStorefrontChromeLabels('id')
+const idIntentChrome = createTestStorefrontIntentChromeLabels('id')
+const enIntentChrome = createTestStorefrontIntentChromeLabels('en')
 function CartCountBadge() {
   const count = useCartItemCount()
   return <output data-testid="intent-cart-count">{count}</output>
@@ -50,6 +50,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       try {
         await render(
           <StorefrontIntent.Root
+            chrome={idIntentChrome}
             initialStore={cartStore}
             tenant={{ ...mockStorefrontTenant, slug: 'kopi-senja' }}
           >
@@ -115,7 +116,11 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       }
 
       await render(
-        <StorefrontIntent.Root initialStore={cartStore} tenant={mockStorefrontTenant}>
+        <StorefrontIntent.Root
+          chrome={idIntentChrome}
+          initialStore={cartStore}
+          tenant={mockStorefrontTenant}
+        >
           <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
           <StorefrontIntent.ActionTrigger product={secondCustomProduct} />
           <StorefrontIntent.CustomizationModal />
@@ -157,7 +162,11 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
 
     it('keeps Base UI Dialog accessibility and insulates MeracikWeb chrome tokens from custom --storefront-accent', async () => {
       await render(
-        <StorefrontIntent.Root initialStore={cartStore} tenant={mockStorefrontTenant}>
+        <StorefrontIntent.Root
+          chrome={idIntentChrome}
+          initialStore={cartStore}
+          tenant={mockStorefrontTenant}
+        >
           <DynamicThemeProvider themeColor="#ec4899">
             <StorefrontIntent.ActionTrigger product={mockFnbProduct} />
             <StorefrontIntent.CustomizationModal />
@@ -230,13 +239,18 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       await expect.element(page.getByText('Add-ons (Optional)')).toBeVisible()
       await expect.element(page.getByText('Special Notes (Optional)')).toBeVisible()
       await expect.element(page.getByRole('button', { name: 'Add to Cart' })).toBeVisible()
+      await expect.element(page.getByAltText('Kopi Susu Gula Aren gallery').first()).toBeVisible()
     })
   })
 
   describe('trayTrigger, FloatingSafetyTrigger, and Sheet', () => {
     it('updates TrayTrigger live item count and opens Sheet on click', async () => {
       await render(
-        <StorefrontIntent.Root initialStore={cartStore} tenant={mockStorefrontTenant}>
+        <StorefrontIntent.Root
+          chrome={idIntentChrome}
+          initialStore={cartStore}
+          tenant={mockStorefrontTenant}
+        >
           <StorefrontIntent.TrayTrigger />
           <StorefrontIntent.ActionTrigger product={mockSimpleProduct} />
           <StorefrontIntent.Sheet />
@@ -258,6 +272,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
     it('renders FloatingSafetyTrigger ONLY when !hasVisibleHeaderNav && trayCount > 0 with safe-area padding', async () => {
       const { rerender } = await render(
         <StorefrontIntent.Root
+          chrome={idIntentChrome}
           hasVisibleHeaderNav={true}
           initialStore={cartStore}
           tenant={mockStorefrontTenant}
@@ -275,6 +290,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       // Hide header_nav with non-empty tray -> FloatingSafetyTrigger appears with safe-area clearance
       await rerender(
         <StorefrontIntent.Root
+          chrome={idIntentChrome}
           hasVisibleHeaderNav={false}
           initialStore={cartStore}
           tenant={mockStorefrontTenant}
@@ -329,8 +345,13 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       })
 
       const { rerender } = await render(
-        <StorefrontIntent.Root initialStore={cartStore} tenant={landlineTenant}>
+        <StorefrontIntent.Root
+          chrome={idIntentChrome}
+          initialStore={cartStore}
+          tenant={landlineTenant}
+        >
           <WhatsAppButtonBlock
+            labels={idChrome.whatsappButton}
             tenant={landlineTenant as never}
             block={{
               id: 'blk-wa',
@@ -392,6 +413,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       try {
         await render(
           <StorefrontIntent.Root
+            chrome={idIntentChrome}
             initialStore={cartStore}
             tenant={{
               ...mockStorefrontTenant,
@@ -631,6 +653,7 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
         await userEvent.keyboard('{Escape}')
         await rerender(
           <StorefrontIntent.Root
+            chrome={idIntentChrome}
             initialStore={cartStore}
             locale="id"
             tenant={{
@@ -830,6 +853,60 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       } finally {
         window.history.pushState({}, '', originalPath)
       }
+    })
+
+    it('throws explicit errors when standalone StorefrontIntent controls lack StorefrontIntent.Root and explicit labels', async () => {
+      await expect(
+        render(<StorefrontIntent.ActionTrigger product={mockSimpleProduct} />),
+      ).rejects.toThrow(/requires StorefrontIntent\.Root/i)
+
+      await expect(render(<StorefrontIntent.TrayTrigger />)).rejects.toThrow(
+        /requires StorefrontIntent\.Root/i,
+      )
+
+      await expect(render(<StorefrontIntent.Sheet />)).rejects.toThrow(
+        /requires StorefrontIntent\.Root/i,
+      )
+
+      await expect(
+        render(
+          <StorefrontIntent.Sheet
+            intakeLabels={idChrome.intake}
+            open={true}
+            tenant={mockStorefrontTenant}
+            validationLabels={idChrome.validation}
+            whatsappIntentsLabels={idChrome.whatsappIntents}
+            whatsappLabels={idChrome.whatsapp}
+            labels={{
+              ...idChrome.cart,
+              modes: {
+                ...idChrome.cart.modes,
+                DELIVERY: '',
+              },
+            }}
+          />,
+        ),
+      ).rejects.toThrow(/requires StorefrontIntent\.Root/i)
+
+      await expect(
+        render(
+          <StorefrontIntent.Sheet
+            intakeLabels={idChrome.intake}
+            labels={idChrome.cart}
+            open={true}
+            tenant={mockStorefrontTenant}
+            validationLabels={idChrome.validation}
+            whatsappLabels={idChrome.whatsapp}
+            whatsappIntentsLabels={{
+              ...idChrome.whatsappIntents,
+              reservation: {
+                ...idChrome.whatsappIntents.reservation,
+                guestCountLabel: '',
+              },
+            }}
+          />,
+        ),
+      ).rejects.toThrow(/requires StorefrontIntent\.Root/i)
     })
   })
 })

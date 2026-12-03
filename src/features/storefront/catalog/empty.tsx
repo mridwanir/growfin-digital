@@ -18,9 +18,9 @@ import {
 import { useOptionalProductCatalog } from './context'
 
 export function ProductCatalogEmpty({
-  title = 'Produk Tidak Ditemukan',
-  description = 'Tidak ada produk yang sesuai dengan filter atau kata kunci pencarian Anda.',
-  actionLabel = 'Reset Filter',
+  title,
+  description,
+  actionLabel,
   onReset: explicitOnReset,
   showReset = true,
   icon,

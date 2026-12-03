@@ -119,10 +119,11 @@ describe('updateTenantSettingsAction seam', () => {
 
     expect(result.data).toBeUndefined()
     expect(result.serverError).toBeUndefined()
-    expect(result.validationErrors).toMatchObject({
-      fieldErrors: expect.objectContaining({
-        address: expect.any(Array),
-      }),
+    expect(result.validationErrors).toEqual({
+      formErrors: [],
+      fieldErrors: {
+        address: ['Invalid value type (expected string)'],
+      },
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
@@ -258,10 +259,11 @@ describe('updateTenantSettingsAction seam', () => {
         phone: badPhone,
       })
 
-      expect(result).toMatchObject({
+      expect(result).toEqual({
         validationErrors: {
+          formErrors: [],
           fieldErrors: {
-            phone: expect.any(Array),
+            phone: ['Invalid Indonesian mobile number'],
           },
         },
       })
@@ -382,11 +384,26 @@ describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
-    const settingsValidation = await updateTenantSettingsAction({ phone: '0215551234' })
-    expect(settingsValidation).toMatchObject({
+    const settingsValidation = await updateTenantSettingsAction({
+      name: '   ',
+      address: 99999 as never,
+      businessType: 'invalid' as never,
+      defaultLocale: 'fr' as never,
+      operatingHours: 'invalid' as never,
+      phone: '0215551234',
+      transactionIntent: 'invalid' as never,
+    })
+    expect(settingsValidation).toEqual({
       validationErrors: {
+        formErrors: [],
         fieldErrors: {
+          name: ['Wajib diisi'],
+          address: ['Tipe data tidak sesuai (diharapkan string)'],
+          businessType: ['Pilihan tidak valid'],
+          defaultLocale: ['Pilihan tidak valid'],
+          operatingHours: ['Tipe data tidak sesuai (diharapkan object)'],
           phone: ['Nomor HP Indonesia tidak valid'],
+          transactionIntent: ['Pilihan tidak valid'],
         },
       },
     })

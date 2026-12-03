@@ -1,3 +1,4 @@
+import type { DashboardSettingsTab } from './search-params'
 import type {
   BusinessType,
   OperatingHours,
@@ -10,8 +11,10 @@ import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytic
 import type { MerchantTenantSummary } from '@/features/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-export const SETTINGS_TABS = ['general', 'hours', 'billing', 'domain'] as const
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
+import { DASHBOARD_SETTINGS_TABS } from './search-params'
+
+export const SETTINGS_TABS = DASHBOARD_SETTINGS_TABS
+export type SettingsTab = DashboardSettingsTab
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
@@ -48,6 +51,22 @@ export interface OverviewTenant {
   slug: string
   status: StoreStatus
   transactionIntent: TransactionIntent
+}
+
+export interface DashboardOverviewTenant {
+  businessType?: string | null
+  category?: string | null
+  city?: string | null
+  customDomain?: string | null
+  domainActiveUntil?: Date | null
+  id: string
+  name: string
+  packageTier?: string | null
+  phone?: string | null
+  siteActiveUntil?: Date | null
+  slug: string
+  status?: string | null
+  transactionIntent?: string | null
 }
 
 export interface DashboardOverviewData {

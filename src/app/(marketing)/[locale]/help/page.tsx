@@ -1,18 +1,16 @@
 import type { Metadata } from 'next'
 
-import { getTranslations, setRequestLocale } from 'next-intl/server'
+import { getTranslations } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { locale as getRootLocale } from 'next/root-params'
 import { Suspense } from 'react'
 
 import {
-  buildFooterLabels,
-  buildHelpPageLabels,
   buildMarketingMetadata,
-  buildNavbarLabels,
+  HelpAuthActions,
+  HelpAuthActionsFallback,
   HelpCenter,
-} from '@/features/marketing'
-import { HelpAuthActions, HelpAuthActionsFallback } from '@/features/marketing/server'
+} from '@/features/marketing/server'
 import { isSupportedLocale, resolveSupportedLocale } from '@/lib/i18n/locales'
 
 interface HelpPageProps {
@@ -32,29 +30,24 @@ export default async function HelpPage() {
     notFound()
   }
 
-  setRequestLocale(rawLocale)
   const t = await getTranslations({ locale: rawLocale, namespace: 'marketing' })
-
-  const labels = buildHelpPageLabels(t)
-  const navbarLabels = buildNavbarLabels(t)
+  const loginLabel = t('navbar.login')
+  const registerLabel = t('navbar.register')
   const authActionProps = {
-    backToDashboardLabel: labels.backToDashboard,
-    loginLabel: navbarLabels.login,
-    registerLabel: navbarLabels.register,
+    backToDashboardLabel: t('help.backToDashboard'),
+    loginLabel,
+    registerLabel,
   }
 
   return (
     <HelpCenter
-      footerLabels={buildFooterLabels(t)}
-      labels={labels}
       locale={rawLocale}
-      navbarLabels={navbarLabels}
       desktopActionsSlot={
         <Suspense
           fallback={
             <HelpAuthActionsFallback
-              loginLabel={navbarLabels.login}
-              registerLabel={navbarLabels.register}
+              loginLabel={loginLabel}
+              registerLabel={registerLabel}
               variant="desktop"
             />
           }
@@ -66,8 +59,8 @@ export default async function HelpPage() {
         <Suspense
           fallback={
             <HelpAuthActionsFallback
-              loginLabel={navbarLabels.login}
-              registerLabel={navbarLabels.register}
+              loginLabel={loginLabel}
+              registerLabel={registerLabel}
               variant="mobile-drawer"
             />
           }
@@ -79,8 +72,8 @@ export default async function HelpPage() {
         <Suspense
           fallback={
             <HelpAuthActionsFallback
-              loginLabel={navbarLabels.login}
-              registerLabel={navbarLabels.register}
+              loginLabel={loginLabel}
+              registerLabel={registerLabel}
               variant="mobile-header"
             />
           }

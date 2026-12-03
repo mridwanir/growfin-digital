@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import enMarketing from '@/lib/i18n/messages/en/marketing.json'
-import idMarketing from '@/lib/i18n/messages/id/marketing.json'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { Navbar } from './navbar'
 
@@ -15,6 +14,8 @@ import '@/styles/globals.css'
 const marketingReplaceMock = vi.fn()
 const platformRefreshMock = vi.fn()
 let mockedLocale: 'en' | 'id' = 'en'
+const enMarketing = getTestMessagesForLocale('en').marketing
+const idMarketing = getTestMessagesForLocale('id').marketing
 
 vi.mock('@/i18n/navigation', () => ({
   Link: ({ href, ...props }: ComponentProps<'a'> & { href: string }) => {
@@ -42,6 +43,7 @@ describe('Marketing Navbar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockedLocale = 'en'
+    document.cookie = 'NEXT_LOCALE=; path=/; max-age=0'
   })
 
   afterEach(async () => {
@@ -167,5 +169,41 @@ describe('Marketing Navbar', () => {
     await expect
       .element(dialog.getByRole('link', { name: 'Back to Dashboard' }))
       .toHaveAttribute('href', '/dashboard')
+  })
+
+  it('switches locale inside the Indonesian mobile drawer and keeps 375px layout free of horizontal overflow', async () => {
+    await page.viewport(375, 812)
+    mockedLocale = 'id'
+
+    await render(<Navbar labels={idMarketing.navbar} locale="id" />)
+
+    const menuTrigger = page.getByRole('button', { name: idMarketing.navbar.openMenu })
+    await expect.element(menuTrigger).toBeVisible()
+    await menuTrigger.click()
+
+    const drawer = page.getByRole('dialog')
+    await expect.element(drawer).toBeVisible()
+    await expect
+      .element(drawer.getByRole('link', { name: idMarketing.navbar.help }))
+      .toHaveAttribute('href', '/help')
+
+    const drawerSwitchButton = drawer.getByRole('button', { name: 'Ganti ke English' })
+    await expect.element(drawerSwitchButton).toBeVisible()
+    await drawerSwitchButton.click()
+    expect(document.cookie).toContain('NEXT_LOCALE=en')
+    expect(marketingReplaceMock).toHaveBeenCalledWith('/', { locale: 'en' })
+
+    await userEvent.keyboard('{Escape}')
+    const navElement = document.querySelector('header nav')
+    if (!navElement) {
+      throw new Error('Expected header nav element to be rendered')
+    }
+    const navRect = navElement.getBoundingClientRect()
+    const menuRect = menuTrigger.element().getBoundingClientRect()
+    expect(navRect.right).toBeLessThanOrEqual(document.documentElement.clientWidth)
+    expect(menuRect.right).toBeLessThanOrEqual(navRect.right)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    )
   })
 })

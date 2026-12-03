@@ -1,10 +1,8 @@
-import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
-
+import { createTestCatalogRetryBannerLabels } from '../__fixtures__/labels'
 import { CatalogRetryBanner } from './catalog-retry-banner'
 
 import '@/styles/globals.css'
@@ -19,19 +17,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 function renderBanner(locale: 'en' | 'id') {
-  const messages = getMessagesForLocale(locale)
-  return render(
-    <NextIntlClientProvider
-      locale={locale}
-      timeZone="Asia/Jakarta"
-      messages={{
-        common: messages.common,
-        dashboard: messages.dashboard,
-      }}
-    >
-      <CatalogRetryBanner />
-    </NextIntlClientProvider>,
-  )
+  return render(<CatalogRetryBanner labels={createTestCatalogRetryBannerLabels(locale)} />)
 }
 
 describe('CatalogRetryBanner browser mode component', () => {

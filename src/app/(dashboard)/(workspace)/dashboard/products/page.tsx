@@ -1,5 +1,7 @@
 import { NextIntlClientProvider } from 'next-intl'
+import { Suspense } from 'react'
 
+import { Skeleton } from '@/components/ui/skeleton'
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
 import { ProductsWorkspace } from '@/features/catalog'
@@ -7,18 +9,31 @@ import { getTenantCategories, getTenantProducts } from '@/features/catalog/serve
 import { getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
-interface TenantProductsPageProps {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>
+function ProductsWorkspaceFallback() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-4 w-80" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </div>
+      <Skeleton className="h-10 w-full rounded-lg" />
+      <Skeleton className="h-96 w-full rounded-xl" />
+    </div>
+  )
 }
 
-export default async function TenantProductsPage(props?: TenantProductsPageProps) {
-  const [{ currentTenant: tenant, session }, platformLocale, resolvedSearchParams] =
-    await Promise.all([
-      requireActiveTenantContext(),
-      getPlatformRequestLocale(),
-      props?.searchParams ?? Promise.resolve(undefined),
-    ])
-
+export default async function TenantProductsPage() {
+  const [{ currentTenant: tenant, session }, platformLocale] = await Promise.all([
+    requireActiveTenantContext(),
+    getPlatformRequestLocale(),
+  ])
   const [categories, products] = await Promise.all([
     getTenantCategories(tenant.id, session.user.id),
     getTenantProducts(tenant.id, session.user.id),
@@ -30,18 +45,36 @@ export default async function TenantProductsPage(props?: TenantProductsPageProps
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
       messages={{
-        catalog: messages.catalog,
-        common: messages.common,
+        catalog: {
+          actions: messages.catalog.actions,
+          breadcrumbLabel: messages.catalog.breadcrumbLabel,
+          bulkBar: messages.catalog.bulkBar,
+          csv: messages.catalog.csv,
+          deleteDialog: messages.catalog.deleteDialog,
+          errors: messages.catalog.errors,
+          exportDialog: messages.catalog.exportDialog,
+          filters: messages.catalog.filters,
+          kpis: messages.catalog.kpis,
+          pagination: messages.catalog.pagination,
+          sort: messages.catalog.sort,
+          statusBadges: messages.catalog.statusBadges,
+          table: messages.catalog.table,
+          updateStockDialog: messages.catalog.updateStockDialog,
+          workspace: messages.catalog.workspace,
+        },
+        common: {
+          actions: messages.common.actions,
+        },
       }}
     >
-      <ProductsWorkspace
-        initialCategories={categories ?? []}
-        initialProducts={products ?? []}
-        initialSearchParams={resolvedSearchParams}
-        maxProducts={entitlements.capabilities.maxProducts}
-      />
+      <Suspense fallback={<ProductsWorkspaceFallback />}>
+        <ProductsWorkspace
+          initialCategories={categories ?? []}
+          initialProducts={products ?? []}
+          maxProducts={entitlements.capabilities.maxProducts}
+        />
+      </Suspense>
     </NextIntlClientProvider>
   )
 }

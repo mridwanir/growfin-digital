@@ -2,33 +2,33 @@ import type { SubscriptionPaymentRecord, TenantSettingsData } from '@/features/d
 
 import { NextIntlClientProvider } from 'next-intl'
 import { redirect } from 'next/navigation'
+import { Suspense } from 'react'
 
+import { Skeleton } from '@/components/ui/skeleton'
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { getTenantSubscriptionPayments } from '@/features/billing/server'
 import { getTenantCatalogCounts } from '@/features/catalog/server'
-import {
-  CustomDomainTab,
-  PlanBillingTab,
-  resolveSettingsTab,
-  SettingsClient,
-} from '@/features/dashboard'
+import { CustomDomainTab, PlanBillingTab, SettingsClient } from '@/features/dashboard'
 import { getTenantSettings } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { createLocaleTranslator, getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
-interface TenantSettingsPageProps {
-  searchParams?: Promise<{ tab?: string }>
+function SettingsClientFallback() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-6">
+      <Skeleton className="h-11 w-full rounded-lg sm:w-96" />
+      <Skeleton className="h-96 w-full rounded-xl" />
+    </div>
+  )
 }
 
-export default async function TenantSettingsPage(props?: TenantSettingsPageProps) {
-  const [{ currentTenant: tenant, session }, platformLocale, resolvedSearchParams] =
-    await Promise.all([
-      requireActiveTenantContext(),
-      getPlatformRequestLocale(),
-      props?.searchParams,
-    ])
+export default async function TenantSettingsPage() {
+  const [{ currentTenant: tenant, session }, platformLocale] = await Promise.all([
+    requireActiveTenantContext(),
+    getPlatformRequestLocale(),
+  ])
 
   const [fullSettings, catalogCounts, payments] = await Promise.all([
     getTenantSettings(tenant.id, session.user.id),
@@ -42,7 +42,6 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
 
   const messages = getMessagesForLocale(platformLocale)
   const t = createLocaleTranslator(platformLocale, 'dashboard')
-  const initialTab = resolveSettingsTab(resolvedSearchParams?.tab)
   const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
 
   const initialTenant: TenantSettingsData = {
@@ -79,11 +78,21 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
       messages={{
-        billing: messages.billing,
-        common: messages.common,
-        dashboard: messages.dashboard,
+        billing: {
+          checkout: messages.billing.checkout,
+          planBilling: messages.billing.planBilling,
+          statuses: messages.billing.statuses,
+          tierBadges: messages.billing.tierBadges,
+          tiers: messages.billing.tiers,
+        },
+        common: {
+          actions: messages.common.actions,
+        },
+        dashboard: {
+          errors: messages.dashboard.errors,
+          settings: messages.dashboard.settings,
+        },
       }}
     >
       <div className="flex flex-col gap-6">
@@ -94,31 +103,32 @@ export default async function TenantSettingsPage(props?: TenantSettingsPageProps
           <p className="text-secondary mt-1 text-sm text-pretty">{t('settings.pageDescription')}</p>
         </div>
 
-        <SettingsClient
-          baseDomain={baseDomain}
-          initialTab={initialTab}
-          initialTenant={initialTenant}
-          tenantId={tenant.id}
-          tenantSlug={tenant.slug}
-          billingContent={
-            <PlanBillingTab
-              baseDomain={baseDomain}
-              categoryCount={catalogCounts.categoryCount}
-              midtransClientKey={env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
-              midtransIsProduction={env.MIDTRANS_IS_PRODUCTION}
-              payments={paymentRecords}
-              productCount={catalogCounts.productCount}
-              tenant={initialTenant}
-            />
-          }
-          domainContent={
-            <CustomDomainTab
-              baseDomain={baseDomain}
-              locale={platformLocale}
-              tenant={initialTenant}
-            />
-          }
-        />
+        <Suspense fallback={<SettingsClientFallback />}>
+          <SettingsClient
+            baseDomain={baseDomain}
+            initialTenant={initialTenant}
+            tenantId={tenant.id}
+            tenantSlug={tenant.slug}
+            billingContent={
+              <PlanBillingTab
+                baseDomain={baseDomain}
+                categoryCount={catalogCounts.categoryCount}
+                midtransClientKey={env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
+                midtransIsProduction={env.MIDTRANS_IS_PRODUCTION}
+                payments={paymentRecords}
+                productCount={catalogCounts.productCount}
+                tenant={initialTenant}
+              />
+            }
+            domainContent={
+              <CustomDomainTab
+                baseDomain={baseDomain}
+                locale={platformLocale}
+                tenant={initialTenant}
+              />
+            }
+          />
+        </Suspense>
       </div>
     </NextIntlClientProvider>
   )

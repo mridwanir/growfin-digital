@@ -4,17 +4,19 @@ import { notFound, redirect } from 'next/navigation'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
-  buildLocalBusinessJsonLd,
-  buildSiteMetadata,
   ExpiredSiteScreen,
-  formatChromeTemplate,
   hasVisibleHeaderNav,
   MeracikWatermark,
   pickStorefrontIntentChrome,
   RoastCraftRenderer,
   StorefrontIntent,
 } from '@/features/storefront'
-import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
+import {
+  buildLocalBusinessJsonLd,
+  buildSiteMetadata,
+  getStorefrontChromeLabels,
+  getStorefrontDataBySlug,
+} from '@/features/storefront/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale } from '@/lib/i18n/locales'
@@ -40,9 +42,9 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
-    const chrome = getStorefrontChromeLabels(tenantLocale)
+    const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
     return {
-      description: formatChromeTemplate(chrome.expired.description, { businessName: tenant.name }),
+      description: chrome.expired.description,
       robots: { follow: false, index: false },
       title: `${tenant.name} - ${chrome.expired.heading}`,
     }
@@ -74,7 +76,7 @@ export default async function SitePage({ params }: SitePageProps) {
 
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const chrome = getStorefrontChromeLabels(tenantLocale)
+  const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {

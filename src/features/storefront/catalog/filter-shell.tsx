@@ -2,31 +2,22 @@
 
 import type { ReactNode } from 'react'
 
-import type { StorefrontCatalogLabels, StorefrontChromeLabels } from '../i18n'
+import type { StorefrontCatalogLabels } from '../i18n'
 import type { ProductCatalogContextValue } from './types'
 import type { Category } from '@/db/schema/catalog'
 
 import { cn } from 'cn'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { ProductCatalogCategoryBar } from './category-bar'
 import { ProductCatalogContext } from './context'
 import { ProductCatalogEmpty } from './empty'
+import { useOptionalStorefrontCatalogFilter } from './filter-context'
 import { ProductCatalogSearchInput } from './search-input'
-
-export interface CatalogCategoryEventDetail {
-  categoryId?: string | null
-}
-
-export interface CatalogSearchEventDetail {
-  query?: string
-  searchQuery?: string
-}
 
 export interface CatalogFilterShellProps {
   categories: Category[]
-  labels?: Partial<StorefrontCatalogLabels> | Partial<StorefrontChromeLabels['catalog']>
+  labels: StorefrontCatalogLabels
   showCategoryBar?: boolean
   showSearch?: boolean
   searchPlaceholder?: string
@@ -66,29 +57,6 @@ function resolveCategoryMatchTarget(
   return matched ? matched.id : activeCategory
 }
 
-function parseCategoryEventDetail(detail: unknown): string {
-  if (typeof detail === 'string') {
-    return detail || 'all'
-  }
-  if (detail && typeof detail === 'object' && 'categoryId' in detail) {
-    const value = (detail as CatalogCategoryEventDetail).categoryId
-    return typeof value === 'string' && value.length > 0 ? value : 'all'
-  }
-  return 'all'
-}
-
-function parseSearchEventDetail(detail: unknown): string {
-  if (typeof detail === 'string') {
-    return detail
-  }
-  if (detail && typeof detail === 'object') {
-    const record = detail as CatalogSearchEventDetail
-    if (typeof record.query === 'string') return record.query
-    if (typeof record.searchQuery === 'string') return record.searchQuery
-  }
-  return ''
-}
-
 export function CatalogFilterShell({
   categories,
   labels,
@@ -102,52 +70,57 @@ export function CatalogFilterShell({
   children,
 }: CatalogFilterShellProps) {
   const generatedId = useId()
-  const resolvedLabels = useMemo(() => ({ ...DEFAULT_CATALOG_LABELS, ...labels }), [labels])
+  const sharedFilterContext = useOptionalStorefrontCatalogFilter()
+  const resolvedLabels = labels
   const resolvedScopeId = scopeCategoryId?.trim() || null
-  const [activeCategoryState, setActiveCategoryState] = useState<string>(resolvedScopeId ?? 'all')
-  const activeCategory = resolvedScopeId ?? activeCategoryState
-  const [searchQuery, setSearchQuery] = useState<string>('')
+  const useSharedFilter = !resolvedScopeId && sharedFilterContext !== null
+
+  const [localActiveCategory, setLocalActiveCategory] = useState<string>(resolvedScopeId ?? 'all')
+  const [localSearchQuery, setLocalSearchQuery] = useState<string>('')
   const [visibleCount, setVisibleCount] = useState<number>(initialCount)
   const containerRef = useRef<HTMLDivElement | null>(null)
+
+  const activeCategory = resolvedScopeId
+    ? resolvedScopeId
+    : useSharedFilter
+      ? sharedFilterContext.activeCategory
+      : localActiveCategory
+
+  const searchQuery = useSharedFilter ? sharedFilterContext.searchQuery : localSearchQuery
 
   const setActiveCategory = useCallback(
     (category: string) => {
       if (resolvedScopeId) {
         return
       }
-      setActiveCategoryState(category || 'all')
+      if (useSharedFilter) {
+        sharedFilterContext.setActiveCategory(category || 'all')
+        return
+      }
+      setLocalActiveCategory(category || 'all')
     },
-    [resolvedScopeId],
+    [resolvedScopeId, sharedFilterContext, useSharedFilter],
+  )
+
+  const setSearchQuery = useCallback(
+    (query: string) => {
+      if (useSharedFilter) {
+        sharedFilterContext.setSearchQuery(query)
+        return
+      }
+      setLocalSearchQuery(query)
+    },
+    [sharedFilterContext, useSharedFilter],
   )
 
   const resetFilters = useCallback(() => {
-    setActiveCategoryState(resolvedScopeId ?? 'all')
-    setSearchQuery('')
-  }, [resolvedScopeId])
-
-  useEffect(() => {
-    if (resolvedScopeId) {
+    if (useSharedFilter) {
+      sharedFilterContext.resetFilters()
       return
     }
-
-    const handleCategoryEvent = (event: Event) => {
-      const customEvent = event as CustomEvent<unknown>
-      setActiveCategoryState(parseCategoryEventDetail(customEvent.detail))
-    }
-
-    const handleSearchEvent = (event: Event) => {
-      const customEvent = event as CustomEvent<unknown>
-      setSearchQuery(parseSearchEventDetail(customEvent.detail))
-    }
-
-    window.addEventListener('growfin:catalog-category', handleCategoryEvent)
-    window.addEventListener('growfin:catalog-search', handleSearchEvent)
-
-    return () => {
-      window.removeEventListener('growfin:catalog-category', handleCategoryEvent)
-      window.removeEventListener('growfin:catalog-search', handleSearchEvent)
-    }
-  }, [resolvedScopeId])
+    setLocalActiveCategory(resolvedScopeId ?? 'all')
+    setLocalSearchQuery('')
+  }, [resolvedScopeId, sharedFilterContext, useSharedFilter])
 
   useEffect(() => {
     const container = containerRef.current
@@ -210,6 +183,7 @@ export function CatalogFilterShell({
       resolvedScopeId,
       searchQuery,
       setActiveCategory,
+      setSearchQuery,
       visibleCount,
     ],
   )

@@ -1,10 +1,13 @@
+import type { DashboardOverviewTenant } from '../types'
 import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { ChevronRightIcon, ExternalLink, Home } from 'lucide-react'
 import Link from 'next/link'
+import { Suspense } from 'react'
 
 import { buttonVariants } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { createEmptyAnalyticsMetrics, resolveAnalyticsRange } from '@/features/analytics'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -13,6 +16,12 @@ import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { CatalogRetryBanner } from './catalog-retry-banner'
+import {
+  buildCatalogRetryBannerLabels,
+  buildOverviewCsvLabels,
+  buildOverviewKpiCardsLabels,
+  buildOverviewRangeSelectLabels,
+} from './labels'
 import { ActivityChart } from './overview/activity-chart'
 import { CategoryInterestCard } from './overview/category-interest-card'
 import { CheckoutFunnelCard } from './overview/checkout-funnel-card'
@@ -24,21 +33,7 @@ import { PopularProductsCard } from './overview/popular-products-card'
 import { StorefrontProfileCard } from './overview/storefront-profile-card'
 import { TrafficSourcesCard } from './overview/traffic-sources-card'
 
-export interface DashboardOverviewTenant {
-  businessType?: string | null
-  category?: string | null
-  city?: string | null
-  customDomain?: string | null
-  domainActiveUntil?: Date | null
-  id: string
-  name: string
-  packageTier?: string | null
-  phone?: string | null
-  siteActiveUntil?: Date | null
-  slug: string
-  status?: string | null
-  transactionIntent?: string | null
-}
+export type { DashboardOverviewTenant }
 
 export interface DashboardOverviewProps {
   baseDomain?: string
@@ -105,8 +100,12 @@ export function DashboardOverview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
+          <Suspense fallback={<Skeleton className="h-10 min-w-36 rounded-md" />}>
+            <OverviewRangeSelect labels={buildOverviewRangeSelectLabels(t)} />
+          </Suspense>
           <ExportCsvButton
+            csvLabels={buildOverviewCsvLabels(t)}
+            label={t('overview.actions.exportCsv')}
             locale={resolvedLocale}
             metrics={analytics}
             range={resolvedRange}
@@ -131,9 +130,14 @@ export function DashboardOverview({
         <DraftLaunchBanner baseDomain={baseDomain} locale={resolvedLocale} slug={tenant.slug} />
       )}
 
-      {productCount === 0 && <CatalogRetryBanner />}
+      {productCount === 0 && <CatalogRetryBanner labels={buildCatalogRetryBannerLabels(t)} />}
 
-      <OverviewKpiCards kpis={analytics.kpis} locale={resolvedLocale} range={resolvedRange} />
+      <OverviewKpiCards
+        kpis={analytics.kpis}
+        labels={buildOverviewKpiCardsLabels(t)}
+        locale={resolvedLocale}
+        range={resolvedRange}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">

@@ -1,5 +1,6 @@
 'use client'
 
+import type { OverviewCsvLabels } from '../labels'
 import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -8,11 +9,12 @@ import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatWibDateStamp, triggerCsvDownload } from '@/lib/csv-download'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { serializeOverviewReportToCsv } from './overview-csv'
 
 export interface ExportCsvButtonProps {
+  csvLabels: OverviewCsvLabels
+  label: string
   locale?: AppLocale
   metrics: TenantAnalyticsMetrics
   range: AnalyticsRange
@@ -21,6 +23,7 @@ export interface ExportCsvButtonProps {
 }
 
 function exportOverviewCsv(params: {
+  csvLabels: OverviewCsvLabels
   locale: AppLocale
   metrics: TenantAnalyticsMetrics
   range: AnalyticsRange
@@ -37,13 +40,15 @@ function exportOverviewCsv(params: {
       tenantName: params.tenantName,
       tenantSlug: params.tenantSlug,
     },
-    { locale: params.locale },
+    { labels: params.csvLabels, locale: params.locale },
   )
 
   triggerCsvDownload(csvContent, filename)
 }
 
 export function ExportCsvButton({
+  csvLabels,
+  label,
   locale,
   metrics,
   range,
@@ -51,10 +56,10 @@ export function ExportCsvButton({
   tenantSlug,
 }: ExportCsvButtonProps) {
   const resolvedLocale = resolveSupportedLocale(locale)
-  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
 
   const handleExport = () => {
     exportOverviewCsv({
+      csvLabels,
       locale: resolvedLocale,
       metrics,
       range,
@@ -62,10 +67,11 @@ export function ExportCsvButton({
       tenantSlug,
     })
   }
+
   return (
     <Button size="default" type="button" variant="outline" onClick={handleExport}>
       <Download aria-hidden="true" className="size-4" />
-      {t('overview.actions.exportCsv')}
+      {label}
     </Button>
   )
 }

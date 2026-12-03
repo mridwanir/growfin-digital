@@ -1,8 +1,5 @@
 import type { ReactNode } from 'react'
 
-import type { FaqItem } from './faq-accordion'
-import type { FooterLabels } from './footer'
-import type { NavbarLabels } from './navbar'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import {
@@ -15,64 +12,25 @@ import {
   PackageIcon,
   PaletteIcon,
 } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
 import { cn } from '@/lib/utils'
 
+import { buildFaqItems, buildNavbarLabels } from '../labels'
 import { FaqAccordion } from './faq-accordion'
 import { Footer } from './footer'
 import { Navbar } from './navbar'
 
-export interface HelpGuideLabel {
-  ctaLabel: string
-  description: string
-  title: string
-}
-
-export interface HelpFaqLabel {
-  answer: string
-  question: string
-}
-
-export interface HelpCenterLabels {
-  backToDashboard: string
-  emailCta: string
-  faqHeading: string
-  faqSubhead: string
-  faqs: {
-    analyticsPrivacy: HelpFaqLabel
-    customDomain: HelpFaqLabel
-    draftStatus: HelpFaqLabel
-    whatsappButton: HelpFaqLabel
-  }
-  guides: {
-    billing: HelpGuideLabel
-    editor: HelpGuideLabel
-    googleMaps: HelpGuideLabel
-    products: HelpGuideLabel
-    whatsapp: HelpGuideLabel
-  }
-  guidesHeading: string
-  guidesSubhead: string
-  subtitle: string
-  supportHeading: string
-  supportSubhead: string
-  title: string
-  whatsappCta: string
-  whatsappMessage: string
-}
-
 export interface HelpCenterProps {
   desktopActionsSlot?: ReactNode
-  footerLabels: FooterLabels
-  labels: HelpCenterLabels
   locale: AppLocale
   mobileDrawerActionsSlot?: ReactNode
   mobileHeaderActionSlot?: ReactNode
-  navbarLabels: NavbarLabels
 }
 
 const GUIDE_DEFINITIONS = [
@@ -97,57 +55,33 @@ const GUIDE_DEFINITIONS = [
   {
     key: 'whatsapp',
     anchorId: 'whatsapp',
-    href: '/dashboard/settings?tab=general',
+    href: buildDashboardSettingsHref('general'),
     icon: MessageCircleIcon,
   },
   {
     key: 'billing',
     anchorId: 'billing',
-    href: '/dashboard/settings?tab=billing',
+    href: buildDashboardSettingsHref('billing'),
     icon: CreditCardIcon,
   },
 ] as const
 
-export function HelpCenter({
+export async function HelpCenter({
   desktopActionsSlot,
-  footerLabels,
-  labels,
   locale,
   mobileDrawerActionsSlot,
   mobileHeaderActionSlot,
-  navbarLabels,
 }: HelpCenterProps) {
-  const faqItems: readonly FaqItem[] = [
-    {
-      id: 'help-faq-1',
-      answer: labels.faqs.draftStatus.answer,
-      question: labels.faqs.draftStatus.question,
-    },
-    {
-      id: 'help-faq-2',
-      answer: labels.faqs.whatsappButton.answer,
-      question: labels.faqs.whatsappButton.question,
-    },
-    {
-      id: 'help-faq-3',
-      answer: labels.faqs.customDomain.answer,
-      question: labels.faqs.customDomain.question,
-    },
-    {
-      id: 'help-faq-4',
-      answer: labels.faqs.analyticsPrivacy.answer,
-      question: labels.faqs.analyticsPrivacy.question,
-    },
-  ]
-
-  const whatsappHref = buildSupportWhatsAppUrl(labels.whatsappMessage)
+  const t = await getTranslations({ locale, namespace: 'marketing' })
+  const faqItems = buildFaqItems(t, 'help')
+  const whatsappHref = buildSupportWhatsAppUrl(t('help.whatsappMessage'))
 
   return (
     <div className="bg-page text-body flex min-h-screen flex-col">
       <Navbar
         anchorPrefix="/"
         desktopActionsSlot={desktopActionsSlot}
-        labels={navbarLabels}
+        labels={buildNavbarLabels(t)}
         locale={locale}
         mobileDrawerActionsSlot={mobileDrawerActionsSlot}
         mobileHeaderActionSlot={mobileHeaderActionSlot}
@@ -157,9 +91,9 @@ export function HelpCenter({
         <section className="max-w-content desktop:px-24 mx-auto w-full px-4 pt-12 pb-8 md:px-8">
           <div className="max-w-[760px]">
             <h1 className="font-heading text-h2 lg:text-h1 text-primary font-bold text-balance">
-              {labels.title}
+              {t('help.title')}
             </h1>
-            <p className="text-lead text-secondary mt-3 text-pretty">{labels.subtitle}</p>
+            <p className="text-lead text-secondary mt-3 text-pretty">{t('help.subtitle')}</p>
           </div>
         </section>
 
@@ -172,17 +106,16 @@ export function HelpCenter({
               className="font-heading text-h2 text-primary font-bold text-balance"
               id="help-guides-heading"
             >
-              {labels.guidesHeading}
+              {t('help.guidesHeading')}
             </h2>
             <p className="text-body-l text-secondary max-w-[640px] text-pretty">
-              {labels.guidesSubhead}
+              {t('help.guidesSubhead')}
             </p>
           </div>
 
           <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {GUIDE_DEFINITIONS.map(guide => {
               const Icon = guide.icon
-              const copy = labels.guides[guide.key]
 
               return (
                 <Card key={guide.key} className="scroll-mt-24 justify-between" id={guide.anchorId}>
@@ -190,11 +123,11 @@ export function HelpCenter({
                     <div className="bg-accent-subtle text-accent-text inline-flex size-10 items-center justify-center rounded-md">
                       <Icon aria-hidden="true" className="size-5" />
                     </div>
-                    <CardTitle className="text-lg">{copy.title}</CardTitle>
+                    <CardTitle className="text-lg">{t(`help.guides.${guide.key}.title`)}</CardTitle>
                   </CardHeader>
                   <CardContent className="flex-1">
                     <p className="text-secondary text-base leading-relaxed text-pretty">
-                      {copy.description}
+                      {t(`help.guides.${guide.key}.description`)}
                     </p>
                   </CardContent>
                   <CardFooter className="bg-transparent">
@@ -202,7 +135,7 @@ export function HelpCenter({
                       className={cn(buttonVariants({ size: 'default', variant: 'outline' }))}
                       href={guide.href}
                     >
-                      {copy.ctaLabel}
+                      {t(`help.guides.${guide.key}.ctaLabel`)}
                       <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
                     </NextLink>
                   </CardFooter>
@@ -222,9 +155,9 @@ export function HelpCenter({
                 className="font-heading text-h2 text-primary font-bold text-balance"
                 id="help-faq-heading"
               >
-                {labels.faqHeading}
+                {t('help.faqHeading')}
               </h2>
-              <p className="text-body-l text-secondary text-pretty">{labels.faqSubhead}</p>
+              <p className="text-body-l text-secondary text-pretty">{t('help.faqSubhead')}</p>
             </div>
             <div className="lg:col-span-7">
               <FaqAccordion
@@ -250,9 +183,9 @@ export function HelpCenter({
                   className="font-heading text-h3 text-primary font-semibold text-balance"
                   id="help-support-heading"
                 >
-                  {labels.supportHeading}
+                  {t('help.supportHeading')}
                 </h2>
-                <p className="text-secondary text-base text-pretty">{labels.supportSubhead}</p>
+                <p className="text-secondary text-base text-pretty">{t('help.supportSubhead')}</p>
               </div>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -263,21 +196,21 @@ export function HelpCenter({
                 target="_blank"
               >
                 <MessageCircleIcon aria-hidden="true" data-icon="inline-start" />
-                {labels.whatsappCta}
+                {t('help.whatsappCta')}
               </a>
               <a
                 className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}
                 href={`mailto:${SUPPORT_EMAIL}`}
               >
                 <MailIcon aria-hidden="true" data-icon="inline-start" />
-                {labels.emailCta}
+                {t('help.emailCta')}
               </a>
             </div>
           </div>
         </section>
       </main>
 
-      <Footer anchorPrefix="/" labels={footerLabels} />
+      <Footer anchorPrefix="/" locale={locale} />
     </div>
   )
 }

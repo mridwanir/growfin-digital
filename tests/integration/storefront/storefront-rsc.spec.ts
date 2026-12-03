@@ -20,10 +20,12 @@ import { member, organization as tenants, user } from '@/db/schema/auth'
 import { products } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { persistGeneratedWebsite } from '@/features/generator/server'
+import * as storefrontClientBarrel from '@/features/storefront'
 import { pickStorefrontIntentChrome } from '@/features/storefront'
 import { AnnouncementBarBlock } from '@/features/storefront/blocks/announcement-bar'
 import { HeroBlock } from '@/features/storefront/blocks/hero'
 import { OperatingHoursBlock } from '@/features/storefront/blocks/operating-hours'
+import * as storefrontServerBarrel from '@/features/storefront/server'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -608,6 +610,42 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idChrome.whatsappButton.defaultLabel).toBe('Chat WhatsApp')
       expect('defaultReviews' in enChrome.reviews).toBe(false)
       expect('defaultReviews' in idChrome.reviews).toBe(false)
+      expect(enChrome.expired.description).not.toContain('{businessName}')
+      expect(enChrome.expired.supportWhatsAppGreeting).not.toContain('{businessName}')
+      expect(enChrome.footer.copyright).not.toContain('{name}')
+      expect(enChrome.footer.copyright).not.toContain('{year}')
+      expect(enChrome.hero.defaultWhatsAppGreeting).not.toContain('{name}')
+      expect(enChrome.whatsappButton.defaultGreeting).not.toContain('{name}')
+      expect(idChrome.expired.description).not.toContain('{businessName}')
+      expect(idChrome.expired.supportWhatsAppGreeting).not.toContain('{businessName}')
+      expect(idChrome.footer.copyright).not.toContain('{name}')
+      expect(idChrome.footer.copyright).not.toContain('{year}')
+      expect(idChrome.hero.defaultWhatsAppGreeting).not.toContain('{name}')
+      expect(idChrome.whatsappButton.defaultGreeting).not.toContain('{name}')
+    })
+
+    it('pre-formats static Tenant-scoped Storefront Chrome strings server-side when tenantName is provided', () => {
+      const enChrome = getStorefrontChromeLabels('en', { tenantName: 'Kopi Senja', year: 2026 })
+      const idChrome = getStorefrontChromeLabels('id', { tenantName: 'Kopi Senja', year: 2026 })
+
+      expect(enChrome.footer.copyright).toBe('© 2026 Kopi Senja. All rights reserved.')
+      expect(idChrome.footer.copyright).toBe('© 2026 Kopi Senja. Seluruh hak cipta dilindungi.')
+      expect(enChrome.whatsappButton.defaultGreeting).toBe(
+        'Hello Kopi Senja, I would like to ask a question.',
+      )
+      expect(idChrome.whatsappButton.defaultGreeting).toBe(
+        'Halo Kopi Senja, saya ingin bertanya lebih lanjut.',
+      )
+      expect(enChrome.hero.defaultWhatsAppGreeting).toBe(
+        'Hello Kopi Senja, I am interested in your products.',
+      )
+      expect(idChrome.hero.defaultWhatsAppGreeting).toBe(
+        'Halo Kopi Senja, saya tertarik dengan produk Anda.',
+      )
+      expect(enChrome.expired.description).toContain('The storefront for Kopi Senja is currently')
+      expect(idChrome.expired.description).toContain('Website Kopi Senja sedang dalam masa')
+      expect(enChrome.expired.supportWhatsAppGreeting).toContain('website for Kopi Senja')
+      expect(idChrome.expired.supportWhatsAppGreeting).toContain('website Kopi Senja')
     })
 
     it('ships zero "use client" directives across all 11 Roast Craft pure RSC block files', () => {
@@ -835,8 +873,10 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
     })
 
     it('omits HeroBlock description when content.description is empty instead of duplicating branding.heroTitle', () => {
+      const enChrome = getStorefrontChromeLabels('en', { tenantName: 'Kopi Senja' })
       const markup = renderToStaticMarkup(
         createElement(HeroBlock, {
+          labels: enChrome.hero,
           block: {
             id: 'blk-hero-no-dup',
             type: 'hero',
@@ -949,6 +989,14 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         'whatsapp',
         'whatsappIntents',
       ])
+    })
+    it('exposes SEO helpers from storefront/server and excludes them from storefront client barrel', () => {
+      expect('buildSiteMetadata' in storefrontClientBarrel).toBe(false)
+      expect('buildLocalBusinessJsonLd' in storefrontClientBarrel).toBe(false)
+      expect('getLocalBusinessType' in storefrontClientBarrel).toBe(false)
+      expect('buildSiteMetadata' in storefrontServerBarrel).toBe(true)
+      expect('buildLocalBusinessJsonLd' in storefrontServerBarrel).toBe(true)
+      expect('getLocalBusinessType' in storefrontServerBarrel).toBe(true)
     })
   })
 })

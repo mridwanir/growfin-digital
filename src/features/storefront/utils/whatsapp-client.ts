@@ -1,3 +1,5 @@
+import type { _Translator } from 'use-intl/core'
+
 import type { CartLineItem } from '../cart/domain'
 import type {
   StorefrontValidationLabels,
@@ -7,153 +9,150 @@ import type {
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
+import { createTranslator } from 'use-intl/core'
 import { z } from 'zod'
 
 import { formatCurrency } from '@/lib/i18n/format'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import {
-  DEFAULT_VALIDATION_LABELS,
-  DEFAULT_WHATSAPP_INTENTS_LABELS,
-  DEFAULT_WHATSAPP_LABELS,
-  formatChromeTemplate,
-} from '../i18n'
+  INDONESIAN_MOBILE_REGEX,
+  isIndonesianMobileNumber,
+  normalizeWaNumber,
+  resolveTenantWhatsAppNumber,
+  stripIndonesianPhonePrefix,
+} from './phone'
 
-export const INDONESIAN_MOBILE_REGEX = /^628\d{7,12}$/
-
-export function isIndonesianMobileNumber(phone?: string | null): boolean {
-  const normalized = normalizeWaNumber(phone)
-  return INDONESIAN_MOBILE_REGEX.test(normalized)
-}
-
-export function stripIndonesianPhonePrefix(phone?: string | null): string {
-  if (!phone) return ''
-  let digits = phone.replace(/\D/g, '')
-  if (digits.startsWith('620')) {
-    digits = digits.slice(3)
-  } else if (digits.startsWith('62')) {
-    digits = digits.slice(2)
-  } else if (digits.startsWith('0')) {
-    digits = digits.slice(1)
-  }
-  return digits
+export {
+  INDONESIAN_MOBILE_REGEX,
+  isIndonesianMobileNumber,
+  normalizeWaNumber,
+  resolveTenantWhatsAppNumber,
+  stripIndonesianPhonePrefix,
 }
 /**
- * Normalizes phone numbers to international WhatsApp format without leading + sign or punctuation.
- * Converts local Indonesian formats (08..., +628..., 628..., +62 08...) to clean 628...
- * click-to-chat format.
- */
-export function normalizeWaNumber(phone?: string | null): string {
-  if (!phone) return ''
-  let digits = phone.replace(/\D/g, '')
-  if (!digits) return ''
-
-  // Edge case: redundant 0 following Indonesian country code (+62 08...)
-  if (digits.startsWith('620')) {
-    digits = `62${digits.slice(3)}`
-  } else if (digits.startsWith('0')) {
-    digits = `62${digits.slice(1)}`
-  } else if (digits.startsWith('8')) {
-    digits = `62${digits}`
-  }
-
-  return digits
-}
-
-/**
- * Resolves and normalizes a tenant's WhatsApp contact number from branding content, explicit
- * waNumber, or fallback phone number.
- */
-export function resolveTenantWhatsAppNumber(
-  tenant?: {
-    brandingContent?: unknown
-    phone?: string | null
-    waNumber?: string | null
-  } | null,
-): string {
-  if (!tenant) return ''
-  const branding = (tenant.brandingContent as Record<string, unknown> | null) || {}
-  const socialLinks = branding.socialLinks as Record<string, { url?: string }> | undefined
-  const candidates = [
-    socialLinks?.whatsapp?.url,
-    typeof branding.waNumber === 'string' ? branding.waNumber : undefined,
-    tenant.waNumber,
-    tenant.phone,
-  ]
-  for (const candidate of candidates) {
-    if (typeof candidate !== 'string') continue
-    const normalized = normalizeWaNumber(candidate)
-    if (INDONESIAN_MOBILE_REGEX.test(normalized)) {
-      return normalized
-    }
-  }
-  return ''
-}
-
-/**
- * Strict Zod discriminated union schema for storefront checkout fulfillment details. Supports
+ * Zod v4 discriminated union schema factory for storefront checkout fulfillment details. Supports
  * DINE_IN, TAKEAWAY, PICKUP, and DELIVERY modes.
  */
-export const FulfillmentSchema = z.discriminatedUnion('mode', [
-  z.object({
-    customerName: z.string().trim().min(1),
-    mode: z.literal('DINE_IN'),
-    tableNumber: z.string().trim().min(1),
-  }),
-  z.object({
-    customerName: z.string().trim().min(1),
-    mode: z.literal('TAKEAWAY'),
-    pickupPreferences: z.string().trim().optional(),
-  }),
-  z.object({
-    customerName: z.string().trim().min(1),
-    mode: z.literal('PICKUP'),
-    pickupPreferences: z.string().trim().optional(),
-  }),
-  z.object({
-    address: z.string().trim().min(5),
-    customerName: z.string().trim().min(1),
-    mode: z.literal('DELIVERY'),
-  }),
-])
+export function buildFulfillmentSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
+  return z.discriminatedUnion('mode', [
+    z.object({
+      mode: z.literal('DINE_IN'),
+      customerName: z
+        .string({ error: resolved.customerNameRequired })
+        .trim()
+        .min(1, { error: resolved.customerNameRequired }),
+      tableNumber: z
+        .string({ error: resolved.tableNumberRequired })
+        .trim()
+        .min(1, { error: resolved.tableNumberRequired }),
+    }),
+    z.object({
+      mode: z.literal('TAKEAWAY'),
+      pickupPreferences: z.string().trim().optional(),
+      customerName: z
+        .string({ error: resolved.customerNameRequired })
+        .trim()
+        .min(1, { error: resolved.customerNameRequired }),
+    }),
+    z.object({
+      mode: z.literal('PICKUP'),
+      pickupPreferences: z.string().trim().optional(),
+      customerName: z
+        .string({ error: resolved.customerNameRequired })
+        .trim()
+        .min(1, { error: resolved.customerNameRequired }),
+    }),
+    z.object({
+      mode: z.literal('DELIVERY'),
+      address: z
+        .string({ error: resolved.addressMinLength })
+        .trim()
+        .min(5, { error: resolved.addressMinLength }),
+      customerName: z
+        .string({ error: resolved.customerNameRequired })
+        .trim()
+        .min(1, { error: resolved.customerNameRequired }),
+    }),
+  ])
+}
 
-export type FulfillmentInput = z.infer<typeof FulfillmentSchema>
+export type FulfillmentInput = z.infer<ReturnType<typeof buildFulfillmentSchema>>
 export type FulfillmentData = FulfillmentInput
 
-export const AppointmentBookingIntakeSchema = z.object({
-  customerName: z.string().trim().min(1),
-  notes: z.string().trim().optional(),
-  preferredDate: z.string().trim().min(1),
-  preferredTime: z.string().trim().min(1),
-})
+export function buildAppointmentBookingIntakeSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
+  return z.object({
+    notes: z.string().trim().optional(),
+    customerName: z
+      .string({ error: resolved.customerNameRequired })
+      .trim()
+      .min(1, { error: resolved.customerNameRequired }),
+    preferredDate: z
+      .string({ error: resolved.preferredDateRequired })
+      .trim()
+      .min(1, { error: resolved.preferredDateRequired }),
+    preferredTime: z
+      .string({ error: resolved.preferredTimeRequired })
+      .trim()
+      .min(1, { error: resolved.preferredTimeRequired }),
+  })
+}
 
-export const InquiryQuoteIntakeSchema = z.object({
-  companyOrProject: z.string().trim().min(1),
-  customerName: z.string().trim().min(1),
-  notes: z.string().trim().optional(),
-})
+export function buildInquiryQuoteIntakeSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
+  return z.object({
+    notes: z.string().trim().optional(),
+    companyOrProject: z
+      .string({ error: resolved.companyOrProjectRequired })
+      .trim()
+      .min(1, { error: resolved.companyOrProjectRequired }),
+    customerName: z
+      .string({ error: resolved.customerNameRequired })
+      .trim()
+      .min(1, { error: resolved.customerNameRequired }),
+  })
+}
 
-export const ReservationIntakeSchema = z.object({
-  checkInOrDate: z.string().trim().min(1),
-  customerName: z.string().trim().min(1),
-  guestCount: z.coerce.number().int().min(1),
-  notes: z.string().trim().optional(),
-})
+export function buildReservationIntakeSchema(validationLabels: StorefrontValidationLabels) {
+  const resolved = validationLabels
+  return z.object({
+    notes: z.string().trim().optional(),
+    checkInOrDate: z
+      .string({ error: resolved.checkInOrDateRequired })
+      .trim()
+      .min(1, { error: resolved.checkInOrDateRequired }),
+    customerName: z
+      .string({ error: resolved.customerNameRequired })
+      .trim()
+      .min(1, { error: resolved.customerNameRequired }),
+    guestCount: z.coerce
+      .number({ error: resolved.guestCountMin })
+      .int({ error: resolved.guestCountMin })
+      .min(1, { error: resolved.guestCountMin }),
+  })
+}
 
-export type AppointmentBookingIntake = z.infer<typeof AppointmentBookingIntakeSchema>
-export type InquiryQuoteIntake = z.infer<typeof InquiryQuoteIntakeSchema>
-export type ReservationIntake = z.infer<typeof ReservationIntakeSchema>
+export type AppointmentBookingIntake = z.infer<
+  ReturnType<typeof buildAppointmentBookingIntakeSchema>
+>
 
-export type TransactionIntakePayload =
-  | (FulfillmentInput & { intent?: 'direct_order' })
-  | (AppointmentBookingIntake & { intent: 'appointment_booking' })
-  | (InquiryQuoteIntake & { intent: 'inquiry_quote' })
-  | (ReservationIntake & { intent: 'reservation' })
+export type InquiryQuoteIntake = z.infer<ReturnType<typeof buildInquiryQuoteIntakeSchema>>
+
+export type ReservationIntake = z.infer<ReturnType<typeof buildReservationIntakeSchema>>
 
 export interface TenantContactInfo {
   name: string
   phone?: string | null
   waNumber?: string | null
 }
+
+export type TransactionIntakePayload =
+  | (FulfillmentInput & { intent?: 'direct_order' })
+  | (AppointmentBookingIntake & { intent: 'appointment_booking' })
+  | (InquiryQuoteIntake & { intent: 'inquiry_quote' })
+  | (ReservationIntake & { intent: 'reservation' })
 
 export type WhatsAppOrderMessages = StorefrontWhatsAppLabels
 
@@ -164,50 +163,19 @@ export interface BuildOrderSummaryParams {
   intake?: TransactionIntakePayload
   items?: CartLineItem[]
   locale?: AppLocale
-  messages?: WhatsAppOrderMessages
+  messages: WhatsAppOrderMessages
   tenant: TenantContactInfo
   transactionIntent?: TransactionIntent
-  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
+  whatsappIntents: StorefrontWhatsAppIntentsLabels
 }
 
 export type CartInput = CartLineItem[] | { items: CartLineItem[] } | { cartItems: CartLineItem[] }
 
-export function createFulfillmentValidationErrorMap(
-  validationLabels?: Partial<StorefrontValidationLabels>,
-): z.core.$ZodErrorMap {
-  const resolved = { ...DEFAULT_VALIDATION_LABELS, ...validationLabels }
-  return (issue: z.core.$ZodRawIssue) => {
-    const field = issue.path?.[0]
-    switch (field) {
-      case 'address':
-        return { message: resolved.addressMinLength }
-      case 'checkInOrDate':
-        return { message: resolved.checkInOrDateRequired }
-      case 'companyOrProject':
-        return { message: resolved.companyOrProjectRequired }
-      case 'customerName':
-        return { message: resolved.customerNameRequired }
-      case 'guestCount':
-        return { message: resolved.guestCountMin }
-      case 'preferredDate':
-        return { message: resolved.preferredDateRequired }
-      case 'preferredTime':
-        return { message: resolved.preferredTimeRequired }
-      case 'tableNumber':
-        return { message: resolved.tableNumberRequired }
-      default:
-        return undefined
-    }
-  }
-}
-
 export function parseFulfillmentWithLabels(
   input: unknown,
-  validationLabels?: Partial<StorefrontValidationLabels>,
+  validationLabels: StorefrontValidationLabels,
 ) {
-  return FulfillmentSchema.safeParse(input, {
-    error: createFulfillmentValidationErrorMap(validationLabels),
-  })
+  return buildFulfillmentSchema(validationLabels).safeParse(input)
 }
 
 export type ParsedTransactionIntakeResult =
@@ -217,31 +185,30 @@ export type ParsedTransactionIntakeResult =
 export function parseTransactionIntakeWithLabels(
   intent: TransactionIntent,
   input: unknown,
-  validationLabels?: Partial<StorefrontValidationLabels>,
+  validationLabels: StorefrontValidationLabels,
 ): ParsedTransactionIntakeResult {
-  const error = createFulfillmentValidationErrorMap(validationLabels)
   switch (intent) {
     case 'appointment_booking': {
-      const parsed = AppointmentBookingIntakeSchema.safeParse(input, { error })
+      const parsed = buildAppointmentBookingIntakeSchema(validationLabels).safeParse(input)
       return parsed.success
         ? { data: { ...parsed.data, intent: 'appointment_booking' }, success: true }
         : { error: parsed.error, success: false }
     }
     case 'inquiry_quote': {
-      const parsed = InquiryQuoteIntakeSchema.safeParse(input, { error })
+      const parsed = buildInquiryQuoteIntakeSchema(validationLabels).safeParse(input)
       return parsed.success
         ? { data: { ...parsed.data, intent: 'inquiry_quote' }, success: true }
         : { error: parsed.error, success: false }
     }
     case 'reservation': {
-      const parsed = ReservationIntakeSchema.safeParse(input, { error })
+      const parsed = buildReservationIntakeSchema(validationLabels).safeParse(input)
       return parsed.success
         ? { data: { ...parsed.data, intent: 'reservation' }, success: true }
         : { error: parsed.error, success: false }
     }
     case 'direct_order':
     default: {
-      const parsed = FulfillmentSchema.safeParse(input, { error })
+      const parsed = buildFulfillmentSchema(validationLabels).safeParse(input)
       return parsed.success
         ? { data: { ...parsed.data, intent: 'direct_order' }, success: true }
         : { error: parsed.error, success: false }
@@ -262,55 +229,59 @@ export function resolveTransactionIntentFromIntake(
   return 'direct_order'
 }
 
-export function buildOrderSummaryWithLabels(params: {
-  cartItems?: CartLineItem[]
-  fulfillment?: TransactionIntakePayload
-  intake?: TransactionIntakePayload
-  items?: CartLineItem[]
-  messages?: Partial<WhatsAppOrderMessages>
-  tenant: TenantContactInfo
-  transactionIntent?: TransactionIntent
-  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
-  formatPrice?: (amount: number) => string
-}): { message: string; waUrl: string } {
+type WhatsAppTranslator = _Translator<{ whatsapp: WhatsAppOrderMessages }, 'whatsapp'>
+type WhatsAppIntentsTranslator = _Translator<
+  { whatsappIntents: StorefrontWhatsAppIntentsLabels },
+  'whatsappIntents'
+>
+
+function resolveIntentGreeting(
+  intent: Exclude<TransactionIntent, 'direct_order'>,
+  tIntent: WhatsAppIntentsTranslator,
+  tenantName: string,
+): string {
+  switch (intent) {
+    case 'appointment_booking':
+      return tIntent('appointment_booking.greeting', { tenantName })
+    case 'inquiry_quote':
+      return tIntent('inquiry_quote.greeting', { tenantName })
+    case 'reservation':
+      return tIntent('reservation.greeting', { tenantName })
+  }
+}
+
+export function buildOrderSummaryWithLabels(params: BuildOrderSummaryParams): {
+  message: string
+  waUrl: string
+} {
   const cartItems = params.cartItems ?? params.items ?? []
   const intake = params.intake ?? params.fulfillment
   if (!intake) {
     throw new Error('buildOrderSummaryWithLabels requires fulfillment or intake payload')
   }
 
+  const resolvedLocale = resolveSupportedLocale(params.locale)
   const formatAmount = params.formatPrice ?? formatCurrency
-  const messages: WhatsAppOrderMessages = {
-    ...DEFAULT_WHATSAPP_LABELS,
-    ...params.messages,
-    modes: {
-      ...DEFAULT_WHATSAPP_LABELS.modes,
-      ...params.messages?.modes,
-    },
-  }
-  const intentMessages: StorefrontWhatsAppIntentsLabels = {
-    appointment_booking: {
-      ...DEFAULT_WHATSAPP_INTENTS_LABELS.appointment_booking,
-      ...params.whatsappIntents?.appointment_booking,
-    },
-    inquiry_quote: {
-      ...DEFAULT_WHATSAPP_INTENTS_LABELS.inquiry_quote,
-      ...params.whatsappIntents?.inquiry_quote,
-    },
-    reservation: {
-      ...DEFAULT_WHATSAPP_INTENTS_LABELS.reservation,
-      ...params.whatsappIntents?.reservation,
-    },
-  }
+  const messages = params.messages
+  const intentMessages = params.whatsappIntents
+  const t = createTranslator({
+    locale: resolvedLocale,
+    messages: { whatsapp: messages },
+    namespace: 'whatsapp',
+  })
+  const tIntent = createTranslator({
+    locale: resolvedLocale,
+    messages: { whatsappIntents: intentMessages },
+    namespace: 'whatsappIntents',
+  })
 
   const resolvedIntent = resolveTransactionIntentFromIntake(intake, params.transactionIntent)
-  const greetingTemplate =
-    resolvedIntent === 'direct_order' ? messages.greeting : intentMessages[resolvedIntent].greeting
+  const greeting =
+    resolvedIntent === 'direct_order'
+      ? t('greeting', { tenantName: params.tenant.name })
+      : resolveIntentGreeting(resolvedIntent, tIntent, params.tenant.name)
 
-  const lines: string[] = [
-    formatChromeTemplate(greetingTemplate, { tenantName: params.tenant.name }),
-    '',
-  ]
+  const lines: string[] = [greeting, '']
 
   let orderTotal = 0
 
@@ -324,30 +295,25 @@ export function buildOrderSummaryWithLabels(params: {
       const variantEntries = Object.entries(item.selectedVariants || {})
       if (variantEntries.length > 0) {
         const variantsText = variantEntries.map(([k, v]) => `${k}: ${v}`).join(', ')
-        lines.push(`   ${formatChromeTemplate(messages.variantsLabel, { variants: variantsText })}`)
+        lines.push(`   ${t('variantsLabel', { variants: variantsText })}`)
       }
 
       if (item.selectedAddons && item.selectedAddons.length > 0) {
-        lines.push(
-          `   ${formatChromeTemplate(messages.addonsLabel, { addons: item.selectedAddons.join(', ') })}`,
-        )
+        lines.push(`   ${t('addonsLabel', { addons: item.selectedAddons.join(', ') })}`)
       }
 
       if (item.notes && item.notes.trim().length > 0) {
-        lines.push(`   ${formatChromeTemplate(messages.notesLabel, { notes: item.notes.trim() })}`)
+        lines.push(`   ${t('notesLabel', { notes: item.notes.trim() })}`)
       }
 
-      lines.push(
-        `   ${formatChromeTemplate(messages.subtotalLabel, { subtotal: formatAmount(itemSubtotal) })}`,
-        '',
-      )
+      lines.push(`   ${t('subtotalLabel', { subtotal: formatAmount(itemSubtotal) })}`, '')
     })
   }
 
   lines.push(
-    formatChromeTemplate(messages.totalLabel, { total: formatAmount(orderTotal) }),
+    t('totalLabel', { total: formatAmount(orderTotal) }),
     '',
-    ...formatIntakeLinesWithLabels(intake, resolvedIntent, messages, intentMessages),
+    ...formatIntakeLines(intake, resolvedIntent, t, tIntent),
   )
 
   const message = lines.join('\n')
@@ -360,113 +326,95 @@ export function buildOrderSummaryWithLabels(params: {
   return { message, waUrl }
 }
 
-function formatIntakeLinesWithLabels(
+function formatIntakeLines(
   intake: TransactionIntakePayload,
   resolvedIntent: TransactionIntent,
-  messages: WhatsAppOrderMessages,
-  intentMessages: StorefrontWhatsAppIntentsLabels,
+  t: WhatsAppTranslator,
+  tIntent: WhatsAppIntentsTranslator,
 ): string[] {
   if (resolvedIntent === 'appointment_booking') {
     const booking = intake as AppointmentBookingIntake
-    const bookingLabels = intentMessages.appointment_booking
     const lines: string[] = [
-      bookingLabels.detailsHeading,
-      formatChromeTemplate(messages.customerNameLabel, { customerName: booking.customerName }),
-      formatChromeTemplate(bookingLabels.preferredDateLabel, {
+      tIntent('appointment_booking.detailsHeading'),
+      t('customerNameLabel', { customerName: booking.customerName }),
+      tIntent('appointment_booking.preferredDateLabel', {
         preferredDate: booking.preferredDate,
       }),
-      formatChromeTemplate(bookingLabels.preferredTimeLabel, {
+      tIntent('appointment_booking.preferredTimeLabel', {
         preferredTime: booking.preferredTime,
       }),
     ]
     if (booking.notes && booking.notes.trim().length > 0) {
-      lines.push(formatChromeTemplate(bookingLabels.notesLabel, { notes: booking.notes.trim() }))
+      lines.push(tIntent('appointment_booking.notesLabel', { notes: booking.notes.trim() }))
     }
     return lines
   }
 
   if (resolvedIntent === 'inquiry_quote') {
     const inquiry = intake as InquiryQuoteIntake
-    const inquiryLabels = intentMessages.inquiry_quote
     const lines: string[] = [
-      inquiryLabels.detailsHeading,
-      formatChromeTemplate(messages.customerNameLabel, { customerName: inquiry.customerName }),
-      formatChromeTemplate(inquiryLabels.companyOrProjectLabel, {
+      tIntent('inquiry_quote.detailsHeading'),
+      t('customerNameLabel', { customerName: inquiry.customerName }),
+      tIntent('inquiry_quote.companyOrProjectLabel', {
         companyOrProject: inquiry.companyOrProject,
       }),
     ]
     if (inquiry.notes && inquiry.notes.trim().length > 0) {
-      lines.push(formatChromeTemplate(inquiryLabels.notesLabel, { notes: inquiry.notes.trim() }))
+      lines.push(tIntent('inquiry_quote.notesLabel', { notes: inquiry.notes.trim() }))
     }
     return lines
   }
 
   if (resolvedIntent === 'reservation') {
     const reservation = intake as ReservationIntake
-    const reservationLabels = intentMessages.reservation
     const lines: string[] = [
-      reservationLabels.detailsHeading,
-      formatChromeTemplate(messages.customerNameLabel, {
-        customerName: reservation.customerName,
-      }),
-      formatChromeTemplate(reservationLabels.checkInOrDateLabel, {
+      tIntent('reservation.detailsHeading'),
+      t('customerNameLabel', { customerName: reservation.customerName }),
+      tIntent('reservation.checkInOrDateLabel', {
         checkInOrDate: reservation.checkInOrDate,
       }),
-      formatChromeTemplate(reservationLabels.guestCountLabel, {
+      tIntent('reservation.guestCountLabel', {
         guestCount: reservation.guestCount,
       }),
     ]
     if (reservation.notes && reservation.notes.trim().length > 0) {
-      lines.push(
-        formatChromeTemplate(reservationLabels.notesLabel, { notes: reservation.notes.trim() }),
-      )
+      lines.push(tIntent('reservation.notesLabel', { notes: reservation.notes.trim() }))
     }
     return lines
   }
 
-  return formatFulfillmentLinesWithLabels(intake as FulfillmentInput, messages)
+  return formatFulfillmentLines(intake as FulfillmentInput, t)
 }
 
-function formatFulfillmentLinesWithLabels(
-  fulfillment: FulfillmentInput,
-  messages: WhatsAppOrderMessages,
-): string[] {
+function formatFulfillmentLines(fulfillment: FulfillmentInput, t: WhatsAppTranslator): string[] {
   const lines: string[] = [
-    messages.customerHeading,
-    formatChromeTemplate(messages.customerNameLabel, { customerName: fulfillment.customerName }),
+    t('customerHeading'),
+    t('customerNameLabel', { customerName: fulfillment.customerName }),
   ]
 
   switch (fulfillment.mode) {
     case 'DINE_IN':
       lines.push(
-        formatChromeTemplate(messages.modeLabel, { mode: messages.modes.DINE_IN }),
-        formatChromeTemplate(messages.tableNumberLabel, { tableNumber: fulfillment.tableNumber }),
+        t('modeLabel', { mode: t('modes.DINE_IN') }),
+        t('tableNumberLabel', { tableNumber: fulfillment.tableNumber }),
       )
       break
     case 'TAKEAWAY':
-      lines.push(formatChromeTemplate(messages.modeLabel, { mode: messages.modes.TAKEAWAY }))
+      lines.push(t('modeLabel', { mode: t('modes.TAKEAWAY') }))
       if (fulfillment.pickupPreferences && fulfillment.pickupPreferences.trim().length > 0) {
-        lines.push(
-          formatChromeTemplate(messages.preferencesLabel, {
-            preferences: fulfillment.pickupPreferences.trim(),
-          }),
-        )
+        lines.push(t('preferencesLabel', { preferences: fulfillment.pickupPreferences.trim() }))
       }
       break
     case 'PICKUP':
-      lines.push(formatChromeTemplate(messages.modeLabel, { mode: messages.modes.PICKUP }))
+      lines.push(t('modeLabel', { mode: t('modes.PICKUP') }))
       if (fulfillment.pickupPreferences && fulfillment.pickupPreferences.trim().length > 0) {
-        lines.push(
-          formatChromeTemplate(messages.preferencesLabel, {
-            preferences: fulfillment.pickupPreferences.trim(),
-          }),
-        )
+        lines.push(t('preferencesLabel', { preferences: fulfillment.pickupPreferences.trim() }))
       }
       break
     case 'DELIVERY':
       lines.push(
-        formatChromeTemplate(messages.modeLabel, { mode: messages.modes.DELIVERY }),
-        formatChromeTemplate(messages.addressLabel, { address: fulfillment.address }),
+        t('modeLabel', { mode: t('modes.DELIVERY') }),
+        t('addressLabel', { address: fulfillment.address }),
       )
       break
   }

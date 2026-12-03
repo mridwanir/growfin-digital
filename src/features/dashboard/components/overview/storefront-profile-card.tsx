@@ -1,4 +1,4 @@
-import type { DashboardOverviewTenant } from '../dashboard-overview'
+import type { DashboardOverviewTenant } from '../../types'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -15,6 +15,8 @@ import { findBusinessPreset, OTHER_BUSINESS_CATEGORY } from '@/lib/config/busine
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+
+import { serializeSettingsTabHref } from '../../search-params'
 
 export interface StorefrontProfileCardProps {
   baseDomain?: string
@@ -98,7 +100,7 @@ export function StorefrontProfileCard({
         </CardTitle>
         <Link
           className="text-accent-text hover:text-accent-text-active focus-visible:outline-focus inline-flex shrink-0 items-center gap-1 rounded-xs text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-          href="/dashboard/settings"
+          href={serializeSettingsTabHref()}
         >
           {t('overview.profile.editInSettings')}
           <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -117,7 +119,7 @@ export function StorefrontProfileCard({
               <div>
                 <Link
                   className="text-accent-text hover:text-accent-text-active text-xs font-semibold underline underline-offset-4"
-                  href="/dashboard/settings?tab=general"
+                  href={serializeSettingsTabHref('general')}
                 >
                   {t('overview.profile.whatsappFixLink')}
                 </Link>

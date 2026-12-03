@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react'
 
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { NavMainLabels } from '../labels'
 
 import { cn } from 'cn'
 import {
@@ -27,11 +27,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+
+export type { NavMainLabels }
 
 export interface NavMainProps {
-  currentLocale?: AppLocale
+  helpHref?: string
+  labels: NavMainLabels
 }
 
 interface NavItem {
@@ -46,36 +47,34 @@ function isRouteActive(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`)
 }
 
-export function NavMain({ currentLocale = 'id' }: NavMainProps) {
+export function NavMain({ helpHref = '/help', labels }: NavMainProps) {
   const pathname = usePathname() || ''
-  const resolvedLocale = resolveSupportedLocale(currentLocale)
-  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
 
   const workspaceItems: NavItem[] = [
     {
       icon: LayoutGrid,
       isActive: pathname === '/dashboard' || pathname === '/dashboard/',
-      title: t('sidebar.overview'),
+      title: labels.overview,
       url: '/dashboard',
     },
     {
       icon: ShoppingBag,
       isActive: isRouteActive(pathname, '/dashboard/orders'),
       isSoon: true,
-      title: t('sidebar.orders'),
+      title: labels.orders,
       url: '/dashboard/orders',
     },
     {
       icon: Package,
       isActive: isRouteActive(pathname, '/dashboard/products'),
-      title: t('sidebar.products'),
+      title: labels.products,
       url: '/dashboard/products',
     },
     {
       icon: Users,
       isActive: isRouteActive(pathname, '/dashboard/customers'),
       isSoon: true,
-      title: t('sidebar.customers'),
+      title: labels.customers,
       url: '/dashboard/customers',
     },
   ]
@@ -84,21 +83,21 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
     {
       icon: Sparkles,
       isActive: isRouteActive(pathname, '/dashboard/editor'),
-      title: t('sidebar.storefrontEditor'),
+      title: labels.storefrontEditor,
       url: '/dashboard/editor',
     },
     {
       icon: Zap,
       isActive: isRouteActive(pathname, '/dashboard/campaigns'),
       isSoon: true,
-      title: t('sidebar.campaigns'),
+      title: labels.campaigns,
       url: '/dashboard/campaigns',
     },
     {
       icon: Tag,
       isActive: isRouteActive(pathname, '/dashboard/discounts'),
       isSoon: true,
-      title: t('sidebar.discounts'),
+      title: labels.discounts,
       url: '/dashboard/discounts',
     },
   ]
@@ -107,14 +106,13 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
     {
       icon: SlidersHorizontal,
       isActive: isRouteActive(pathname, '/dashboard/settings'),
-      title: t('sidebar.settings'),
+      title: labels.settings,
       url: '/dashboard/settings',
     },
   ]
-  const helpLabel = t('sidebar.helpDocs')
-  const helpHref = resolvedLocale === 'en' ? '/en/help' : '/help'
-  const soonLabel = t('sidebar.soonBadge')
-  const opensInNewTabLabel = t('sidebar.opensInNewTab')
+  const helpLabel = labels.helpDocs
+  const soonLabel = labels.soonBadge
+  const opensInNewTabLabel = labels.opensInNewTab
 
   const activeButtonClasses =
     'h-10 gap-3 rounded-md border border-transparent px-3 text-sm font-medium text-primary group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&_svg]:size-[18px] data-active:bg-accent-subtle data-active:border-accent-solid data-active:text-accent-text data-active:font-semibold data-active:hover:bg-accent-subtle data-active:hover:text-accent-text'
@@ -152,12 +150,12 @@ export function NavMain({ currentLocale = 'id' }: NavMainProps) {
   return (
     <>
       <SidebarGroup>
-        <SidebarGroupLabel>{t('sidebar.workspaceGroup')}</SidebarGroupLabel>
+        <SidebarGroupLabel>{labels.workspaceGroup}</SidebarGroupLabel>
         <SidebarMenu>{renderInternalItems(workspaceItems)}</SidebarMenu>
       </SidebarGroup>
 
       <SidebarGroup>
-        <SidebarGroupLabel>{t('sidebar.storefrontGroup')}</SidebarGroupLabel>
+        <SidebarGroupLabel>{labels.storefrontGroup}</SidebarGroupLabel>
         <SidebarMenu>{renderInternalItems(storefrontItems)}</SidebarMenu>
       </SidebarGroup>
 

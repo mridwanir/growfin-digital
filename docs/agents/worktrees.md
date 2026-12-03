@@ -22,6 +22,11 @@ When creating an isolated worktree for an implementer subagent:
 
    Do not use `--ignore-scripts`. Omitting lifecycle scripts prevents skill synchronization and leaves the subagent without the necessary domain and engineering skills.
 
+3. Follow isolated worktree path and shell quoting rules:
+
+   - **Use absolute paths for file tools.** File tools (`read`, `edit`, `write`, `grep`, `glob`) resolve relative paths against the parent session working directory, not a bash subshell `cd` directory. Isolated worktree subagents must pass `<worktree-abs-path>/...` to every file tool call.
+   - **Quote Next.js route group paths in bash.** Single-quote paths that contain `(group)` segments, such as `'src/app/(marketing)'`, so the shell does not interpret parentheses as subshell syntax.
+
 ## Teardown and cleanup
 
 On Windows and environments with nested `node_modules`, synchronous directory removal (`git worktree remove --force ../wt-ticket-<N>`) can time out when file handles are held by background watchers or language servers.

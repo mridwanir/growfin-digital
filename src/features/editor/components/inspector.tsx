@@ -38,6 +38,7 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
 import { normalizeWeekdayKey, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
 
@@ -224,7 +225,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
         {t('inspector.customCtaLabelPrefix')}{' '}
         <Link
           className="text-accent-text font-medium underline underline-offset-2"
-          href="/dashboard/settings?tab=billing"
+          href={buildDashboardSettingsHref('billing')}
         >
           {t('inspector.customCtaUpgradeHint')}
         </Link>

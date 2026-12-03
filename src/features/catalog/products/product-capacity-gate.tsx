@@ -15,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 
 export interface ProductCapacityGateProps {
   isDraftPreview: boolean
@@ -66,7 +67,7 @@ export function ProductCapacityGate({
         <CardFooter className="flex flex-wrap items-center gap-3">
           <Link
             className={buttonVariants({ size: 'default', variant: 'default' })}
-            href="/dashboard/settings?tab=billing"
+            href={buildDashboardSettingsHref('billing')}
           >
             <span>{tCatalog('capacityGate.upgradeCta')}</span>
             <ArrowUpRight className="size-4" data-icon="inline-end" />

@@ -1,12 +1,16 @@
+import type { ReactNode } from 'react'
+
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { StorefrontBlock } from '@/features/storefront'
 
+import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { StorefrontEditor } from './index'
 
@@ -79,9 +83,23 @@ const mockInitialConfig: StorefrontConfig = {
   },
 }
 
+function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <NextIntlClientProvider
+        locale={locale}
+        messages={{ editor: getTestMessagesForLocale(locale).editor }}
+        timeZone="Asia/Jakarta"
+      >
+        {children}
+      </NextIntlClientProvider>
+    ),
+  })
+}
+
 describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   it('defaults to Desktop (100%) with a 2-option viewport switcher and no Tablet option', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
@@ -108,7 +126,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   })
 
   it('switches between Desktop (100%) and Mobile (375px) via viewport toggle', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
@@ -136,7 +154,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   })
 
   it('supports 2-option arrow-key navigation between Desktop and Mobile buttons', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
@@ -162,7 +180,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   })
 
   it('scales and centers preview iframe container properly without layout overflow', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Canvas />
       </StorefrontEditor.Root>,
@@ -188,7 +206,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   })
 
   it('renders Exit link (/dashboard), tenant context (/), Draft pill, and Undo/Redo controls', async () => {
-    const { rerender } = await render(
+    const { rerender } = await renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
@@ -221,7 +239,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   })
 
   it('opens Theme Switcher showing Roast Craft active, 7 Soon disabled cards, search filter, and zero Business category dropdown', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
@@ -270,11 +288,12 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
   })
 
   it('renders localized Platform UI labels when locale is Indonesian', async () => {
-    render(
+    renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
       </StorefrontEditor.Root>,
+      'id',
     )
 
     await expect.element(page.getByRole('link', { name: /^keluar$/i })).toBeVisible()

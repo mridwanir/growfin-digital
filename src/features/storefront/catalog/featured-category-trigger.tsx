@@ -3,6 +3,8 @@
 
 import { cn } from 'cn'
 
+import { useOptionalStorefrontCatalogFilter } from './filter-context'
+
 export interface FeaturedCategoryTriggerProps {
   categoryId: string
   label: string
@@ -16,23 +18,20 @@ export function FeaturedCategoryTrigger({
   targetCatalogId = 'catalog',
   className,
 }: FeaturedCategoryTriggerProps) {
+  const filterContext = useOptionalStorefrontCatalogFilter()
+
   const handleClick = () => {
+    filterContext?.setActiveCategory(categoryId)
+
     if (typeof window === 'undefined') {
       return
     }
-
-    window.dispatchEvent(
-      new CustomEvent('growfin:catalog-category', {
-        detail: { categoryId },
-      }),
-    )
 
     const target =
       document.getElementById(targetCatalogId) ??
       document.querySelector<HTMLElement>('[data-block-type="catalog_grid"]')
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
-
   return (
     <button
       data-category-trigger={categoryId}

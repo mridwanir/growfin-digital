@@ -1,28 +1,20 @@
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing'
+
 import type { TenantSettings } from '../../types'
 import type { TenantSettingsData } from '../settings-client'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { updateTenantSettingsAction } from '../../actions'
 import { SettingsClient } from '../settings-client'
 
 import '@/styles/globals.css'
-
-const mockRouterReplace = vi.fn()
-
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/dashboard/settings',
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-    replace: mockRouterReplace,
-  }),
-}))
 
 vi.mock('../../actions', () => ({
   updateTenantSettingsAction: vi.fn(),
@@ -93,12 +85,17 @@ function createMockTenantSettings(
   }
 }
 
+interface RenderSettingsNuqsOptions {
+  onUrlUpdate?: OnUrlUpdateFunction
+  searchParams?: string | Record<string, string> | URLSearchParams
+}
+
 function renderSettings(
   tenant: TenantSettingsData = createMockTenant(),
   locale: 'id' | 'en' = 'en',
-  initialTab: 'general' | 'hours' | 'billing' | 'domain' = 'general',
+  nuqsOptions: RenderSettingsNuqsOptions = {},
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return render(
     <NextIntlClientProvider
       locale={locale}
@@ -112,19 +109,29 @@ function renderSettings(
       <div className="bg-page p-6">
         <SettingsClient
           baseDomain="meracikweb.id"
-          initialTab={initialTab}
           initialTenant={tenant}
           tenantId={tenant.id}
           tenantSlug={tenant.slug}
         />
       </div>
     </NextIntlClientProvider>,
+    {
+      wrapper: withNuqsTestingAdapter({
+        hasMemory: true,
+        searchParams: nuqsOptions.searchParams,
+        onUrlUpdate: nuqsOptions.onUrlUpdate,
+      }),
+    },
   )
 }
 
 describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  afterEach(async () => {
+    await cleanup()
   })
 
   it('renders General tab by default with read-only storefront URL, status badge, Storefront language, +62 sanitization, and omits legacy social-links card', async () => {
@@ -136,7 +143,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
       }),
     })
 
-    renderSettings(tenant, 'en', 'general')
+    await renderSettings(tenant, 'en')
 
     await expect
       .element(page.getByRole('tab', { name: 'General' }))
@@ -187,7 +194,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   })
 
   it('shows inline validation error for non-mobile Indonesian phone numbers and blocks submit', async () => {
-    renderSettings(createMockTenant(), 'en', 'general')
+    await renderSettings(createMockTenant(), 'en')
 
     const phoneInput = page.getByLabelText('Phone number')
     await phoneInput.fill('0215551234')
@@ -208,15 +215,22 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
       }),
     })
 
-    renderSettings(tenant, 'en', 'general')
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
+    await renderSettings(tenant, 'en', { onUrlUpdate })
 
     await page.getByRole('tab', { name: 'Operating Hours' }).click()
 
-    expect(mockRouterReplace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/dashboard\/settings\?.*tab=hours/),
-      { scroll: false },
-    )
-
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '?tab=hours',
+          options: expect.objectContaining({
+            history: 'replace',
+            shallow: true,
+          }),
+        }),
+      )
+    })
     // Verify all 7 days are visible
     for (const dayName of [
       'Monday',
@@ -272,7 +286,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
       }),
     })
 
-    renderSettings(tenant, 'en', 'general')
+    await renderSettings(tenant, 'en')
 
     const categoryTrigger = page.getByRole('combobox', { name: /Business Type & Category/i })
     await categoryTrigger.click()
@@ -296,58 +310,53 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   })
 
   it('updates active tab cleanly with userEvent keyboard navigation', async () => {
-    renderSettings(createMockTenant(), 'en', 'general')
+    await renderSettings(createMockTenant(), 'en')
     const generalTab = page.getByRole('tab', { name: 'General' })
     await generalTab.click()
     await userEvent.keyboard('{ArrowRight}')
     await expect.element(page.getByRole('tab', { name: 'Operating Hours' })).toHaveFocus()
   })
 
-  it('re-syncs activeTab when initialTab prop updates from URL navigation', async () => {
+  it('activates tab from URL searchParams and clears ?tab= when returning to general default', async () => {
     const tenant = createMockTenant()
-    const messages = getMessagesForLocale('en')
-    const buildTree = (tab: 'general' | 'hours' | 'billing' | 'domain') => (
-      <NextIntlClientProvider
-        locale="en"
-        timeZone="Asia/Jakarta"
-        messages={{
-          billing: messages.billing,
-          common: messages.common,
-          dashboard: messages.dashboard,
-        }}
-      >
-        <div className="bg-page p-6">
-          <SettingsClient
-            baseDomain="meracikweb.id"
-            initialTab={tab}
-            initialTenant={tenant}
-            tenantId={tenant.id}
-            tenantSlug={tenant.slug}
-          />
-        </div>
-      </NextIntlClientProvider>
-    )
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
 
-    const result = await render(buildTree('general'))
+    await renderSettings(tenant, 'en', {
+      searchParams: { tab: 'billing' },
+      onUrlUpdate,
+    })
+
+    await expect
+      .element(page.getByRole('tab', { name: 'Plan & Billing' }))
+      .toHaveAttribute('aria-selected', 'true')
+
+    await page.getByRole('tab', { name: 'General' }).click()
+
     await expect
       .element(page.getByRole('tab', { name: 'General' }))
       .toHaveAttribute('aria-selected', 'true')
 
-    await result.rerender(buildTree('billing'))
-    await expect
-      .element(page.getByRole('tab', { name: 'Plan & Billing' }))
-      .toHaveAttribute('aria-selected', 'true')
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '',
+          options: expect.objectContaining({
+            history: 'replace',
+            shallow: true,
+          }),
+        }),
+      )
+    })
   })
 
   it('displays Expired status badge on General tab when siteActiveUntil is in the past', async () => {
-    renderSettings(
+    await renderSettings(
       createMockTenant({
         packageTier: 'starter',
         siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),
       'en',
-      'general',
     )
 
     await expect.element(page.getByText('Expired', { exact: true })).toBeVisible()
@@ -364,7 +373,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
       },
     })
 
-    renderSettings(createMockTenant(), 'en', 'general')
+    await renderSettings(createMockTenant(), 'en')
 
     await page.getByRole('button', { name: 'Save' }).click()
 

@@ -1,4 +1,5 @@
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { z } from 'zod'
 
@@ -21,79 +22,153 @@ export const TRANSACTION_INTENT_VALUES = [
   'reservation',
 ] as const satisfies readonly TransactionIntent[]
 
-export const googlePlaceTypesSchema = z.object({
-  primaryType: z.string().trim().min(1).optional(),
-  types: z.array(z.string().trim().min(1)),
-})
-
-export const dailyScheduleSchema = z.object({
-  close: z.string().trim(),
-  closed: z.boolean().optional(),
-  day: z.string().trim().min(1).optional(),
-  isOpen: z.boolean().optional(),
-  open: z.string().trim(),
-})
-
-export const operatingHoursSchema = z.object({
-  closeTime: z.string().trim().optional(),
-  friday: dailyScheduleSchema.optional(),
-  isOpen: z.boolean().optional(),
-  monday: dailyScheduleSchema.optional(),
-  openTime: z.string().trim().optional(),
-  raw: z.string().trim().optional(),
-  saturday: dailyScheduleSchema.optional(),
-  schedules: z.array(dailyScheduleSchema).optional(),
-  sunday: dailyScheduleSchema.optional(),
-  thursday: dailyScheduleSchema.optional(),
-  tuesday: dailyScheduleSchema.optional(),
-  wednesday: dailyScheduleSchema.optional(),
-})
-
-export const createStoreOnboardingSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  address: z.string().trim().max(500).nullable().optional(),
-  businessType: z.enum(BUSINESS_TYPE_VALUES).nullable().optional(),
-  category: z.string().trim().min(1),
-  city: z.string().trim().max(100).nullable().optional(),
-  googlePlaceId: z.string().trim().max(255).nullable().optional(),
-  googlePlaceTypes: googlePlaceTypesSchema.nullable().optional(),
-  locale: z.enum(SUPPORTED_LOCALES).optional(),
-  operatingHours: operatingHoursSchema.nullable().optional(),
-  slug: z.string().trim().min(1).max(50).regex(TENANT_SLUG_REGEX),
-  transactionIntent: z.enum(TRANSACTION_INTENT_VALUES).optional(),
-  googleMapsUrl: z
-    .string()
-    .trim()
-    .refine(value => value === '' || z.url().safeParse(value).success, {
-      params: { i18nKey: 'onboarding.validation.googleMapsUrlInvalid' },
-    })
-    .nullable()
-    .optional(),
-  phone: z
-    .string()
-    .trim()
-    .min(1)
-    .max(32)
-    .superRefine((value, ctx) => {
-      if (value.length > 0 && !isIndonesianMobileNumber(value)) {
-        ctx.addIssue({
-          code: 'custom',
-          params: { i18nKey: 'onboarding.validation.phoneInvalid' },
-        })
-      }
-    }),
-})
-
-export const ONBOARDING_FIELD_MESSAGES: Record<string, string> = {
-  name: 'onboarding.validation.nameRequired',
-  category: 'onboarding.validation.categoryRequired',
-  'name.too_big': 'onboarding.validation.nameMax',
-  'name.too_small': 'onboarding.validation.nameRequired',
-  phone: 'onboarding.validation.phoneRequired',
-  'phone.too_big': 'onboarding.validation.phoneMax',
-  'phone.too_small': 'onboarding.validation.phoneRequired',
-  slug: 'onboarding.validation.slugRequired',
-  'slug.invalid_format': 'onboarding.validation.slugInvalid',
-  'slug.too_big': 'onboarding.validation.slugMax',
-  'slug.too_small': 'onboarding.validation.slugRequired',
+function createTypeError(
+  tCommon: LocaleTranslator<'common'>,
+  expected: string,
+  requiredMessage?: string,
+) {
+  return (issue: { input?: unknown }) =>
+    issue.input === undefined
+      ? (requiredMessage ?? tCommon('validation.required'))
+      : tCommon('validation.invalidType', { expected })
 }
+
+function buildGooglePlaceTypesSchema(tCommon: LocaleTranslator<'common'>) {
+  const stringError = createTypeError(tCommon, 'string')
+  const requiredMessage = tCommon('validation.required')
+
+  return z.object(
+    {
+      primaryType: z.string({ error: stringError }).trim().min(1, requiredMessage).optional(),
+      types: z.array(z.string({ error: stringError }).trim().min(1, requiredMessage), {
+        error: createTypeError(tCommon, 'array'),
+      }),
+    },
+    { error: createTypeError(tCommon, 'object') },
+  )
+}
+
+function buildDailyScheduleSchema(tCommon: LocaleTranslator<'common'>) {
+  const stringError = createTypeError(tCommon, 'string')
+  const booleanError = createTypeError(tCommon, 'boolean')
+
+  return z.object(
+    {
+      close: z.string({ error: stringError }).trim(),
+      closed: z.boolean({ error: booleanError }).optional(),
+      isOpen: z.boolean({ error: booleanError }).optional(),
+      open: z.string({ error: stringError }).trim(),
+      day: z
+        .string({ error: stringError })
+        .trim()
+        .min(1, tCommon('validation.required'))
+        .optional(),
+    },
+    { error: createTypeError(tCommon, 'object') },
+  )
+}
+
+function buildOperatingHoursSchema(tCommon: LocaleTranslator<'common'>) {
+  const stringError = createTypeError(tCommon, 'string')
+  const booleanError = createTypeError(tCommon, 'boolean')
+  const dailyScheduleSchema = buildDailyScheduleSchema(tCommon)
+
+  return z.object(
+    {
+      closeTime: z.string({ error: stringError }).trim().optional(),
+      friday: dailyScheduleSchema.optional(),
+      isOpen: z.boolean({ error: booleanError }).optional(),
+      monday: dailyScheduleSchema.optional(),
+      openTime: z.string({ error: stringError }).trim().optional(),
+      raw: z.string({ error: stringError }).trim().optional(),
+      saturday: dailyScheduleSchema.optional(),
+      sunday: dailyScheduleSchema.optional(),
+      thursday: dailyScheduleSchema.optional(),
+      tuesday: dailyScheduleSchema.optional(),
+      wednesday: dailyScheduleSchema.optional(),
+      schedules: z
+        .array(dailyScheduleSchema, { error: createTypeError(tCommon, 'array') })
+        .optional(),
+    },
+    { error: createTypeError(tCommon, 'object') },
+  )
+}
+
+export function buildCreateStoreOnboardingSchema(
+  tAuth: LocaleTranslator<'auth'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  const nameRequired = tAuth('onboarding.validation.nameRequired')
+  const categoryRequired = tAuth('onboarding.validation.categoryRequired')
+  const slugRequired = tAuth('onboarding.validation.slugRequired')
+  const phoneRequired = tAuth('onboarding.validation.phoneRequired')
+  const invalidStringError = createTypeError(tCommon, 'string')
+  const invalidValueError = (issue: { input?: unknown }) =>
+    issue.input === undefined ? tCommon('validation.required') : tCommon('validation.invalidValue')
+
+  return z.object({
+    name: z
+      .string({ error: createTypeError(tCommon, 'string', nameRequired) })
+      .trim()
+      .min(1, nameRequired)
+      .max(100, tAuth('onboarding.validation.nameMax')),
+    businessType: z.enum(BUSINESS_TYPE_VALUES, { error: invalidValueError }).nullable().optional(),
+    googlePlaceTypes: buildGooglePlaceTypesSchema(tCommon).nullable().optional(),
+    locale: z.enum(SUPPORTED_LOCALES, { error: invalidValueError }).optional(),
+    operatingHours: buildOperatingHoursSchema(tCommon).nullable().optional(),
+    transactionIntent: z.enum(TRANSACTION_INTENT_VALUES, { error: invalidValueError }).optional(),
+    address: z
+      .string({ error: invalidStringError })
+      .trim()
+      .max(500, tCommon('validation.maxLength', { maximum: '500' }))
+      .nullable()
+      .optional(),
+    category: z
+      .string({ error: createTypeError(tCommon, 'string', categoryRequired) })
+      .trim()
+      .min(1, categoryRequired),
+    city: z
+      .string({ error: invalidStringError })
+      .trim()
+      .max(100, tCommon('validation.maxLength', { maximum: '100' }))
+      .nullable()
+      .optional(),
+    googleMapsUrl: z
+      .string({ error: invalidStringError })
+      .trim()
+      .refine(value => value === '' || z.url().safeParse(value).success, {
+        error: tAuth('onboarding.validation.googleMapsUrlInvalid'),
+      })
+      .nullable()
+      .optional(),
+    googlePlaceId: z
+      .string({ error: invalidStringError })
+      .trim()
+      .max(255, tCommon('validation.maxLength', { maximum: '255' }))
+      .nullable()
+      .optional(),
+    phone: z
+      .string({ error: createTypeError(tCommon, 'string', phoneRequired) })
+      .trim()
+      .min(1, phoneRequired)
+      .max(32, tAuth('onboarding.validation.phoneMax'))
+      .superRefine((value, ctx) => {
+        if (value.length > 0 && !isIndonesianMobileNumber(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: tAuth('onboarding.validation.phoneInvalid'),
+          })
+        }
+      }),
+    slug: z
+      .string({ error: createTypeError(tCommon, 'string', slugRequired) })
+      .trim()
+      .min(1, slugRequired)
+      .max(50, tAuth('onboarding.validation.slugMax'))
+      .regex(TENANT_SLUG_REGEX, tAuth('onboarding.validation.slugInvalid')),
+  })
+}
+
+export type CreateStoreOnboardingInput = z.infer<
+  ReturnType<typeof buildCreateStoreOnboardingSchema>
+>

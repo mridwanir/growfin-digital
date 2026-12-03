@@ -10,11 +10,7 @@ export type {
   ExportCatalogScope,
   SerializeProductsToCsvOptions,
 } from './csv'
-export {
-  buildCatalogSearchParams,
-  filterAndSortCatalogProducts,
-  parseCatalogSearchParams,
-} from './filters'
+export { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } from './filters'
 export type { FilteredCatalogResult, NormalizedCatalogFilterState } from './filters'
 export { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 export type { CatalogKpis, ProductStockState } from './kpis'
@@ -41,31 +37,43 @@ export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-fil
 export { UpdateStockDialog, type UpdateStockDialogProps } from './products/update-stock-dialog'
 export { VariantsBuilder, type VariantsBuilderProps } from './products/variants-builder'
 export {
-  bulkDeleteProductsSchema,
-  bulkUpdateOperationSchema,
-  bulkUpdateProductsSchema,
+  buildBulkDeleteProductsSchema,
+  buildBulkUpdateOperationSchema,
+  buildBulkUpdateProductsSchema,
+  buildCreateCategorySchema,
+  buildCreateProductSchema,
+  buildDeleteCategorySchema,
+  buildDeleteProductSchema,
+  buildReorderProductCategoriesSchema,
+  buildSkuSchema,
+  buildSpecificationItemSchema,
+  buildUpdateCategorySchema,
+  buildUpdateProductFieldsSchema,
+  buildUpdateProductSchema,
+  buildUpdateStockSchema,
+  buildVariantOptionSchema,
+  buildVariantSchema,
   CATALOG_PAGE_SIZE,
   CATALOG_SORT_OPTIONS,
   CATALOG_STOCK_FILTERS,
-  CATEGORY_FIELD_MESSAGES,
   CATEGORY_SLUG_REGEX,
-  createProductCategorySchema,
-  createProductSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
   MAX_PRODUCT_GALLERY_IMAGES,
   MAX_PRODUCT_PHOTOS,
-  PRODUCT_FIELD_MESSAGES,
-  reorderProductCategoriesSchema,
   SKU_MAX_LENGTH,
-  skuSchema,
   slugifyCategoryName,
-  specificationItemSchema,
   STOCK_ADJUSTMENT_MODES,
-  updateProductCategorySchema,
-  updateProductSchema,
-  updateStockSchema,
-  variantOptionSchema,
-  variantSchema,
+} from './schemas'
+export type {
+  BulkDeleteProductsInput,
+  BulkUpdateOperationInput,
+  CreateProductCategoryInput,
+  DeleteProductCategoryInput,
+  DeleteProductInput,
+  ReorderProductCategoriesInput,
+  SkuInput,
+  SpecificationItemInput,
+  UpdateProductCategoryInput,
 } from './schemas'
 export { toCatalogCategory, toCatalogProduct } from './serializers'
 export type { CatalogCategoryInput, CatalogProductInput } from './serializers'

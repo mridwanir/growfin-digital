@@ -1,7 +1,10 @@
 'use server'
 
-import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
+import type { LegacySectionType } from './schemas'
+import type { StorefrontBlock, StorefrontConfig, StorefrontTheme } from '@/db/schema/storefront'
+import type { StorefrontBlockType, StorefrontRegion } from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { and, eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
@@ -12,42 +15,22 @@ import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
 import { resolveTenantEntitlements } from '@/features/billing'
 import {
+  buildStorefrontConfigSchema,
   DEFAULT_STOREFRONT_BLOCKS,
   DEFAULT_STOREFRONT_THEME,
-  LegacySectionTypeSchema,
   normalizeStorefrontBlocks,
-  StorefrontBlockTypeSchema,
-  StorefrontConfigSchema,
-  StorefrontRegionSchema,
-  StorefrontThemeSchema,
 } from '@/features/storefront'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
-import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 import {
-  localizeSchema,
   resolveActionLocale,
   returnServerError,
   returnValidationErrors,
   tenantActionClient,
 } from '@/lib/safe-action'
 
+import { buildSaveDraftSchema } from './schemas'
+
 import 'server-only'
-
-const rawSectionInputSchema = z.object({
-  id: z.string().min(1),
-  type: z.union([StorefrontBlockTypeSchema, LegacySectionTypeSchema]),
-  content: z.record(z.string(), z.unknown()).default({}),
-  isVisible: z.boolean().default(true),
-  region: StorefrontRegionSchema.optional(),
-  sortOrder: z.number().int(),
-})
-
-const saveDraftSchema = z
-  .object({
-    sections: z.array(rawSectionInputSchema).optional(),
-    theme: StorefrontThemeSchema.optional(),
-  })
-  .default({})
 
 function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): StorefrontBlock[] {
   return blocks.map(block => {
@@ -72,7 +55,68 @@ function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): Storefr
   })
 }
 
+function pushUniqueError(target: string[], message: unknown) {
+  if (typeof message === 'string' && message.length > 0 && !target.includes(message)) {
+    target.push(message)
+  }
+}
+
+function collectNestedErrors(node: unknown, target: string[]) {
+  if (!node || typeof node !== 'object') {
+    return
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectNestedErrors(item, target)
+    }
+    return
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === '_errors' && Array.isArray(value)) {
+      for (const message of value) {
+        pushUniqueError(target, message)
+      }
+    } else {
+      collectNestedErrors(value, target)
+    }
+  }
+}
+
+function flattenDraftValidationErrors(validationErrors: {
+  _errors?: string[]
+  sections?: unknown
+  theme?: unknown
+}) {
+  const formErrors: string[] = []
+  const fieldErrors: { sections?: string[]; theme?: string[] } = {}
+
+  if (Array.isArray(validationErrors._errors)) {
+    for (const message of validationErrors._errors) {
+      pushUniqueError(formErrors, message)
+    }
+  }
+
+  if (validationErrors.sections !== undefined) {
+    const sections: string[] = []
+    collectNestedErrors(validationErrors.sections, sections)
+    if (sections.length > 0) {
+      fieldErrors.sections = sections
+    }
+  }
+
+  if (validationErrors.theme !== undefined) {
+    const theme: string[] = []
+    collectNestedErrors(validationErrors.theme, theme)
+    if (theme.length > 0) {
+      fieldErrors.theme = theme
+    }
+  }
+
+  return { fieldErrors, formErrors }
+}
+
 function throwConfigValidationErrors(
+  commonT: LocaleTranslator<'common'>,
   issues: ReadonlyArray<{ message: string; path: PropertyKey[] }>,
 ): never {
   const formErrors: string[] = []
@@ -81,40 +125,32 @@ function throwConfigValidationErrors(
   for (const issue of issues) {
     const rootKey = issue.path[0]
     if (rootKey === 'sections') {
-      sectionErrors.push(issue.message)
+      pushUniqueError(sectionErrors, issue.message)
     } else if (rootKey === 'theme') {
-      themeErrors.push(issue.message)
+      pushUniqueError(themeErrors, issue.message)
     } else {
-      formErrors.push(issue.message)
+      pushUniqueError(formErrors, issue.message)
     }
   }
-  returnValidationErrors(saveDraftSchema, {
+  returnValidationErrors(buildSaveDraftSchema(commonT), {
     ...(formErrors.length > 0 ? { _errors: formErrors } : {}),
     ...(sectionErrors.length > 0 ? { sections: { _errors: sectionErrors } } : {}),
     ...(themeErrors.length > 0 ? { theme: { _errors: themeErrors } } : {}),
   })
 }
 
-function localizeZodIssues(
-  issues: readonly z.core.$ZodIssue[],
-  errorMap: z.core.$ZodErrorMap,
-): Array<{ message: string; path: PropertyKey[] }> {
-  return issues.map(issue => {
-    const rawIssue = { ...issue, input: issue.input } as z.core.$ZodRawIssue
-    const mapped = errorMap(rawIssue)
-    const message =
-      typeof mapped === 'string'
-        ? mapped
-        : mapped && typeof mapped === 'object' && 'message' in mapped && mapped.message
-          ? mapped.message
-          : issue.message
-    return { message, path: issue.path }
-  })
-}
-
 function resolveSanitizedSections(
-  rawSections: z.infer<typeof rawSectionInputSchema>[] | undefined,
-  theme: z.infer<typeof StorefrontThemeSchema> | undefined,
+  rawSections:
+    | ReadonlyArray<{
+        id: string
+        type: StorefrontBlockType | LegacySectionType
+        content: Record<string, unknown>
+        isVisible: boolean
+        region?: StorefrontRegion
+        sortOrder: number
+      }>
+    | undefined,
+  theme: StorefrontTheme | undefined,
   customCtaLabels: boolean,
   locale: AppLocale,
 ): StorefrontBlock[] | undefined {
@@ -122,23 +158,23 @@ function resolveSanitizedSections(
     return undefined
   }
 
-  const errorMap = createZodErrorMap(createLocaleTranslator(locale))
+  const commonT = createLocaleTranslator(locale, 'common')
   let normalizedBlocks: StorefrontBlock[]
   try {
-    normalizedBlocks = normalizeStorefrontBlocks(rawSections)
+    normalizedBlocks = normalizeStorefrontBlocks(rawSections, commonT)
   } catch (error) {
     if (error instanceof z.ZodError) {
-      throwConfigValidationErrors(localizeZodIssues(error.issues, errorMap))
+      throwConfigValidationErrors(commonT, error.issues)
     }
     throw error
   }
 
-  const configValidation = StorefrontConfigSchema.safeParse(
-    { sections: normalizedBlocks, theme },
-    { error: errorMap },
-  )
+  const configValidation = buildStorefrontConfigSchema(commonT).safeParse({
+    sections: normalizedBlocks,
+    theme,
+  })
   if (!configValidation.success) {
-    throwConfigValidationErrors(configValidation.error.issues)
+    throwConfigValidationErrors(commonT, configValidation.error.issues)
   }
 
   const validatedBlocks = configValidation.data.sections as StorefrontBlock[]
@@ -146,8 +182,12 @@ function resolveSanitizedSections(
 }
 
 export const saveStorefrontDraftAction = tenantActionClient
-  .inputSchema(async () =>
-    localizeSchema(saveDraftSchema, createLocaleTranslator(await resolveActionLocale())),
+  .inputSchema(
+    async () => buildSaveDraftSchema(createLocaleTranslator(await resolveActionLocale(), 'common')),
+    {
+      handleValidationErrorsShape: async validationErrors =>
+        flattenDraftValidationErrors(validationErrors),
+    },
   )
   .action(async ({ ctx, parsedInput }): Promise<StorefrontConfig> => {
     const entitlements = resolveTenantEntitlements(ctx.tenant)

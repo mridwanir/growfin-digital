@@ -128,10 +128,5 @@
     "growth": "Growth Tier",
     "scale": "Scale Tier",
     "starter": "Starter Tier"
-  },
-  "validation": {
-    "invalidOrderId": "Invalid order ID format",
-    "orderIdRequired": "Order ID is required",
-    "packageTierRequired": "Subscription tier is required"
   }
 }

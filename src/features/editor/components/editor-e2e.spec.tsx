@@ -14,7 +14,7 @@ import { page } from 'vitest/browser'
 
 import { MERACIK_PREVIEW_UPDATE, StorefrontPreviewClient } from '@/features/storefront'
 import { createTestStorefrontChromeLabels } from '@/features/storefront/__fixtures__/chrome-labels'
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import {
   discardStorefrontDraftAction,
@@ -30,7 +30,7 @@ function renderEditor(ui: ReactNode) {
     wrapper: ({ children }) => (
       <NextIntlClientProvider
         locale="en"
-        messages={{ editor: getMessagesForLocale('en').editor }}
+        messages={{ editor: getTestMessagesForLocale('en').editor }}
         timeZone="Asia/Jakarta"
       >
         {children}

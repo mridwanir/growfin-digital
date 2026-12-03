@@ -13,6 +13,8 @@ import { DashboardOverview } from './dashboard-overview'
 
 import '@/styles/globals.css'
 
+vi.mock('server-only', () => ({}))
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     refresh: vi.fn(),

@@ -10,7 +10,7 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { StorefrontEditor } from './index'
 
@@ -88,7 +88,7 @@ function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
     wrapper: ({ children }) => (
       <NextIntlClientProvider
         locale={locale}
-        messages={{ editor: getMessagesForLocale(locale).editor }}
+        messages={{ editor: getTestMessagesForLocale(locale).editor }}
         timeZone="Asia/Jakarta"
       >
         {children}

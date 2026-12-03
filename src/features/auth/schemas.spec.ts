@@ -2,7 +2,7 @@ import type { CreateStoreOnboardingInput } from './schemas'
 
 import { describe, expect, it } from 'vitest'
 
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
 import { buildCreateStoreOnboardingSchema } from './schemas'
 
@@ -21,8 +21,8 @@ function makeValidPayload(
 describe('buildCreateStoreOnboardingSchema', () => {
   it('accepts valid minimal and full onboarding payloads and trims string fields', () => {
     const schema = buildCreateStoreOnboardingSchema(
-      createLocaleTranslator('en', 'auth'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'auth'),
+      createTestLocaleTranslator('en', 'common'),
     )
 
     const result = schema.safeParse({
@@ -55,8 +55,8 @@ describe('buildCreateStoreOnboardingSchema', () => {
 
   it('allows empty string and null for optional googleMapsUrl', () => {
     const schema = buildCreateStoreOnboardingSchema(
-      createLocaleTranslator('id', 'auth'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'auth'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     expect(schema.safeParse(makeValidPayload({ googleMapsUrl: '' })).success).toBe(true)
@@ -65,8 +65,8 @@ describe('buildCreateStoreOnboardingSchema', () => {
 
   it('returns Indonesian validation messages for required, length, and format errors', () => {
     const schema = buildCreateStoreOnboardingSchema(
-      createLocaleTranslator('id', 'auth'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'auth'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     const emptyResult = schema.safeParse({
@@ -107,8 +107,8 @@ describe('buildCreateStoreOnboardingSchema', () => {
 
   it('returns English validation messages for required, length, and format errors', () => {
     const schema = buildCreateStoreOnboardingSchema(
-      createLocaleTranslator('en', 'auth'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'auth'),
+      createTestLocaleTranslator('en', 'common'),
     )
 
     const emptyResult = schema.safeParse({
@@ -149,12 +149,12 @@ describe('buildCreateStoreOnboardingSchema', () => {
 
   it('returns localized common errors for enum, nested operatingHours, googlePlaceTypes, and optional text lengths', () => {
     const idSchema = buildCreateStoreOnboardingSchema(
-      createLocaleTranslator('id', 'auth'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'auth'),
+      createTestLocaleTranslator('id', 'common'),
     )
     const enSchema = buildCreateStoreOnboardingSchema(
-      createLocaleTranslator('en', 'auth'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'auth'),
+      createTestLocaleTranslator('en', 'common'),
     )
 
     const invalidInput = {

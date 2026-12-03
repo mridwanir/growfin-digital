@@ -1,16 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
 import { buildUpdateSettingsSchema } from './schemas'
-
-vi.mock('server-only', () => ({}))
 
 describe('buildUpdateSettingsSchema', () => {
   it('validates and normalizes valid partial settings payloads', () => {
     const schema = buildUpdateSettingsSchema(
-      createLocaleTranslator('id', 'dashboard'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'dashboard'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     const parsed = schema.safeParse({
@@ -50,8 +48,8 @@ describe('buildUpdateSettingsSchema', () => {
 
   it('returns Indonesian validation messages for invalid dashboard settings fields', () => {
     const schema = buildUpdateSettingsSchema(
-      createLocaleTranslator('id', 'dashboard'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'dashboard'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     const parsed = schema.safeParse({
@@ -87,8 +85,8 @@ describe('buildUpdateSettingsSchema', () => {
 
   it('returns English validation messages for invalid dashboard settings fields', () => {
     const schema = buildUpdateSettingsSchema(
-      createLocaleTranslator('en', 'dashboard'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'dashboard'),
+      createTestLocaleTranslator('en', 'common'),
     )
 
     const parsed = schema.safeParse({

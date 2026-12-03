@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { createStoreOnboardingAction } from '../actions'
 import { OnboardingWizard } from './onboarding-wizard'
@@ -38,7 +38,7 @@ function renderOnboardingWizard(
   } = {},
 ) {
   const locale = options.locale ?? 'id'
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
 
   return render(
     <NextIntlClientProvider

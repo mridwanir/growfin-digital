@@ -21,6 +21,7 @@ import { createLocaleTranslator } from '@/lib/i18n/messages'
 import {
   ActionServerError,
   extractPgErrorInfo,
+  flattenNestedValidationErrors,
   resolveActionLocale,
   returnValidationErrors,
   tenantActionClient,
@@ -157,39 +158,6 @@ function buildProductUpdateValues(
   assignProductScalarFields(updateValues, input)
   assignProductStockFields(updateValues, input, existingStock)
   return updateValues
-}
-
-async function flattenNestedValidationErrors(validationErrors: unknown): Promise<{
-  fieldErrors: Record<string, string[] | undefined>
-  formErrors: string[]
-}> {
-  const flattened: { fieldErrors: Record<string, string[] | undefined>; formErrors: string[] } = {
-    fieldErrors: {},
-    formErrors: [],
-  }
-  const visit = (node: unknown, prefix: string) => {
-    if (node === null || typeof node !== 'object') {
-      return
-    }
-    for (const [key, value] of Object.entries(node)) {
-      if (key === '_errors' && Array.isArray(value)) {
-        const messages = value.filter((item): item is string => typeof item === 'string')
-        if (messages.length > 0) {
-          if (prefix) {
-            flattened.fieldErrors[prefix] = messages
-          } else {
-            flattened.formErrors = messages
-          }
-        }
-        continue
-      }
-      const nextPrefix = prefix ? `${prefix}.${key}` : key
-      visit(value, nextPrefix)
-    }
-  }
-
-  visit(validationErrors, '')
-  return flattened
 }
 
 function rethrowCategoryPgSlugError(

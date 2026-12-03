@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { enMessages, idMessages } from '@/lib/i18n/messages'
 
+vi.mock('server-only', () => ({}))
+
 vi.mock('next-intl/server', () => ({
   getRequestConfig: (fn: unknown) => fn,
 }))

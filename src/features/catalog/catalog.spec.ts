@@ -3,7 +3,7 @@ import type { CatalogCategory, CatalogProduct } from './types'
 import { createLoader, createSerializer } from 'nuqs/server'
 import { describe, expect, it } from 'vitest'
 
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
 import { serializeProductsToCsv } from './csv'
 import { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } from './filters'
@@ -72,12 +72,12 @@ describe('Catalog constants & slugifyCategoryName', () => {
 describe('buildSkuSchema', () => {
   it('trims SKU, normalizes empty string to null, and enforces localized max 64 chars', () => {
     const enSku = buildSkuSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idSku = buildSkuSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     expect(enSku.parse(undefined)).toBeUndefined()
@@ -102,12 +102,12 @@ describe('buildSkuSchema', () => {
 describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
   it('validates localized product fields in en and id including originalPrice <= basePrice', () => {
     const enSchema = buildCreateProductSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idSchema = buildCreateProductSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     const zeroPriceEn = enSchema.safeParse({
@@ -170,22 +170,22 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
 
   it('normalizes lowStockThreshold to null when stock is null and localizes inventory and UUID errors', () => {
     const enCreate = buildCreateProductSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idCreate = buildCreateProductSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
     const enUpdate = buildUpdateProductSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const enUpdateFields = buildUpdateProductFieldsSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
-    const enDelete = buildDeleteProductSchema(createLocaleTranslator('en', 'common'))
+    const enDelete = buildDeleteProductSchema(createTestLocaleTranslator('en', 'common'))
 
     const untrackedCreate = enCreate.parse({
       name: 'Kopi',
@@ -231,22 +231,22 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
 
   it('preserves full nested variant, option, and specification error paths in en and id', () => {
     const enCreate = buildCreateProductSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idCreate = buildCreateProductSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
     const enVariant = buildVariantSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const enOption = buildVariantOptionSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
-    const enSpec = buildSpecificationItemSchema(createLocaleTranslator('en', 'common'))
+    const enSpec = buildSpecificationItemSchema(createTestLocaleTranslator('en', 'common'))
 
     expect(enOption.safeParse({ label: ' ' }).success).toBe(false)
     expect(enVariant.safeParse({ name: 'Size', options: [] }).success).toBe(false)
@@ -331,18 +331,18 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
 describe('category, reorder, bulk, and stock schema factories', () => {
   it('validates category slug, required name, and categoryId UUID in en and id', () => {
     const enCreate = buildCreateCategorySchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idCreate = buildCreateCategorySchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
     const enUpdate = buildUpdateCategorySchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
-    const enDelete = buildDeleteCategorySchema(createLocaleTranslator('en', 'common'))
+    const enDelete = buildDeleteCategorySchema(createTestLocaleTranslator('en', 'common'))
 
     expect(enCreate.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
       name: 'Kopi',
@@ -378,12 +378,12 @@ describe('category, reorder, bulk, and stock schema factories', () => {
 
   it('rejects empty or duplicate orderedIds with localized messages in buildReorderProductCategoriesSchema', () => {
     const enReorder = buildReorderProductCategoriesSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idReorder = buildReorderProductCategoriesSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     const emptyRes = enReorder.safeParse({ orderedIds: [] })
@@ -408,16 +408,16 @@ describe('category, reorder, bulk, and stock schema factories', () => {
 
   it('validates buildBulkUpdateProductsSchema, buildBulkDeleteProductsSchema, and buildUpdateStockSchema', () => {
     const enBulkUpdate = buildBulkUpdateProductsSchema(
-      createLocaleTranslator('en', 'catalog'),
-      createLocaleTranslator('en', 'common'),
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
     )
     const idBulkDelete = buildBulkDeleteProductsSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
     const idUpdateStock = buildUpdateStockSchema(
-      createLocaleTranslator('id', 'catalog'),
-      createLocaleTranslator('id', 'common'),
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
     )
 
     expect(

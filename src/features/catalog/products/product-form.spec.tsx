@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { createProductAction, deleteProductAction, updateProductAction } from '../actions'
 import { ProductForm } from './product-form'
@@ -94,7 +94,7 @@ async function renderForm(
   props: Partial<React.ComponentProps<typeof ProductForm>> = {},
   locale: 'id' | 'en' = 'en',
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return await render(
     <NextIntlClientProvider
       locale={locale}

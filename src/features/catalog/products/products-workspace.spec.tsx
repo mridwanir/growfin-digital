@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
 import { ProductsWorkspace } from './products-workspace'
@@ -85,7 +85,7 @@ function renderWorkspace(
   locale: 'en' | 'id' = 'en',
   nuqsOptions: RenderWorkspaceNuqsOptions = {},
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return render(
     <NextIntlClientProvider
       locale={locale}

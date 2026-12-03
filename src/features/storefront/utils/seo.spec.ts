@@ -1,10 +1,12 @@
 import type { Tenant } from '@/db/schema/auth'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { env } from '@/lib/env'
 
 import { buildLocalBusinessJsonLd, buildSiteMetadata, getLocalBusinessType } from './seo'
+
+vi.mock('server-only', () => ({}))
 
 const baseMockTenant: Tenant = {
   id: '00000000-0000-0000-0000-000000000001',

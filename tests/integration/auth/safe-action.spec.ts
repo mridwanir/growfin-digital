@@ -1,4 +1,5 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { eq, inArray } from 'drizzle-orm'
 import { notFound, redirect } from 'next/navigation'
@@ -16,7 +17,7 @@ import {
   ActionServerError,
   authActionClient,
   extractPgErrorInfo,
-  localizeSchema,
+  flattenNestedValidationErrors,
   publicActionClient,
   resolveActionLocale,
   returnValidationErrors,
@@ -57,29 +58,83 @@ describe('shared next-safe-action clients and middleware', () => {
       expect(await resolveActionLocale('fr')).toBe('en')
     })
 
-    it('returns flattened validationErrors localized per request without mutating global Zod config', async () => {
-      const baseSchema = z.object({
-        name: z.string().trim().min(1),
-        price: z.number().int().min(1000),
-      })
+    it('returns flattened localized validationErrors with full multi-segment paths without mutating global Zod config', async () => {
+      const plainSchema = z.object({ name: z.string().min(1) })
+      const initialPlainParse = plainSchema.safeParse({ name: '' })
+      expect(initialPlainParse.success).toBe(false)
+      const initialDefaultMessage = initialPlainParse.error?.issues[0]?.message
+
+      const buildNestedProductSchema = (
+        tCatalog: LocaleTranslator<'catalog'>,
+        tCommon: LocaleTranslator<'common'>,
+      ) => {
+        const requiredName = tCatalog('validation.productNameRequired')
+        const requiredVariantName = tCatalog('validation.variantNameRequired')
+        const requiredOptionLabel = tCatalog('validation.optionLabelRequired')
+
+        return z.object({
+          name: z.string({ error: requiredName }).trim().min(1, requiredName),
+          locale: z.enum(['id', 'en']).optional(),
+          price: z
+            .number()
+            .int()
+            .min(1000, tCommon('validation.minNumber', { minimum: '1000' })),
+          variants: z
+            .array(
+              z.object({
+                name: z.string({ error: requiredVariantName }).trim().min(1, requiredVariantName),
+                options: z
+                  .array(
+                    z.object({
+                      label: z
+                        .string({ error: requiredOptionLabel })
+                        .trim()
+                        .min(1, requiredOptionLabel),
+                      priceModifier: z
+                        .number()
+                        .int()
+                        .min(0, tCommon('validation.minNumber', { minimum: '0' })),
+                    }),
+                  )
+                  .min(1, tCatalog('validation.variantOptionsMin')),
+              }),
+            )
+            .optional(),
+        })
+      }
 
       const testAction = publicActionClient
-        .inputSchema(async (_prevSchema, { clientInput }) => {
-          const overrideLocale =
-            clientInput !== null && typeof clientInput === 'object' && 'locale' in clientInput
-              ? clientInput.locale
-              : undefined
-          const locale = await resolveActionLocale(overrideLocale)
-          return localizeSchema(baseSchema, createLocaleTranslator(locale), {
-            name: 'catalog.validation.productNameRequired',
-          })
-        })
+        .inputSchema(
+          async (_prevSchema, { clientInput }) => {
+            const overrideLocale =
+              clientInput !== null && typeof clientInput === 'object' && 'locale' in clientInput
+                ? clientInput.locale
+                : undefined
+            const locale = await resolveActionLocale(overrideLocale)
+            return buildNestedProductSchema(
+              createLocaleTranslator(locale, 'catalog'),
+              createLocaleTranslator(locale, 'common'),
+            )
+          },
+          { handleValidationErrorsShape: flattenNestedValidationErrors },
+        )
         .action(async ({ ctx, parsedInput }) => ({
           locale: ctx.locale,
           parsedInput,
         }))
 
-      const idResult = await testAction({ name: '', price: 500 })
+      const invalidPayload = {
+        name: '',
+        price: 500,
+        variants: [
+          {
+            name: '',
+            options: [{ label: '', priceModifier: -100 }],
+          },
+        ],
+      }
+
+      const idResult = await testAction(invalidPayload)
       expect(idResult.data).toBeUndefined()
       expect(idResult.serverError).toBeUndefined()
       expect(idResult.validationErrors).toEqual({
@@ -87,27 +142,58 @@ describe('shared next-safe-action clients and middleware', () => {
         fieldErrors: {
           name: ['Nama produk wajib diisi'],
           price: ['Nilai minimal adalah 1000'],
+          'variants.0.name': ['Nama varian wajib diisi'],
+          'variants.0.options.0.label': ['Label opsi varian wajib diisi'],
+          'variants.0.options.0.priceModifier': ['Nilai minimal adalah 0'],
         },
       })
+      const afterIdPlainParse = plainSchema.safeParse({ name: '' })
+      expect(afterIdPlainParse.error?.issues[0]?.message).toBe(initialDefaultMessage)
 
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
 
-      const enResult = await testAction({ name: '', price: 500 })
+      const [enResult, idOverrideResult] = await Promise.all([
+        testAction(invalidPayload),
+        testAction({ ...invalidPayload, locale: 'id' }),
+      ])
+
       expect(enResult.validationErrors).toEqual({
         formErrors: [],
         fieldErrors: {
           name: ['Product name is required'],
           price: ['Value must be at least 1000'],
+          'variants.0.name': ['Variant name is required'],
+          'variants.0.options.0.label': ['Option label is required'],
+          'variants.0.options.0.priceModifier': ['Value must be at least 0'],
         },
       })
-
-      const validResult = await testAction({ name: 'Kopi Tubruk', price: 15000 })
+      expect(idOverrideResult.validationErrors).toEqual({
+        formErrors: [],
+        fieldErrors: {
+          name: ['Nama produk wajib diisi'],
+          price: ['Nilai minimal adalah 1000'],
+          'variants.0.name': ['Nama varian wajib diisi'],
+          'variants.0.options.0.label': ['Label opsi varian wajib diisi'],
+          'variants.0.options.0.priceModifier': ['Nilai minimal adalah 0'],
+        },
+      })
+      const afterEnPlainParse = plainSchema.safeParse({ name: '' })
+      expect(afterEnPlainParse.error?.issues[0]?.message).toBe(initialDefaultMessage)
+      const validResult = await testAction({
+        name: 'Kopi Tubruk',
+        price: 15000,
+        variants: [{ name: 'Ukuran', options: [{ label: 'Besar', priceModifier: 3000 }] }],
+      })
       expect(validResult).toEqual({
         data: {
           locale: 'en',
-          parsedInput: { name: 'Kopi Tubruk', price: 15000 },
+          parsedInput: {
+            name: 'Kopi Tubruk',
+            price: 15000,
+            variants: [{ name: 'Ukuran', options: [{ label: 'Besar', priceModifier: 3000 }] }],
+          },
         },
       })
     })

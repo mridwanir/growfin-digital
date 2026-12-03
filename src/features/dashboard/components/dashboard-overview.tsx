@@ -3,8 +3,10 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { ChevronRightIcon, ExternalLink, Home } from 'lucide-react'
 import Link from 'next/link'
+import { Suspense } from 'react'
 
 import { buttonVariants } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { createEmptyAnalyticsMetrics, resolveAnalyticsRange } from '@/features/analytics'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -105,7 +107,9 @@ export function DashboardOverview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
+          <Suspense fallback={<Skeleton className="h-10 min-w-36 rounded-md" />}>
+            <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
+          </Suspense>
           <ExportCsvButton
             locale={resolvedLocale}
             metrics={analytics}

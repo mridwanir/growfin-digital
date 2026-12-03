@@ -23,6 +23,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { buildDashboardSettingsHref } from '@/lib/config/routing'
 
 import { catalogSearchParams, filterAndSortCatalogProducts } from '../filters'
 import { computeCatalogKpis } from '../kpis'
@@ -179,7 +180,7 @@ export function ProductsWorkspace({
               <span>{t('workspace.productLimitReached')}</span>
               <Link
                 className="text-accent-text hover:text-accent-text-active focus-visible:outline-focus underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-                href="/dashboard/settings?tab=billing"
+                href={buildDashboardSettingsHref('billing')}
               >
                 {t('actions.upgradePlan')}
               </Link>
@@ -252,7 +253,7 @@ export function ProductsWorkspace({
               {isAtProductCap ? (
                 <Link
                   className={buttonVariants({ size: 'default', variant: 'default' })}
-                  href="/dashboard/settings?tab=billing"
+                  href={buildDashboardSettingsHref('billing')}
                 >
                   {t('actions.upgradePlan')}
                 </Link>

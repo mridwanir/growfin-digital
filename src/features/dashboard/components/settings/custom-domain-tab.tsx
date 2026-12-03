@@ -37,6 +37,8 @@ import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
+import { serializeSettingsTabHref } from '../../search-params'
+
 const DOMAIN_HOSTNAME_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/
 
 type DomainValidationKey =
@@ -131,7 +133,7 @@ function LockedCustomDomainCard({
       <CardContent className="flex flex-col items-start gap-4">
         <Link
           className={buttonVariants({ size: 'default', variant: 'default' })}
-          href="/dashboard/settings?tab=billing"
+          href={serializeSettingsTabHref('billing')}
           onClick={event => {
             if (onUpgradeToBilling) {
               event.preventDefault()

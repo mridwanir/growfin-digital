@@ -17,6 +17,7 @@ import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { buildDashboardSettingsHref } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl, SUPPORT_EMAIL } from '@/lib/config/support'
 import { cn } from '@/lib/utils'
 
@@ -54,13 +55,13 @@ const GUIDE_DEFINITIONS = [
   {
     key: 'whatsapp',
     anchorId: 'whatsapp',
-    href: '/dashboard/settings?tab=general',
+    href: buildDashboardSettingsHref('general'),
     icon: MessageCircleIcon,
   },
   {
     key: 'billing',
     anchorId: 'billing',
-    href: '/dashboard/settings?tab=billing',
+    href: buildDashboardSettingsHref('billing'),
     icon: CreditCardIcon,
   },
 ] as const

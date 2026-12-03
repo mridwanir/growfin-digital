@@ -572,7 +572,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(singleTenantFixture.slug)
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -591,7 +591,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(multiTenantFixtureA.slug)
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -739,7 +739,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain(singleTenantFixture.tenant.name)
         expect(html).toContain(singleTenantFixture.slug)
         expect(html).toContain('Bandung')
@@ -782,7 +782,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
         expect(html).toContain('Bandung')
         expect(html).toContain('+62')

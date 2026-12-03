@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { getSessionCookieDomain } from '@/lib/auth/server'
+import { getSessionCookieDomain } from './server'
+
+vi.mock('server-only', () => ({}))
 
 describe('Session Cookie Domain Configuration', () => {
   it('returns .meracikweb.id in production to support cross-subdomain sessions', () => {

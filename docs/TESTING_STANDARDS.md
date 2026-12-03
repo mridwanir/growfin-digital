@@ -34,7 +34,7 @@ Pure domain unit tests run in Node under `src/**/*.spec.ts`. They execute in und
 - Colocated directly beside the source file they verify.
 - Test calculation logic, currency formatting, validation schemas, and Zustand state stores directly in `src/features/<name>/*.spec.ts` and `src/lib/`.
 - Targeted via `pnpm test:unit`.
-- Examples: `src/features/storefront/cart/domain.spec.ts`, `src/features/storefront/utils/whatsapp.spec.ts`, `src/features/storefront/utils/seo.spec.ts`, `src/features/analytics/analytics.spec.ts`.
+- Examples: `src/features/storefront/cart/domain.spec.ts`, `src/features/storefront/utils/whatsapp.spec.ts`, `src/features/storefront/utils/seo.spec.ts`, `src/features/storefront/engine/renderer.spec.ts`, `src/features/analytics/analytics.spec.ts`, `src/lib/auth/server.spec.ts`.
 
 ### Tier 2 interactive client island browser tests
 
@@ -101,13 +101,16 @@ Use `createTestTenant` from `tests/fixtures/tenant-fixture.ts` for all database 
 - Returns `{ tenant, tenantId, slug, cleanup }`.
 - Execute `cleanup()` in an `afterAll` or `afterEach` teardown hook.
 - The `cleanup()` function deletes rows in reverse foreign key order:
-  1. `analytics_events`
-  2. `orders`
-  3. `variant_options`
-  4. `product_variants`
-  5. `products`
-  6. `categories`
-  7. `tenants`
+  1. `storefront_configs`
+  2. `analytics_events`
+  3. `subscription_payments`
+  4. `variant_options`
+  5. `product_variants`
+  6. `products`
+  7. `categories`
+  8. `invitation`
+  9. `member`
+  10. `organization`
 
 ```typescript
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -171,9 +174,9 @@ Test doubles apply strictly to external third-party boundaries.
 
 Tier 3 integration tests use Mock Service Worker (`tests/integration/msw/handlers.ts`) to intercept outgoing HTTP requests:
 
-- Google Gemini API (`https://generativelanguage.googleapis.com`)
+- OpenAI Responses API (`https://api.openai.com/v1/responses`)
+- Google Places & MapsTools APIs (`https://places.googleapis.com`, `https://mapstools.googleapis.com`)
 - Midtrans Snap and Core API (`https://app.sandbox.midtrans.com`, `https://api.sandbox.midtrans.com`)
-- Neon Auth JWKS keys (`https://mock.neonauth.tech`)
 
 Use `server.use(...)` within a specific test to simulate downstream HTTP errors (429, 500, or invalid responses).
 

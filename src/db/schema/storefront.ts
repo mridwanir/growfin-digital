@@ -45,8 +45,6 @@ export interface StorefrontSection<T = Record<string, unknown>> {
   content: T
 }
 
-export type LegacyStorefrontSection<T = Record<string, unknown>> = StorefrontSection<T>
-
 export interface HeroSectionContent {
   title?: string
   subtitle?: string
@@ -58,48 +56,6 @@ export interface HeroSectionContent {
   primaryButtonText?: string
   whatsappButtonText?: string
   showOperationalBadge?: boolean
-  [key: string]: unknown
-}
-
-export interface CatalogSectionContent {
-  title?: string
-  description?: string
-  searchPlaceholder?: string
-  categoryVariant?: 'pills' | 'tabs' | 'ghost'
-  cardVariant?: 'outline' | 'elevated' | 'ghost' | 'horizontal'
-  cardDensity?: 'compact' | 'default' | 'spacious'
-  cardRadius?: 'none' | 'sm' | 'default' | 'lg' | 'full'
-  gridCols?: number
-  gridGap?: string
-  [key: string]: unknown
-}
-
-export interface ReviewItem {
-  authorName: string
-  rating: number
-  text: string
-  time?: string
-}
-
-export interface ReviewsSectionContent {
-  title?: string
-  description?: string
-  reviews?: ReviewItem[]
-  googleMapsUrl?: string
-  variant?: 'grid' | 'cards' | 'scroll'
-  [key: string]: unknown
-}
-
-export interface GalleryItem {
-  imageUrl: string
-  caption?: string
-}
-
-export interface GallerySectionContent {
-  title?: string
-  description?: string
-  images?: Array<string | GalleryItem>
-  variant?: 'grid' | 'masonry' | 'compact'
   [key: string]: unknown
 }
 

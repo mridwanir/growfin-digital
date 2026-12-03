@@ -8,9 +8,6 @@ const MIDTRANS_SNAP_URL_PATTERN =
 const MIDTRANS_STATUS_URL_PATTERN =
   /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/
 
-const NEON_AUTH_JWKS_URL =
-  'https://test.neonauth.us-east-1.aws.neon.tech/neondb/auth/.well-known/jwks.json'
-
 export const handlers = [
   // 1. OpenAI Responses API
   http.post(OPENAI_RESPONSES_API_URL, async () => {
@@ -110,22 +107,6 @@ export const handlers = [
       transaction_id: 'midtrans-post-verify-123',
       transaction_status: 'settlement',
       transaction_time: '2026-11-23 10:00:00',
-    })
-  }),
-
-  // 4. Neon Auth JWKS Endpoint
-  http.get(NEON_AUTH_JWKS_URL, () => {
-    return HttpResponse.json({
-      keys: [
-        {
-          alg: 'RS256',
-          e: 'AQAB',
-          kid: 'mock-neon-key-id',
-          kty: 'RSA',
-          n: 'mock-n-value',
-          use: 'sig',
-        },
-      ],
     })
   }),
 ]

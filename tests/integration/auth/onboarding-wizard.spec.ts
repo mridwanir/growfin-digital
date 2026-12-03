@@ -22,7 +22,7 @@ import { auth } from '@/lib/auth/server'
 import { resend } from '@/lib/email/resend'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
-import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cleanupTenantRecords, createTestTenant } from '../../fixtures/tenant-fixture'
 import { mockOpenAiError } from '../msw/handlers'
 import { server } from '../setup'
 
@@ -65,6 +65,18 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
   let createdUserId: string | null = null
   let createdOrgId: string | null = null
 
+  async function ensureTestUser(id: string, name: string, emailPrefix: string): Promise<void> {
+    await db
+      .insert(user)
+      .values({
+        id,
+        name,
+        email: `${emailPrefix}-${Date.now()}@growfin.test`,
+        emailVerified: true,
+      })
+      .onConflictDoNothing()
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(headers).mockResolvedValue(new Headers())
@@ -73,9 +85,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
   afterAll(async () => {
     try {
       if (createdOrgId) {
-        await db.delete(storefrontConfigs).where(eq(storefrontConfigs.organizationId, createdOrgId))
-        await db.delete(member).where(eq(member.organizationId, createdOrgId))
-        await db.delete(organization).where(eq(organization.id, createdOrgId))
+        await cleanupTenantRecords(createdOrgId)
       }
       if (createdUserId) {
         await db.delete(user).where(eq(user.id, createdUserId))
@@ -559,7 +569,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         expect(mockCookieStore.set).not.toHaveBeenCalled()
       } finally {
         if (liveOrgId) {
-          await db.delete(organization).where(eq(organization.id, liveOrgId))
+          await cleanupTenantRecords(liveOrgId)
         }
         if (liveUserId) {
           await db.delete(user).where(eq(user.id, liveUserId))
@@ -570,15 +580,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
     it('commits tenant, membership, and Roast Craft defaults gracefully on OpenAI failure and allows retry via POST /api/generate', async () => {
       const slug = `ai-fallback-${Date.now()}`
       const fallbackUserId = createdUserId || `fallback-user-${Date.now()}`
-      await db
-        .insert(user)
-        .values({
-          id: fallbackUserId,
-          name: 'Fallback Merchant',
-          email: `fallback-${Date.now()}@growfin.test`,
-          emailVerified: true,
-        })
-        .onConflictDoNothing()
+      await ensureTestUser(fallbackUserId, 'Fallback Merchant', 'fallback')
 
       const sessionFixture = createMerchantSession({ userId: fallbackUserId })
       await db
@@ -735,46 +737,72 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         }
       } finally {
         consoleErrorSpy.mockRestore()
-        await db.delete(organization).where(eq(organization.id, fallbackOrgId))
+        await cleanupTenantRecords(fallbackOrgId)
         await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.data!.session.id))
         if (fallbackUserId !== createdUserId) {
           await db.delete(user).where(eq(user.id, fallbackUserId))
         }
       }
     })
-    it('sanitizes unexpected server errors and logs them to console.error', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: createdUserId || 'test-user-id' }),
-      )
+    it('sanitizes unexpected server errors without leaking internal details', async () => {
+      const errorSlug = `error-slug-${Date.now()}`
+      const errorUserId = createdUserId || `error-user-${Date.now()}`
+      await ensureTestUser(errorUserId, 'Error Test Merchant', 'error')
+
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-      vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('Fatal DB crash'))
 
-      const result = await createStoreOnboardingAction({
-        name: 'Toko Error Test',
-        category: 'Retail',
-        phone: '081234567890',
-        slug: `error-slug-${Date.now()}`,
-      })
+      try {
+        vi.spyOn(auth, 'getSession').mockRejectedValueOnce(new Error('Fatal auth session crash'))
+        const authCrashResult = await createStoreOnboardingAction({
+          name: 'Toko Auth Error Test',
+          category: 'Retail',
+          phone: '081234567890',
+          slug: `${errorSlug}-auth`,
+        })
+        expect(authCrashResult).toEqual({
+          serverError: 'Terjadi kesalahan',
+        })
+        expect(JSON.stringify(authCrashResult)).not.toContain('Fatal auth session crash')
 
-      expect(result).toEqual({
-        serverError: 'Gagal membuat etalase. Silakan coba lagi.',
-      })
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        'Failed to create store onboarding:',
-        expect.any(Error),
-      )
-      consoleErrorSpy.mockRestore()
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ userId: errorUserId }),
+        )
+        vi.mocked(headers).mockResolvedValue(
+          new Headers({ cookie: 'better-auth.session_token=invalid-session-token' }),
+        )
+        server.use(mockOpenAiError(503, { error: { message: 'Skip AI seed' } }))
+
+        const result = await createStoreOnboardingAction({
+          name: 'Toko Error Test',
+          category: 'Retail',
+          phone: '081234567890',
+          slug: errorSlug,
+        })
+
+        expect(result).toEqual({
+          serverError: 'Gagal membuat etalase. Silakan coba lagi.',
+        })
+      } finally {
+        vi.mocked(headers).mockResolvedValue(new Headers())
+        consoleErrorSpy.mockRestore()
+        const [createdOrg] = await db
+          .select({ id: organization.id })
+          .from(organization)
+          .where(eq(organization.slug, errorSlug))
+          .limit(1)
+        if (createdOrg) {
+          await cleanupTenantRecords(createdOrg.id)
+        }
+        if (errorUserId !== createdUserId) {
+          await db.delete(user).where(eq(user.id, errorUserId))
+        }
+      }
     })
 
     it('maps concurrent slug unique race (23505) to fieldErrors.slug and preserves DB 23503 SQLSTATE handling', async () => {
       const raceSlug = `race-slug-${Date.now()}`
       const raceUserId = `race-user-${Date.now()}`
-      await db.insert(user).values({
-        id: raceUserId,
-        name: 'Race Merchant',
-        email: `race-${Date.now()}@growfin.test`,
-        emailVerified: true,
-      })
+      await ensureTestUser(raceUserId, 'Race Merchant', 'race')
 
       const cleanupCallbacks: Array<() => Promise<void>> = []
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})

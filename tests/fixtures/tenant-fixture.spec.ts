@@ -1,10 +1,13 @@
 import type { TestTenantFixture } from './tenant-fixture'
 
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import crypto from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { db } from '@/db'
-import { organization as tenants } from '@/db/schema/auth'
+import { analyticsEvents } from '@/db/schema/analytics'
+import { invitation, member, organization as tenants, user } from '@/db/schema/auth'
+import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
 
@@ -12,11 +15,16 @@ import { createTestTenant, DEFAULT_TEST_SECTIONS, DEFAULT_TEST_THEME } from './t
 
 describe('createTestTenant fixture', () => {
   let fixture: TestTenantFixture | null = null
+  let createdUserId: string | null = null
 
   afterEach(async () => {
     if (fixture) {
       await fixture.cleanup()
       fixture = null
+    }
+    if (createdUserId) {
+      await db.delete(user).where(eq(user.id, createdUserId))
+      createdUserId = null
     }
   })
 
@@ -95,9 +103,49 @@ describe('createTestTenant fixture', () => {
     expect(fixture.draftConfig.sections).toEqual(customDraftSections)
   })
 
-  it('cleanup removes subscription_payments, storefront configs, and tenant in FK order', async () => {
-    fixture = await createTestTenant()
+  it('cleanup removes all dependent child records across catalog, analytics, billing, auth, and storefront_configs in reverse FK order', async () => {
+    createdUserId = crypto.randomUUID()
+    fixture = await createTestTenant({ userId: createdUserId })
     const tenantId = fixture.tenantId
+
+    const [category] = await db
+      .insert(categories)
+      .values({
+        name: 'Kopi',
+        organizationId: tenantId,
+        slug: `kopi-${tenantId.slice(0, 8)}`,
+      })
+      .returning()
+
+    const [product] = await db
+      .insert(products)
+      .values({
+        name: 'Kopi Susu',
+        basePrice: 20000,
+        categoryId: category.id,
+        organizationId: tenantId,
+      })
+      .returning()
+
+    const [variant] = await db
+      .insert(productVariants)
+      .values({
+        name: 'Ukuran',
+        productId: product.id,
+      })
+      .returning()
+
+    await db.insert(variantOptions).values({
+      label: 'Large',
+      priceModifier: 5000,
+      variantId: variant.id,
+    })
+
+    await db.insert(analyticsEvents).values({
+      event: 'page_view',
+      organizationId: tenantId,
+      visitorHash: 'visitor-hash-cleanup-test',
+    })
 
     await db.insert(subscriptionPayments).values({
       amount: 299000,
@@ -105,24 +153,60 @@ describe('createTestTenant fixture', () => {
       paymentKind: 'tier_activation',
       snapshotTier: 'starter',
       status: 'pending',
+      userId: createdUserId,
+    })
+
+    await db.insert(invitation).values({
+      id: crypto.randomUUID(),
+      email: 'staff@growfin.test',
+      expiresAt: new Date(Date.now() + 86_400_000),
+      inviterId: createdUserId,
+      organizationId: tenantId,
+      role: 'member',
     })
 
     await fixture.cleanup()
     fixture = null
 
-    const remainingPayments = await db
-      .select()
-      .from(subscriptionPayments)
-      .where(eq(subscriptionPayments.organizationId, tenantId))
-    expect(remainingPayments).toHaveLength(0)
-
-    const remainingConfigs = await db
-      .select()
-      .from(storefrontConfigs)
-      .where(eq(storefrontConfigs.organizationId, tenantId))
-    expect(remainingConfigs).toHaveLength(0)
-
-    const remainingTenants = await db.select().from(tenants).where(eq(tenants.id, tenantId))
-    expect(remainingTenants).toHaveLength(0)
+    expect(
+      await db.select().from(variantOptions).where(eq(variantOptions.variantId, variant.id)),
+    ).toHaveLength(0)
+    expect(
+      await db.select().from(productVariants).where(eq(productVariants.productId, product.id)),
+    ).toHaveLength(0)
+    expect(
+      await db.select().from(products).where(eq(products.organizationId, tenantId)),
+    ).toHaveLength(0)
+    expect(
+      await db.select().from(categories).where(eq(categories.organizationId, tenantId)),
+    ).toHaveLength(0)
+    expect(
+      await db.select().from(analyticsEvents).where(eq(analyticsEvents.organizationId, tenantId)),
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select()
+        .from(subscriptionPayments)
+        .where(eq(subscriptionPayments.organizationId, tenantId)),
+    ).toHaveLength(0)
+    expect(
+      await db
+        .select()
+        .from(storefrontConfigs)
+        .where(eq(storefrontConfigs.organizationId, tenantId)),
+    ).toHaveLength(0)
+    expect(
+      await db.select().from(invitation).where(eq(invitation.organizationId, tenantId)),
+    ).toHaveLength(0)
+    expect(await db.select().from(member).where(eq(member.organizationId, tenantId))).toHaveLength(
+      0,
+    )
+    expect(await db.select().from(tenants).where(eq(tenants.id, tenantId))).toHaveLength(0)
+    expect(
+      await db
+        .select()
+        .from(user)
+        .where(inArray(user.id, [createdUserId])),
+    ).toHaveLength(1)
   })
 })

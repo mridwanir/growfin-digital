@@ -1,6 +1,11 @@
 import type { ProductWithVariants } from '../catalog'
 import type { Category } from '@/db/schema/catalog'
 
+export {
+  createTestStorefrontChromeLabels,
+  createTestStorefrontIntentChromeLabels,
+} from './chrome-labels'
+
 export const mockFnbCategories: Category[] = [
   {
     id: 'cat-fnb-1',

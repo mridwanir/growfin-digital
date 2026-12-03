@@ -429,7 +429,7 @@ export function StorefrontIntentSheet({
   initialTableNumber,
   intakeLabels,
   labels,
-  locale: _locale,
+  locale,
   onOpenChange,
   open,
   tenant,
@@ -612,10 +612,18 @@ export function StorefrontIntentSheet({
     if (!whatsappValid) {
       return
     }
-
+    const resolvedLocale =
+      locale ??
+      intent?.locale ??
+      (resolvedTenant.defaultLocale === 'en'
+        ? 'en'
+        : resolvedTenant.defaultLocale === 'id'
+          ? 'id'
+          : undefined)
     const result = adapter.submit({
       cartItems: items,
       intake: buildIntakePayload(),
+      locale: resolvedLocale,
       tenant: resolvedTenant,
       validationLabels: resolvedValidationLabels,
       whatsappIntents: resolvedWhatsappIntentsLabels,

@@ -3,12 +3,17 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 
+import { useOptionalStorefrontCatalogFilter } from '../catalog/filter-context'
+
 export interface HeaderNavSearchTriggerProps {
   placeholder: string
 }
 
 export function HeaderNavSearchTrigger({ placeholder }: HeaderNavSearchTriggerProps) {
-  const [query, setQuery] = useState('')
+  const filterContext = useOptionalStorefrontCatalogFilter()
+  const [localQuery, setLocalQuery] = useState('')
+  const query = filterContext ? filterContext.searchQuery : localQuery
+  const setQuery = filterContext ? filterContext.setSearchQuery : setLocalQuery
 
   return (
     <form
@@ -17,7 +22,6 @@ export function HeaderNavSearchTrigger({ placeholder }: HeaderNavSearchTriggerPr
       onSubmit={event => {
         event.preventDefault()
         if (typeof window !== 'undefined') {
-          window.dispatchEvent(new CustomEvent('growfin:catalog-search', { detail: query }))
           const catalog = document.getElementById('catalog')
           catalog?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }
@@ -34,11 +38,7 @@ export function HeaderNavSearchTrigger({ placeholder }: HeaderNavSearchTriggerPr
         type="search"
         value={query}
         onChange={event => {
-          const nextValue = event.target.value
-          setQuery(nextValue)
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('growfin:catalog-search', { detail: nextValue }))
-          }
+          setQuery(event.target.value)
         }}
       />
     </form>

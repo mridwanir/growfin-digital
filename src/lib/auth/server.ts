@@ -1,3 +1,6 @@
+import type { Redis } from '@upstash/redis'
+import type { SecondaryStorage } from 'better-auth'
+
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { betterAuth } from 'better-auth'
@@ -17,14 +20,158 @@ import {
 } from '@/lib/config/routing'
 import { sendPasswordResetEmail, sendVerificationEmail } from '@/lib/email/auth'
 import { env } from '@/lib/env'
+import { getTrustedProxyConfig } from '@/lib/http/client-ip'
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
   NEXT_LOCALE_COOKIE,
   resolveSupportedLocale,
 } from '@/lib/i18n/locales'
+import { getRawRedisClient, isRedisConfigured } from '@/lib/redis'
 
 import 'server-only'
+
+const BETTER_AUTH_KEY_PREFIX = 'better-auth:'
+const MAX_AUTH_FALLBACK_ENTRIES = 10_000
+
+interface LocalCounterEntry {
+  count: number
+  resetAt: number
+}
+
+const authRateLimitFallback = new Map<string, LocalCounterEntry>()
+
+function pruneExpiredFallbackCounters(incomingKey: string, now: number): void {
+  if (
+    authRateLimitFallback.has(incomingKey) ||
+    authRateLimitFallback.size < MAX_AUTH_FALLBACK_ENTRIES
+  ) {
+    return
+  }
+
+  for (const [key, entry] of authRateLimitFallback) {
+    if (now >= entry.resetAt) {
+      authRateLimitFallback.delete(key)
+    }
+  }
+
+  while (authRateLimitFallback.size >= MAX_AUTH_FALLBACK_ENTRIES) {
+    const oldestKey = authRateLimitFallback.keys().next().value
+    if (oldestKey === undefined) break
+    authRateLimitFallback.delete(oldestKey)
+  }
+}
+
+function incrementLocalAuthCounter(prefixedKey: string, ttlSeconds: number): number {
+  const now = Date.now()
+  pruneExpiredFallbackCounters(prefixedKey, now)
+
+  const existing = authRateLimitFallback.get(prefixedKey)
+  if (existing && now < existing.resetAt) {
+    existing.count += 1
+    return existing.count
+  }
+
+  authRateLimitFallback.set(prefixedKey, {
+    count: 1,
+    resetAt: now + ttlSeconds * 1_000,
+  })
+  return 1
+}
+
+function formatSecondaryStorageValue(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null
+  }
+  return typeof value === 'string' ? value : JSON.stringify(value)
+}
+
+export function createUpstashSecondaryStorage(redisClient?: Redis | null): SecondaryStorage {
+  const resolveRedis = (): Redis | null =>
+    redisClient === undefined ? getRawRedisClient() : redisClient
+
+  return {
+    delete: async key => {
+      const prefixed = `${BETTER_AUTH_KEY_PREFIX}${key}`
+      const redis = resolveRedis()
+      if (!redis) return
+      try {
+        await redis.del(prefixed)
+      } catch (error) {
+        console.warn('[Better Auth SecondaryStorage] delete failed:', error)
+      }
+    },
+    get: async key => {
+      const prefixed = `${BETTER_AUTH_KEY_PREFIX}${key}`
+      const redis = resolveRedis()
+      if (!redis) return null
+      try {
+        const value = await redis.get<unknown>(prefixed)
+        return formatSecondaryStorageValue(value)
+      } catch (error) {
+        console.warn('[Better Auth SecondaryStorage] get failed:', error)
+        return null
+      }
+    },
+    getAndDelete: async key => {
+      const prefixed = `${BETTER_AUTH_KEY_PREFIX}${key}`
+      const redis = resolveRedis()
+      if (!redis) return null
+      try {
+        const value = await redis.getdel<unknown>(prefixed)
+        return formatSecondaryStorageValue(value)
+      } catch (error) {
+        console.warn('[Better Auth SecondaryStorage] getAndDelete failed:', error)
+        return null
+      }
+    },
+    increment: async (key, ttl) => {
+      const prefixed = `${BETTER_AUTH_KEY_PREFIX}${key}`
+      const safeTtl = Math.max(1, Math.ceil(ttl))
+      const redis = resolveRedis()
+      if (!redis) {
+        return incrementLocalAuthCounter(prefixed, safeTtl)
+      }
+      try {
+        const results = await redis
+          .multi()
+          .incr(prefixed)
+          .expire(prefixed, safeTtl, 'NX')
+          .exec<[number, number]>()
+        const count = Number(results[0])
+        if (!Number.isFinite(count)) {
+          throw new TypeError('Unexpected Redis increment result')
+        }
+        return count
+      } catch (error) {
+        console.warn('[Better Auth SecondaryStorage] increment failed, using fallback:', error)
+        return incrementLocalAuthCounter(prefixed, safeTtl)
+      }
+    },
+    set: async (key, value, ttl) => {
+      const prefixed = `${BETTER_AUTH_KEY_PREFIX}${key}`
+      const redis = resolveRedis()
+      if (!redis) return
+      try {
+        if (ttl !== undefined) {
+          if (ttl <= 0) {
+            await redis.del(prefixed)
+            return
+          }
+          await redis.set(prefixed, value, { ex: Math.ceil(ttl) })
+          return
+        }
+        await redis.set(prefixed, value)
+      } catch (error) {
+        console.warn('[Better Auth SecondaryStorage] set failed:', error)
+      }
+    },
+  }
+}
+
+export function resetAuthSecondaryStorageFallbackForTests(): void {
+  authRateLimitFallback.clear()
+}
 
 function buildTrustedOrigins(): string[] {
   const origins = new Set<string>()
@@ -112,124 +259,152 @@ export function getSessionCookieDomain(
   return host.startsWith('.') ? host : `.${host}`
 }
 
-const cookieDomain = getSessionCookieDomain()
 const isTestEnv = process.env.NODE_ENV === 'test'
 const googleClientId = env.GOOGLE_CLIENT_ID || (isTestEnv ? 'test_google_client_id' : undefined)
 const googleClientSecret =
   env.GOOGLE_CLIENT_SECRET || (isTestEnv ? 'test_google_client_secret' : undefined)
 
-const baseAuth = betterAuth({
-  baseURL: env.BETTER_AUTH_URL || process.env.BETTER_AUTH_URL || 'http://localhost:3000',
-  trustedOrigins: buildTrustedOrigins(),
-  advanced: {
-    crossSubDomainCookies: cookieDomain ? { domain: cookieDomain, enabled: true } : undefined,
-    defaultCookieAttributes: cookieDomain ? { domain: cookieDomain } : undefined,
-  },
-  database: drizzleAdapter(db, {
-    provider: 'pg',
-    schema: {
-      account: authSchema.account,
-      invitation: authSchema.invitation,
-      member: authSchema.member,
-      organization: authSchema.organization,
-      session: authSchema.session,
-      user: authSchema.user,
-      verification: authSchema.verification,
-    },
-  }),
-  databaseHooks: {
-    session: {
-      create: {
-        before: async session => {
-          if (
-            typeof session.activeOrganizationId === 'string' &&
-            session.activeOrganizationId.length > 0
-          ) {
-            return
-          }
-          if (typeof session.userId !== 'string' || session.userId.length === 0) {
-            return { data: { activeOrganizationId: null } }
-          }
+export function createAuthServer(options?: {
+  rateLimitEnabled?: boolean
+  secondaryStorage?: SecondaryStorage
+}) {
+  const cookieDomain = getSessionCookieDomain()
+  const proxyConfig = getTrustedProxyConfig()
+  const redisConfigured = Boolean(options?.secondaryStorage) || isRedisConfigured()
+  const isProductionEnv = (process.env.NODE_ENV ?? env.NODE_ENV) === 'production'
+  const rateLimitEnabled = options?.rateLimitEnabled ?? isProductionEnv
 
-          const [newestTenant] = await db
-            .select({ id: authSchema.organization.id })
-            .from(authSchema.organization)
-            .innerJoin(
-              authSchema.member,
-              eq(authSchema.member.organizationId, authSchema.organization.id),
-            )
-            .where(eq(authSchema.member.userId, session.userId))
-            .orderBy(desc(authSchema.organization.createdAt))
-            .limit(1)
-
-          return {
-            data: {
-              activeOrganizationId: newestTenant?.id ?? null,
-            },
-          }
-        },
+  return betterAuth({
+    baseURL: env.BETTER_AUTH_URL || process.env.BETTER_AUTH_URL || 'http://localhost:3000',
+    trustedOrigins: buildTrustedOrigins(),
+    advanced: {
+      crossSubDomainCookies: cookieDomain ? { domain: cookieDomain, enabled: true } : undefined,
+      defaultCookieAttributes: cookieDomain ? { domain: cookieDomain } : undefined,
+      ipAddress: {
+        ipAddressHeaders: proxyConfig.ipAddressHeaders,
+        ipv6Subnet: proxyConfig.ipv6Subnet,
+        ...(proxyConfig.trustedProxies.length > 0
+          ? { trustedProxies: proxyConfig.trustedProxies }
+          : {}),
       },
     },
-  },
-  emailAndPassword: {
-    enabled: true,
-    sendResetPassword: async ({ user, url }, request) => {
-      const locale = await resolveAuthEmailLocale(request)
-      await sendPasswordResetEmail({
-        actionUrl: url,
-        locale,
-        to: user.email,
-      })
-    },
-  },
-  emailVerification: {
-    sendOnSignUp: true,
-    sendVerificationEmail: async ({ user, url }, request) => {
-      const locale = await resolveAuthEmailLocale(request)
-      await sendVerificationEmail({
-        actionUrl: url,
-        locale,
-        to: user.email,
-      })
-    },
-  },
-  plugins: [
-    organization({
+    ...(redisConfigured
+      ? {
+          secondaryStorage: options?.secondaryStorage ?? createUpstashSecondaryStorage(),
+          rateLimit: {
+            enabled: rateLimitEnabled,
+            storage: 'secondary-storage' as const,
+          },
+        }
+      : {}),
+    database: drizzleAdapter(db, {
+      provider: 'pg',
       schema: {
-        organization: {
-          additionalFields: {
-            address: { type: 'string', required: false },
-            businessType: { type: 'string', required: false },
-            category: { type: 'string', required: false },
-            city: { type: 'string', required: false },
-            customDomain: { type: 'string', required: false },
-            defaultLocale: { type: 'string', defaultValue: 'id', required: false },
-            domainActiveUntil: { type: 'date', required: false },
-            googleMapsUrl: { type: 'string', required: false },
-            googlePlaceId: { type: 'string', required: false },
-            googlePlaceTypes: { type: 'json', required: false },
-            operatingHours: { type: 'json', required: false },
-            packageTier: { type: 'string', required: false },
-            phone: { type: 'string', required: false },
-            siteActiveUntil: { type: 'date', required: false },
-            status: { type: 'string', defaultValue: 'draft', required: false },
-            transactionIntent: { type: 'string', defaultValue: 'direct_order', required: false },
+        account: authSchema.account,
+        invitation: authSchema.invitation,
+        member: authSchema.member,
+        organization: authSchema.organization,
+        session: authSchema.session,
+        user: authSchema.user,
+        verification: authSchema.verification,
+      },
+    }),
+    databaseHooks: {
+      session: {
+        create: {
+          before: async session => {
+            if (
+              typeof session.activeOrganizationId === 'string' &&
+              session.activeOrganizationId.length > 0
+            ) {
+              return
+            }
+            if (typeof session.userId !== 'string' || session.userId.length === 0) {
+              return { data: { activeOrganizationId: null } }
+            }
+
+            const [newestTenant] = await db
+              .select({ id: authSchema.organization.id })
+              .from(authSchema.organization)
+              .innerJoin(
+                authSchema.member,
+                eq(authSchema.member.organizationId, authSchema.organization.id),
+              )
+              .where(eq(authSchema.member.userId, session.userId))
+              .orderBy(desc(authSchema.organization.createdAt))
+              .limit(1)
+
+            return {
+              data: {
+                activeOrganizationId: newestTenant?.id ?? null,
+              },
+            }
           },
         },
       },
-    }),
-  ],
-  secret: isTestEnv
-    ? env.BETTER_AUTH_SECRET || 'test_better_auth_secret_at_least_32_characters_long'
-    : env.BETTER_AUTH_SECRET,
-  socialProviders: {
-    google: {
-      clientId: googleClientId ?? '',
-      clientSecret: googleClientSecret ?? '',
-      enabled: Boolean(googleClientId && googleClientSecret),
     },
-  },
-})
+    emailAndPassword: {
+      enabled: true,
+      sendResetPassword: async ({ user, url }, request) => {
+        const locale = await resolveAuthEmailLocale(request)
+        await sendPasswordResetEmail({
+          actionUrl: url,
+          locale,
+          to: user.email,
+        })
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      sendVerificationEmail: async ({ user, url }, request) => {
+        const locale = await resolveAuthEmailLocale(request)
+        await sendVerificationEmail({
+          actionUrl: url,
+          locale,
+          to: user.email,
+        })
+      },
+    },
+    plugins: [
+      organization({
+        schema: {
+          organization: {
+            additionalFields: {
+              address: { type: 'string', required: false },
+              businessType: { type: 'string', required: false },
+              category: { type: 'string', required: false },
+              city: { type: 'string', required: false },
+              customDomain: { type: 'string', required: false },
+              defaultLocale: { type: 'string', defaultValue: 'id', required: false },
+              domainActiveUntil: { type: 'date', required: false },
+              googleMapsUrl: { type: 'string', required: false },
+              googlePlaceId: { type: 'string', required: false },
+              googlePlaceTypes: { type: 'json', required: false },
+              operatingHours: { type: 'json', required: false },
+              packageTier: { type: 'string', required: false },
+              phone: { type: 'string', required: false },
+              siteActiveUntil: { type: 'date', required: false },
+              status: { type: 'string', defaultValue: 'draft', required: false },
+              transactionIntent: { type: 'string', defaultValue: 'direct_order', required: false },
+            },
+          },
+        },
+      }),
+    ],
+    secret: isTestEnv
+      ? env.BETTER_AUTH_SECRET || 'test_better_auth_secret_at_least_32_characters_long'
+      : env.BETTER_AUTH_SECRET,
+    socialProviders: {
+      google: {
+        clientId: googleClientId ?? '',
+        clientSecret: googleClientSecret ?? '',
+        enabled: Boolean(googleClientId && googleClientSecret),
+      },
+    },
+  })
+}
+
+const baseAuth = createAuthServer()
 export interface SessionPayload {
   session: {
     id: string

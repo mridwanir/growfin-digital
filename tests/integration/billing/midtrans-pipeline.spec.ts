@@ -21,6 +21,8 @@ import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
+import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
+import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -47,9 +49,14 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
   })
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
     for (const fixture of activeFixtures) {
       await fixture.cleanup()
     }
@@ -528,6 +535,106 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         errSpy.mockRestore()
       }
     })
+
+    it('enforces 10 req / 60s per-tenant slidingWindow via Upstash REST with Retry-After on 429 and fails open on Redis outage', async () => {
+      const UPSTASH_URL = 'https://mock-checkout-redis.upstash.io'
+      const UPSTASH_TOKEN = 'mock-checkout-token'
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Rate Limit Checkout',
+        category: 'Cafe & Coffee Shop',
+        packageTier: null,
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      const counters = new Map<string, number>()
+      server.use(
+        http.post(`${UPSTASH_URL}/pipeline`, async ({ request }) => {
+          expect(request.headers.get('authorization')).toBe(`Bearer ${UPSTASH_TOKEN}`)
+          const commands = (await request.json()) as Array<Array<string | number>>
+          const results = commands.map(cmd => {
+            const key = String(cmd[3] ?? 'default')
+            const limit = Number(cmd[5] ?? 10)
+            const next = (counters.get(key) ?? 0) + 1
+            counters.set(key, next)
+            return { result: [limit - next, limit] }
+          })
+          return HttpResponse.json(results)
+        }),
+      )
+
+      for (let i = 0; i < 10; i++) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
+        const res = await checkoutHandler(
+          new NextRequest('http://localhost:3000/api/checkout', {
+            body: JSON.stringify({ packageTier: 'starter' }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(200)
+      }
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
+      const blockedRes = await checkoutHandler(
+        new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier: 'starter' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(blockedRes.status).toBe(429)
+      expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(await blockedRes.json()).toEqual({ error: 'Too Many Requests' })
+
+      // Fail open on Redis 500 and timeout
+      let upstashErrorCalls = 0
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, () => {
+          upstashErrorCalls += 1
+          return HttpResponse.json({ error: 'Redis down' }, { status: 500 })
+        }),
+      )
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
+      const res500 = await checkoutHandler(
+        new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier: 'starter' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(res500.status).toBe(200)
+      expect(upstashErrorCalls).toBeGreaterThanOrEqual(1)
+
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, async () => {
+          await delay(1_250)
+          return HttpResponse.json([{ result: [9, 10] }])
+        }),
+      )
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
+      const resTimeout = await checkoutHandler(
+        new NextRequest('http://localhost:3000/api/checkout', {
+          body: JSON.stringify({ packageTier: 'starter' }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(resTimeout.status).toBe(200)
+    })
   })
 
   describe('2. Midtrans Webhook Notification (/api/midtrans/notification)', () => {
@@ -1004,6 +1111,68 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(unchangedOrder.paidAt).toBeNull()
       expect(unchangedTenant.status).toBe('draft')
       expect(unchangedTenant.packageTier).toBeNull()
+    })
+
+    it('delivers signed webhook notifications without IP rate limiting even when Upstash Redis is configured', async () => {
+      const UPSTASH_URL = 'https://mock-webhook-redis.upstash.io'
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'mock-webhook-token')
+
+      let upstashCalled = false
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, () => {
+          upstashCalled = true
+          return HttpResponse.json([{ result: [-1, 10] }])
+        }),
+      )
+
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Webhook Unthrottled',
+        category: 'Cafe & Coffee Shop',
+        packageTier: null,
+        status: 'draft',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      const [testOrder] = await db
+        .insert(subscriptionPayments)
+        .values({
+          amount: 299_000,
+          organizationId: fixture.tenant.id,
+          snapshotTier: 'starter',
+          status: 'pending',
+        })
+        .returning()
+
+      const statusCode = '200'
+      const grossAmount = '299000.00'
+      const signature = generateSignature(testOrder.id, statusCode, grossAmount)
+
+      for (let i = 0; i < 35; i++) {
+        const res = await notificationHandler(
+          new NextRequest('http://localhost:3000/api/midtrans/notification', {
+            method: 'POST',
+            body: JSON.stringify({
+              gross_amount: grossAmount,
+              order_id: testOrder.id,
+              payment_type: 'qris',
+              signature_key: signature,
+              status_code: statusCode,
+              transaction_id: 'midtrans-unthrottled-ref',
+              transaction_status: 'settlement',
+            }),
+            headers: {
+              'Content-Type': 'application/json',
+              'x-real-ip': '203.0.113.200',
+            },
+          }),
+        )
+        expect(res.status).toBe(200)
+      }
+
+      expect(upstashCalled).toBe(false)
     })
   })
 
@@ -1632,6 +1801,119 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         randSpy.mockRestore()
         errSpy.mockRestore()
       }
+    })
+
+    it('enforces 30 req / 60s per-tenant slidingWindow on POST via Upstash REST with Retry-After on 429 and fails open on Redis outage', async () => {
+      const UPSTASH_URL = 'https://mock-verify-redis.upstash.io'
+      const UPSTASH_TOKEN = 'mock-verify-token'
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+
+      const userId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Toko Rate Limit Verify',
+        category: 'Cafe & Coffee Shop',
+        packageTier: 'starter',
+        status: 'published',
+        userId,
+      })
+      activeFixtures.push(fixture)
+
+      const [paidOrder] = await db
+        .insert(subscriptionPayments)
+        .values({
+          amount: 299_000,
+          organizationId: fixture.tenant.id,
+          paidAt: new Date(),
+          paymentGatewayRef: 'midtrans-verify-rl-1',
+          paymentMethod: 'qris',
+          snapshotTier: 'starter',
+          status: 'paid',
+        })
+        .returning()
+
+      const counters = new Map<string, number>()
+      server.use(
+        http.post(`${UPSTASH_URL}/pipeline`, async ({ request }) => {
+          expect(request.headers.get('authorization')).toBe(`Bearer ${UPSTASH_TOKEN}`)
+          const commands = (await request.json()) as Array<Array<string | number>>
+          const results = commands.map(cmd => {
+            const key = String(cmd[3] ?? 'default')
+            const limit = Number(cmd[5] ?? 30)
+            const next = (counters.get(key) ?? 0) + 1
+            counters.set(key, next)
+            return { result: [limit - next, limit] }
+          })
+          return HttpResponse.json(results)
+        }),
+      )
+
+      for (let i = 0; i < 30; i++) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+        )
+        const res = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify({ paymentId: paidOrder.id }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(200)
+      }
+
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
+      const blockedRes = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ paymentId: paidOrder.id }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(blockedRes.status).toBe(429)
+      expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(await blockedRes.json()).toEqual({ error: 'Too Many Requests' })
+
+      // Fail open on Redis 500 and timeout
+      let upstashErrorCalls = 0
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, () => {
+          upstashErrorCalls += 1
+          return HttpResponse.json({ error: 'Redis down' }, { status: 500 })
+        }),
+      )
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
+      const res500 = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ paymentId: paidOrder.id }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(res500.status).toBe(200)
+      expect(upstashErrorCalls).toBeGreaterThanOrEqual(1)
+
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, async () => {
+          await delay(1_250)
+          return HttpResponse.json([{ result: [29, 30] }])
+        }),
+      )
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
+      )
+      const resTimeout = await verifyPostHandler(
+        new NextRequest('http://localhost:3000/api/checkout/verify', {
+          body: JSON.stringify({ paymentId: paidOrder.id }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(resTimeout.status).toBe(200)
     })
   })
 

@@ -24,8 +24,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ message: result.message }, { status: result.status })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Internal webhook error'
     console.error('[Midtrans Webhook Error]:', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'Internal webhook error' }, { status: 500 })
   }
 }

@@ -3,6 +3,7 @@ import type { TestTenantFixture } from '../fixtures/tenant-fixture'
 
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { inArray } from 'drizzle-orm'
+import { delay, http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,9 +13,12 @@ import { POST as uploadRouteHandler } from '@/app/api/storage/upload/route'
 import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { auth } from '@/lib/auth/server'
+import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
+import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../fixtures/session-fixture'
 import { createTestTenant } from '../fixtures/tenant-fixture'
+import { server } from './setup'
 
 describe('Storage API Seam (/api/storage)', () => {
   const merchantUserId = crypto.randomUUID()
@@ -61,10 +65,15 @@ describe('Storage API Seam (/api/storage)', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
   })
 
   afterAll(async () => {
@@ -539,6 +548,129 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(deleteResult).toEqual({ key: uploadResult.key, success: true })
 
       expect(storageBucket.has(uploadResult.key)).toBe(false)
+    })
+  })
+
+  describe('distributed rate limiting (30 req / 60s per Tenant)', () => {
+    const UPSTASH_URL = 'https://mock-storage-redis.upstash.io'
+    const UPSTASH_TOKEN = 'mock-storage-token'
+
+    beforeEach(() => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+    })
+
+    it('enforces 30 req / 60s across upload and delete before buffering multipart formData, and fails open on Redis outage', async () => {
+      vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
+
+      const counters = new Map<string, number>()
+      server.use(
+        http.post(`${UPSTASH_URL}/pipeline`, async ({ request }) => {
+          expect(request.headers.get('authorization')).toBe(`Bearer ${UPSTASH_TOKEN}`)
+          const commands = (await request.json()) as Array<Array<string | number>>
+          const results = commands.map(cmd => {
+            const key = String(cmd[3] ?? 'default')
+            const limit = Number(cmd[5] ?? 30)
+            const next = (counters.get(key) ?? 0) + 1
+            counters.set(key, next)
+            return { result: [limit - next, limit] }
+          })
+          return HttpResponse.json(results)
+        }),
+      )
+
+      for (let i = 0; i < 29; i++) {
+        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+        const formData = new FormData()
+        formData.append(
+          'file',
+          new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' }),
+        )
+        const res = await uploadRouteHandler(
+          new NextRequest('http://localhost:3000/api/storage/upload', {
+            body: formData,
+            method: 'POST',
+          }),
+        )
+        expect(res.status).toBe(201)
+      }
+
+      // 30th request via delete shares the 30 req / 60s tenant quota
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const delete30 = await deleteRouteHandler(
+        new NextRequest('http://localhost:3000/api/storage/delete', {
+          body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/logo.png` }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(delete30.status).toBe(200)
+
+      // 31st upload request is throttled BEFORE request.formData()
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const blockedFormData = new FormData()
+      blockedFormData.append(
+        'file',
+        new File([new Uint8Array([137, 80, 78, 71])], 'blocked.png', { type: 'image/png' }),
+      )
+      const blockedUploadReq = new NextRequest('http://localhost:3000/api/storage/upload', {
+        body: blockedFormData,
+        method: 'POST',
+      })
+      const formDataSpy = vi.spyOn(blockedUploadReq, 'formData')
+      const blockedUploadRes = await uploadRouteHandler(blockedUploadReq)
+      expect(blockedUploadRes.status).toBe(429)
+      expect(Number(blockedUploadRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(await blockedUploadRes.json()).toEqual({ error: 'Too Many Requests' })
+      expect(formDataSpy).not.toHaveBeenCalled()
+
+      // 32nd delete request is also throttled
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const blockedDeleteRes = await deleteRouteHandler(
+        new NextRequest('http://localhost:3000/api/storage/delete', {
+          body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/logo.png` }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(blockedDeleteRes.status).toBe(429)
+      expect(Number(blockedDeleteRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+
+      // Fail open on Redis 500 for upload and timeout for delete
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, () =>
+          HttpResponse.json({ error: 'Redis 500' }, { status: 500 }),
+        ),
+      )
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const failOpenFormData = new FormData()
+      failOpenFormData.append(
+        'file',
+        new File([new Uint8Array([137, 80, 78, 71])], 'failopen.png', { type: 'image/png' }),
+      )
+      const upload500Res = await uploadRouteHandler(
+        new NextRequest('http://localhost:3000/api/storage/upload', {
+          body: failOpenFormData,
+          method: 'POST',
+        }),
+      )
+      expect(upload500Res.status).toBe(201)
+
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, async () => {
+          await delay(1_250)
+          return HttpResponse.json([{ result: [29, 30] }])
+        }),
+      )
+      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      const deleteTimeoutRes = await deleteRouteHandler(
+        new NextRequest('http://localhost:3000/api/storage/delete', {
+          body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/failopen.png` }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(deleteTimeoutRes.status).toBe(200)
     })
   })
 })

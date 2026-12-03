@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server'
 
 import { requireActiveTenantApiContext } from '@/features/auth/server'
 import { zodValidationErrorResponse } from '@/lib/http/request'
+import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 import { generateStorageKey, uploadToStorage } from '@/lib/storage/s3'
 import { storageUploadSchema } from '@/lib/storage/schemas'
 
@@ -12,6 +13,11 @@ export async function POST(request: NextRequest) {
     const authResult = await requireActiveTenantApiContext()
     if ('response' in authResult) {
       return authResult.response
+    }
+
+    const rateLimit = await checkRateLimit('storage', authResult.tenantContext.currentTenant.id)
+    if (!rateLimit.success) {
+      return createRateLimitResponse(rateLimit)
     }
 
     let formData: FormData

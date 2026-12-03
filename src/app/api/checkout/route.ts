@@ -5,12 +5,18 @@ import { NextResponse } from 'next/server'
 import { requireActiveTenantApiContext } from '@/features/auth/server'
 import { checkoutRequestSchema, createCheckoutSession } from '@/features/billing/server'
 import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
+import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 
 export async function POST(request: NextRequest) {
   try {
     const authResult = await requireActiveTenantApiContext()
     if ('response' in authResult) {
       return authResult.response
+    }
+
+    const rateLimit = await checkRateLimit('checkout', authResult.tenantContext.currentTenant.id)
+    if (!rateLimit.success) {
+      return createRateLimitResponse(rateLimit)
     }
 
     const bodyResult = await parseJsonBody(request)

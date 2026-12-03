@@ -6,12 +6,18 @@ import { NextResponse } from 'next/server'
 import { getSession, isTenantSlugTaken } from '@/features/auth/server'
 import { slugAvailabilityQuerySchema } from '@/features/generator'
 import { isReservedSlug } from '@/lib/config/routing'
+import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession(request.headers)
     if (!session.data?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const rateLimit = await checkRateLimit('slugAvailability', session.data.user.id)
+    if (!rateLimit.success) {
+      return createRateLimitResponse(rateLimit)
     }
 
     const rawSlug = request.nextUrl.searchParams.get('slug') ?? ''

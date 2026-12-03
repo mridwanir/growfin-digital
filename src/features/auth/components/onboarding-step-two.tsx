@@ -1,15 +1,12 @@
 'use client'
 
-import type { _Translator } from 'use-intl/core'
-import type { z } from 'zod'
-
-import type { CreateStoreOnboardingInput } from '../actions'
+import type { CreateStoreOnboardingInput } from '../schemas'
 import type { BusinessType, OperatingHours, TransactionIntent } from '@/db/schema/auth'
 import type { VerifiedBusinessProfile } from '@/features/generator'
 import type { BusinessPresetKey } from '@/lib/config/business-types'
 import type { NormalizedDailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
 import type { AppLocale } from '@/lib/i18n/locales'
-import type { StrictAppMessages } from '@/lib/i18n/messages'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { AlertCircle, CheckCircle2, Clock, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -39,13 +36,8 @@ import {
   normalizeWeeklySchedules,
 } from '@/lib/config/operating-hours'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
-import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
 
-import {
-  createStoreOnboardingSchema,
-  ONBOARDING_FIELD_MESSAGES,
-  TRANSACTION_INTENT_VALUES,
-} from '../schemas'
+import { buildCreateStoreOnboardingSchema, TRANSACTION_INTENT_VALUES } from '../schemas'
 import { BusinessTypeCombobox } from './business-type-combobox'
 
 type SlugAvailabilityState =
@@ -133,59 +125,6 @@ function getPresetLabelKey(
 
 function getWeekdayLabelKey(day: WeekdayKey): `onboarding.step2.hours.weekdays.${WeekdayKey}` {
   return `onboarding.step2.hours.weekdays.${day}`
-}
-
-type AuthTranslator = _Translator<StrictAppMessages, 'auth'>
-type CommonTranslator = _Translator<StrictAppMessages, 'common'>
-
-function translateCommonValidationKey(
-  tCommon: CommonTranslator,
-  commonKey: string,
-  values?: Record<string, number | string>,
-): string | undefined {
-  const formatters: Record<string, () => string> = {
-    'validation.fallback': () => tCommon('validation.fallback'),
-    'validation.invalidInput': () => tCommon('validation.invalidInput'),
-    'validation.invalidType': () =>
-      tCommon('validation.invalidType', { expected: String(values?.expected ?? '') }),
-    'validation.invalidValue': () => tCommon('validation.invalidValue'),
-    'validation.maxLength': () =>
-      tCommon('validation.maxLength', { maximum: String(values?.maximum ?? 0) }),
-    'validation.minLength': () =>
-      tCommon('validation.minLength', { minimum: String(values?.minimum ?? 0) }),
-    'validation.required': () => tCommon('validation.required'),
-  }
-  return formatters[commonKey]?.()
-}
-
-function translateAuthValidationKey(t: AuthTranslator, authKey: string): string | undefined {
-  const formatters: Record<string, () => string> = {
-    'onboarding.validation.categoryRequired': () => t('onboarding.validation.categoryRequired'),
-    'onboarding.validation.googleMapsUrlInvalid': () =>
-      t('onboarding.validation.googleMapsUrlInvalid'),
-    'onboarding.validation.nameMax': () => t('onboarding.validation.nameMax'),
-    'onboarding.validation.nameRequired': () => t('onboarding.validation.nameRequired'),
-    'onboarding.validation.phoneInvalid': () => t('onboarding.validation.phoneInvalid'),
-    'onboarding.validation.phoneMax': () => t('onboarding.validation.phoneMax'),
-    'onboarding.validation.phoneRequired': () => t('onboarding.validation.phoneRequired'),
-    'onboarding.validation.slugInvalid': () => t('onboarding.validation.slugInvalid'),
-    'onboarding.validation.slugMax': () => t('onboarding.validation.slugMax'),
-    'onboarding.validation.slugRequired': () => t('onboarding.validation.slugRequired'),
-  }
-  return formatters[authKey]?.()
-}
-
-function createOnboardingClientErrorMap(t: AuthTranslator, tCommon: CommonTranslator) {
-  return createZodErrorMap(
-    (key: string, values?: Record<string, number | string>) => {
-      if (key.startsWith('common.')) {
-        return translateCommonValidationKey(tCommon, key.slice('common.'.length), values)
-      }
-      const authKey = key.startsWith('auth.') ? key.slice('auth.'.length) : key
-      return translateAuthValidationKey(t, authKey)
-    },
-    { fieldMessages: ONBOARDING_FIELD_MESSAGES },
-  )
 }
 
 function VerifiedPlaceCard({
@@ -435,7 +374,7 @@ function getFirstErrorFieldId(errors: Record<string, string[]>): string | null {
   return null
 }
 
-function resolveCategoryDisplayLabel(t: AuthTranslator, category: string): string {
+function resolveCategoryDisplayLabel(t: LocaleTranslator<'auth'>, category: string): string {
   if (!category) {
     return ''
   }
@@ -541,9 +480,10 @@ function validateStep2Payload(
   payload: CreateStoreOnboardingInput,
   isLandlineInline: boolean,
   landlinePrompt: string,
-  zodErrorMap: z.core.$ZodErrorMap,
+  tAuth: LocaleTranslator<'auth'>,
+  tCommon: LocaleTranslator<'common'>,
 ): Record<string, string[]> | null {
-  const parsed = createStoreOnboardingSchema.safeParse(payload, { error: zodErrorMap })
+  const parsed = buildCreateStoreOnboardingSchema(tAuth, tCommon).safeParse(payload)
   const nextErrors: Record<string, string[]> = parsed.success
     ? {}
     : (parsed.error.flatten().fieldErrors as Record<string, string[]>)
@@ -596,7 +536,6 @@ export function OnboardingStepTwo({
   const tCommon = useTranslations('common')
 
   const [slugLookupResult, setSlugLookupResult] = useState<SlugAvailabilityState | null>(null)
-  const zodErrorMap = useMemo(() => createOnboardingClientErrorMap(t, tCommon), [t, tCommon])
 
   const trimmedSlug = slug.trim().toLowerCase()
   const isSlugFormatValid = Boolean(
@@ -671,7 +610,8 @@ export function OnboardingStepTwo({
       payload,
       isLandlineInline,
       t('onboarding.step2.phoneLandlinePrompt'),
-      zodErrorMap,
+      t,
+      tCommon,
     )
 
     if (validationErrors) {

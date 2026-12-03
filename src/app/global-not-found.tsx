@@ -6,15 +6,16 @@ import { MeracikWordmark } from '@/components/brand'
 import { buttonVariants } from '@/components/ui/button'
 import { rootFontClassName } from '@/lib/fonts'
 import { DEFAULT_LOCALE } from '@/lib/i18n/locales'
-import { idMessages } from '@/lib/i18n/messages'
+import idCommon from '@/lib/i18n/messages/id/common.json'
+import idMarketing from '@/lib/i18n/messages/id/marketing.json'
 
 import '@/styles/globals.css'
 
-const notFoundCopy = idMessages.marketing.notFound
+const notFoundCopy = idMarketing.notFound
 
 export const metadata: Metadata = {
   description: notFoundCopy.description,
-  title: `${notFoundCopy.title} | ${idMessages.common.brand.name}`,
+  title: `${notFoundCopy.title} | ${idCommon.brand.name}`,
 }
 
 export default function GlobalNotFound() {

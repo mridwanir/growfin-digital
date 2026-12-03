@@ -1,6 +1,7 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq, inArray } from 'drizzle-orm'
+import { NextIntlClientProvider } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
@@ -53,6 +54,12 @@ vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'en'),
   setRequestLocale: vi.fn(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  timeZone: string
+}>
 
 describe('Billing queries and Settings Plan & Billing integration', () => {
   const activeFixtures: TestTenantFixture[] = []
@@ -202,7 +209,13 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
 
     expect(redirect).not.toHaveBeenCalled()
     const BillingAdapter = withNuqsTestingAdapter({ searchParams: { tab: 'billing' } })
-    const html = renderToStaticMarkup(React.createElement(BillingAdapter, null, element))
+    const html = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        React.createElement(BillingAdapter, null, element),
+      ),
+    )
     expect(html).toContain('Storefront in Draft Preview')
     expect(html).toContain(`${draftFixture.slug}.`)
     expect(html).toContain('Draft Preview')
@@ -256,11 +269,18 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
 
     expect(redirect).not.toHaveBeenCalled()
     const BillingAdapter = withNuqsTestingAdapter({ searchParams: { tab: 'billing' } })
-    const html = renderToStaticMarkup(React.createElement(BillingAdapter, null, element))
+    const html = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        React.createElement(BillingAdapter, null, element),
+      ),
+    )
     expect(html).toContain('Lifetime')
     expect(html).toContain('Current plan')
     expect(html).toContain('Upgrade for Rp 700.000')
     expect(html).toContain('Upgrade for Rp 2.161.000')
+    expect(html).toContain('15:16 WIB')
     expect(html).toContain('midtrans-tx-starter-01')
     expect(html).toContain('qris')
     expect(html).toContain('Paid')

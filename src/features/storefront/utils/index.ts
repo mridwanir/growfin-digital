@@ -1,5 +1,5 @@
 export * from './currency'
 export * from './fulfillment'
 export * from './mock-data'
-export * from './seo'
+export * from './phone'
 export * from './whatsapp-client'

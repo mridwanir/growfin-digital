@@ -6,7 +6,7 @@ import type { TenantSettings } from '@/features/dashboard/types'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Globe, Loader2, MapPin, Save, Store } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
@@ -45,10 +45,10 @@ import {
   findBusinessPreset,
   OTHER_BUSINESS_CATEGORY,
 } from '@/lib/config/business-types'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
+import { resolveTenantStatusBadgeKey } from '../labels'
 import { TenantStatusBadge } from '../tenant-badges'
 
 export interface GeneralSettingsTabProps {
@@ -64,8 +64,8 @@ export function GeneralSettingsTab({
   onSaveSuccess,
   tenant,
 }: GeneralSettingsTabProps) {
-  const locale = resolveSupportedLocale(useLocale())
   const t = useTranslations('dashboard')
+  const tBilling = useTranslations('billing')
   const tCommon = useTranslations('common')
 
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
@@ -203,8 +203,10 @@ export function GeneralSettingsTab({
                 <Label htmlFor="storefrontUrl">{t('settings.general.storefrontUrlLabel')}</Label>
                 <TenantStatusBadge
                   isPlanExpired={entitlements.isPlanExpired}
-                  locale={locale}
                   status={tenant.status}
+                  label={tBilling(
+                    `statuses.${resolveTenantStatusBadgeKey(tenant.status, entitlements.isPlanExpired)}`,
+                  )}
                 />
               </div>
               <Input

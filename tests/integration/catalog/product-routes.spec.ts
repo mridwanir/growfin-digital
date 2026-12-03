@@ -1,8 +1,10 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { inArray } from 'drizzle-orm'
+import { NextIntlClientProvider } from 'next-intl'
 import { notFound, redirect } from 'next/navigation'
 import crypto from 'node:crypto'
+import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -57,6 +59,12 @@ vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getLocale: () => mockGetLocale(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  timeZone: string
+}>
 
 describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/edit)', () => {
   const merchantUserId = crypto.randomUUID()
@@ -187,7 +195,9 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     )
 
     const element = await NewProductPage()
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
     expect(html).toContain('Add product')
     expect(html).toContain('Basic information')
     expect(html).toContain('Uncategorized')
@@ -201,7 +211,9 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     )
 
     const element = await NewProductPage()
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
 
     expect(html).toContain('Product limit reached')
     expect(html).toContain('Your Draft plan supports up to 7 products.')
@@ -220,7 +232,9 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     const element = await EditProductPage({
       params: Promise.resolve({ id: grandfatheredProductId }),
     })
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
 
     expect(html).toContain('Edit product')
     expect(html).toContain('Grandfathered Item 1')
@@ -240,7 +254,9 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     const element = await EditProductPage({
       params: Promise.resolve({ id: belowCapProductId }),
     })
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
 
     expect(html).toContain('V60 Ethiopia')
     expect(html).toContain('V60-ETH')

@@ -27,6 +27,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'en',
       messages: enMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -40,6 +41,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'en',
       messages: enMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -53,6 +55,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'id',
       messages: idMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -66,6 +69,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'id',
       messages: idMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -83,6 +87,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'en',
       messages: enMessages,
+      timeZone: 'Asia/Jakarta',
     })
 
     vi.doUnmock('next/root-params')

@@ -15,6 +15,12 @@ import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 import { CatalogRetryBanner } from './catalog-retry-banner'
+import {
+  buildCatalogRetryBannerLabels,
+  buildOverviewCsvLabels,
+  buildOverviewKpiCardsLabels,
+  buildOverviewRangeSelectLabels,
+} from './labels'
 import { ActivityChart } from './overview/activity-chart'
 import { CategoryInterestCard } from './overview/category-interest-card'
 import { CheckoutFunnelCard } from './overview/checkout-funnel-card'
@@ -108,9 +114,11 @@ export function DashboardOverview({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Suspense fallback={<Skeleton className="h-10 min-w-36 rounded-md" />}>
-            <OverviewRangeSelect locale={resolvedLocale} range={resolvedRange} />
+            <OverviewRangeSelect labels={buildOverviewRangeSelectLabels(t)} range={resolvedRange} />
           </Suspense>
           <ExportCsvButton
+            csvLabels={buildOverviewCsvLabels(t)}
+            label={t('overview.actions.exportCsv')}
             locale={resolvedLocale}
             metrics={analytics}
             range={resolvedRange}
@@ -135,9 +143,14 @@ export function DashboardOverview({
         <DraftLaunchBanner baseDomain={baseDomain} locale={resolvedLocale} slug={tenant.slug} />
       )}
 
-      {productCount === 0 && <CatalogRetryBanner />}
+      {productCount === 0 && <CatalogRetryBanner labels={buildCatalogRetryBannerLabels(t)} />}
 
-      <OverviewKpiCards kpis={analytics.kpis} locale={resolvedLocale} range={resolvedRange} />
+      <OverviewKpiCards
+        kpis={analytics.kpis}
+        labels={buildOverviewKpiCardsLabels(t)}
+        locale={resolvedLocale}
+        range={resolvedRange}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-7">

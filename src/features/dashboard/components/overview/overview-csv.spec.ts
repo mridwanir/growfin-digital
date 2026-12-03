@@ -2,6 +2,7 @@ import type { TenantAnalyticsMetrics } from '@/features/analytics'
 
 import { describe, expect, it } from 'vitest'
 
+import { createTestOverviewCsvLabels } from '../../__fixtures__/labels'
 import { serializeOverviewReportToCsv } from './overview-csv'
 
 function createMetricsFixture(): TenantAnalyticsMetrics {
@@ -109,7 +110,7 @@ describe('serializeOverviewReportToCsv', () => {
         tenantName: 'Kopi Senja',
         tenantSlug: 'kopi-senja',
       },
-      { locale: 'en' },
+      { labels: createTestOverviewCsvLabels('en'), locale: 'en' },
     )
 
     expect(csv.startsWith('\uFEFF')).toBe(true)
@@ -151,7 +152,7 @@ describe('serializeOverviewReportToCsv', () => {
         tenantName: 'Kopi Senja',
         tenantSlug: 'kopi-senja',
       },
-      { locale: 'id' },
+      { labels: createTestOverviewCsvLabels('id'), locale: 'id' },
     )
 
     expect(csv).toContain('Laporan Ringkasan Analitik Etalase')
@@ -185,7 +186,7 @@ describe('serializeOverviewReportToCsv', () => {
         tenantName: '=CMD()',
         tenantSlug: 'evil-shop',
       },
-      { locale: 'en' },
+      { labels: createTestOverviewCsvLabels('en'), locale: 'en' },
     )
 
     expect(csv).toContain("Tenant,'=CMD() (evil-shop)")

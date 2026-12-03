@@ -2,14 +2,12 @@ import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing'
 
 import type { TenantAnalyticsMetrics } from '@/features/analytics'
 
-import { NextIntlClientProvider } from 'next-intl'
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
 import { createEmptyAnalyticsMetrics } from '@/features/analytics'
-import { getMessagesForLocale } from '@/lib/i18n/messages'
 
 import { DashboardOverview } from './dashboard-overview'
 
@@ -792,40 +790,23 @@ describe('DashboardOverview browser mode component', () => {
   })
 
   it('preserves CatalogRetryBanner when productCount is 0', async () => {
-    const messages = getMessagesForLocale('en')
-    await render(
-      <NextIntlClientProvider
+    await renderOverview(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
         locale="en"
-        timeZone="Asia/Jakarta"
-        messages={{
-          billing: messages.billing,
-          common: messages.common,
-          dashboard: messages.dashboard,
+        metrics={createSampleMetrics()}
+        productCount={0}
+        range="30d"
+        userName="Sari"
+        tenant={{
+          id: 'tenant-empty-catalog',
+          name: 'Kopi Senja',
+          packageTier: null,
+          slug: 'kopi-senja',
+          status: 'draft',
         }}
-      >
-        <DashboardOverview
-          baseDomain="meracikweb.id"
-          locale="en"
-          metrics={createSampleMetrics()}
-          productCount={0}
-          range="30d"
-          userName="Sari"
-          tenant={{
-            id: 'tenant-empty-catalog',
-            name: 'Kopi Senja',
-            packageTier: null,
-            slug: 'kopi-senja',
-            status: 'draft',
-          }}
-        />
-      </NextIntlClientProvider>,
-      {
-        wrapper: withNuqsTestingAdapter({
-          hasMemory: true,
-        }),
-      },
+      />,
     )
-
     await expect.element(page.getByText('Starter catalog is empty')).toBeVisible()
   })
 })

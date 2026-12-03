@@ -45,10 +45,27 @@ export default async function TenantProductsPage() {
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
       messages={{
-        catalog: messages.catalog,
-        common: messages.common,
+        catalog: {
+          actions: messages.catalog.actions,
+          breadcrumbLabel: messages.catalog.breadcrumbLabel,
+          bulkBar: messages.catalog.bulkBar,
+          csv: messages.catalog.csv,
+          deleteDialog: messages.catalog.deleteDialog,
+          errors: messages.catalog.errors,
+          exportDialog: messages.catalog.exportDialog,
+          filters: messages.catalog.filters,
+          kpis: messages.catalog.kpis,
+          pagination: messages.catalog.pagination,
+          sort: messages.catalog.sort,
+          statusBadges: messages.catalog.statusBadges,
+          table: messages.catalog.table,
+          updateStockDialog: messages.catalog.updateStockDialog,
+          workspace: messages.catalog.workspace,
+        },
+        common: {
+          actions: messages.common.actions,
+        },
       }}
     >
       <Suspense fallback={<ProductsWorkspaceFallback />}>

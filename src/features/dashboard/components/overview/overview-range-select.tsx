@@ -1,7 +1,7 @@
 'use client'
 
+import type { OverviewRangeSelectLabels } from '../labels'
 import type { AnalyticsRange } from '@/features/analytics'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Calendar } from 'lucide-react'
 import { useQueryState } from 'nuqs'
@@ -15,18 +15,18 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ANALYTICS_RANGES, resolveAnalyticsRange } from '@/features/analytics'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 import { cn } from '@/lib/utils'
 
 import { dashboardSearchParams } from '../../search-params'
 
+export type { OverviewRangeSelectLabels }
+
 export interface OverviewRangeSelectProps {
-  locale?: AppLocale
+  labels: OverviewRangeSelectLabels
   range?: AnalyticsRange
 }
 
-export function OverviewRangeSelect({ locale }: OverviewRangeSelectProps) {
+export function OverviewRangeSelect({ labels }: OverviewRangeSelectProps) {
   const [isPending, startTransition] = useTransition()
   const [selectedRange, setSelectedRange] = useQueryState(
     'range',
@@ -37,15 +37,8 @@ export function OverviewRangeSelect({ locale }: OverviewRangeSelectProps) {
       startTransition,
     }),
   )
-  const resolvedLocale = resolveSupportedLocale(locale)
-  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
 
-  const rangeLabels: Record<AnalyticsRange, string> = {
-    '7d': t('overview.range.options.7d'),
-    '30d': t('overview.range.options.30d'),
-    today: t('overview.range.options.today'),
-  }
-
+  const rangeLabels = labels.options
   const handleValueChange = (nextValue: string | null) => {
     const nextRange = resolveAnalyticsRange(nextValue)
     startTransition(async () => {
@@ -62,7 +55,7 @@ export function OverviewRangeSelect({ locale }: OverviewRangeSelectProps) {
     >
       <SelectTrigger
         aria-busy={isPending}
-        aria-label={t('overview.range.label')}
+        aria-label={labels.label}
         data-pending={isPending ? '' : undefined}
         size="sm"
         className={cn(

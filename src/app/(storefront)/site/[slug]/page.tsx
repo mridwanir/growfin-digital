@@ -4,8 +4,6 @@ import { notFound, redirect } from 'next/navigation'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
-  buildLocalBusinessJsonLd,
-  buildSiteMetadata,
   ExpiredSiteScreen,
   hasVisibleHeaderNav,
   MeracikWatermark,
@@ -13,7 +11,12 @@ import {
   RoastCraftRenderer,
   StorefrontIntent,
 } from '@/features/storefront'
-import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
+import {
+  buildLocalBusinessJsonLd,
+  buildSiteMetadata,
+  getStorefrontChromeLabels,
+  getStorefrontDataBySlug,
+} from '@/features/storefront/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale } from '@/lib/i18n/locales'

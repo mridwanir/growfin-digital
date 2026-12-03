@@ -37,5 +37,6 @@ export default getRequestConfig(async ({ locale: explicitLocale, requestLocale }
   return {
     locale,
     messages: getMessagesForLocale(locale),
+    timeZone: 'Asia/Jakarta',
   }
 })

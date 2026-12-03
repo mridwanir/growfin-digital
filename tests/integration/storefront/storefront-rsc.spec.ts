@@ -20,10 +20,12 @@ import { member, organization as tenants, user } from '@/db/schema/auth'
 import { products } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { persistGeneratedWebsite } from '@/features/generator/server'
+import * as storefrontClientBarrel from '@/features/storefront'
 import { pickStorefrontIntentChrome } from '@/features/storefront'
 import { AnnouncementBarBlock } from '@/features/storefront/blocks/announcement-bar'
 import { HeroBlock } from '@/features/storefront/blocks/hero'
 import { OperatingHoursBlock } from '@/features/storefront/blocks/operating-hours'
+import * as storefrontServerBarrel from '@/features/storefront/server'
 import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
 import { auth } from '@/lib/auth/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -975,6 +977,14 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         'whatsapp',
         'whatsappIntents',
       ])
+    })
+    it('exposes SEO helpers from storefront/server and excludes them from storefront client barrel', () => {
+      expect('buildSiteMetadata' in storefrontClientBarrel).toBe(false)
+      expect('buildLocalBusinessJsonLd' in storefrontClientBarrel).toBe(false)
+      expect('getLocalBusinessType' in storefrontClientBarrel).toBe(false)
+      expect('buildSiteMetadata' in storefrontServerBarrel).toBe(true)
+      expect('buildLocalBusinessJsonLd' in storefrontServerBarrel).toBe(true)
+      expect('getLocalBusinessType' in storefrontServerBarrel).toBe(true)
     })
   })
 })

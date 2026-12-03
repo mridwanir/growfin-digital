@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import {
   mockFnbCategories,
@@ -9,6 +9,7 @@ import {
 } from '../__fixtures__/storefront-fixtures'
 import { StorefrontCartProvider, useCartItemCount } from '../cart'
 import { StorefrontIntent } from '../intent'
+import { ProductCatalogCategoryBar } from './category-bar'
 import { CatalogFilterShell, FeaturedCategoryTrigger } from './index'
 
 import '@/styles/globals.css'
@@ -204,4 +205,146 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
       window.removeEventListener('growfin:select-product', selectSpy)
     }
   })
+})
+
+describe('ProductCatalogCategoryBar keyboard navigation', () => {
+  it('moves focus via Tab onto the active tab and traverses all tabs with ArrowRight and ArrowLeft while filtering immediately', async () => {
+    render(
+      <CatalogFilterShell categories={mockFnbCategories} showSearch={false}>
+        {renderSlotCards()}
+      </CatalogFilterShell>,
+    )
+
+    const tablist = page.getByRole('tablist', { name: 'Filter Kategori' })
+    const allTab = page.getByRole('tab', { name: 'Semua' })
+    const coffeeTab = page.getByRole('tab', { name: 'Kopi & Minuman' })
+    const snackTab = page.getByRole('tab', { name: 'Makanan & Snack' })
+
+    await expect.element(tablist).toBeVisible()
+    await expect.element(allTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+
+    await userEvent.tab()
+    await expect.element(allTab).toHaveFocus()
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(coffeeTab).toHaveFocus()
+    await expect.element(coffeeTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(allTab).toHaveAttribute('aria-selected', 'false')
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    await expect.element(page.getByText('Donat Cokelat')).not.toBeVisible()
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(snackTab).toHaveFocus()
+    await expect.element(snackTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).not.toBeVisible()
+
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(coffeeTab).toHaveFocus()
+    await expect.element(coffeeTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    await expect.element(page.getByText('Donat Cokelat')).not.toBeVisible()
+
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(allTab).toHaveFocus()
+    await expect.element(allTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+  })
+
+  it('jumps to first and last tabs with Home and End and wraps focus with loopFocus', async () => {
+    render(
+      <CatalogFilterShell categories={mockFnbCategories} showSearch={false}>
+        {renderSlotCards()}
+      </CatalogFilterShell>,
+    )
+
+    const allTab = page.getByRole('tab', { name: 'Semua' })
+    const snackTab = page.getByRole('tab', { name: 'Makanan & Snack' })
+
+    await userEvent.tab()
+    await expect.element(allTab).toHaveFocus()
+
+    // ArrowLeft from first tab wraps to last tab
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(snackTab).toHaveFocus()
+    await expect.element(snackTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).not.toBeVisible()
+
+    // ArrowRight from last tab wraps to first tab
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(allTab).toHaveFocus()
+    await expect.element(allTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+
+    // End jumps to last tab and filters immediately
+    await userEvent.keyboard('{End}')
+    await expect.element(snackTab).toHaveFocus()
+    await expect.element(snackTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).not.toBeVisible()
+
+    // Home jumps to first tab and filters immediately
+    await userEvent.keyboard('{Home}')
+    await expect.element(allTab).toHaveFocus()
+    await expect.element(allTab).toHaveAttribute('aria-selected', 'true')
+    await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+    await expect.element(page.getByText('Donat Cokelat')).toBeVisible()
+  })
+
+  it('returns Tab focus to the currently active tab after leaving and re-entering the tablist', async () => {
+    render(
+      <CatalogFilterShell categories={mockFnbCategories}>{renderSlotCards()}</CatalogFilterShell>,
+    )
+
+    const searchInput = page.getByRole('searchbox')
+    const snackTab = page.getByRole('tab', { name: 'Makanan & Snack' })
+
+    await snackTab.click()
+    await expect.element(snackTab).toHaveAttribute('aria-selected', 'true')
+
+    await searchInput.click()
+    await expect.element(searchInput).toHaveFocus()
+
+    await userEvent.tab()
+    await expect.element(snackTab).toHaveFocus()
+  })
+
+  it.each(['pills', 'tabs', 'ghost'] as const)(
+    'supports keyboard navigation and active selection for the %s variant',
+    async variant => {
+      render(
+        <CatalogFilterShell
+          categories={mockFnbCategories}
+          showCategoryBar={false}
+          showSearch={false}
+        >
+          <ProductCatalogCategoryBar ariaLabel={`Category ${variant}`} variant={variant} />
+          {renderSlotCards()}
+        </CatalogFilterShell>,
+      )
+
+      const tablist = page.getByRole('tablist', { name: `Category ${variant}` })
+      const allTab = page.getByRole('tab', { name: 'Semua' })
+      const coffeeTab = page.getByRole('tab', { name: 'Kopi & Minuman' })
+
+      await expect.element(tablist).toBeVisible()
+      await expect.element(allTab).toHaveAttribute('aria-selected', 'true')
+      await expect.element(coffeeTab).toHaveAttribute('aria-selected', 'false')
+
+      await userEvent.tab()
+      await expect.element(allTab).toHaveFocus()
+
+      await userEvent.keyboard('{ArrowRight}')
+      await expect.element(coffeeTab).toHaveFocus()
+      await expect.element(coffeeTab).toHaveAttribute('aria-selected', 'true')
+      await expect.element(allTab).toHaveAttribute('aria-selected', 'false')
+      await expect.element(page.getByText('Kopi Susu Gula Aren')).toBeVisible()
+      await expect.element(page.getByText('Donat Cokelat')).not.toBeVisible()
+    },
+  )
 })

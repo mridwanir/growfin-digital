@@ -7,7 +7,7 @@ import type {
 } from '../components/labels'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
 import {
   buildCatalogRetryBannerLabels,
@@ -19,27 +19,27 @@ import {
 
 export function createTestDashboardSidebarLabels(locale: AppLocale = 'id'): DashboardSidebarLabels {
   return buildDashboardSidebarLabels(
-    createLocaleTranslator(locale, 'dashboard'),
-    createLocaleTranslator(locale, 'billing'),
+    createTestLocaleTranslator(locale, 'dashboard'),
+    createTestLocaleTranslator(locale, 'billing'),
   )
 }
 
 export function createTestOverviewCsvLabels(locale: AppLocale = 'id'): OverviewCsvLabels {
-  return buildOverviewCsvLabels(createLocaleTranslator(locale, 'dashboard'))
+  return buildOverviewCsvLabels(createTestLocaleTranslator(locale, 'dashboard'))
 }
 
 export function createTestOverviewRangeSelectLabels(
   locale: AppLocale = 'id',
 ): OverviewRangeSelectLabels {
-  return buildOverviewRangeSelectLabels(createLocaleTranslator(locale, 'dashboard'))
+  return buildOverviewRangeSelectLabels(createTestLocaleTranslator(locale, 'dashboard'))
 }
 
 export function createTestOverviewKpiCardsLabels(locale: AppLocale = 'id'): OverviewKpiCardsLabels {
-  return buildOverviewKpiCardsLabels(createLocaleTranslator(locale, 'dashboard'))
+  return buildOverviewKpiCardsLabels(createTestLocaleTranslator(locale, 'dashboard'))
 }
 
 export function createTestCatalogRetryBannerLabels(
   locale: AppLocale = 'id',
 ): CatalogRetryBannerLabels {
-  return buildCatalogRetryBannerLabels(createLocaleTranslator(locale, 'dashboard'))
+  return buildCatalogRetryBannerLabels(createTestLocaleTranslator(locale, 'dashboard'))
 }

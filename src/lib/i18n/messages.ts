@@ -21,6 +21,8 @@ import idEditor from './messages/id/editor.json'
 import idMarketing from './messages/id/marketing.json'
 import idStorefront from './messages/id/storefront.json'
 
+import 'server-only'
+
 export type { AppLocale } from './locales'
 
 export const idMessages = {

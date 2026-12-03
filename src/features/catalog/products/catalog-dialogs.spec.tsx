@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { bulkUpdateProductsAction, updateStockAction } from '../actions'
 import { BulkActionsBar } from './bulk-actions-bar'
@@ -85,7 +85,7 @@ const SAMPLE_CATEGORIES: CatalogCategory[] = [
 
 function renderWithIntl(ui: React.ReactNode, locale: 'en' | 'id' = 'en') {
   return render(
-    <NextIntlClientProvider locale={locale} messages={getMessagesForLocale(locale)}>
+    <NextIntlClientProvider locale={locale} messages={getTestMessagesForLocale(locale)}>
       {ui}
     </NextIntlClientProvider>,
   )

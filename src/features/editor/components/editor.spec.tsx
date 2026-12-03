@@ -15,7 +15,7 @@ import {
   ROAST_CRAFT_MANIFEST,
   StorefrontConfigSchema,
 } from '@/features/storefront'
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import {
   discardStorefrontDraftAction,
@@ -30,7 +30,7 @@ function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
   return render(
     <NextIntlClientProvider
       locale={locale}
-      messages={{ editor: getMessagesForLocale(locale).editor }}
+      messages={{ editor: getTestMessagesForLocale(locale).editor }}
       timeZone="Asia/Jakarta"
     >
       {ui}
@@ -530,7 +530,7 @@ describe('StorefrontEditor compound components and context', () => {
     await rerender(
       <NextIntlClientProvider
         locale="id"
-        messages={{ editor: getMessagesForLocale('id').editor }}
+        messages={{ editor: getTestMessagesForLocale('id').editor }}
         timeZone="Asia/Jakarta"
       >
         <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
@@ -606,7 +606,7 @@ describe('StorefrontEditor compound components and context', () => {
     await rerender(
       <NextIntlClientProvider
         locale="en"
-        messages={{ editor: getMessagesForLocale('en').editor }}
+        messages={{ editor: getTestMessagesForLocale('en').editor }}
         timeZone="Asia/Jakarta"
       >
         <StorefrontEditor.Root initialConfig={ctaConfig} tenant={starterTenant}>
@@ -628,7 +628,7 @@ describe('StorefrontEditor compound components and context', () => {
     await rerender(
       <NextIntlClientProvider
         locale="en"
-        messages={{ editor: getMessagesForLocale('en').editor }}
+        messages={{ editor: getTestMessagesForLocale('en').editor }}
         timeZone="Asia/Jakarta"
       >
         <StorefrontEditor.Root initialConfig={ctaConfig} tenant={growthTenant}>
@@ -653,7 +653,7 @@ describe('StorefrontEditor compound components and context', () => {
     await rerender(
       <NextIntlClientProvider
         locale="id"
-        messages={{ editor: getMessagesForLocale('id').editor }}
+        messages={{ editor: getTestMessagesForLocale('id').editor }}
         timeZone="Asia/Jakarta"
       >
         <StorefrontEditor.Root initialConfig={ctaConfig} locale="id" tenant={starterTenant}>
@@ -1137,7 +1137,7 @@ describe('StorefrontEditor compound components and context', () => {
     await render(
       <NextIntlClientProvider
         locale="id"
-        messages={{ editor: getMessagesForLocale('id').editor }}
+        messages={{ editor: getTestMessagesForLocale('id').editor }}
         timeZone="Asia/Jakarta"
       >
         <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>

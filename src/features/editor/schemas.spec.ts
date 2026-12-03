@@ -1,14 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
 import { buildSaveDraftSchema } from './schemas'
 
-vi.mock('server-only', () => ({}))
-
 describe('buildSaveDraftSchema', () => {
   it('defaults empty or omitted payloads and applies raw section defaults', () => {
-    const schema = buildSaveDraftSchema(createLocaleTranslator('id', 'common'))
+    const schema = buildSaveDraftSchema(createTestLocaleTranslator('id', 'common'))
 
     expect(schema.parse(undefined)).toEqual({})
     expect(schema.parse({})).toEqual({})
@@ -45,7 +43,7 @@ describe('buildSaveDraftSchema', () => {
   })
 
   it('returns Indonesian validation messages for invalid section and theme fields', () => {
-    const schema = buildSaveDraftSchema(createLocaleTranslator('id', 'common'))
+    const schema = buildSaveDraftSchema(createTestLocaleTranslator('id', 'common'))
 
     const parsed = schema.safeParse({
       sections: [
@@ -90,7 +88,7 @@ describe('buildSaveDraftSchema', () => {
   })
 
   it('returns English validation messages for invalid section and theme fields', () => {
-    const schema = buildSaveDraftSchema(createLocaleTranslator('en', 'common'))
+    const schema = buildSaveDraftSchema(createTestLocaleTranslator('en', 'common'))
 
     const parsed = schema.safeParse({
       theme: 'not-an-object',

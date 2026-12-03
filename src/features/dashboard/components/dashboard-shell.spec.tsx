@@ -6,6 +6,8 @@ import { DashboardShell } from './dashboard-shell'
 
 import '@/styles/globals.css'
 
+vi.mock('server-only', () => ({}))
+
 vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/dashboard',
   useRouter: () => ({

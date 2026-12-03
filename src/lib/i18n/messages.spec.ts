@@ -1,7 +1,7 @@
 import type { AppLocale, AppMessages } from './messages'
 
 import { getTranslations } from 'next-intl/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   DEFAULT_LOCALE,
@@ -14,6 +14,8 @@ import {
   toOpenGraphLocale,
 } from './locales'
 import { createLocaleTranslator, enMessages, getMessagesForLocale, idMessages } from './messages'
+
+vi.mock('server-only', () => ({}))
 
 const EXPECTED_NAMESPACES = [
   'common',

@@ -37,4 +37,31 @@ describe('Environment validation (env.ts)', () => {
     // Dynamic import required to re-evaluate createEnv after stubbing process.env.
     await expect(import('./env')).rejects.toThrow()
   })
+
+  it('treats Upstash Redis and trusted proxy settings as optional in production', async () => {
+    vi.resetModules()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SKIP_ENV_VALIDATION', '')
+    vi.stubEnv('BETTER_AUTH_SECRET', 'production_secret_at_least_32_characters_long')
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+    vi.stubEnv('TRUSTED_PROXIES', '')
+    vi.stubEnv('TRUSTED_PROXY_HEADER', '')
+    // Dynamic import required to re-evaluate createEnv after stubbing process.env.
+    const { env } = await import('./env')
+    expect(env.UPSTASH_REDIS_REST_URL).toBeUndefined()
+    expect(env.UPSTASH_REDIS_REST_TOKEN).toBeUndefined()
+    expect(env.TRUSTED_PROXIES).toBeUndefined()
+    expect(env.TRUSTED_PROXY_HEADER).toBeUndefined()
+  })
+
+  it('rejects malformed UPSTASH_REDIS_REST_URL in non-test environments', async () => {
+    vi.resetModules()
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SKIP_ENV_VALIDATION', '')
+    vi.stubEnv('BETTER_AUTH_SECRET', 'production_secret_at_least_32_characters_long')
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'not-a-valid-url')
+    // Dynamic import required to re-evaluate createEnv after stubbing process.env.
+    await expect(import('./env')).rejects.toThrow()
+  })
 })

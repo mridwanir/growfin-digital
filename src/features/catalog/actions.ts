@@ -11,7 +11,7 @@ import type { Tenant } from '@/features/auth/server'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { and, count, eq, inArray } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
@@ -60,8 +60,10 @@ function revalidateCatalogPaths(tenant: Pick<Tenant, 'customDomain' | 'slug'>, p
   revalidatePath('/dashboard/editor')
   revalidatePath(`/site/${tenant.slug}`)
   revalidatePath(`/preview/${tenant.slug}`)
+  updateTag(`storefront-${tenant.slug}`)
   if (tenant.customDomain) {
     revalidatePath(`/site/${tenant.customDomain}`)
+    updateTag(`storefront-${tenant.customDomain}`)
   }
   if (productId) {
     revalidatePath(`/dashboard/products/${productId}/edit`)

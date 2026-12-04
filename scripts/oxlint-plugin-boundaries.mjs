@@ -493,6 +493,190 @@ const noBrowserServerOnlyMock = {
   },
 }
 
+const CACHE_OR_RATELIMIT_NAME_PATTERN = /cache|rate[-_]?limit|limiter|throttle|window|timestamps?/i
+
+function hasDirective(programNode, directiveValue) {
+  if (!programNode || !Array.isArray(programNode.body)) return false
+  for (const statement of programNode.body) {
+    if (statement.type !== 'ExpressionStatement') break
+    if (
+      statement.directive === directiveValue ||
+      (statement.expression?.type === 'Literal' && statement.expression.value === directiveValue)
+    ) {
+      return true
+    }
+    if (typeof statement.directive === 'string' || statement.expression?.type === 'Literal') {
+      continue
+    }
+    break
+  }
+  return false
+}
+
+function isModuleLevelExpression(node) {
+  let current = node.parent
+  while (current) {
+    if (
+      current.type === 'FunctionDeclaration' ||
+      current.type === 'FunctionExpression' ||
+      current.type === 'ArrowFunctionExpression'
+    ) {
+      return false
+    }
+    if (current.type === 'PropertyDefinition' && !current.static) {
+      return false
+    }
+    if (current.type === 'Program') {
+      return true
+    }
+    current = current.parent
+  }
+  return false
+}
+
+function getMapBindingName(node) {
+  const parent = node.parent
+  if (!parent) return ''
+  if (parent.type === 'VariableDeclarator' && parent.id?.type === 'Identifier') {
+    return parent.id.name
+  }
+  if (parent.type === 'Property' && parent.key?.type === 'Identifier') {
+    return parent.key.name
+  }
+  if (parent.type === 'PropertyDefinition' && parent.key?.type === 'Identifier') {
+    return parent.key.name
+  }
+  if (parent.type === 'AssignmentExpression' && parent.left?.type === 'Identifier') {
+    return parent.left.name
+  }
+  return ''
+}
+
+function isMapNewExpression(node) {
+  if (node.callee?.type === 'Identifier' && node.callee.name === 'Map') {
+    return true
+  }
+  return (
+    node.callee?.type === 'MemberExpression' &&
+    !node.callee.computed &&
+    node.callee.object?.type === 'Identifier' &&
+    node.callee.object.name === 'globalThis' &&
+    node.callee.property?.type === 'Identifier' &&
+    node.callee.property.name === 'Map'
+  )
+}
+
+const noFeatureModuleLevelMapState = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    docs: {
+      description:
+        'Disallow module-level Map caches and rate limiters inside src/features/ and src/app/api/',
+    },
+    messages: {
+      apiModuleLevelMap:
+        'Route Handlers under src/app/api/ must not declare module-level Map state; use @/lib/rate-limit or @/lib/redis.',
+      featureCacheOrLimiterMap:
+        "Module-level Map '{{name}}' in src/features/ is prohibited for caches or rate limiters; use @/lib/rate-limit or @/lib/redis.",
+      serverFeatureModuleLevelMap:
+        'Server-only feature modules must not declare module-level Map state; use @/lib/rate-limit or @/lib/redis.',
+    },
+  },
+  create(context) {
+    const rawFilename = context.filename ?? context.getFilename()
+    const filename = rawFilename.replaceAll('\\', '/')
+    const isApiRoute = filename.includes('/src/app/api/')
+    const isFeature = filename.includes('/src/features/')
+    if (!isApiRoute && !isFeature) {
+      return {}
+    }
+
+    let isClientModule = false
+    let isServerModule = false
+    const pendingNodes = []
+
+    return {
+      ImportDeclaration(node) {
+        if (!isTypeOnlyImport(node) && node.source?.value === 'server-only') {
+          isServerModule = true
+        }
+      },
+      NewExpression(node) {
+        if (isMapNewExpression(node) && isModuleLevelExpression(node)) {
+          pendingNodes.push(node)
+        }
+      },
+      Program(node) {
+        isClientModule = hasDirective(node, 'use client')
+        if (hasDirective(node, 'use server')) {
+          isServerModule = true
+        }
+      },
+      'Program:exit': function () {
+        for (const node of pendingNodes) {
+          if (isApiRoute) {
+            context.report({
+              messageId: 'apiModuleLevelMap',
+              node,
+            })
+            continue
+          }
+
+          if (isServerModule && !isClientModule) {
+            context.report({
+              messageId: 'serverFeatureModuleLevelMap',
+              node,
+            })
+            continue
+          }
+
+          const name = getMapBindingName(node)
+          if (name && CACHE_OR_RATELIMIT_NAME_PATTERN.test(name)) {
+            context.report({
+              data: { name },
+              messageId: 'featureCacheOrLimiterMap',
+              node,
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
+const noDeprecatedZodFlatten = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    docs: {
+      description: 'Disallow deprecated ZodError .flatten() calls in favor of z.flattenError()',
+    },
+    messages: {
+      deprecatedFlatten:
+        'Do not call deprecated .flatten(); use z.flattenError(error) from zod instead.',
+    },
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (
+          node.arguments.length === 0 &&
+          node.callee?.type === 'MemberExpression' &&
+          !node.callee.computed &&
+          node.callee.property?.type === 'Identifier' &&
+          node.callee.property.name === 'flatten'
+        ) {
+          context.report({
+            messageId: 'deprecatedFlatten',
+            node: node.callee.property,
+          })
+        }
+      },
+    }
+  },
+}
+
 const plugin = {
   meta: {
     name: 'boundaries-ast',
@@ -501,6 +685,8 @@ const plugin = {
     'no-browser-server-only-mock': noBrowserServerOnlyMock,
     'no-client-barrel-server-reexports': noClientBarrelServerReexports,
     'no-client-server-imports': noClientServerImports,
+    'no-deprecated-zod-flatten': noDeprecatedZodFlatten,
+    'no-feature-module-level-map-state': noFeatureModuleLevelMapState,
   },
 }
 

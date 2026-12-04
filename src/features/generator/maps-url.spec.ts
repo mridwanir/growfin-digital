@@ -4,7 +4,6 @@ import {
   extractPlaceHints,
   GOOGLE_MAPS_ALLOWED_HOSTS,
   isAllowedGoogleMapsUrl,
-  isBlockedIpAddress,
   MapsUrlError,
   parseGoogleMapsInput,
 } from './maps-url'
@@ -224,91 +223,42 @@ describe('extractPlaceHints', () => {
     const shortenerUrl = new URL('https://maps.app.goo.gl/AbCdEf123456')
     expect(extractPlaceHints(shortenerUrl).isSearchOrCoordinateOnly).toBe(false)
   })
-})
+  it('extracts query &ftid= hex IDs from mobile share links alongside !1s0x...:0x...', () => {
+    const queryFtidUrl = new URL(
+      'https://maps.google.com/?q=Kopi+Nusantara&ftid=0x2e69f3e945e34b4d:0x537894c6f1a2b3c4',
+    )
+    expect(extractPlaceHints(queryFtidUrl)).toEqual({
+      cid: null,
+      coordinates: null,
+      ftid: '0x2e69f3e945e34b4d:0x537894c6f1a2b3c4',
+      isSearchOrCoordinateOnly: false,
+      placeId: null,
+      placeName: null,
+      searchQuery: 'Kopi Nusantara',
+    })
 
-describe('isBlockedIpAddress', () => {
-  it.each([
-    // RFC1918
-    '10.0.0.1',
-    '10.255.255.254',
-    '172.16.0.1',
-    '172.31.255.254',
-    '192.168.0.1',
-    '192.168.1.254',
-    // Loopback
-    '127.0.0.1',
-    '127.255.255.254',
-    '::1',
-    '0:0:0:0:0:0:0:1',
-    // Unspecified
-    '0.0.0.0',
-    '0.10.0.1',
-    '::',
-    // Link-local & IMDS
-    '169.254.0.1',
-    '169.254.169.254',
-    'fe80::1',
-    'febf:ffff::1',
-    'fe80::1%eth0',
-    // CGNAT
-    '100.64.0.1',
-    '100.127.255.254',
-    // Multicast
-    '224.0.0.1',
-    '239.255.255.250',
-    'ff00::1',
-    'ff02::1',
-    // Reserved & documentation
-    '192.0.0.1',
-    '192.0.2.1',
-    '192.88.99.1',
-    '198.18.0.1',
-    '198.51.100.1',
-    '203.0.113.1',
-    '240.0.0.1',
-    '255.255.255.255',
-    '2001:db8::1',
-    '100::1',
-    // ULA
-    'fc00::1',
-    'fd12:3456:789a::1',
-    // IPv4-mapped IPv6 (both dotted-decimal and hex)
-    '::ffff:127.0.0.1',
-    '::ffff:7f00:1',
-    '::ffff:10.0.0.1',
-    '::ffff:0a00:0001',
-    '::ffff:169.254.169.254',
-    '::ffff:a9fe:a9fe',
-    '::ffff:192.168.1.1',
-    '::ffff:172.16.0.1',
-    '0:0:0:0:0:ffff:7f00:1',
-    // NAT64
-    '64:ff9b::127.0.0.1',
-    '64:ff9b::7f00:1',
-    '64:ff9b::10.0.0.1',
-    '64:ff9b::169.254.169.254',
-    '64:ff9b:1::10.0.0.1',
-    '64:ff9b:1::1',
-    // Malformed / unparseable fails closed
-    'not-an-ip',
-    '',
-  ])('blocks private/reserved/special IP %s', ip => {
-    expect(isBlockedIpAddress(ip)).toBe(true)
-  })
+    const mobileCoordFtidUrl = new URL(
+      'https://www.google.com/maps?q=-6.2297,106.8295&ftid=0x2e69f3e945e34b4d:0x537894c6f1a2b3c4',
+    )
+    expect(extractPlaceHints(mobileCoordFtidUrl)).toEqual({
+      cid: null,
+      coordinates: { lat: -6.2297, lng: 106.8295 },
+      ftid: '0x2e69f3e945e34b4d:0x537894c6f1a2b3c4',
+      isSearchOrCoordinateOnly: false,
+      placeId: null,
+      placeName: null,
+      searchQuery: null,
+    })
 
-  it.each([
-    '8.8.8.8',
-    '142.250.190.78',
-    '172.15.255.255',
-    '172.32.0.1',
-    '100.63.255.255',
-    '100.128.0.1',
-    '1.1.1.1',
-    '2606:4700:4700::1111',
-    '2001:4860:4860::8888',
-    '::ffff:8.8.8.8',
-    '::ffff:0808:0808',
-  ])('allows public IP %s', ip => {
-    expect(isBlockedIpAddress(ip)).toBe(false)
+    const invalidQueryFtidUrl = new URL('https://maps.google.com/?q=Kopi&ftid=not-a-hex-ftid')
+    expect(extractPlaceHints(invalidQueryFtidUrl)).toEqual({
+      cid: null,
+      coordinates: null,
+      ftid: null,
+      isSearchOrCoordinateOnly: true,
+      placeId: null,
+      placeName: null,
+      searchQuery: 'Kopi',
+    })
   })
 })

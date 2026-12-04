@@ -47,6 +47,19 @@ export default ashtrathLint(
         },
       },
       {
+        excludeFiles: ['**/src/**/*.spec.{ts,tsx}', '**/src/features/storefront/cart/store.ts'],
+        files: ['**/src/features/**/*.{ts,tsx}', '**/src/app/api/**/*.{ts,tsx}'],
+        rules: {
+          'boundaries-ast/no-feature-module-level-map-state': 'error',
+        },
+      },
+      {
+        files: ['**/src/**/*.{ts,tsx}'],
+        rules: {
+          'boundaries-ast/no-deprecated-zod-flatten': 'error',
+        },
+      },
+      {
         files: ['**/src/app/**/*.{ts,tsx}'],
         plugins: ['react'],
         rules: {
@@ -532,6 +545,40 @@ export default ashtrathLint(
               },
               message:
                 'Do not import zod/locales* under Turbopack; use zod/v4/locales/<locale>.js subpaths only in external Route Handlers if needed.',
+            },
+
+            // 9. Track 3 global bans
+            {
+              disallow: {
+                to: { module: { origin: 'external', source: 'undici' } },
+              },
+              message:
+                'Do not import undici; use @/lib/http/client (native fetch) or first-party vendor resolution APIs (ADR-0017).',
+            },
+            {
+              disallow: {
+                to: { module: { origin: 'external', source: 'undici', internalPath: '**' } },
+              },
+              message:
+                'Do not import undici subpaths; use @/lib/http/client (native fetch) or first-party vendor resolution APIs (ADR-0017).',
+            },
+            {
+              disallow: { dependency: { source: '@/features/generator/maps-url-expand' } },
+              message:
+                'maps-url-expand is deleted; resolve Maps links through @/features/generator/server (resolveMapsUrls).',
+            },
+            {
+              disallow: {
+                dependency: {
+                  specifiers: [
+                    'expandMapsUrlSafely',
+                    'isBlockedIpAddress',
+                    'OPENAI_STOREFRONT_SEED_JSON_SCHEMA',
+                  ],
+                },
+              },
+              message:
+                'Deleted Track 3 symbol: use resolveMapsUrls or STOREFRONT_SEED_JSON_SCHEMA (z.toJSONSchema) instead (ADR-0017).',
             },
           ],
         },

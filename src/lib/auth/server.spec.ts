@@ -1,9 +1,17 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { Redis } from '@upstash/redis'
 
-import { getSessionCookieDomain } from './server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { resetRedisClientForTests } from '@/lib/redis'
+
+import {
+  createAuthServer,
+  createUpstashSecondaryStorage,
+  getSessionCookieDomain,
+  resetAuthSecondaryStorageFallbackForTests,
+} from './server'
 
 vi.mock('server-only', () => ({}))
-
 describe('Session Cookie Domain Configuration', () => {
   it('returns .meracikweb.id in production to support cross-subdomain sessions', () => {
     expect(getSessionCookieDomain('production', 'meracikweb.id')).toBe('.meracikweb.id')
@@ -28,5 +36,122 @@ describe('Session Cookie Domain Configuration', () => {
 
   it('returns undefined in test environment', () => {
     expect(getSessionCookieDomain('test', 'meracikweb.id')).toBeUndefined()
+  })
+})
+
+describe('Better Auth SecondaryStorage and IP configuration', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    resetRedisClientForTests()
+    resetAuthSecondaryStorageFallbackForTests()
+  })
+
+  it('prefixes keys with better-auth: and maps get, getAndDelete, set, delete, and increment to Redis commands', async () => {
+    const exec = vi.fn().mockResolvedValue([2, 1])
+    const expire = vi.fn().mockReturnValue({ exec })
+    const incr = vi.fn().mockReturnValue({ expire })
+    const multi = vi.fn().mockReturnValue({ incr })
+    const get = vi.fn().mockResolvedValue('{"session":{"id":"s1"}}')
+    const getdel = vi.fn().mockResolvedValue('{"token":"t1"}')
+    const set = vi.fn().mockResolvedValue('OK')
+    const del = vi.fn().mockResolvedValue(1)
+
+    const mockRedis = { del, get, getdel, multi, set } as unknown as Redis
+    const storage = createUpstashSecondaryStorage(mockRedis)
+
+    expect(await storage.get('tok-1')).toBe('{"session":{"id":"s1"}}')
+    expect(get).toHaveBeenCalledWith('better-auth:tok-1')
+
+    expect(await storage.getAndDelete('verify-1')).toBe('{"token":"t1"}')
+    expect(getdel).toHaveBeenCalledWith('better-auth:verify-1')
+
+    await storage.set('tok-1', '{"a":1}', 120)
+    expect(set).toHaveBeenCalledWith('better-auth:tok-1', '{"a":1}', { ex: 120 })
+
+    await storage.set('tok-perm', '{"b":2}')
+    expect(set).toHaveBeenCalledWith('better-auth:tok-perm', '{"b":2}')
+
+    await storage.set('tok-expired', '{"c":3}', 0)
+    expect(del).toHaveBeenCalledWith('better-auth:tok-expired')
+
+    await storage.delete('tok-1')
+    expect(del).toHaveBeenCalledWith('better-auth:tok-1')
+
+    expect(await storage.increment('127.0.0.1|/sign-in/email', 10)).toBe(2)
+    expect(multi).toHaveBeenCalledTimes(1)
+    expect(incr).toHaveBeenCalledWith('better-auth:127.0.0.1|/sign-in/email')
+    expect(expire).toHaveBeenCalledWith('better-auth:127.0.0.1|/sign-in/email', 10, 'NX')
+  })
+
+  it('degrades gracefully on Redis errors without throwing across all SecondaryStorage methods', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const failingRedis = {
+      del: vi.fn().mockRejectedValue(new Error('ECONNRESET')),
+      get: vi.fn().mockRejectedValue(new Error('timeout')),
+      getdel: vi.fn().mockRejectedValue(new Error('500')),
+      set: vi.fn().mockRejectedValue(new Error('503')),
+      multi: vi.fn().mockReturnValue({
+        incr: vi.fn().mockReturnValue({
+          expire: vi.fn().mockReturnValue({
+            exec: vi.fn().mockRejectedValue(new Error('Redis down')),
+          }),
+        }),
+      }),
+    } as unknown as Redis
+
+    const storage = createUpstashSecondaryStorage(failingRedis)
+
+    await expect(storage.get('k')).resolves.toBeNull()
+    await expect(storage.getAndDelete('k')).resolves.toBeNull()
+    await expect(storage.set('k', 'v', 60)).resolves.toBeUndefined()
+    await expect(storage.delete('k')).resolves.toBeUndefined()
+    await expect(storage.increment('rate-k', 10)).resolves.toBe(1)
+    await expect(storage.increment('rate-k', 10)).resolves.toBe(2)
+    expect(warnSpy).toHaveBeenCalled()
+  })
+
+  it('wires advanced.ipAddress from getTrustedProxyConfig and attaches secondaryStorage only when Redis is configured', () => {
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', '')
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '')
+    vi.stubEnv('TRUSTED_PROXIES', '')
+    vi.stubEnv('TRUSTED_PROXY_HEADER', '')
+
+    const offlineAuth = createAuthServer()
+    expect(offlineAuth.options.secondaryStorage).toBeUndefined()
+    expect(offlineAuth.options.rateLimit).toBeUndefined()
+    expect(offlineAuth.options.advanced?.ipAddress).toEqual({
+      ipAddressHeaders: ['x-vercel-forwarded-for', 'x-real-ip', 'x-forwarded-for'],
+      ipv6Subnet: 64,
+    })
+
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://mock-redis.upstash.io')
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'mock-token')
+    vi.stubEnv('TRUSTED_PROXY_HEADER', 'cf-connecting-ip')
+    vi.stubEnv('TRUSTED_PROXIES', '10.0.0.0/8, 192.168.1.1')
+
+    const redisTestAuth = createAuthServer()
+    expect(redisTestAuth.options.secondaryStorage).toBeDefined()
+    expect(redisTestAuth.options.rateLimit).toEqual({
+      enabled: false,
+      storage: 'secondary-storage',
+    })
+
+    const prodAuth = createAuthServer({ rateLimitEnabled: true })
+    expect(prodAuth.options.secondaryStorage).toBeDefined()
+    expect(prodAuth.options.rateLimit).toEqual({
+      enabled: true,
+      storage: 'secondary-storage',
+    })
+    expect(prodAuth.options.advanced?.ipAddress).toEqual({
+      ipv6Subnet: 64,
+      trustedProxies: ['10.0.0.0/8', '192.168.1.1'],
+      ipAddressHeaders: [
+        'cf-connecting-ip',
+        'x-vercel-forwarded-for',
+        'x-real-ip',
+        'x-forwarded-for',
+      ],
+    })
   })
 })

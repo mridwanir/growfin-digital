@@ -15,6 +15,8 @@ import { createTestTenant } from '../../fixtures/tenant-fixture'
 vi.mock('next/cache', () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 
 describe('Storefront Page View tracking integration', () => {

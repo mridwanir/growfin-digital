@@ -1,11 +1,12 @@
 import type { GeneratedSeed, GeneratedWebsiteData } from '@/features/generator/server'
 
 import { count, eq } from 'drizzle-orm'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { POST as generateHandler } from '@/app/api/generate/route'
+import { POST as generateHandler, maxDuration } from '@/app/api/generate/route'
 import { db } from '@/db'
 import { member, organization as tenants } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
@@ -18,12 +19,18 @@ import {
   seedExistingTenantCatalog,
 } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
+import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
+import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 import { mockOpenAiError } from '../msw/handlers'
 import { server } from '../setup'
 
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}))
 const mockOpenAiSeed: GeneratedSeed = generatedSeedSchema.parse({
   heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
   heroTitle: 'Nikmati Kopi Senja Autentik',
@@ -147,7 +154,11 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
   const cleanups: Array<() => Promise<void>> = []
 
   afterEach(async () => {
+    vi.clearAllMocks()
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
     while (cleanups.length > 0) {
       const cleanup = cleanups.pop()
       if (cleanup) {
@@ -351,6 +362,8 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       success: true,
       tenantId: fixture.tenantId,
     })
+    expect(revalidatePath).toHaveBeenCalledWith(`/site/${fixture.slug}`)
+    expect(revalidateTag).toHaveBeenCalledWith(`storefront-${fixture.slug}`, { expire: 0 })
 
     // Verify zero orphan organization or member rows were created
     const [{ value: afterOrgCount }] = await db.select({ value: count() }).from(tenants)
@@ -520,5 +533,201 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       .from(categories)
       .where(eq(categories.organizationId, fixture.tenantId))
     expect(rolledBackCategories).toHaveLength(0)
+  })
+
+  it('exports maxDuration = 30 and invokes revalidateTag for both slug and customDomain', async () => {
+    expect(maxDuration).toBe(30)
+
+    const userId = `custom-domain-user-${Date.now()}`
+    const customDomain = `custom-gen-${Date.now()}.example`
+    const fixture = await createTestTenant({
+      name: 'Custom Domain Roast',
+      customDomain,
+      userId,
+    })
+    cleanups.push(fixture.cleanup)
+
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          output_text: JSON.stringify(mockOpenAiSeed),
+        })
+      }),
+    )
+    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
+    )
+
+    const response = await generateHandler(
+      new NextRequest('http://localhost:3000/api/generate', {
+        body: JSON.stringify({}),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(revalidateTag).toHaveBeenCalledWith(`storefront-${fixture.slug}`, { expire: 0 })
+    expect(revalidateTag).toHaveBeenCalledWith(`storefront-${customDomain}`, { expire: 0 })
+  })
+
+  describe('tenant rate limiting and outage fallback', () => {
+    const UPSTASH_URL = 'https://mock-redis.upstash.io'
+    const UPSTASH_TOKEN = 'mock-upstash-token'
+
+    const sendGenerate = () =>
+      generateHandler(
+        new NextRequest('http://localhost:3000/api/generate', {
+          body: JSON.stringify({ replaceEmptyOnly: false }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+    it('enforces distributed 5 req / 10m and 20 req / 24h sliding windows via Upstash with 429 Retry-After', async () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+
+      let now = new Date('2026-12-04T00:00:00.000Z').getTime()
+      vi.spyOn(Date, 'now').mockImplementation(() => now)
+
+      const userId = `ratelimit-dist-user-${Date.now()}`
+      const fixture = await createTestTenant({ name: 'Dist Rate Limit Cafe', userId })
+      cleanups.push(fixture.cleanup)
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
+      )
+
+      const counters = new Map<string, number>()
+      let openAiCalls = 0
+      server.use(
+        http.post(`${UPSTASH_URL}*`, async ({ request }) => {
+          expect(request.headers.get('authorization')).toBe(`Bearer ${UPSTASH_TOKEN}`)
+          const payload = (await request.json()) as
+            | Array<string | number>
+            | Array<Array<string | number>>
+          const runCmd = (cmd: Array<string | number>): [number, number] => {
+            const currentKey = String(cmd[3] ?? 'default')
+            const limit = Number(cmd[5] ?? 5)
+            const current = counters.get(currentKey) ?? 0
+            if (current >= limit) {
+              return [-1, limit]
+            }
+            const next = current + 1
+            counters.set(currentKey, next)
+            return [limit - next, limit]
+          }
+          if (Array.isArray(payload[0])) {
+            return HttpResponse.json(
+              (payload as Array<Array<string | number>>).map(cmd => ({ result: runCmd(cmd) })),
+            )
+          }
+          return HttpResponse.json({ result: runCmd(payload as Array<string | number>) })
+        }),
+        http.post(OPENAI_RESPONSES_API_URL, () => {
+          openAiCalls += 1
+          return HttpResponse.json({ output_text: JSON.stringify(mockOpenAiSeed) })
+        }),
+      )
+
+      const sumCountersForPrefix = (prefix: string): number => {
+        let total = 0
+        for (const [key, value] of counters.entries()) {
+          if (key.startsWith(prefix)) {
+            total += value
+          }
+        }
+        return total
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const res = await sendGenerate()
+        expect(res.status).toBe(200)
+      }
+      expect(sumCountersForPrefix('ratelimit:generate:24h:')).toBe(5)
+
+      const blocked10m = await sendGenerate()
+      expect(blocked10m.status).toBe(429)
+      expect(Number(blocked10m.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(blocked10m.headers.get('X-RateLimit-Limit')).toBe('5')
+      expect(sumCountersForPrefix('ratelimit:generate:24h:')).toBe(5)
+
+      // Advance past 24h so the 24h window resets, then consume 20 requests across 4 x 10m windows
+      now += 24 * 60 * 60_000 + 1
+
+      for (let batch = 0; batch < 4; batch++) {
+        for (let i = 0; i < 5; i++) {
+          const res = await sendGenerate()
+          expect(res.status).toBe(200)
+        }
+        now += 10 * 60_000 + 1
+      }
+
+      // 20 requests succeeded within 24h; 21st within 24h must be blocked by 24h cap
+      const blocked24h = await sendGenerate()
+      expect(blocked24h.status).toBe(429)
+      expect(Number(blocked24h.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(blocked24h.headers.get('X-RateLimit-Limit')).toBe('20')
+      expect(openAiCalls).toBe(25)
+    })
+
+    it('falls back to strict 2 req / 60s per isolate when Upstash returns HTTP 500', async () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+
+      const userId = `ratelimit-500-user-${Date.now()}`
+      const fixture = await createTestTenant({ name: 'Outage 500 Cafe', userId })
+      cleanups.push(fixture.cleanup)
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
+      )
+
+      let openAiCalls = 0
+      server.use(
+        http.post(`${UPSTASH_URL}*`, () => {
+          return HttpResponse.json({ error: 'Upstash outage' }, { status: 500 })
+        }),
+        http.post(OPENAI_RESPONSES_API_URL, () => {
+          openAiCalls += 1
+          return HttpResponse.json({ output_text: JSON.stringify(mockOpenAiSeed) })
+        }),
+      )
+
+      expect((await sendGenerate()).status).toBe(200)
+      expect((await sendGenerate()).status).toBe(200)
+      const third = await sendGenerate()
+      expect(third.status).toBe(429)
+      expect(Number(third.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(openAiCalls).toBe(2)
+    })
+
+    it('falls back to strict 2 req / 60s per isolate when Upstash times out', async () => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+
+      const userId = `ratelimit-timeout-user-${Date.now()}`
+      const fixture = await createTestTenant({ name: 'Outage Timeout Cafe', userId })
+      cleanups.push(fixture.cleanup)
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
+      )
+
+      let openAiCalls = 0
+      server.use(
+        http.post(`${UPSTASH_URL}*`, async () => {
+          await delay(1_250)
+          return HttpResponse.json({ result: [4, 5] })
+        }),
+        http.post(OPENAI_RESPONSES_API_URL, () => {
+          openAiCalls += 1
+          return HttpResponse.json({ output_text: JSON.stringify(mockOpenAiSeed) })
+        }),
+      )
+
+      expect((await sendGenerate()).status).toBe(200)
+      expect((await sendGenerate()).status).toBe(200)
+      const third = await sendGenerate()
+      expect(third.status).toBe(429)
+      expect(Number(third.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect(openAiCalls).toBe(2)
+    }, 10_000)
   })
 })

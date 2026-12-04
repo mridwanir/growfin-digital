@@ -77,6 +77,7 @@ vi.mock('next/cache', () => ({
   cacheTag: vi.fn(),
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 
 vi.mock('next-intl/server', async () => {

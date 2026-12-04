@@ -2,7 +2,10 @@ import { delay, http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { POST as resolveMapsLinkHandler } from '@/app/api/onboarding/resolve-maps-link/route'
+import {
+  POST as resolveMapsLinkHandler,
+  maxDuration as resolveMapsLinkMaxDuration,
+} from '@/app/api/onboarding/resolve-maps-link/route'
 import { GET as slugAvailabilityHandler } from '@/app/api/onboarding/slug-availability/route'
 import {
   MAPSTOOLS_RESOLVE_URLS_ENDPOINT,
@@ -12,6 +15,7 @@ import {
 } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
 import { RESERVED_SLUGS } from '@/lib/config/routing'
+import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -132,9 +136,10 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
 describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-link)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+    resetRedisClientForTests()
     resetOnboardingLookupStateForTests()
   })
-
   it('returns 401 JSON when unauthenticated without invoking Google Places API', async () => {
     let placesCalled = false
     server.use(
@@ -424,13 +429,13 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       }),
     )
     expect(throttledRes.status).toBe(429)
+    expect(Number(throttledRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
     expect(await throttledRes.json()).toMatchObject({
       code: 'RATE_LIMITED',
       fallbackToManual: true,
       status: 'error',
     })
     expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
-
     const cachedRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJrateLimitItem0' }),
@@ -474,7 +479,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       server.use(
         http.get(PLACES_DETAILS_URL_PATTERN, () => {
           attempts429 += 1
-          if (attempts429 === 1) {
+          if (attempts429 <= 3) {
             return HttpResponse.json({ error: { message: 'Quota exceeded' } }, { status: 429 })
           }
           return HttpResponse.json({
@@ -569,7 +574,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
           method: 'POST',
         }),
       )
-      expect(attempts503).toBe(2)
+      expect(attempts503).toBe(6)
 
       let timeoutAttempts = 0
       const origAbortTimeout = AbortSignal.timeout.bind(AbortSignal)
@@ -618,5 +623,212 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     } finally {
       errorSpy.mockRestore()
     }
+  })
+
+  it('uses Upstash Redis for 15-minute lookup caching (ex: 900) and 15/60s sliding-window rate limiting with Retry-After', async () => {
+    expect(resolveMapsLinkMaxDuration).toBe(30)
+
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
+    resetRedisClientForTests()
+
+    const userId = `redis-user-${Date.now()}`
+    const session = createMerchantSession({ userId })
+    vi.spyOn(auth, 'getSession').mockResolvedValue(session)
+
+    const redisStore = new Map<string, string>()
+    const setTtls: Array<{ key: string; ttl: number | null }> = []
+    const slidingCounters = new Map<string, number>()
+    let detailsCalls = 0
+
+    server.use(
+      http.post(/^https:\/\/example\.upstash\.io(?:\/.*)?$/, async ({ request }) => {
+        const payload = (await request.json()) as unknown[]
+        const executeCommand = (command: unknown[]): { result: unknown } => {
+          const op = String(command[0] ?? '').toLowerCase()
+
+          if (op === 'get') {
+            const key = String(command[1] ?? '')
+            return { result: redisStore.get(key) ?? null }
+          }
+
+          if (op === 'set') {
+            const key = String(command[1] ?? '')
+            const rawVal = command[2]
+            const stored = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal)
+            redisStore.set(key, stored)
+            const exIndex = command.findIndex(part => String(part).toUpperCase() === 'EX')
+            const ttl = exIndex !== -1 ? Number(command[exIndex + 1]) : null
+            setTtls.push({ key, ttl })
+            return { result: 'OK' }
+          }
+
+          if (op === 'evalsha' || op === 'eval') {
+            const numKeys = Number(command[2] ?? 0)
+            const currentKey = String(command[3] ?? '')
+            const tokens = Number(command[3 + numKeys] ?? ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
+            const used = slidingCounters.get(currentKey) ?? 0
+            if (used >= tokens) {
+              return { result: [-1, tokens] }
+            }
+            const nextUsed = used + 1
+            slidingCounters.set(currentKey, nextUsed)
+            return { result: [tokens - nextUsed, tokens] }
+          }
+
+          return { result: null }
+        }
+
+        if (Array.isArray(payload[0])) {
+          return HttpResponse.json((payload as unknown[][]).map(command => executeCommand(command)))
+        }
+
+        return HttpResponse.json(executeCommand(payload))
+      }),
+      http.get(PLACES_DETAILS_URL_PATTERN, ({ params }) => {
+        detailsCalls += 1
+        const placeId = decodeURIComponent(String(params[0] ?? ''))
+        return HttpResponse.json({
+          id: placeId,
+          displayName: { text: `Redis Place ${placeId}` },
+          primaryType: 'cafe',
+          types: ['cafe'],
+        })
+      }),
+    )
+
+    // 1. Cache miss -> Places API called -> written to Redis with ex: 900
+    const missRes = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJredisCache0' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(missRes.status).toBe(200)
+    expect(await missRes.json()).toMatchObject({
+      cached: false,
+      profile: { googlePlaceId: 'ChIJredisCache0' },
+      status: 'resolved',
+    })
+    expect(detailsCalls).toBe(1)
+    expect(setTtls.length).toBeGreaterThanOrEqual(1)
+    for (const entry of setTtls) {
+      expect(entry.key).toContain('onboarding:lookup:')
+      expect(entry.ttl).toBe(900)
+    }
+
+    // 2. Clear isolate fallback state; second request still hits Redis cache
+    resetOnboardingLookupStateForTests()
+    const hitRes = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJredisCache0' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(hitRes.status).toBe(200)
+    expect(await hitRes.json()).toMatchObject({
+      cached: true,
+      profile: { googlePlaceId: 'ChIJredisCache0' },
+      status: 'resolved',
+    })
+    expect(detailsCalls).toBe(1)
+
+    // 3. Exhaust remaining 14 uncached requests in 15/60s Redis sliding window
+    for (let i = 1; i < ONBOARDING_LOOKUP_RATE_LIMIT_MAX; i += 1) {
+      const res = await resolveMapsLinkHandler(
+        new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+          body: JSON.stringify({ placeId: `ChIJredisCache${i}` }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(res.status).toBe(200)
+    }
+
+    const throttled = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJredisOverflow' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(throttled.status).toBe(429)
+    expect(Number(throttled.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+    expect(await throttled.json()).toMatchObject({
+      code: 'RATE_LIMITED',
+      fallbackToManual: true,
+      status: 'error',
+    })
+    expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
+  })
+
+  it('falls back to 15/60s per-isolate rate limit and bounded local cache on Upstash outage', async () => {
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
+    resetRedisClientForTests()
+
+    const userId = `redis-outage-user-${Date.now()}`
+    const session = createMerchantSession({ userId })
+    vi.spyOn(auth, 'getSession').mockResolvedValue(session)
+
+    let detailsCalls = 0
+    server.use(
+      http.post(/^https:\/\/example\.upstash\.io(?:\/.*)?$/, () =>
+        HttpResponse.json({ error: 'Upstash unavailable' }, { status: 503 }),
+      ),
+      http.get(PLACES_DETAILS_URL_PATTERN, ({ params }) => {
+        detailsCalls += 1
+        const placeId = decodeURIComponent(String(params[0] ?? ''))
+        return HttpResponse.json({
+          id: placeId,
+          displayName: { text: `Fallback Place ${placeId}` },
+          primaryType: 'cafe',
+          types: ['cafe'],
+        })
+      }),
+    )
+
+    for (let i = 0; i < ONBOARDING_LOOKUP_RATE_LIMIT_MAX; i += 1) {
+      const res = await resolveMapsLinkHandler(
+        new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+          body: JSON.stringify({ placeId: `ChIJoutageItem${i}` }),
+          headers: { 'Content-Type': 'application/json' },
+          method: 'POST',
+        }),
+      )
+      expect(res.status).toBe(200)
+    }
+    expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
+
+    const throttled = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJoutageOverflow' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(throttled.status).toBe(429)
+    expect(Number(throttled.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+    expect(await throttled.json()).toMatchObject({
+      code: 'RATE_LIMITED',
+      fallbackToManual: true,
+      status: 'error',
+    })
+
+    const cachedHit = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJoutageItem0' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(cachedHit.status).toBe(200)
+    expect(await cachedHit.json()).toMatchObject({
+      cached: true,
+      status: 'resolved',
+    })
+    expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
   })
 })

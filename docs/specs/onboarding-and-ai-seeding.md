@@ -9,7 +9,7 @@ This specification defines the merchant registration flow, Google Maps URL resol
 Version 1 unifies account sign-up, Google Maps import, manual business setup, and OpenAI storefront seeding into one owned `Tenant` launch pipeline.
 
 - **Auth and onboarding screens**: `MeracikWeb - Register · Create Account` and `MeracikWeb - Onboarding` screens 1 through 5 in `docs/design/meracikweb-platform.figcraft`, implemented in `src/app/(auth)/` (with its dedicated root layout `src/app/(auth)/layout.tsx`) and `src/features/auth/`. All `Platform UI` text renders in Indonesian (`id`, default) and English (`en`) from `src/lib/i18n/messages/{id,en}/auth.json` and `common.json` via `next-intl`.
-- **Maps lookup and slug APIs**: Authenticated endpoints under `src/app/api/onboarding/` backed by server-only URL parsing, SSRF-safe redirect expansion, and Google Places API (New) helpers in `src/features/generator/`.
+- **Maps lookup and slug APIs**: Authenticated endpoints under `src/app/api/onboarding/` (`maxDuration = 30` on `resolve-maps-link`) backed by server-only URL parsing, first-party `resolveMapsUrls` resolution, Upstash Redis caching/rate limiting, and Google Places API (New) helpers in `src/features/generator/`.
 - **AI starter seeding**: Clean replacement of Google Gemini (`src/features/generator/gemini.ts` and `GEMINI_API_KEY`) with OpenAI's Responses API (`src/features/generator/openai.ts`, `OPENAI_API_KEY`, and `OPENAI_MODEL`), invoked inline during `createStoreOnboardingAction` with graceful failure fallback and an authenticated retry seam at `POST /api/generate`.
 - **Storefront compatibility**: Persists `Roast Craft` default `Theme` configuration and omits `Storefront Chrome` default section headings from `storefront_configs` per `ADR-0014`, so public `Storefront` blocks resolve headings dynamically from `organization.defaultLocale` (`'id' | 'en'`). Rebuilt block schemas stay owned by ticket #57.
 
@@ -32,7 +32,7 @@ Version 1 unifies account sign-up, Google Maps import, manual business setup, an
 
 1. **Dedicated root layout**: `src/app/(auth)/layout.tsx` sets `export const instant = false`, reads the `NEXT_LOCALE` cookie (defaulting to `'id'`), sets `<html lang={platformLocale}>`, and wraps `/register`, `/login`, and `/onboarding` in a scoped `<NextIntlClientProvider>` using `src/lib/i18n/messages/{id,en}/auth.json` and `common.json`.
 2. **Language switcher**: The `(auth)` header includes the `ID | EN` switcher that updates `NEXT_LOCALE` (`path=/; max-age=31536000; SameSite=Lax`) and calls `router.refresh()`.
-3. **Contextual Zod v4 errors**: Because `next/root-params` does not run inside Server Actions, `createStoreOnboardingAction` resolves the merchant's active `NEXT_LOCALE` cookie (or explicit `locale` argument) and passes a contextual error map from `src/lib/i18n/zod-error-map.ts` (`use-intl/core`) into `createStoreOnboardingSchema.safeParse()`. Client-side forms pass the active `useLocale()` error map into the same shared schema.
+3. **Contextual Zod v4 errors**: `createStoreOnboardingAction` validates via localized `buildCreateStoreOnboardingSchema(tAuth, tCommon)` inside `next-safe-action`'s async `.inputSchema()` factory using the active `NEXT_LOCALE` cookie, while client-side forms pass `useTranslations('auth')` and `useTranslations('common')` into the same shared schema factory.
 
 ### Account registration screen (`Register · Create Account`)
 
@@ -70,11 +70,14 @@ User URL / Place ID
   │
   ├─► parseGoogleMapsInput() ──► explicit ChIJ/GhIJ Place ID? ──(yes)──► Place Details (New) Enterprise
   │
-  └─(no)──► expandMapsUrlSafely() (SSRF-safe manual redirects, 3s/hop, 8s total)
+  ├─► generic /maps/search/ or coordinate URL ──► Text Search (Pro: up to 3 candidates) ──► user picks 1 ──► Place Details (New) Enterprise
+  │
+  └─(no)──► resolvePlaceIdViaMapsTools() (POST mapstools.googleapis.com/v1:resolveMapsUrls, $0)
               │
-              ├─► ResolveMapsUrls API ($0) or Text Search (places.id only, $0) ──► Place Details (New) Enterprise
+              ├─► resolved placeId ──► Place Details (New) Enterprise
               │
-              └─► generic /maps/search/ or coordinate URL ──► Text Search (Pro: up to 3 candidates) ──► user picks 1 ──► Place Details (New) Enterprise
+              └─► 403/5xx with placeName/searchQuery ──► Text Search (places.id only, $0) ──► Place Details (New) Enterprise
+                                                        (otherwise HTTP 502 / 404 manual entry fallback)
 ```
 
 ### Server-only modules in `src/features/generator/`
@@ -82,11 +85,10 @@ User URL / Place ID
 1. **`src/features/generator/maps-url.ts`**:
    - `parseGoogleMapsInput(rawInput: string)`: Validates `https://` URLs with WHATWG `new URL()` (rejecting credentials, custom ports, and non-HTTPS schemes) or raw `ChIJ`/`GhIJ` Place IDs.
    - Host allowlist: `maps.app.goo.gl`, `goo.gl` (path `/maps/...`), `g.page`, `maps.google.com`, `maps.google.co.id`, and `/maps` paths on `www.google.com`, `google.com`, `www.google.co.id`, and `google.co.id`.
-   - `extractPlaceHints(url: URL)`: Extracts explicit Place IDs (`query_place_id`, `destination_place_id`, `q=place_id:...`, `!1sChIJ...`), hex FTIDs (`!1s0x...:0x...`), decimal CIDs (`?cid=...`), path names (`/maps/place/<name>/...`), and coordinates (`!3d<lat>!4d<lng>` ahead of `@<lat>,<lng>`).
-   - `expandMapsUrlSafely(url: URL)`: Uses `redirect: 'manual'`, `MAX_REDIRECTS = 5`, `AbortSignal.timeout(3000)` per hop (8000ms total cap), `HEAD` with `GET` fallback on `405`, `credentials: 'omit'`, immediate `response.body?.cancel()`, hostname/path validation on every redirect `Location`, and a custom `undici` `Agent` lookup blocking all private, loopback, link-local, IMDS (`169.254.169.254`), ULA, IPv4-mapped IPv6, and NAT64 addresses.
+   - `extractPlaceHints(url: URL)`: Extracts explicit Place IDs (`query_place_id`, `destination_place_id`, `q=place_id:...`, `!1sChIJ...`), hex FTIDs (`!1s0x...:0x...` and `&ftid=0x...:0x...` query parameters), decimal CIDs (`?cid=...`), path names (`/maps/place/<name>/...`), and coordinates (`!3d<lat>!4d<lng>` ahead of `@<lat>,<lng>`).
 2. **`src/features/generator/places-client.ts`** (`'server-only'`):
-   - Uses `env.GOOGLE_MAPS_API_KEY` (server-only, restricted in Google Cloud Console to `places.googleapis.com` and `mapstools.googleapis.com`).
-   - Resolves Place IDs via direct extraction ($0), `POST https://mapstools.googleapis.com/v1:resolveMapsUrls` ($0), or `POST https://places.googleapis.com/v1/places:searchText` with `X-Goog-FieldMask: places.id` ($0).
+   - Uses `env.GOOGLE_MAPS_API_KEY` (server-only, restricted in Google Cloud Console to `places.googleapis.com` and `mapstools.googleapis.com`) through `@/lib/http/client` (`8,000` ms per attempt, `16,000` ms total, `maxRetries: 2`, parsing Google `{ error: { code, message, status } }` before canceling error bodies).
+   - Resolves Place IDs via direct extraction ($0), `POST https://mapstools.googleapis.com/v1:resolveMapsUrls` ($0, with single-item retry on gRPC `13` `INTERNAL` errors), or `POST https://places.googleapis.com/v1/places:searchText` with `X-Goog-FieldMask: places.id` ($0) when `resolveMapsUrls` fails with HTTP `403` or `5xx` and a `placeName`/`searchQuery` fallback query exists (returning `502` manual fallback when no fallback query exists).
 
 - Calls `GET https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=${activeLocale}&regionCode=ID` (where `activeLocale` is `'id' | 'en'` matching the merchant's active `Platform UI` locale and defaulting to `'id'`, while `regionCode=ID` stays fixed) with exact **Enterprise** `X-Goog-FieldMask`:
   `id,displayName,formattedAddress,addressComponents,primaryType,primaryTypeDisplayName,types,nationalPhoneNumber,internationalPhoneNumber,regularOpeningHours,googleMapsUri,businessStatus,movedPlaceId`
@@ -103,7 +105,7 @@ User URL / Place ID
 | Failure or edge condition                                                | Behavior                                                                                                                                                                                                      |
 | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Invalid or unsupported URL host                                          | Return HTTP `400` inline validation error asking for a valid Google Maps link; keep manual setup button active.                                                                                               |
-| Legacy `goo.gl/maps` returns `404` or interstitial                       | Retry once with `?si=1`; if still unresolved, show inline error prompting a fresh link or manual entry.                                                                                                       |
+| Short link or legacy `goo.gl/maps` fails or is unsupported               | Return `NOT_FOUND` (`404`) on `INVALID_ARGUMENT` or `UPSTREAM_ERROR` (`502`) when `resolveMapsUrls` fails without a `fallbackQuery`; keep manual setup active (`fallbackToManual: true`).                     |
 | Generic `/maps/search/` or coordinate-only URL                           | Run `Text Search (New)` (`places.id,places.displayName,places.formattedAddress`, Pro SKU) with `languageCode: activeLocale` and `regionCode: 'ID'` and return up to 3 candidate cards for merchant selection. |
 | `CLOSED_PERMANENTLY` with `movedPlaceId`                                 | Automatically follow `movedPlaceId` once via `Place Details (New)` and notify the merchant that the active listing was loaded.                                                                                |
 | `CLOSED_PERMANENTLY` without `movedPlaceId`, or `CLOSED_TEMPORARILY`     | Proceed to Step 2 with a non-blocking warning banner so the merchant can verify status before launching.                                                                                                      |
@@ -200,8 +202,8 @@ Execute a clean cutover from Google Gemini to OpenAI:
 
 - **Remove**: `src/features/generator/gemini.ts` and `GEMINI_API_KEY` from `src/lib/env.ts`, `.env.example`, and `.env.test`.
 - **Add**: `OPENAI_API_KEY` (required server env in `src/lib/env.ts`) and `OPENAI_MODEL` (optional server env defaulting to `'gpt-6.2-sol'`).
-- **Transport**: Call `POST https://api.openai.com/v1/responses` using server-side `fetch` (or official `openai` SDK) with a `12,000` millisecond `AbortSignal.timeout`, `reasoning: { effort: 'low' }` (omitting unsupported parameters such as `temperature` and `top_p`), and `text.format` configured as `{ type: 'json_schema', name: 'storefront_seed', strict: true, schema }`.
-- **Strict schema generation**: OpenAI Structured Outputs enforces the exact JSON structure parsed afterward by Zod (`generatedSeedSchema`). Note: `strict: true` requires every object property in `properties` to appear in `required` (use `type: ['string', 'null']` or `type: ['integer', 'null']` for nullable fields).
+- **Transport**: Call `POST https://api.openai.com/v1/responses` through `@/lib/http/client` (`12,000` ms per-attempt timeout, `25,000` ms total budget, `maxRetries: 2`, `retryMethods: ['POST']`), rejecting `result.status === 'incomplete'` before `JSON.parse()`, passing `reasoning: { effort: 'low' }` (omitting unsupported parameters such as `temperature` and `top_p`), and configuring `text.format` as `{ type: 'json_schema', name: 'storefront_seed', strict: true, schema }`.
+- **Strict schema generation**: Derive `STOREFRONT_SEED_JSON_SCHEMA` from `generatedSeedSchema` via `z.toJSONSchema(generatedSeedSchema, { target: 'draft-07' })`, which emits `"additionalProperties": false`, full `required` arrays, and `anyOf` unions (`{ anyOf: [{ type: 'integer', ... }, { type: 'null' }] }`) for nullable fields (`originalPrice`, `duration`), followed by post-parse `generatedSeedSchema.parse()` and `validateGeneratedSeedForIntent()` for `.superRefine()` checks.
 
 ### Prompt and `Transaction Intent` seeding rules (`contentLanguage: 'id' | 'en'`)
 
@@ -263,7 +265,7 @@ FigCraft canvases stay in English for version 1 (`#64`), while runtime `Platform
 
 ### Implementation scope boundaries
 
-- **New modules**: `src/app/(auth)/layout.tsx`, `src/lib/i18n/messages/{id,en}/auth.json`, `src/lib/i18n/zod-error-map.ts`, `src/features/generator/maps-url.ts`, `src/features/generator/places-client.ts`, `src/features/generator/places-mapper.ts`, `src/features/generator/place-types.ts`, `src/features/generator/openai.ts`, `src/app/api/onboarding/resolve-maps-link/route.ts`, `src/app/api/onboarding/slug-availability/route.ts`.
+- **New modules**: `src/app/(auth)/layout.tsx`, `src/lib/i18n/messages/{id,en}/auth.json`, `src/lib/http/client.ts`, `src/features/generator/maps-url.ts`, `src/features/generator/places-client.ts`, `src/features/generator/places-mapper.ts`, `src/features/generator/place-types.ts`, `src/features/generator/openai.ts`, `src/app/api/onboarding/resolve-maps-link/route.ts`, `src/app/api/onboarding/slug-availability/route.ts`.
 - **Modified modules**: `src/db/schema/auth.ts`, `src/lib/env.ts`, `.env.example`, `.env.test`, `src/proxy.ts`, `src/app/(auth)/register/page.tsx`, `src/app/(auth)/onboarding/page.tsx`, `src/features/auth/components/onboarding-wizard.tsx`, `src/features/auth/actions.ts`, `src/features/auth/server.ts`, `src/features/generator/generator.ts`, `src/features/generator/persistence.ts`, `src/features/generator/schema.ts`, `src/app/api/generate/route.ts`, `src/features/storefront/utils/whatsapp.ts`, `src/features/storefront/utils/seo.ts`.
 - **Deleted modules**: `src/features/generator/gemini.ts`, `src/features/auth/constants.ts`, `src/features/storefront/utils/archetype.ts`.
 - **Tests to update**: `src/features/auth/components/onboarding-wizard.spec.tsx`, `src/features/generator/generator.spec.ts`, `src/features/storefront/utils/whatsapp.spec.ts`, `src/features/storefront/utils/seo.spec.ts`, `tests/integration/generator/generate.spec.ts`, `tests/integration/storefront/proxy.spec.ts`.

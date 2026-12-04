@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
@@ -70,7 +71,7 @@ describe('buildUpdateSettingsSchema', () => {
     if (parsed.success) {
       throw new Error('Expected invalid Indonesian dashboard settings payload to fail')
     }
-    expect(parsed.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(parsed.error).fieldErrors).toEqual({
       name: ['Wajib diisi'],
       address: ['Tipe data tidak sesuai (diharapkan string)'],
       businessType: ['Pilihan tidak valid'],
@@ -105,7 +106,7 @@ describe('buildUpdateSettingsSchema', () => {
     if (parsed.success) {
       throw new Error('Expected invalid English dashboard settings payload to fail')
     }
-    expect(parsed.error.flatten().fieldErrors).toEqual({
+    expect(z.flattenError(parsed.error).fieldErrors).toEqual({
       name: ['Must be at most 100 characters'],
       address: ['Invalid value type (expected string)'],
       businessType: ['Invalid selection'],

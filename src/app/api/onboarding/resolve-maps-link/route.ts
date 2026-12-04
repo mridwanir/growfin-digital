@@ -4,12 +4,15 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { resolveMapsLinkInputSchema } from '@/features/generator'
 import { resolveOnboardingMapsLink } from '@/features/generator/server'
 import { getSession } from '@/lib/auth/server'
 import { parseJsonBody } from '@/lib/http/request'
 import { NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
+
+export const maxDuration = 30
 
 async function resolveRequestLocale(
   request: NextRequest,
@@ -51,7 +54,7 @@ export async function POST(request: NextRequest) {
           code: 'INVALID_INPUT',
           error: parsed.error.issues[0]?.message || 'Google Maps link or Place ID is required',
           fallbackToManual: true,
-          fieldErrors: parsed.error.flatten().fieldErrors,
+          fieldErrors: z.flattenError(parsed.error).fieldErrors,
           status: 'error',
         },
         { status: 400 },
@@ -74,7 +77,12 @@ export async function POST(request: NextRequest) {
           fallbackToManual: result.fallbackToManual,
           status: 'error',
         },
-        { status: result.httpStatus },
+        {
+          status: result.httpStatus,
+          ...(result.retryAfterSeconds !== undefined
+            ? { headers: { 'Retry-After': String(result.retryAfterSeconds) } }
+            : {}),
+        },
       )
     }
 

@@ -65,7 +65,6 @@ declare const messages: {
         INVALID_INPUT: 'Masukkan tautan Google Maps atau Place ID yang valid, atau isi detail usaha secara manual.'
         NOT_FOUND: 'Lokasi tidak ditemukan di Google Maps. Anda tetap dapat mengisi detail usaha secara manual.'
         RATE_LIMITED: 'Terlalu banyak pencarian dalam waktu singkat. Tunggu sebentar atau isi detail usaha secara manual.'
-        SSRF_BLOCKED: 'Tautan tersebut tidak dapat diakses. Gunakan tautan Google Maps yang valid atau isi detail secara manual.'
         TIMEOUT: 'Permintaan ke Google Maps melebihi batas waktu. Anda dapat mencoba lagi atau mengisi detail secara manual.'
         UNSUPPORTED_HOST: 'Gunakan tautan resmi Google Maps (misalnya maps.app.goo.gl atau maps.google.com) atau isi detail secara manual.'
         UPSTREAM_ERROR: 'Layanan Google Maps sedang mengalami kendala. Silakan lanjutkan dengan mengisi detail secara manual.'

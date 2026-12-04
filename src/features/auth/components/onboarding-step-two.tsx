@@ -11,6 +11,7 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 import { AlertCircle, CheckCircle2, Clock, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
+import { z } from 'zod'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -486,7 +487,7 @@ function validateStep2Payload(
   const parsed = buildCreateStoreOnboardingSchema(tAuth, tCommon).safeParse(payload)
   const nextErrors: Record<string, string[]> = parsed.success
     ? {}
-    : (parsed.error.flatten().fieldErrors as Record<string, string[]>)
+    : (z.flattenError(parsed.error).fieldErrors as Record<string, string[]>)
 
   if (isLandlineInline) {
     nextErrors.phone = [landlinePrompt]

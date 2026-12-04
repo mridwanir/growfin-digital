@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm'
+import { delay, http, HttpResponse } from 'msw'
 import { redirect } from 'next/navigation'
 import React from 'react'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { POST } from '@/app/api/auth/[...all]/route'
@@ -9,12 +10,18 @@ import { db } from '@/db'
 import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
 import { DashboardGuard } from '@/features/dashboard/server'
 import { authClient } from '@/lib/auth/client'
-import { auth } from '@/lib/auth/server'
+import {
+  auth,
+  createAuthServer,
+  resetAuthSecondaryStorageFallbackForTests,
+} from '@/lib/auth/server'
 import { resend } from '@/lib/email/resend'
 import { env } from '@/lib/env'
+import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { server } from '../setup'
 
 const mockCookieStore = {
   delete: vi.fn(),
@@ -31,6 +38,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -578,6 +587,167 @@ describe('Self-Managed Better Auth Core Flow', () => {
       expect(redirect).not.toHaveBeenCalled()
 
       await fixture.cleanup()
+    })
+  })
+
+  describe('better Auth secondaryStorage, advanced.ipAddress, and Redis outage resilience', () => {
+    const UPSTASH_URL = 'https://mock-auth-redis.upstash.io'
+    const UPSTASH_TOKEN = 'mock-auth-upstash-token'
+
+    beforeEach(() => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+      resetRedisClientForTests()
+      resetAuthSecondaryStorageFallbackForTests()
+    })
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      resetRedisClientForTests()
+      resetAuthSecondaryStorageFallbackForTests()
+    })
+
+    it('enforces secondaryStorage MULTI INCR + EXPIRE NX rate limit with trusted proxy IP extraction and caches session JSON strings', async () => {
+      vi.stubEnv('TRUSTED_PROXIES', '10.0.0.0/8')
+      const kvStore = new Map<string, string>()
+      const counters = new Map<string, number>()
+      const multiExecCommands: Array<Array<Array<string | number>>> = []
+
+      const execRedisCommand = (cmd: Array<string | number>) => {
+        const op = String(cmd[0] ?? '').toLowerCase()
+        const key = String(cmd[1] ?? '')
+        if (op === 'set') {
+          kvStore.set(key, String(cmd[2] ?? ''))
+          return { result: 'OK' }
+        }
+        if (op === 'get') {
+          return { result: kvStore.get(key) ?? null }
+        }
+        if (op === 'getdel') {
+          const val = kvStore.get(key) ?? null
+          kvStore.delete(key)
+          return { result: val }
+        }
+        if (op === 'del') {
+          return { result: kvStore.delete(key) ? 1 : 0 }
+        }
+        return { result: null }
+      }
+
+      server.use(
+        http.post(`${UPSTASH_URL}/multi-exec`, async ({ request }) => {
+          expect(request.headers.get('authorization')).toBe(`Bearer ${UPSTASH_TOKEN}`)
+          const commands = (await request.json()) as Array<Array<string | number>>
+          multiExecCommands.push(commands)
+          const key = String(commands[0]?.[1] ?? '')
+          const next = (counters.get(key) ?? 0) + 1
+          counters.set(key, next)
+          return HttpResponse.json([{ result: next }, { result: next === 1 ? 1 : 0 }])
+        }),
+        http.post(`${UPSTASH_URL}/pipeline`, async ({ request }) => {
+          const commands = (await request.json()) as Array<Array<string | number>>
+          return HttpResponse.json(commands.map(execRedisCommand))
+        }),
+        http.post(UPSTASH_URL, async ({ request }) => {
+          const cmd = (await request.json()) as Array<string | number>
+          return HttpResponse.json(execRedisCommand(cmd))
+        }),
+      )
+
+      const redisAuth = createAuthServer({ rateLimitEnabled: true })
+      const clientIp = '198.51.100.77'
+
+      let lastSignInRes: Response | undefined
+      for (let i = 0; i < 3; i++) {
+        const res = await redisAuth.handler(
+          new Request('http://localhost:3000/api/auth/sign-in/email', {
+            body: JSON.stringify({ email: testEmail, password: testPassword }),
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-forwarded-for': `203.0.113.${i + 1}, ${clientIp}, 10.0.0.5`,
+            },
+          }),
+        )
+        expect(res.status).toBe(200)
+        lastSignInRes = res
+      }
+
+      const blockedRes = await redisAuth.handler(
+        new Request('http://localhost:3000/api/auth/sign-in/email', {
+          body: JSON.stringify({ email: testEmail, password: testPassword }),
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': `203.0.113.99, ${clientIp}, 10.0.0.6`,
+          },
+        }),
+      )
+      expect(blockedRes.status).toBe(429)
+      expect(Number(blockedRes.headers.get('X-Retry-After'))).toBeGreaterThanOrEqual(1)
+
+      expect(multiExecCommands).toHaveLength(4)
+      expect(multiExecCommands[0]).toEqual([
+        ['incr', `better-auth:${clientIp}|/sign-in/email`],
+        ['expire', `better-auth:${clientIp}|/sign-in/email`, 10, 'NX'],
+      ])
+
+      const cookie = (lastSignInRes?.headers.get('set-cookie') || '').split(';')[0]
+      const cachedSession = await redisAuth.api.getSession({
+        headers: new Headers({ cookie }),
+      })
+      expect(cachedSession?.user.email).toBe(testEmail)
+      expect([...kvStore.keys()].some(k => k.startsWith('better-auth:'))).toBe(true)
+    })
+
+    it('degrades gracefully without returning HTTP 500 when Upstash Redis returns 500 or times out', async () => {
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, () =>
+          HttpResponse.json({ error: 'Redis 500 outage' }, { status: 500 }),
+        ),
+        http.post(UPSTASH_URL, () =>
+          HttpResponse.json({ error: 'Redis 500 outage' }, { status: 500 }),
+        ),
+      )
+
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const redisAuth = createAuthServer({ rateLimitEnabled: true })
+
+      const resOn500 = await redisAuth.handler(
+        new Request('http://localhost:3000/api/auth/sign-in/email', {
+          body: JSON.stringify({ email: testEmail, password: testPassword }),
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-real-ip': '203.0.113.150',
+          },
+        }),
+      )
+      expect(resOn500.status).toBe(200)
+      expect(warnSpy).toHaveBeenCalled()
+
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, async () => {
+          await delay(1_250)
+          return HttpResponse.json([{ result: 1 }, { result: 1 }])
+        }),
+        http.post(UPSTASH_URL, async () => {
+          await delay(1_250)
+          return HttpResponse.json({ result: null })
+        }),
+      )
+
+      const resOnTimeout = await redisAuth.handler(
+        new Request('http://localhost:3000/api/auth/sign-in/email', {
+          body: JSON.stringify({ email: testEmail, password: testPassword }),
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-real-ip': '203.0.113.151',
+          },
+        }),
+      )
+      expect(resOnTimeout.status).toBe(200)
     })
   })
 })

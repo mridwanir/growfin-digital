@@ -2,7 +2,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type { StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
 
 import { and, eq } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -33,6 +33,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   const userAId = crypto.randomUUID()
@@ -192,6 +194,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
       // Verify editor revalidation was called
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
+      expect(updateTag).not.toHaveBeenCalled()
     })
 
     it('preserves existing draft sections when only updating draft theme', async () => {
@@ -255,6 +258,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         },
       })
       expect(revalidatePath).not.toHaveBeenCalled()
+      expect(updateTag).not.toHaveBeenCalled()
 
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
@@ -520,6 +524,9 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       // Verify revalidation calls for storefront and dashboard
       expect(revalidatePath).toHaveBeenCalledWith('/site/[slug]')
       expect(revalidatePath).toHaveBeenCalledWith(`/site/${tenantA.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/preview/${tenantA.slug}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${tenantA.slug}`)
+      expect(updateTag).toHaveBeenCalledTimes(1)
     })
 
     it('returns error when attempting to publish when draft record is missing', async () => {
@@ -635,6 +642,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
       // Verify editor revalidation was called
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
+      expect(updateTag).not.toHaveBeenCalled()
     })
 
     it('creates draft configuration from published record if draft config was absent before discard', async () => {
@@ -750,6 +758,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       })
 
       expect(revalidatePath).not.toHaveBeenCalled()
+      expect(updateTag).not.toHaveBeenCalled()
     })
 
     it('rejects unauthenticated requests when session user id is missing', async () => {
@@ -763,6 +772,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
         serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
       expect(revalidatePath).not.toHaveBeenCalled()
+      expect(updateTag).not.toHaveBeenCalled()
     })
 
     it('rejects cross-tenant draft mutations when merchant B attempts modifying merchant A tenant', async () => {
@@ -841,6 +851,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
       // Assert no unauthorized revalidation was triggered
       expect(revalidatePath).not.toHaveBeenCalled()
+      expect(updateTag).not.toHaveBeenCalled()
     })
 
     it('rejects draft operations on non-existent tenants', async () => {

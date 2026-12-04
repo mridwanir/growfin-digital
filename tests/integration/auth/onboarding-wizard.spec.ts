@@ -1,5 +1,6 @@
 import { eq, inArray } from 'drizzle-orm'
 import { http, HttpResponse } from 'msw'
+import { revalidatePath, updateTag } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import React from 'react'
@@ -41,6 +42,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -520,6 +523,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
       // Assert zero custom active organization cookie writes
       expect(mockCookieStore.set).not.toHaveBeenCalled()
+      expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${slug}`)
     })
 
     it('persists activeOrganizationId via Better Auth when request headers include a live session cookie', async () => {

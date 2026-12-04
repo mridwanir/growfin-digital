@@ -40,6 +40,11 @@ export const env = createEnv({
     MIDTRANS_CLIENT_KEY: z.string().min(1),
     MIDTRANS_IS_PRODUCTION: z.stringbool().default(false),
     MIDTRANS_SERVER_KEY: z.string().min(1),
+
+    TRUSTED_PROXIES: z.string().optional(),
+    TRUSTED_PROXY_HEADER: z.string().optional(),
+    UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+    UPSTASH_REDIS_REST_URL: z.url().optional(),
   },
   shared: {
     NODE_ENV: z.enum(['test', 'development', 'production']).optional(),

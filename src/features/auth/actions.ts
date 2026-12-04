@@ -4,7 +4,7 @@ import type { CreateStoreOnboardingInput } from './schemas'
 import type { Tenant } from './types'
 import type { GeneratedSeed } from '@/features/generator/server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
@@ -193,6 +193,7 @@ export const createStoreOnboardingAction = authActionClient
 
       try {
         revalidatePath('/dashboard')
+        updateTag(`storefront-${createdOrg.slug}`)
       } catch {
         // Ignored outside Next.js request context
       }

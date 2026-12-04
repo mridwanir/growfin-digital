@@ -1,6 +1,5 @@
-import type { z } from 'zod'
-
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 export async function parseJsonBody(
   request: Request,
@@ -22,7 +21,7 @@ export function zodValidationErrorResponse(
   return NextResponse.json(
     {
       error: zodError.issues[0]?.message || fallbackMessage,
-      fieldErrors: zodError.flatten().fieldErrors,
+      fieldErrors: z.flattenError(zodError).fieldErrors,
     },
     { status: 400 },
   )

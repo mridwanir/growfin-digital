@@ -6,7 +6,9 @@ export default ashtrathLint(
     type: 'app',
     nextjs: true,
     react: true,
-    typescript: true,
+    typescript: {
+      typeAware: true,
+    },
     antislop: {
       slop: false,
       sonarjs: true,

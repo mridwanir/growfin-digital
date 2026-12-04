@@ -19,7 +19,12 @@ import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/
 import { hasVisibleHeaderNav, RoastCraftRenderer } from '../engine'
 import { StorefrontIntent } from '../intent'
 import { MeracikWatermark } from '../sections/watermark'
-import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
+import {
+  getTrustedPreviewOrigin,
+  isTrustedPreviewMessage,
+  MERACIK_PREVIEW_SELECT_BLOCK,
+  MERACIK_PREVIEW_UPDATE,
+} from './preview-protocol'
 
 export interface StorefrontPreviewClientProps {
   categories?: Category[]
@@ -55,13 +60,8 @@ export function StorefrontPreviewClient({
 
   useEffect(() => {
     function handleMessage(event: MessageEvent<unknown>) {
-      if (
-        event.origin &&
-        typeof window !== 'undefined' &&
-        window.location?.origin &&
-        event.origin !== window.location.origin &&
-        event.origin !== '*'
-      ) {
+      const expectedSource = isInIframe && typeof window !== 'undefined' ? window.parent : null
+      if (!isTrustedPreviewMessage(event, expectedSource)) {
         return
       }
 
@@ -101,18 +101,18 @@ export function StorefrontPreviewClient({
     return () => {
       window.removeEventListener('message', handleMessage)
     }
-  }, [])
+  }, [isInIframe])
 
   function handleSelectBlock(blockId: string) {
     setSelectedBlockId(blockId)
-    if (typeof window === 'undefined' || !window.parent) return
-
+    if (!isInIframe || typeof window === 'undefined' || !window.parent) return
     const selectMessage: MeracikPreviewSelectBlockMessage = {
       type: MERACIK_PREVIEW_SELECT_BLOCK,
       payload: { blockId },
     }
-    const targetOrigin =
-      window.location?.origin && window.location.origin !== 'null' ? window.location.origin : '*'
+    const targetOrigin = getTrustedPreviewOrigin()
+    if (!targetOrigin) return
+
     try {
       window.parent.postMessage(selectMessage, targetOrigin)
     } catch {

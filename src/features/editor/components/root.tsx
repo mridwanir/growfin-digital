@@ -21,6 +21,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useTrans
 
 import {
   getThemeManifest,
+  getTrustedPreviewOrigin,
+  isTrustedPreviewMessage,
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
   normalizeStorefrontBlocks,
@@ -370,8 +372,8 @@ export function StorefrontEditorRoot({
   const dispatchPreviewUpdate = useCallback(
     (payload?: MeracikPreviewUpdatePayload) => {
       const targetWindow = iframeRef.current?.contentWindow
-      if (!targetWindow) return
-
+      const targetOrigin = getTrustedPreviewOrigin()
+      if (!targetWindow || !targetOrigin) return
       const updatePayload: MeracikPreviewUpdatePayload = payload ?? {
         sections: draft.sections,
         theme: draft.theme,
@@ -381,13 +383,6 @@ export function StorefrontEditorRoot({
         type: MERACIK_PREVIEW_UPDATE,
         payload: updatePayload,
       }
-
-      const targetOrigin =
-        typeof window !== 'undefined' &&
-        window.location?.origin &&
-        window.location.origin !== 'null'
-          ? window.location.origin
-          : '*'
 
       try {
         targetWindow.postMessage(message, targetOrigin)
@@ -400,19 +395,14 @@ export function StorefrontEditorRoot({
 
   const dispatchPreviewSelectBlock = useCallback((blockId?: string | null) => {
     const targetWindow = iframeRef.current?.contentWindow
-    if (!targetWindow) return
-
+    const targetOrigin = getTrustedPreviewOrigin()
+    if (!targetWindow || !targetOrigin) return
     const message: MeracikPreviewSelectBlockMessage = {
       type: MERACIK_PREVIEW_SELECT_BLOCK,
       payload: {
         blockId: blockId !== undefined ? blockId : selectedSectionIdRef.current,
       },
     }
-
-    const targetOrigin =
-      typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
-        ? window.location.origin
-        : '*'
 
     try {
       targetWindow.postMessage(message, targetOrigin)
@@ -427,13 +417,8 @@ export function StorefrontEditorRoot({
 
   useEffect(() => {
     function handleMessage(event: MessageEvent<unknown>) {
-      if (
-        event.origin &&
-        typeof window !== 'undefined' &&
-        window.location?.origin &&
-        event.origin !== window.location.origin &&
-        event.origin !== '*'
-      ) {
+      const iframeWindow = iframeRef.current?.contentWindow
+      if (!isTrustedPreviewMessage(event, iframeWindow)) {
         return
       }
       if (!event.data || typeof event.data !== 'object') return

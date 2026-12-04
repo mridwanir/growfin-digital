@@ -2,17 +2,17 @@ import type { ReactNode } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
-import type {
-  MeracikPreviewSelectBlockMessage,
-  MeracikPreviewUpdateMessage,
-} from '@/features/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { MERACIK_PREVIEW_UPDATE, StorefrontPreviewClient } from '@/features/storefront'
+import {
+  MERACIK_PREVIEW_SELECT_BLOCK,
+  MERACIK_PREVIEW_UPDATE,
+  StorefrontPreviewClient,
+} from '@/features/storefront'
 import { createTestStorefrontChromeLabels } from '@/features/storefront/__fixtures__/chrome-labels'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
@@ -177,6 +177,24 @@ const initialConfig: StorefrontConfig = {
     layoutId: 'artisan',
     themeColor: '#059669',
   },
+}
+
+function forwardBridgeMessage(
+  message: unknown,
+  targetOriginOrOptions: string | WindowPostMessageOptions | undefined,
+  source: MessageEventSource | null,
+) {
+  const origin =
+    typeof targetOriginOrOptions === 'string'
+      ? targetOriginOrOptions
+      : (targetOriginOrOptions?.targetOrigin ?? '')
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      data: message,
+      origin,
+      source,
+    }),
+  )
 }
 
 describe('Storefront Editor and Preview end-to-end browser integration', () => {
@@ -467,8 +485,11 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(iframeLocator).toBeInTheDocument()
     const iframe = iframeLocator.element() as HTMLIFrameElement
     if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage = (message: unknown) => {
-        window.postMessage(message as MeracikPreviewUpdateMessage, '*')
+      iframe.contentWindow.postMessage = (
+        message: unknown,
+        targetOriginOrOptions?: string | WindowPostMessageOptions,
+      ) => {
+        forwardBridgeMessage(message, targetOriginOrOptions, window.parent)
       }
     }
 
@@ -531,8 +552,11 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(iframeLocator).toBeInTheDocument()
     const iframe = iframeLocator.element() as HTMLIFrameElement
     if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage = (message: unknown) => {
-        window.postMessage(message as MeracikPreviewUpdateMessage, '*')
+      iframe.contentWindow.postMessage = (
+        message: unknown,
+        targetOriginOrOptions?: string | WindowPostMessageOptions,
+      ) => {
+        forwardBridgeMessage(message, targetOriginOrOptions, window.parent)
       }
     }
 
@@ -567,12 +591,14 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
   })
 
   it('synchronizes block selection pill and accent reset between StorefrontEditor and StorefrontPreviewClient', async () => {
+    let previewIframeWindow: Window | null = null
     const parentPostMessageSpy = vi
       .spyOn(window.parent, 'postMessage')
-      .mockImplementation((message: unknown) => {
-        window.postMessage(message, '*')
-      })
-
+      .mockImplementation(
+        (message: unknown, targetOriginOrOptions?: string | WindowPostMessageOptions) => {
+          forwardBridgeMessage(message, targetOriginOrOptions, previewIframeWindow)
+        },
+      )
     try {
       await renderEditor(
         <div className="flex flex-col gap-4">
@@ -601,11 +627,13 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       )
 
       const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+      previewIframeWindow = iframe.contentWindow
       if (iframe.contentWindow) {
         iframe.contentWindow.postMessage = (
-          message: MeracikPreviewSelectBlockMessage | MeracikPreviewUpdateMessage | unknown,
+          message: unknown,
+          targetOriginOrOptions?: string | WindowPostMessageOptions,
         ) => {
-          window.postMessage(message, '*')
+          forwardBridgeMessage(message, targetOriginOrOptions, window.parent)
         }
       }
 
@@ -643,6 +671,52 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
           return themedEl?.getAttribute('style') ?? ''
         })
         .toContain('#C6936B')
+
+      // Untrusted empty-origin, cross-origin, and mismatched-source events are ignored by both frames
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: '',
+          source: iframe.contentWindow,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-reviews' },
+          },
+        }),
+      )
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://evil.example',
+          source: window.parent,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-reviews' },
+          },
+        }),
+      )
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-reviews' },
+          },
+        }),
+      )
+
+      const flushFrame = () => {
+        const { promise, resolve } = Promise.withResolvers<void>()
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        return promise
+      }
+      await flushFrame()
+
+      expect(
+        document.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+      ).toBe('Hero banner')
+      await expect
+        .element(page.getByLabelText(/title/i).first())
+        .toHaveValue('Kopi Artisan Terbaik')
     } finally {
       parentPostMessageSpy.mockRestore()
     }

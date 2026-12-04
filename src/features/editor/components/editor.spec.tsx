@@ -1011,15 +1011,89 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     // Inbound MERACIK_PREVIEW_SELECT_BLOCK from iframe -> switches selected block & Inspector
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_SELECT_BLOCK,
-        payload: { blockId: 'sec-hero' },
-      },
-      '*',
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: window.location.origin,
+        source: iframe.contentWindow,
+        data: {
+          type: MERACIK_PREVIEW_SELECT_BLOCK,
+          payload: { blockId: 'sec-hero' },
+        },
+      }),
     )
 
     await expect.element(page.getByLabelText(/title/i).first()).toHaveValue('Kopi Artisan Terbaik')
+  })
+
+  it('ignores empty-origin, null-origin, wildcard-origin, cross-origin, and mismatched-source MERACIK_PREVIEW_SELECT_BLOCK events', async () => {
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+    const decoyIframe = document.createElement('iframe')
+    document.body.appendChild(decoyIframe)
+
+    try {
+      // Select Reviews in Sidebar first
+      await page.getByRole('button', { name: /^reviews$/i }).click()
+      await expect.element(page.getByLabelText(/google maps/i)).toBeVisible()
+
+      const untrustedEvents: Array<{ origin: string; source: MessageEventSource | null }> = [
+        { origin: '', source: iframe.contentWindow },
+        { origin: 'null', source: iframe.contentWindow },
+        { origin: '*', source: iframe.contentWindow },
+        { origin: 'https://evil.example', source: iframe.contentWindow },
+        { origin: window.location.origin, source: null },
+        { origin: window.location.origin, source: window },
+        { origin: window.location.origin, source: decoyIframe.contentWindow },
+      ]
+
+      for (const { origin, source } of untrustedEvents) {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin,
+            source,
+            data: {
+              type: MERACIK_PREVIEW_SELECT_BLOCK,
+              payload: { blockId: 'sec-hero' },
+            },
+          }),
+        )
+      }
+
+      const flushFrame = () => {
+        const { promise, resolve } = Promise.withResolvers<void>()
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        return promise
+      }
+      await flushFrame()
+
+      // Selection must stay on Reviews
+      await expect.element(page.getByLabelText(/google maps/i)).toBeVisible()
+
+      // Trusted event from the preview iframe contentWindow switches selection to Hero
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: iframe.contentWindow,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-hero' },
+          },
+        }),
+      )
+
+      await expect
+        .element(page.getByLabelText(/title/i).first())
+        .toHaveValue('Kopi Artisan Terbaik')
+    } finally {
+      decoyIframe.remove()
+    }
   })
 
   it('renders typed Inspector forms for all 11 StorefrontBlockTypes with zero ratings in reviews', async () => {

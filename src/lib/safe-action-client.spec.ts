@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { getActionErrorMessage, getActionFieldErrors } from './safe-action-client'
+import {
+  getActionErrorMessage,
+  getActionFieldErrors,
+  toBracketFieldPath,
+  toFormFieldErrorsFromIssues,
+  toFormServerErrors,
+} from './safe-action-client'
 
 describe('getActionErrorMessage', () => {
   it('prefers serverError over validationErrors and fallback', () => {
@@ -92,5 +98,108 @@ describe('getActionFieldErrors', () => {
     expect(getActionFieldErrors(undefined)).toEqual({})
     expect(getActionFieldErrors(null)).toEqual({})
     expect(getActionFieldErrors({ serverError: 'Failed' })).toEqual({})
+  })
+})
+
+describe('toBracketFieldPath', () => {
+  it('converts dot-separated array indices to TanStack Form bracket notation', () => {
+    expect(toBracketFieldPath('slug')).toBe('slug')
+    expect(toBracketFieldPath('variants.0.name')).toBe('variants[0].name')
+    expect(toBracketFieldPath('variants.0.options.1.label')).toBe('variants[0].options[1].label')
+    expect(toBracketFieldPath('specifications.0.value')).toBe('specifications[0].value')
+    expect(toBracketFieldPath('operatingHours.schedules.2.open')).toBe(
+      'operatingHours.schedules[2].open',
+    )
+    expect(toBracketFieldPath('matrix.0.1')).toBe('matrix[0][1]')
+    expect(toBracketFieldPath('0.label')).toBe('[0].label')
+    expect(toBracketFieldPath('variants[0].options[1].label')).toBe('variants[0].options[1].label')
+    expect(toBracketFieldPath('')).toBe('')
+  })
+})
+
+describe('toFormServerErrors', () => {
+  it('maps nested fieldErrors to bracket paths with message objects and preserves form error', () => {
+    expect(
+      toFormServerErrors({
+        serverError: 'Request failed',
+        validationErrors: {
+          formErrors: ['Form invalid'],
+          fieldErrors: {
+            empty: [],
+            ignored: undefined,
+            slug: ['Slug is already taken'],
+            'variants.0.name': ['Variant name is required'],
+            'variants.0.options.1.label': ['', 'Option label is required'],
+          },
+        },
+      }),
+    ).toEqual({
+      form: 'Request failed',
+      fields: {
+        slug: [{ message: 'Slug is already taken' }],
+        'variants[0].name': [{ message: 'Variant name is required' }],
+        'variants[0].options[1].label': [{ message: 'Option label is required' }],
+      },
+    })
+  })
+
+  it('falls back to first non-empty formError when serverError is absent and omits form when none exist', () => {
+    expect(
+      toFormServerErrors({
+        validationErrors: {
+          formErrors: ['', 'Invalid submission'],
+          fieldErrors: {
+            'variants.0.options.0.priceModifier': ['Invalid price modifier'],
+          },
+        },
+      }),
+    ).toEqual({
+      form: 'Invalid submission',
+      fields: {
+        'variants[0].options[0].priceModifier': [{ message: 'Invalid price modifier' }],
+      },
+    })
+
+    expect(
+      toFormServerErrors({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            email: ['Email already registered'],
+          },
+        },
+      }),
+    ).toEqual({
+      fields: {
+        email: [{ message: 'Email already registered' }],
+      },
+    })
+  })
+
+  it('returns empty fields object for nullish or error-free results', () => {
+    expect(toFormServerErrors(undefined)).toEqual({ fields: {} })
+    expect(toFormServerErrors(null)).toEqual({ fields: {} })
+    expect(toFormServerErrors({ serverError: '', validationErrors: { formErrors: [] } })).toEqual({
+      fields: {},
+    })
+  })
+})
+
+describe('toFormFieldErrorsFromIssues', () => {
+  it('preserves nested array paths in TanStack Form bracket notation and skips root issues', () => {
+    expect(
+      toFormFieldErrorsFromIssues([
+        { message: 'Root error', path: [] },
+        { message: 'Invalid Monday open time', path: ['operatingHours', 'schedules', 0, 'open'] },
+        { message: 'Option label is required', path: ['variants', 0, 'options', 1, 'label'] },
+        { message: 'Another open error', path: ['operatingHours', 'schedules', 0, 'open'] },
+      ]),
+    ).toEqual({
+      'variants[0].options[1].label': [{ message: 'Option label is required' }],
+      'operatingHours.schedules[0].open': [
+        { message: 'Invalid Monday open time' },
+        { message: 'Another open error' },
+      ],
+    })
   })
 })

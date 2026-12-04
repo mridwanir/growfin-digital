@@ -1,17 +1,16 @@
 'use client'
 
-import type { CreateStoreOnboardingInput } from '../schemas'
-import type { BusinessType, OperatingHours, TransactionIntent } from '@/db/schema/auth'
+import type { OnboardingStepTwoFormApi } from './onboarding-step-two-form'
+import type { TransactionIntent } from '@/db/schema/auth'
 import type { VerifiedBusinessProfile } from '@/features/generator'
 import type { BusinessPresetKey } from '@/lib/config/business-types'
-import type { NormalizedDailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { WeekdayKey } from '@/lib/config/operating-hours'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
+import { useSelector } from '@tanstack/react-form'
 import { AlertCircle, CheckCircle2, Clock, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useMemo, useState } from 'react'
-import { z } from 'zod'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -29,17 +28,20 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
-import { normalizeWaNumber, stripIndonesianPhonePrefix } from '@/features/storefront'
+import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { findBusinessPreset, OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 import {
-  buildOperatingHoursPayload,
   hasStructuredWeeklySchedules,
+  normalizeWeekdayKey,
   normalizeWeeklySchedules,
+  WEEKDAY_KEYS,
 } from '@/lib/config/operating-hours'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 
-import { buildCreateStoreOnboardingSchema, TRANSACTION_INTENT_VALUES } from '../schemas'
+import { TRANSACTION_INTENT_VALUES } from '../schemas'
+import { generateSlug } from '../utils'
 import { BusinessTypeCombobox } from './business-type-combobox'
+import { isLandlineDigitsInput } from './onboarding-step-two-form'
 
 type SlugAvailabilityState =
   | { slug: string; status: 'available' }
@@ -57,49 +59,16 @@ interface SlugAvailabilityResponse {
 }
 
 export interface OnboardingStepTwoProps {
-  activeLocale: AppLocale
-  address: string
-  businessType: BusinessType | null
-  category: string
-  city: string
   entryMode: 'manual' | 'maps' | null
-  fieldErrors: Record<string, string[]>
-  googleMapsUrl: string | null
-  googlePlaceId: string | null
-  googlePlaceTypes: { primaryType?: string; types: string[] } | null
+  form: OnboardingStepTwoFormApi
   importedProfile: VerifiedBusinessProfile | null
   isIntentManuallyEdited: boolean
-  operatingHours: OperatingHours | null
-  phoneDigits: string
-  slug: string
+  isSlugManuallyEdited: boolean
   step2Notices: string[]
-  storeName: string
   submitError: string | null
-  submitLoading: boolean
-  transactionIntent: TransactionIntent
-  onAddressChange: (value: string) => void
   onBackToStep1: () => void
-  onCategorySelect: (selection: {
-    businessType: BusinessType | null
-    category: string
-    defaultIntent: TransactionIntent
-  }) => void
-  onCityChange: (value: string) => void
-  onFieldErrorsChange: (errors: Record<string, string[]>) => void
-  onOperatingHoursChange: (hours: OperatingHours | null) => void
-  onPhoneDigitsChange: (digits: string) => void
-  onSlugChange: (value: string) => void
-  onStoreNameChange: (value: string) => void
-  onSubmitValidPayload: (payload: CreateStoreOnboardingInput) => Promise<void>
-  onTransactionIntentChange: (intent: TransactionIntent) => void
-}
-
-function getFieldErrorProps(errors: string[] | undefined, errorId: string) {
-  const hasError = Boolean(errors?.length)
-  return {
-    'aria-describedby': hasError ? errorId : undefined,
-    'aria-invalid': hasError ? true : undefined,
-  }
+  onMarkIntentManuallyEdited: () => void
+  onMarkSlugManuallyEdited: () => void
 }
 
 function getBusinessStatusBadgeTone(businessStatus: string | null | undefined): {
@@ -220,159 +189,211 @@ function SlugAvailabilityFeedback({ availability }: { availability: SlugAvailabi
 
 function Step2OperatingHoursSection({
   disabled,
-  operatingHours,
-  onOperatingHoursChange,
+  form,
 }: {
   disabled: boolean
-  operatingHours: OperatingHours | null
-  onOperatingHoursChange: (hours: OperatingHours | null) => void
+  form: OnboardingStepTwoFormApi
 }) {
   const t = useTranslations('auth')
-  const hasHoursEditor = hasStructuredWeeklySchedules(operatingHours)
-  const weeklySchedules = useMemo(
-    () => (hasHoursEditor ? normalizeWeeklySchedules(operatingHours) : []),
-    [hasHoursEditor, operatingHours],
-  )
-
-  const handleEnableOperatingHours = () => {
-    const initial = normalizeWeeklySchedules(operatingHours)
-    const raw = typeof operatingHours?.raw === 'string' ? operatingHours.raw : undefined
-    onOperatingHoursChange(buildOperatingHoursPayload(initial, { isOpen: true, raw }))
-  }
-
-  const handleSchedulePatch = (
-    dayKey: WeekdayKey,
-    patch: Partial<Pick<NormalizedDailySchedule, 'close' | 'closed' | 'open'>>,
-  ) => {
-    const updated = weeklySchedules.map(row => (row.day === dayKey ? { ...row, ...patch } : row))
-    const raw = typeof operatingHours?.raw === 'string' ? operatingHours.raw : undefined
-    onOperatingHoursChange(
-      buildOperatingHoursPayload(updated, {
-        isOpen: operatingHours?.isOpen ?? true,
-        raw,
-      }),
-    )
-  }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Clock aria-hidden="true" className="text-secondary size-4" />
-          <Label>{t('onboarding.step2.hours.label')}</Label>
-        </div>
-        {hasHoursEditor && (
-          <Button
-            disabled={disabled}
-            size="sm"
-            type="button"
-            variant="ghost"
-            onClick={() => onOperatingHoursChange(null)}
-          >
-            <Trash2 aria-hidden="true" className="mr-1.5 size-3.5" />
-            {t('onboarding.step2.hours.clearButton')}
-          </Button>
-        )}
-      </div>
+    <form.Field name="operatingHours">
+      {operatingHoursField => {
+        const operatingHours = operatingHoursField.state.value
+        const hasHoursEditor = hasStructuredWeeklySchedules(operatingHours)
+        const schedules = operatingHours?.schedules ?? []
+        const rawSummary =
+          typeof operatingHours?.raw === 'string' && operatingHours.raw.trim()
+            ? operatingHours.raw.trim()
+            : undefined
 
-      {hasHoursEditor ? (
-        <div className="divide-separator border-subtle divide-y rounded-lg border">
-          {weeklySchedules.map(row => {
-            const dayLabel = t(getWeekdayLabelKey(row.day))
-            return (
-              <div
-                key={row.day}
-                className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center justify-between gap-3 sm:min-w-36 sm:justify-start">
-                  <span className="text-primary w-24 text-xs font-medium">{dayLabel}</span>
-                  <div className="flex items-center gap-1.5">
-                    <Switch
-                      aria-label={`${dayLabel} ${t('onboarding.step2.hours.closedDayLabel')}`}
-                      checked={row.closed}
-                      disabled={disabled}
-                      id={`onboarding-closed-${row.day}`}
-                      size="sm"
-                      onCheckedChange={checked => handleSchedulePatch(row.day, { closed: checked })}
-                    />
-                    <Label
-                      className="text-secondary cursor-pointer text-xs"
-                      htmlFor={`onboarding-closed-${row.day}`}
+        const handleEnableOperatingHours = () => {
+          const initial = normalizeWeeklySchedules(operatingHours)
+          operatingHoursField.handleChange({
+            isOpen: operatingHours?.isOpen ?? true,
+            ...(rawSummary ? { raw: rawSummary } : {}),
+            schedules: initial.map(row => ({
+              close: row.close,
+              closed: row.closed,
+              day: row.day,
+              open: row.open,
+            })),
+          })
+        }
+
+        return (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Clock aria-hidden="true" className="text-secondary size-4" />
+                <Label>{t('onboarding.step2.hours.label')}</Label>
+              </div>
+              {hasHoursEditor && (
+                <Button
+                  disabled={disabled}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => operatingHoursField.handleChange(null)}
+                >
+                  <Trash2 aria-hidden="true" className="mr-1.5 size-3.5" />
+                  {t('onboarding.step2.hours.clearButton')}
+                </Button>
+              )}
+            </div>
+
+            {hasHoursEditor ? (
+              <div className="divide-separator border-subtle divide-y rounded-lg border">
+                {schedules.map((row, index) => {
+                  const weekdayKey = normalizeWeekdayKey(row.day) ?? WEEKDAY_KEYS[index] ?? 'monday'
+                  const dayLabel = t(getWeekdayLabelKey(weekdayKey))
+                  return (
+                    <div
+                      key={weekdayKey}
+                      className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      {row.closed
-                        ? t('onboarding.step2.hours.closedDayLabel')
-                        : t('onboarding.step2.hours.openDayLabel')}
-                    </Label>
-                  </div>
-                </div>
+                      <form.Field name={`operatingHours.schedules[${index}].closed`}>
+                        {closedField => {
+                          const isClosed = Boolean(closedField.state.value)
+                          return (
+                            <>
+                              <div className="flex items-center justify-between gap-3 sm:min-w-36 sm:justify-start">
+                                <span className="text-primary w-24 text-xs font-medium">
+                                  {dayLabel}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <Switch
+                                    aria-label={`${dayLabel} ${t('onboarding.step2.hours.closedDayLabel')}`}
+                                    checked={isClosed}
+                                    disabled={disabled}
+                                    id={`onboarding-closed-${weekdayKey}`}
+                                    size="sm"
+                                    onCheckedChange={checked => closedField.handleChange(checked)}
+                                  />
+                                  <Label
+                                    className="text-secondary cursor-pointer text-xs"
+                                    htmlFor={`onboarding-closed-${weekdayKey}`}
+                                  >
+                                    {isClosed
+                                      ? t('onboarding.step2.hours.closedDayLabel')
+                                      : t('onboarding.step2.hours.openDayLabel')}
+                                  </Label>
+                                </div>
+                              </div>
 
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    aria-label={`${dayLabel} ${t('onboarding.step2.hours.openLabel')}`}
-                    className="h-9 w-full text-xs tabular-nums sm:w-28"
-                    disabled={disabled || row.closed}
-                    type="time"
-                    value={row.open}
-                    onChange={event => handleSchedulePatch(row.day, { open: event.target.value })}
-                  />
-                  <span className="text-secondary text-xs">-</span>
-                  <Input
-                    aria-label={`${dayLabel} ${t('onboarding.step2.hours.closeLabel')}`}
-                    className="h-9 w-full text-xs tabular-nums sm:w-28"
-                    disabled={disabled || row.closed}
-                    type="time"
-                    value={row.close}
-                    onChange={event => handleSchedulePatch(row.day, { close: event.target.value })}
-                  />
+                              <div className="flex items-start gap-1.5">
+                                <form.Field name={`operatingHours.schedules[${index}].open`}>
+                                  {openField => {
+                                    const isOpenInvalid = openField.state.meta.errors.length > 0
+                                    return (
+                                      <Field
+                                        className="flex-1 gap-1 sm:w-28 sm:flex-initial"
+                                        data-invalid={isOpenInvalid ? true : undefined}
+                                      >
+                                        <Input
+                                          aria-invalid={isOpenInvalid ? true : undefined}
+                                          aria-label={`${dayLabel} ${t('onboarding.step2.hours.openLabel')}`}
+                                          className="h-9 w-full text-xs tabular-nums sm:w-28"
+                                          disabled={disabled || isClosed}
+                                          name={openField.name}
+                                          type="time"
+                                          value={openField.state.value ?? ''}
+                                          onBlur={openField.handleBlur}
+                                          onChange={event =>
+                                            openField.handleChange(event.target.value)
+                                          }
+                                          aria-describedby={
+                                            isOpenInvalid
+                                              ? `onboarding-open-${weekdayKey}-error`
+                                              : undefined
+                                          }
+                                        />
+                                        <FieldError
+                                          errors={openField.state.meta.errors}
+                                          id={`onboarding-open-${weekdayKey}-error`}
+                                        />
+                                      </Field>
+                                    )
+                                  }}
+                                </form.Field>
+                                <span className="text-secondary pt-2 text-xs">-</span>
+                                <form.Field name={`operatingHours.schedules[${index}].close`}>
+                                  {closeField => {
+                                    const isCloseInvalid = closeField.state.meta.errors.length > 0
+                                    return (
+                                      <Field
+                                        className="flex-1 gap-1 sm:w-28 sm:flex-initial"
+                                        data-invalid={isCloseInvalid ? true : undefined}
+                                      >
+                                        <Input
+                                          aria-invalid={isCloseInvalid ? true : undefined}
+                                          aria-label={`${dayLabel} ${t('onboarding.step2.hours.closeLabel')}`}
+                                          className="h-9 w-full text-xs tabular-nums sm:w-28"
+                                          disabled={disabled || isClosed}
+                                          name={closeField.name}
+                                          type="time"
+                                          value={closeField.state.value ?? ''}
+                                          onBlur={closeField.handleBlur}
+                                          onChange={event =>
+                                            closeField.handleChange(event.target.value)
+                                          }
+                                          aria-describedby={
+                                            isCloseInvalid
+                                              ? `onboarding-close-${weekdayKey}-error`
+                                              : undefined
+                                          }
+                                        />
+                                        <FieldError
+                                          errors={closeField.state.meta.errors}
+                                          id={`onboarding-close-${weekdayKey}-error`}
+                                        />
+                                      </Field>
+                                    )
+                                  }}
+                                </form.Field>
+                              </div>
+                            </>
+                          )
+                        }}
+                      </form.Field>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="border-subtle bg-sunken flex flex-col gap-2.5 rounded-lg border p-3">
+                {rawSummary && (
+                  <p className="text-primary text-xs">
+                    <span className="font-medium">
+                      {t('onboarding.step2.hours.rawSummaryLabel')}:
+                    </span>{' '}
+                    {rawSummary}
+                  </p>
+                )}
+                <p className="text-secondary text-xs text-pretty">
+                  {t('onboarding.step2.hours.emptyNotice')}
+                </p>
+                <div>
+                  <Button
+                    disabled={disabled}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    onClick={handleEnableOperatingHours}
+                  >
+                    <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
+                    {t('onboarding.step2.hours.addButton')}
+                  </Button>
                 </div>
               </div>
-            )
-          })}
-        </div>
-      ) : (
-        <div className="border-subtle bg-sunken flex flex-col gap-2.5 rounded-lg border p-3">
-          {typeof operatingHours?.raw === 'string' && operatingHours.raw && (
-            <p className="text-primary text-xs">
-              <span className="font-medium">{t('onboarding.step2.hours.rawSummaryLabel')}:</span>{' '}
-              {operatingHours.raw}
-            </p>
-          )}
-          <p className="text-secondary text-xs text-pretty">
-            {t('onboarding.step2.hours.emptyNotice')}
-          </p>
-          <div>
-            <Button
-              disabled={disabled}
-              size="sm"
-              type="button"
-              variant="outline"
-              onClick={handleEnableOperatingHours}
-            >
-              <Plus aria-hidden="true" className="mr-1.5 size-3.5" />
-              {t('onboarding.step2.hours.addButton')}
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
+            )}
 
-function getFirstErrorFieldId(errors: Record<string, string[]>): string | null {
-  const fieldOrder: Array<[keyof CreateStoreOnboardingInput, string]> = [
-    ['name', 'store-name'],
-    ['slug', 'store-slug'],
-    ['category', 'store-category'],
-    ['phone', 'store-phone'],
-    ['address', 'store-address'],
-    ['city', 'store-city'],
-  ]
-  for (const [fieldKey, elementId] of fieldOrder) {
-    if (errors[fieldKey]?.length) {
-      return elementId
-    }
-  }
-  return null
+            <FieldError errors={operatingHoursField.state.meta.errors} id="store-hours-error" />
+          </div>
+        )
+      }}
+    </form.Field>
+  )
 }
 
 function resolveCategoryDisplayLabel(t: LocaleTranslator<'auth'>, category: string): string {
@@ -413,6 +434,7 @@ async function fetchSlugAvailabilityStatus(
     return { slug: trimmedSlug, status: 'error' }
   }
 }
+
 function TransactionIntentSelector({
   disabled,
   isIntentManuallyEdited,
@@ -460,6 +482,7 @@ function TransactionIntentSelector({
     </div>
   )
 }
+
 function computeSlugAvailabilityState(
   trimmedSlug: string,
   isSlugFormatValid: boolean,
@@ -477,71 +500,36 @@ function computeSlugAvailabilityState(
   return { slug: trimmedSlug, status: 'checking' }
 }
 
-function validateStep2Payload(
-  payload: CreateStoreOnboardingInput,
-  isLandlineInline: boolean,
-  landlinePrompt: string,
-  tAuth: LocaleTranslator<'auth'>,
-  tCommon: LocaleTranslator<'common'>,
-): Record<string, string[]> | null {
-  const parsed = buildCreateStoreOnboardingSchema(tAuth, tCommon).safeParse(payload)
-  const nextErrors: Record<string, string[]> = parsed.success
-    ? {}
-    : (z.flattenError(parsed.error).fieldErrors as Record<string, string[]>)
-
-  if (isLandlineInline) {
-    nextErrors.phone = [landlinePrompt]
-  }
-
-  if (!parsed.success || isLandlineInline) {
-    return nextErrors
-  }
-
-  return null
-}
-
 export function OnboardingStepTwo({
-  activeLocale,
-  address,
-  businessType,
-  category,
-  city,
   entryMode,
-  fieldErrors,
-  googleMapsUrl,
-  googlePlaceId,
-  googlePlaceTypes,
+  form,
   importedProfile,
   isIntentManuallyEdited,
-  operatingHours,
-  phoneDigits,
-  slug,
+  isSlugManuallyEdited,
   step2Notices,
-  storeName,
   submitError,
-  submitLoading,
-  transactionIntent,
-  onAddressChange,
   onBackToStep1,
-  onCategorySelect,
-  onCityChange,
-  onFieldErrorsChange,
-  onOperatingHoursChange,
-  onPhoneDigitsChange,
-  onSlugChange,
-  onStoreNameChange,
-  onSubmitValidPayload,
-  onTransactionIntentChange,
+  onMarkIntentManuallyEdited,
+  onMarkSlugManuallyEdited,
 }: OnboardingStepTwoProps) {
   const t = useTranslations('auth')
-  const tCommon = useTranslations('common')
 
   const [slugLookupResult, setSlugLookupResult] = useState<SlugAvailabilityState | null>(null)
+
+  const slug = useSelector(form.store, state => state.values.slug)
+  const category = useSelector(form.store, state => state.values.category)
+  const isSubmitting = useSelector(form.store, state => state.isSubmitting)
 
   const trimmedSlug = slug.trim().toLowerCase()
   const isSlugFormatValid = Boolean(
     trimmedSlug && trimmedSlug.length <= 50 && TENANT_SLUG_REGEX.test(trimmedSlug),
   )
+
+  useLayoutEffect(() => {
+    return () => {
+      setSlugLookupResult(null)
+    }
+  }, [])
 
   useEffect(() => {
     if (!isSlugFormatValid) {
@@ -567,15 +555,6 @@ export function OnboardingStepTwo({
     isSlugFormatValid,
     slugLookupResult,
   )
-  const isInProgressCountryPrefix = phoneDigits === '6' || phoneDigits === '62'
-  const isLandlineInline =
-    phoneDigits.length > 0 &&
-    !isInProgressCountryPrefix &&
-    !phoneDigits.startsWith('8') &&
-    !phoneDigits.startsWith('628')
-  const effectivePhoneErrors = isLandlineInline
-    ? [t('onboarding.step2.phoneLandlinePrompt')]
-    : fieldErrors.phone
 
   const isUnclassifiedPromptVisible =
     entryMode === 'maps' &&
@@ -587,49 +566,20 @@ export function OnboardingStepTwo({
     [category, t],
   )
 
-  const handleFormSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-
-    const normalizedPhone = phoneDigits.trim() ? normalizeWaNumber(phoneDigits.trim()) : ''
-    const payload: CreateStoreOnboardingInput = {
-      name: storeName.trim(),
-      address: address.trim() || null,
-      businessType,
-      category: category.trim(),
-      city: city.trim() || null,
-      googleMapsUrl,
-      googlePlaceId,
-      googlePlaceTypes,
-      locale: activeLocale,
-      operatingHours,
-      phone: normalizedPhone,
-      slug: trimmedSlug,
-      transactionIntent,
-    }
-
-    const validationErrors = validateStep2Payload(
-      payload,
-      isLandlineInline,
-      t('onboarding.step2.phoneLandlinePrompt'),
-      t,
-      tCommon,
-    )
-
-    if (validationErrors) {
-      onFieldErrorsChange(validationErrors)
-      const firstErrorFieldId = getFirstErrorFieldId(validationErrors)
-      document.getElementById(firstErrorFieldId ?? '')?.focus()
-      return
-    }
-    onFieldErrorsChange({})
-    await onSubmitValidPayload(payload)
-  }
-
   const submitLabel =
     entryMode === 'maps' ? t('onboarding.step2.submitConfirm') : t('onboarding.step2.submitManual')
 
   return (
-    <form noValidate className="flex flex-col gap-5" onSubmit={handleFormSubmit}>
+    <form
+      noValidate
+      className="flex flex-col gap-5"
+      onSubmit={event => {
+        event.preventDefault()
+        event.stopPropagation()
+        form.setErrorMap({ onServer: { fields: {} } })
+        void form.handleSubmit()
+      }}
+    >
       {submitError && (
         <Alert variant="destructive">
           <AlertCircle aria-hidden="true" className="size-4" />
@@ -649,148 +599,228 @@ export function OnboardingStepTwo({
       ))}
 
       <FieldGroup>
-        <Field data-invalid={fieldErrors.name ? true : undefined}>
-          <FieldLabel htmlFor="store-name">{t('onboarding.step2.nameLabel')}</FieldLabel>
-          <Input
-            required
-            autoComplete="organization"
-            disabled={submitLoading}
-            id="store-name"
-            maxLength={100}
-            name="name"
-            placeholder={t('onboarding.step2.namePlaceholder')}
-            value={storeName}
-            onChange={event => onStoreNameChange(event.target.value)}
-            {...getFieldErrorProps(fieldErrors.name, 'store-name-error')}
-          />
-          <FieldError id="store-name-error">{fieldErrors.name?.join(', ')}</FieldError>
-        </Field>
+        <form.Field name="name">
+          {field => {
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-name">{t('onboarding.step2.nameLabel')}</FieldLabel>
+                <Input
+                  required
+                  aria-describedby={isInvalid ? 'store-name-error' : undefined}
+                  aria-invalid={isInvalid ? true : undefined}
+                  autoComplete="organization"
+                  disabled={isSubmitting}
+                  id="store-name"
+                  maxLength={100}
+                  name={field.name}
+                  placeholder={t('onboarding.step2.namePlaceholder')}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={event => {
+                    const nextName = event.target.value
+                    field.handleChange(nextName)
+                    if (!isSlugManuallyEdited) {
+                      form.setFieldValue('slug', generateSlug(nextName))
+                    }
+                  }}
+                />
+                <FieldError errors={field.state.meta.errors} id="store-name-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
 
-        <Field data-invalid={fieldErrors.slug ? true : undefined}>
-          <FieldLabel htmlFor="store-slug">{t('onboarding.step2.slugLabel')}</FieldLabel>
-          <InputGroup>
-            <InputGroupInput
-              required
-              autoComplete="off"
-              className="font-mono"
-              disabled={submitLoading}
-              id="store-slug"
-              maxLength={50}
-              name="slug"
-              placeholder={t('onboarding.step2.slugPlaceholder')}
-              value={slug}
-              onChange={event => onSlugChange(event.target.value)}
-              {...getFieldErrorProps(fieldErrors.slug, 'store-slug-error')}
+        <form.Field name="slug">
+          {field => {
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-slug">{t('onboarding.step2.slugLabel')}</FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    required
+                    aria-describedby={isInvalid ? 'store-slug-error' : undefined}
+                    aria-invalid={isInvalid ? true : undefined}
+                    autoComplete="off"
+                    className="font-mono"
+                    disabled={isSubmitting}
+                    id="store-slug"
+                    maxLength={50}
+                    name={field.name}
+                    placeholder={t('onboarding.step2.slugPlaceholder')}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={event => {
+                      onMarkSlugManuallyEdited()
+                      field.handleChange(
+                        event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                      )
+                    }}
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupText className="font-mono">
+                      {t('onboarding.step2.slugDomainSuffix')}
+                    </InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
+                <SlugAvailabilityFeedback availability={slugAvailability} />
+                <FieldError errors={field.state.meta.errors} id="store-slug-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
+
+        <form.Field name="category">
+          {field => {
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-category" id="store-category-label">
+                  {t('onboarding.step2.categoryLabel')}
+                </FieldLabel>
+                <BusinessTypeCombobox
+                  ariaDescribedBy={isInvalid ? 'store-category-error' : undefined}
+                  ariaInvalid={isInvalid}
+                  disabled={isSubmitting}
+                  id="store-category"
+                  labelId="store-category-label"
+                  value={field.state.value}
+                  onSelect={selection => {
+                    field.handleChange(selection.category)
+                    form.setFieldValue('businessType', selection.businessType)
+                    if (!isIntentManuallyEdited) {
+                      form.setFieldValue('transactionIntent', selection.defaultIntent)
+                    }
+                  }}
+                />
+                {isUnclassifiedPromptVisible ? (
+                  <p className="text-warning-text text-xs font-medium">
+                    {t('onboarding.step2.unclassifiedPrompt')}
+                  </p>
+                ) : (
+                  <FieldDescription>{t('onboarding.step2.categoryHint')}</FieldDescription>
+                )}
+                <FieldError errors={field.state.meta.errors} id="store-category-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
+
+        <form.Field name="transactionIntent">
+          {field => (
+            <TransactionIntentSelector
+              disabled={isSubmitting}
+              isIntentManuallyEdited={isIntentManuallyEdited}
+              selectedCategoryDisplay={selectedCategoryDisplay}
+              transactionIntent={field.state.value ?? 'direct_order'}
+              onTransactionIntentChange={intent => {
+                onMarkIntentManuallyEdited()
+                field.handleChange(intent)
+              }}
             />
-            <InputGroupAddon align="inline-end">
-              <InputGroupText className="font-mono">
-                {t('onboarding.step2.slugDomainSuffix')}
-              </InputGroupText>
-            </InputGroupAddon>
-          </InputGroup>
-          <SlugAvailabilityFeedback availability={slugAvailability} />
-          <FieldError id="store-slug-error">{fieldErrors.slug?.join(', ')}</FieldError>
-        </Field>
-
-        <Field data-invalid={fieldErrors.category ? true : undefined}>
-          <FieldLabel htmlFor="store-category" id="store-category-label">
-            {t('onboarding.step2.categoryLabel')}
-          </FieldLabel>
-          <BusinessTypeCombobox
-            ariaDescribedBy={fieldErrors.category ? 'store-category-error' : undefined}
-            ariaInvalid={Boolean(fieldErrors.category)}
-            disabled={submitLoading}
-            id="store-category"
-            labelId="store-category-label"
-            value={category}
-            onSelect={onCategorySelect}
-          />
-          {isUnclassifiedPromptVisible ? (
-            <p className="text-warning-text text-xs font-medium">
-              {t('onboarding.step2.unclassifiedPrompt')}
-            </p>
-          ) : (
-            <FieldDescription>{t('onboarding.step2.categoryHint')}</FieldDescription>
           )}
-          <FieldError id="store-category-error">{fieldErrors.category?.join(', ')}</FieldError>
-        </Field>
+        </form.Field>
 
-        <TransactionIntentSelector
-          disabled={submitLoading}
-          isIntentManuallyEdited={isIntentManuallyEdited}
-          selectedCategoryDisplay={selectedCategoryDisplay}
-          transactionIntent={transactionIntent}
-          onTransactionIntentChange={onTransactionIntentChange}
-        />
+        <form.Field name="phone">
+          {field => {
+            const phoneDigits = field.state.value
+            const isLandlineInline = isLandlineDigitsInput(phoneDigits)
+            const effectivePhoneErrors = isLandlineInline
+              ? [{ message: t('onboarding.step2.phoneLandlinePrompt') }]
+              : field.state.meta.errors
+            const isInvalid = effectivePhoneErrors.length > 0
 
-        <Field data-invalid={effectivePhoneErrors?.length ? true : undefined}>
-          <FieldLabel htmlFor="store-phone">{t('onboarding.step2.phoneLabel')}</FieldLabel>
-          <InputGroup>
-            <InputGroupAddon align="inline-start">
-              <InputGroupText>+62</InputGroupText>
-            </InputGroupAddon>
-            <InputGroupInput
-              required
-              autoComplete="tel-national"
-              className="tabular-nums"
-              disabled={submitLoading}
-              id="store-phone"
-              inputMode="numeric"
-              name="phone"
-              placeholder={t('onboarding.step2.phonePlaceholder')}
-              type="tel"
-              value={phoneDigits}
-              onChange={event =>
-                onPhoneDigitsChange(stripIndonesianPhonePrefix(event.target.value))
-              }
-              {...getFieldErrorProps(effectivePhoneErrors, 'store-phone-error')}
-            />
-          </InputGroup>
-          <FieldDescription>{t('onboarding.step2.phoneHint')}</FieldDescription>
-          <FieldError id="store-phone-error">{effectivePhoneErrors?.join(', ')}</FieldError>
-        </Field>
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-phone">{t('onboarding.step2.phoneLabel')}</FieldLabel>
+                <InputGroup>
+                  <InputGroupAddon align="inline-start">
+                    <InputGroupText>+62</InputGroupText>
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    required
+                    aria-describedby={isInvalid ? 'store-phone-error' : undefined}
+                    aria-invalid={isInvalid ? true : undefined}
+                    autoComplete="tel-national"
+                    className="tabular-nums"
+                    disabled={isSubmitting}
+                    id="store-phone"
+                    inputMode="numeric"
+                    name={field.name}
+                    placeholder={t('onboarding.step2.phonePlaceholder')}
+                    type="tel"
+                    value={phoneDigits}
+                    onBlur={field.handleBlur}
+                    onChange={event =>
+                      field.handleChange(stripIndonesianPhonePrefix(event.target.value))
+                    }
+                  />
+                </InputGroup>
+                <FieldDescription>{t('onboarding.step2.phoneHint')}</FieldDescription>
+                <FieldError errors={effectivePhoneErrors} id="store-phone-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
 
-        <Field data-invalid={fieldErrors.address ? true : undefined}>
-          <FieldLabel htmlFor="store-address">{t('onboarding.step2.addressLabel')}</FieldLabel>
-          <Input
-            autoComplete="street-address"
-            disabled={submitLoading}
-            id="store-address"
-            maxLength={500}
-            name="address"
-            placeholder={t('onboarding.step2.addressPlaceholder')}
-            value={address}
-            onChange={event => onAddressChange(event.target.value)}
-            {...getFieldErrorProps(fieldErrors.address, 'store-address-error')}
-          />
-          <FieldError id="store-address-error">{fieldErrors.address?.join(', ')}</FieldError>
-        </Field>
+        <form.Field name="address">
+          {field => {
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-address">
+                  {t('onboarding.step2.addressLabel')}
+                </FieldLabel>
+                <Input
+                  aria-describedby={isInvalid ? 'store-address-error' : undefined}
+                  aria-invalid={isInvalid ? true : undefined}
+                  autoComplete="street-address"
+                  disabled={isSubmitting}
+                  id="store-address"
+                  maxLength={500}
+                  name={field.name}
+                  placeholder={t('onboarding.step2.addressPlaceholder')}
+                  value={field.state.value ?? ''}
+                  onBlur={field.handleBlur}
+                  onChange={event => field.handleChange(event.target.value)}
+                />
+                <FieldError errors={field.state.meta.errors} id="store-address-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
 
-        <Field data-invalid={fieldErrors.city ? true : undefined}>
-          <FieldLabel htmlFor="store-city">{t('onboarding.step2.cityLabel')}</FieldLabel>
-          <Input
-            autoComplete="address-level2"
-            disabled={submitLoading}
-            id="store-city"
-            maxLength={100}
-            name="city"
-            placeholder={t('onboarding.step2.cityPlaceholder')}
-            value={city}
-            onChange={event => onCityChange(event.target.value)}
-            {...getFieldErrorProps(fieldErrors.city, 'store-city-error')}
-          />
-          <FieldError id="store-city-error">{fieldErrors.city?.join(', ')}</FieldError>
-        </Field>
+        <form.Field name="city">
+          {field => {
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-city">{t('onboarding.step2.cityLabel')}</FieldLabel>
+                <Input
+                  aria-describedby={isInvalid ? 'store-city-error' : undefined}
+                  aria-invalid={isInvalid ? true : undefined}
+                  autoComplete="address-level2"
+                  disabled={isSubmitting}
+                  id="store-city"
+                  maxLength={100}
+                  name={field.name}
+                  placeholder={t('onboarding.step2.cityPlaceholder')}
+                  value={field.state.value ?? ''}
+                  onBlur={field.handleBlur}
+                  onChange={event => field.handleChange(event.target.value)}
+                />
+                <FieldError errors={field.state.meta.errors} id="store-city-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
 
-        <Step2OperatingHoursSection
-          disabled={submitLoading}
-          operatingHours={operatingHours}
-          onOperatingHoursChange={onOperatingHoursChange}
-        />
+        <Step2OperatingHoursSection disabled={isSubmitting} form={form} />
       </FieldGroup>
 
-      <Button className="w-full" disabled={submitLoading} size="lg" type="submit">
-        {submitLoading ? (
+      <Button className="w-full" disabled={isSubmitting} size="lg" type="submit">
+        {isSubmitting ? (
           <>
             <Spinner aria-hidden="true" className="mr-2" />
             {t('onboarding.step2.submitting')}

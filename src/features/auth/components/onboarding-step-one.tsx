@@ -2,8 +2,10 @@
 
 import type { PlaceCandidate } from '@/features/generator'
 
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form'
 import { AlertCircle, MapPin } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { useMemo } from 'react'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -12,25 +14,25 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 
+import { buildMapsLookupSchema } from '../schemas'
+
 export interface OnboardingStepOneProps {
   candidates: PlaceCandidate[]
+  defaultMapsInput?: string
   errorMessage: string | null
-  inputError: string | null
   isLookupPending: boolean
-  mapsInput: string
   resolvingCandidateId: string | null
-  onLookupSubmit: (event: React.FormEvent) => void
+  onLookupSubmit: (rawInput: string) => Promise<void> | void
   onManualSetup: () => void
-  onMapsInputChange: (value: string) => void
+  onMapsInputChange?: (value: string) => void
   onSelectCandidate: (candidate: PlaceCandidate) => void
 }
 
 export function OnboardingStepOne({
   candidates,
+  defaultMapsInput = '',
   errorMessage,
-  inputError,
   isLookupPending,
-  mapsInput,
   resolvingCandidateId,
   onLookupSubmit,
   onManualSetup,
@@ -38,7 +40,28 @@ export function OnboardingStepOne({
   onSelectCandidate,
 }: OnboardingStepOneProps) {
   const t = useTranslations('auth')
+  const mapsLookupSchema = useMemo(() => buildMapsLookupSchema(t), [t])
   const visibleCandidates = candidates.slice(0, 3)
+
+  const form = useForm({
+    validationLogic: revalidateLogic(),
+    defaultValues: {
+      mapsInput: defaultMapsInput,
+    },
+    validators: {
+      onDynamic: mapsLookupSchema,
+    },
+    onSubmit: async ({ value }) => {
+      const parsed = mapsLookupSchema.safeParse(value)
+      if (!parsed.success) {
+        return
+      }
+      await onLookupSubmit(parsed.data.mapsInput)
+    },
+  })
+
+  const isSubmitting = useSelector(form.store, state => state.isSubmitting)
+  const isBusy = isLookupPending || isSubmitting
 
   return (
     <div className="flex flex-col gap-5">
@@ -49,31 +72,51 @@ export function OnboardingStepOne({
         </Alert>
       )}
 
-      <form noValidate className="flex flex-col gap-4" onSubmit={onLookupSubmit}>
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={event => {
+          event.preventDefault()
+          event.stopPropagation()
+          void form.handleSubmit()
+        }}
+      >
         <FieldGroup>
-          <Field data-invalid={inputError ? true : undefined}>
-            <FieldLabel htmlFor="maps-link">{t('onboarding.step1.mapsLabel')}</FieldLabel>
-            <Input
-              aria-describedby={inputError ? 'maps-link-error' : 'maps-link-hint'}
-              aria-invalid={inputError ? true : undefined}
-              autoComplete="off"
-              disabled={isLookupPending}
-              id="maps-link"
-              name="mapsLink"
-              placeholder={t('onboarding.step1.mapsPlaceholder')}
-              type="text"
-              value={mapsInput}
-              onChange={event => onMapsInputChange(event.target.value)}
-            />
-            <FieldDescription id="maps-link-hint">
-              {t('onboarding.step1.mapsHint')}
-            </FieldDescription>
-            <FieldError id="maps-link-error">{inputError}</FieldError>
-          </Field>
+          <form.Field name="mapsInput">
+            {field => {
+              const isInvalid = field.state.meta.errors.length > 0
+              return (
+                <Field data-invalid={isInvalid ? true : undefined}>
+                  <FieldLabel htmlFor="maps-link">{t('onboarding.step1.mapsLabel')}</FieldLabel>
+                  <Input
+                    aria-describedby={isInvalid ? 'maps-link-error' : 'maps-link-hint'}
+                    aria-invalid={isInvalid ? true : undefined}
+                    autoComplete="off"
+                    disabled={isBusy}
+                    id="maps-link"
+                    name={field.name}
+                    placeholder={t('onboarding.step1.mapsPlaceholder')}
+                    type="text"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={event => {
+                      const nextValue = event.target.value
+                      field.handleChange(nextValue)
+                      onMapsInputChange?.(nextValue)
+                    }}
+                  />
+                  <FieldDescription id="maps-link-hint">
+                    {t('onboarding.step1.mapsHint')}
+                  </FieldDescription>
+                  <FieldError errors={field.state.meta.errors} id="maps-link-error" />
+                </Field>
+              )
+            }}
+          </form.Field>
         </FieldGroup>
 
-        <Button className="w-full" disabled={isLookupPending} size="lg" type="submit">
-          {isLookupPending && !resolvingCandidateId ? (
+        <Button className="w-full" disabled={isBusy} size="lg" type="submit">
+          {isBusy && !resolvingCandidateId ? (
             <>
               <Spinner aria-hidden="true" className="mr-2" />
               {t('onboarding.step1.importingButton')}
@@ -86,7 +129,6 @@ export function OnboardingStepOne({
           )}
         </Button>
       </form>
-
       {visibleCandidates.length > 0 && (
         <div
           aria-labelledby="maps-candidates-title"

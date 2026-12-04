@@ -241,10 +241,10 @@ export function normalizeStorefrontBlocks(
     .sections as StorefrontBlock[]
 }
 
-export function getRegionBlocks(
-  blocks: readonly StorefrontBlock[],
+export function getRegionBlocks<T extends Pick<StorefrontBlock, 'region' | 'sortOrder'>>(
+  blocks: readonly T[],
   region: StorefrontRegion,
-): StorefrontBlock[] {
+): T[] {
   return blocks.filter(block => block.region === region).sort((a, b) => a.sortOrder - b.sortOrder)
 }
 

@@ -1,12 +1,7 @@
 'use client'
 
 import type { CreateStoreOnboardingInput } from '../schemas'
-import type {
-  BusinessType,
-  GooglePlaceTypesPayload,
-  OperatingHours,
-  TransactionIntent,
-} from '@/db/schema/auth'
+import type { Step2SubmitOutcome } from './onboarding-step-two-form'
 import type {
   PlaceCandidate,
   PlacesLookupErrorCode,
@@ -18,19 +13,24 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 import { ArrowLeft, ChevronRight, MapPin, Store } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useRef, useState, useTransition } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
+import { getActionErrorMessage, toFormServerErrors } from '@/lib/safe-action-client'
 
 import { createStoreOnboardingAction } from '../actions'
 import { generateSlug } from '../utils'
 import { OnboardingStepOne } from './onboarding-step-one'
 import { OnboardingStepTwo } from './onboarding-step-two'
+import {
+  createDefaultStep2Values,
+  normalizeStep2OperatingHours,
+  useOnboardingStepTwoForm,
+} from './onboarding-step-two-form'
 
 const KNOWN_LOOKUP_ERROR_CODES: Record<PlacesLookupErrorCode, true> = {
   INVALID_INPUT: true,
@@ -245,59 +245,111 @@ export function OnboardingWizard({
   const [resolvingCandidateId, setResolvingCandidateId] = useState<string | null>(null)
   const [candidates, setCandidates] = useState<PlaceCandidate[]>([])
   const [lookupError, setLookupError] = useState<string | null>(null)
-  const [mapsInputError, setMapsInputError] = useState<string | null>(null)
 
   // Imported Google Maps Provenance & Notices
   const [importedProfile, setImportedProfile] = useState<VerifiedBusinessProfile | null>(null)
   const [lookupWarnings, setLookupWarnings] = useState<PlacesLookupWarning[]>([])
   const [movedFromPlaceId, setMovedFromPlaceId] = useState<string | null>(null)
   const [landlineNotice, setLandlineNotice] = useState<string | null>(null)
-  const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null)
-  const [googleMapsUrl, setGoogleMapsUrl] = useState<string | null>(null)
-  const [googlePlaceTypes, setGooglePlaceTypes] = useState<GooglePlaceTypesPayload | null>(null)
 
-  // Step 2 State: Business Details
-  const [storeName, setStoreName] = useState('')
-  const [slug, setSlug] = useState('')
+  // Step 2 Form Helpers & Error Banner
+  const [step2DefaultValues, setStep2DefaultValues] = useState<CreateStoreOnboardingInput>(() =>
+    createDefaultStep2Values(activeLocale),
+  )
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false)
-  const [category, setCategory] = useState<string>('')
-  const [businessType, setBusinessType] = useState<BusinessType | null>(null)
-  const [transactionIntent, setTransactionIntent] = useState<TransactionIntent>('direct_order')
   const [isIntentManuallyEdited, setIsIntentManuallyEdited] = useState(false)
-  const [phoneDigits, setPhoneDigits] = useState('')
-  const [address, setAddress] = useState('')
-  const [city, setCity] = useState('')
-  const [operatingHours, setOperatingHours] = useState<OperatingHours | null>(null)
-
-  // Step 2 Submit State
-  const [isSubmitPending, startSubmitTransition] = useTransition()
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
-
   const lookupAbortControllerRef = useRef<AbortController | null>(null)
+  const pendingRedirectUrlRef = useRef<string>('/dashboard')
+
+  useLayoutEffect(() => {
+    return () => {
+      lookupAbortControllerRef.current?.abort()
+      lookupAbortControllerRef.current = null
+      setIsLookupPending(false)
+      setResolvingCandidateId(null)
+      setLookupError(null)
+      setSubmitError(null)
+    }
+  }, [])
 
   const clearGoogleProvenance = () => {
     setImportedProfile(null)
     setLookupWarnings([])
     setMovedFromPlaceId(null)
     setLandlineNotice(null)
-    setGooglePlaceId(null)
-    setGoogleMapsUrl(null)
-    setGooglePlaceTypes(null)
   }
 
-  const resetStep2Fields = () => {
-    setStoreName('')
-    setSlug('')
-    setIsSlugManuallyEdited(false)
-    setCategory('')
-    setBusinessType(null)
-    setTransactionIntent('direct_order')
-    setIsIntentManuallyEdited(false)
-    setPhoneDigits('')
-    setAddress('')
-    setCity('')
-    setOperatingHours(null)
+  const handleSubmitPayload = async (
+    payload: CreateStoreOnboardingInput,
+    mountedFields: ReadonlySet<string>,
+  ): Promise<Step2SubmitOutcome> => {
+    setSubmitError(null)
+
+    try {
+      const result = await createStoreOnboardingAction(payload)
+
+      if (result.validationErrors) {
+        const serverErrors = toFormServerErrors(result)
+        const hasUnmountedFieldError = Object.keys(serverErrors.fields).some(
+          fieldName => !mountedFields.has(fieldName),
+        )
+
+        if (serverErrors.form) {
+          setSubmitError(serverErrors.form)
+        } else if (hasUnmountedFieldError) {
+          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.validationFailed')))
+        }
+
+        return { ok: false, serverErrors }
+      }
+
+      if (result.serverError || !result.data) {
+        const message = getActionErrorMessage(result, t('onboarding.errors.unexpectedStep2'))
+        setSubmitError(message)
+        return {
+          ok: false,
+          serverErrors: { fields: {}, form: message },
+        }
+      }
+
+      pendingRedirectUrlRef.current = result.data.redirectUrl || '/dashboard'
+      return { ok: true }
+    } catch {
+      const message = t('onboarding.errors.unexpectedStep2')
+      setSubmitError(message)
+      return {
+        ok: false,
+        serverErrors: { fields: {}, form: message },
+      }
+    }
+  }
+
+  const step2Form = useOnboardingStepTwoForm({
+    activeLocale,
+    defaultValues: step2DefaultValues,
+    onSubmitPayload: handleSubmitPayload,
+    onSubmitSuccess: () => {
+      const targetUrl = pendingRedirectUrlRef.current
+      clearGoogleProvenance()
+      setStep2DefaultValues(createDefaultStep2Values(activeLocale))
+      setCandidates([])
+      setLookupError(null)
+      setSubmitError(null)
+      setIsSlugManuallyEdited(false)
+      setIsIntentManuallyEdited(false)
+      setEntryMode(initialStep === 2 ? 'manual' : null)
+      router.push(targetUrl)
+    },
+  })
+
+  const clearStep2Errors = () => {
+    setSubmitError(null)
+    step2Form.setErrorMap({
+      onDynamic: { fields: {} },
+      onServer: { fields: {} },
+      onSubmit: { fields: {} },
+    })
   }
 
   const applyResolvedProfile = (
@@ -312,29 +364,30 @@ export function OnboardingWizard({
     setLookupWarnings(warnings)
     setMovedFromPlaceId(resolvedMovedFromPlaceId ?? profile.movedFromPlaceId ?? null)
     setLandlineNotice(profile.landlineNotice ?? null)
-    setGooglePlaceId(profile.googlePlaceId)
-    setGoogleMapsUrl(profile.googleMapsUrl ?? null)
-    setGooglePlaceTypes(profile.googlePlaceTypes ?? null)
 
-    setStoreName(profile.name)
-    setSlug(generateSlug(profile.name))
+    const hydratedValues: CreateStoreOnboardingInput = {
+      name: profile.name,
+      address: profile.address ?? '',
+      businessType: profile.classification.businessType,
+      category: resolvedCategory,
+      city: profile.city ?? '',
+      googleMapsUrl: profile.googleMapsUrl ?? null,
+      googlePlaceId: profile.googlePlaceId,
+      googlePlaceTypes: profile.googlePlaceTypes ?? null,
+      locale: activeLocale,
+      operatingHours: normalizeStep2OperatingHours(profile.operatingHours),
+      phone: stripIndonesianPhonePrefix(profile.localMobileInput || profile.mobilePhone || ''),
+      slug: generateSlug(profile.name),
+      transactionIntent: profile.classification.transactionIntent,
+    }
+
     setIsSlugManuallyEdited(false)
-    setCategory(resolvedCategory)
-    setBusinessType(profile.classification.businessType)
-    setTransactionIntent(profile.classification.transactionIntent)
     setIsIntentManuallyEdited(false)
-    setPhoneDigits(
-      stripIndonesianPhonePrefix(profile.localMobileInput || profile.mobilePhone || ''),
-    )
-    setAddress(profile.address ?? '')
-    setCity(profile.city ?? '')
-    setOperatingHours(profile.operatingHours ?? null)
-
+    setStep2DefaultValues(hydratedValues)
+    step2Form.reset(hydratedValues)
     setCandidates([])
     setLookupError(null)
-    setMapsInputError(null)
     setSubmitError(null)
-    setFieldErrors({})
     setStep(2)
   }
 
@@ -346,7 +399,6 @@ export function OnboardingWizard({
     setIsLookupPending(true)
     setResolvingCandidateId(candidateId)
     setLookupError(null)
-    setMapsInputError(null)
 
     try {
       const response = await fetch('/api/onboarding/resolve-maps-link', {
@@ -398,18 +450,10 @@ export function OnboardingWizard({
     }
   }
 
-  const handleLookupSubmit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const trimmed = mapsInput.trim()
-
-    if (!trimmed) {
-      setMapsInputError(t('onboarding.step1.errors.INVALID_INPUT'))
-      setLookupError(null)
-      return
-    }
-
+  const handleLookupSubmit = async (rawInput: string) => {
+    setMapsInput(rawInput)
     setCandidates([])
-    await executeMapsLookup(trimmed, null)
+    await executeMapsLookup(rawInput, null)
   }
 
   const handleSelectCandidate = async (candidate: PlaceCandidate) => {
@@ -422,97 +466,26 @@ export function OnboardingWizard({
     setIsLookupPending(false)
     setResolvingCandidateId(null)
     setLookupError(null)
-    setMapsInputError(null)
 
+    clearGoogleProvenance()
     if (entryMode !== 'manual') {
-      clearGoogleProvenance()
-      resetStep2Fields()
+      const emptyValues = createDefaultStep2Values(activeLocale)
+      setIsSlugManuallyEdited(false)
+      setIsIntentManuallyEdited(false)
+      setStep2DefaultValues(emptyValues)
+      step2Form.reset(emptyValues)
       setEntryMode('manual')
     } else {
-      clearGoogleProvenance()
+      clearStep2Errors()
     }
 
     setSubmitError(null)
-    setFieldErrors({})
     setStep(2)
   }
 
   const handleBackToStep1 = () => {
-    setSubmitError(null)
-    setFieldErrors({})
+    clearStep2Errors()
     setStep(1)
-  }
-
-  const handleStoreNameChange = (nextName: string) => {
-    setStoreName(nextName)
-    if (!isSlugManuallyEdited) {
-      setSlug(generateSlug(nextName))
-    }
-    if (fieldErrors.name) {
-      setFieldErrors(prev => ({ ...prev, name: [] }))
-    }
-  }
-
-  const handleSlugChange = (rawSlug: string) => {
-    setIsSlugManuallyEdited(true)
-    setSlug(rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, ''))
-    if (fieldErrors.slug) {
-      setFieldErrors(prev => ({ ...prev, slug: [] }))
-    }
-  }
-
-  const handleCategorySelect = (selection: {
-    businessType: BusinessType | null
-    category: string
-    defaultIntent: TransactionIntent
-  }) => {
-    setCategory(selection.category)
-    setBusinessType(selection.businessType)
-    if (!isIntentManuallyEdited) {
-      setTransactionIntent(selection.defaultIntent)
-    }
-    if (fieldErrors.category) {
-      setFieldErrors(prev => ({ ...prev, category: [] }))
-    }
-  }
-
-  const handleTransactionIntentChange = (intent: TransactionIntent) => {
-    setIsIntentManuallyEdited(true)
-    setTransactionIntent(intent)
-  }
-
-  const handlePhoneDigitsChange = (digits: string) => {
-    setPhoneDigits(digits)
-    if (fieldErrors.phone) {
-      setFieldErrors(prev => ({ ...prev, phone: [] }))
-    }
-  }
-
-  const handleSubmitValidPayload = async (payload: CreateStoreOnboardingInput) => {
-    setSubmitError(null)
-    setFieldErrors({})
-
-    startSubmitTransition(async () => {
-      try {
-        const result = await createStoreOnboardingAction(payload)
-
-        if (result.validationErrors) {
-          setFieldErrors(getActionFieldErrors(result))
-          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.validationFailed')))
-          return
-        }
-
-        if (result.serverError || !result.data) {
-          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.unexpectedStep2')))
-          return
-        }
-
-        const targetUrl = result.data.redirectUrl || '/dashboard'
-        router.push(targetUrl)
-      } catch {
-        setSubmitError(t('onboarding.errors.unexpectedStep2'))
-      }
-    })
   }
 
   const step2Notices = buildStep2Notices({
@@ -532,16 +505,14 @@ export function OnboardingWizard({
           {step === 1 && (
             <OnboardingStepOne
               candidates={candidates}
+              defaultMapsInput={mapsInput}
               errorMessage={lookupError}
-              inputError={mapsInputError}
               isLookupPending={isLookupPending}
-              mapsInput={mapsInput}
               resolvingCandidateId={resolvingCandidateId}
               onLookupSubmit={handleLookupSubmit}
               onManualSetup={handleManualSetup}
               onMapsInputChange={value => {
                 setMapsInput(value)
-                if (mapsInputError) setMapsInputError(null)
                 if (lookupError) setLookupError(null)
               }}
               onSelectCandidate={handleSelectCandidate}
@@ -550,37 +521,16 @@ export function OnboardingWizard({
 
           {step === 2 && (
             <OnboardingStepTwo
-              activeLocale={activeLocale}
-              address={address}
-              businessType={businessType}
-              category={category}
-              city={city}
               entryMode={entryMode}
-              fieldErrors={fieldErrors}
-              googleMapsUrl={googleMapsUrl}
-              googlePlaceId={googlePlaceId}
-              googlePlaceTypes={googlePlaceTypes}
+              form={step2Form}
               importedProfile={importedProfile}
               isIntentManuallyEdited={isIntentManuallyEdited}
-              operatingHours={operatingHours}
-              phoneDigits={phoneDigits}
-              slug={slug}
+              isSlugManuallyEdited={isSlugManuallyEdited}
               step2Notices={step2Notices}
-              storeName={storeName}
               submitError={submitError}
-              submitLoading={isSubmitPending}
-              transactionIntent={transactionIntent}
-              onAddressChange={setAddress}
               onBackToStep1={handleBackToStep1}
-              onCategorySelect={handleCategorySelect}
-              onCityChange={setCity}
-              onFieldErrorsChange={setFieldErrors}
-              onOperatingHoursChange={setOperatingHours}
-              onPhoneDigitsChange={handlePhoneDigitsChange}
-              onSlugChange={handleSlugChange}
-              onStoreNameChange={handleStoreNameChange}
-              onSubmitValidPayload={handleSubmitValidPayload}
-              onTransactionIntentChange={handleTransactionIntentChange}
+              onMarkIntentManuallyEdited={() => setIsIntentManuallyEdited(true)}
+              onMarkSlugManuallyEdited={() => setIsSlugManuallyEdited(true)}
             />
           )}
         </CardContent>

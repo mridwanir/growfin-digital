@@ -59,6 +59,7 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
       }}
     >
       <ProductForm
+        key={product.id}
         categories={categories ?? []}
         initialProduct={product}
         mode="edit"

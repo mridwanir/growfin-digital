@@ -41,7 +41,7 @@ export default defineConfig({
           'process.env': {},
         },
         optimizeDeps: {
-          include: ['nuqs', 'nuqs/server', 'nuqs/adapters/testing'],
+          include: ['@tanstack/react-form', 'nuqs', 'nuqs/server', 'nuqs/adapters/testing'],
         },
         resolve: {
           alias: {

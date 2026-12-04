@@ -18,11 +18,12 @@ import type {
   WhatsAppButtonContent,
 } from '@/features/storefront'
 import type { WeekdayKey } from '@/lib/config/operating-hours'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import { Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -42,8 +43,7 @@ import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
 import { normalizeWeekdayKey, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
 
-import { useStorefrontEditor } from './context'
-import { useEditorTranslator } from './editor-i18n'
+import { useEditorActions, useEditorStore, useSelectedBlock } from './context'
 
 type SectionTitleKey =
   | 'sections.announcement_bar'
@@ -194,30 +194,26 @@ function normalizeSchedules(raw: unknown): CanonicalDailySchedule[] {
 
 export interface StorefrontEditorInspectorProps {
   className?: string
-  locale?: AppLocale
 }
 
-export function StorefrontEditorInspector({ className, locale }: StorefrontEditorInspectorProps) {
-  const {
-    categories,
-    locale: editorLocale,
-    sections,
-    selectedSectionId,
-    tenant,
-    theme,
-    updateSectionContent,
-    updateTheme,
-  } = useStorefrontEditor()
+export function StorefrontEditorInspector({ className }: StorefrontEditorInspectorProps) {
+  const selectedBlock = useSelectedBlock()
+  const { categories, tenant, theme } = useEditorStore(
+    useShallow(state => ({
+      categories: state.categories,
+      tenant: state.tenant,
+      theme: state.theme,
+    })),
+  )
+  const { updateBlockContent, updateTheme } = useEditorActions()
 
-  const t = useEditorTranslator(locale ?? editorLocale)
+  const t = useTranslations('editor')
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
   const manifest = getThemeManifest(theme.layoutId)
   const defaultAccent = manifest.defaultTokens.accent || ROAST_CRAFT_MANIFEST.defaultTokens.accent
   const currentAccent = theme.themeColor ?? defaultAccent
   const colorPickerValue = normalizeHexForColorInput(currentAccent, defaultAccent)
-
-  const selectedBlock = sections.find(s => s.id === selectedSectionId)
 
   const renderCtaUpgradeHint = (hintId: string) =>
     !canCustomizeCtaLabels ? (
@@ -260,7 +256,12 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             data-testid="theme-accent-picker"
             type="color"
             value={colorPickerValue}
-            onChange={e => updateTheme({ themeColor: e.target.value.toUpperCase() })}
+            onChange={e =>
+              updateTheme(
+                { themeColor: e.target.value.toUpperCase() },
+                { coalesceKey: 'theme:themeColor' },
+              )
+            }
           />
           <Input
             aria-label={t('theme.accentHexLabel')}
@@ -268,7 +269,9 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             data-testid="theme-accent-hex"
             id="theme-accent-hex"
             value={currentAccent}
-            onChange={e => updateTheme({ themeColor: e.target.value })}
+            onChange={e =>
+              updateTheme({ themeColor: e.target.value }, { coalesceKey: 'theme:themeColor' })
+            }
           />
         </div>
       </Field>
@@ -311,7 +314,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
           type="button"
           variant="outline"
           onClick={() =>
-            updateSectionContent<Record<string, unknown>>(blockId, {
+            updateBlockContent<Record<string, unknown>>(blockId, {
               [fieldKey]: [...links, { href: '#catalog', label: '' }],
             })
           }
@@ -334,7 +337,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               onChange={e => {
                 const next = [...links]
                 next[index] = { ...link, label: e.target.value }
-                updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
+                updateBlockContent<Record<string, unknown>>(
+                  blockId,
+                  { [fieldKey]: next },
+                  { coalesceKey: `block:${blockId}:${fieldKey}:${index}:label` },
+                )
               }}
             />
             <Button
@@ -345,7 +352,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
               variant="ghost"
               onClick={() => {
                 const next = links.filter((_, idx) => idx !== index)
-                updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
+                updateBlockContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
               }}
             >
               <Trash2 />
@@ -358,7 +365,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
             onChange={e => {
               const next = [...links]
               next[index] = { ...link, href: e.target.value }
-              updateSectionContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
+              updateBlockContent<Record<string, unknown>>(
+                blockId,
+                { [fieldKey]: next },
+                { coalesceKey: `block:${blockId}:${fieldKey}:${index}:href` },
+              )
             }}
           />
         </div>
@@ -378,9 +389,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="announcement-text"
                 value={readString(content, 'text')}
                 onChange={e =>
-                  updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
-                    text: e.target.value,
-                  })
+                  updateBlockContent<AnnouncementBarContent>(
+                    selectedBlock.id,
+                    { text: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:text` },
+                  )
                 }
               />
             </Field>
@@ -393,9 +406,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="announcement-link-label"
                 value={readString(content, 'linkLabel')}
                 onChange={e =>
-                  updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
-                    linkLabel: e.target.value,
-                  })
+                  updateBlockContent<AnnouncementBarContent>(
+                    selectedBlock.id,
+                    { linkLabel: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:linkLabel` },
+                  )
                 }
                 aria-describedby={
                   !canCustomizeCtaLabels ? 'announcement-cta-upgrade-hint' : undefined
@@ -411,9 +426,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="announcement-link-href"
                 value={readString(content, 'linkHref')}
                 onChange={e =>
-                  updateSectionContent<AnnouncementBarContent>(selectedBlock.id, {
-                    linkHref: e.target.value,
-                  })
+                  updateBlockContent<AnnouncementBarContent>(
+                    selectedBlock.id,
+                    { linkHref: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:linkHref` },
+                  )
                 }
               />
             </Field>
@@ -432,9 +449,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="header-logo-url"
                 value={readString(content, 'logoUrl')}
                 onChange={e =>
-                  updateSectionContent<HeaderNavContent>(selectedBlock.id, {
-                    logoUrl: e.target.value,
-                  })
+                  updateBlockContent<HeaderNavContent>(
+                    selectedBlock.id,
+                    { logoUrl: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:logoUrl` },
+                  )
                 }
               />
             </Field>
@@ -445,7 +464,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="header-show-search"
                 size="sm"
                 onCheckedChange={checked =>
-                  updateSectionContent<HeaderNavContent>(selectedBlock.id, {
+                  updateBlockContent<HeaderNavContent>(selectedBlock.id, {
                     showSearch: checked,
                   })
                 }
@@ -458,7 +477,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="header-show-tray"
                 size="sm"
                 onCheckedChange={checked =>
-                  updateSectionContent<HeaderNavContent>(selectedBlock.id, {
+                  updateBlockContent<HeaderNavContent>(selectedBlock.id, {
                     showTray: checked,
                   })
                 }
@@ -479,9 +498,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -491,9 +512,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-subtitle"
                 value={readString(content, 'subtitle')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    subtitle: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { subtitle: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:subtitle` },
+                  )
                 }
               />
             </Field>
@@ -503,9 +526,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-description"
                 value={readString(content, 'description')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    description: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { description: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:description` },
+                  )
                 }
               />
             </Field>
@@ -515,9 +540,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-image-url"
                 value={readString(content, 'heroImageUrl')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    heroImageUrl: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { heroImageUrl: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:heroImageUrl` },
+                  )
                 }
               />
             </Field>
@@ -531,9 +558,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-primary-button"
                 value={readString(content, 'primaryButtonText')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    primaryButtonText: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { primaryButtonText: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:primaryButtonText` },
+                  )
                 }
               />
             </Field>
@@ -547,9 +576,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-secondary-button"
                 value={readString(content, 'secondaryButtonText')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    secondaryButtonText: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { secondaryButtonText: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:secondaryButtonText` },
+                  )
                 }
               />
               {renderCtaUpgradeHint('hero-cta-upgrade-hint')}
@@ -562,9 +593,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-catalog-anchor"
                 value={readString(content, 'catalogAnchorId')}
                 onChange={e =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
-                    catalogAnchorId: e.target.value,
-                  })
+                  updateBlockContent<HeroBlockContent>(
+                    selectedBlock.id,
+                    { catalogAnchorId: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:catalogAnchorId` },
+                  )
                 }
               />
             </Field>
@@ -575,7 +608,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hero-badge"
                 size="sm"
                 onCheckedChange={checked =>
-                  updateSectionContent<HeroBlockContent>(selectedBlock.id, {
+                  updateBlockContent<HeroBlockContent>(selectedBlock.id, {
                     showOperationalBadge: checked,
                   })
                 }
@@ -597,9 +630,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="featured-cat-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<FeaturedCategoriesContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -611,9 +646,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="featured-cat-description"
                 value={readString(content, 'description')}
                 onChange={e =>
-                  updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
-                    description: e.target.value,
-                  })
+                  updateBlockContent<FeaturedCategoriesContent>(
+                    selectedBlock.id,
+                    { description: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:description` },
+                  )
                 }
               />
             </Field>
@@ -628,9 +665,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 value={readOptionalNumber(content, 'maxItems') ?? ''}
                 onChange={e => {
                   const parsed = Number.parseInt(e.target.value, 10)
-                  updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
-                    maxItems: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
-                  })
+                  updateBlockContent<FeaturedCategoriesContent>(
+                    selectedBlock.id,
+                    { maxItems: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined },
+                    { coalesceKey: `block:${selectedBlock.id}:maxItems` },
+                  )
                 }}
               />
             </Field>
@@ -658,7 +697,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                             const nextIds = checked
                               ? [...selectedCategoryIds, category.id]
                               : selectedCategoryIds.filter(id => id !== category.id)
-                            updateSectionContent<FeaturedCategoriesContent>(selectedBlock.id, {
+                            updateBlockContent<FeaturedCategoriesContent>(selectedBlock.id, {
                               categoryIds: nextIds,
                             })
                           }}
@@ -700,9 +739,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="catalog-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<CatalogGridContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -714,9 +755,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="catalog-description"
                 value={readString(content, 'description')}
                 onChange={e =>
-                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
-                    description: e.target.value,
-                  })
+                  updateBlockContent<CatalogGridContent>(
+                    selectedBlock.id,
+                    { description: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:description` },
+                  )
                 }
               />
             </Field>
@@ -728,7 +771,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 items={categoryItems}
                 value={selectedCategoryValue}
                 onValueChange={value => {
-                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                  updateBlockContent<CatalogGridContent>(selectedBlock.id, {
                     categoryId: !value || value === ALL_CATEGORIES_VALUE ? null : value,
                   })
                 }}
@@ -756,9 +799,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="catalog-search"
                 value={readString(content, 'searchPlaceholder')}
                 onChange={e =>
-                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
-                    searchPlaceholder: e.target.value,
-                  })
+                  updateBlockContent<CatalogGridContent>(
+                    selectedBlock.id,
+                    { searchPlaceholder: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:searchPlaceholder` },
+                  )
                 }
               />
             </Field>
@@ -770,7 +815,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 onValueChange={value => {
                   const num = Number(value)
                   if (num === 1 || num === 2 || num === 3 || num === 4) {
-                    updateSectionContent<CatalogGridContent>(selectedBlock.id, { cols: num })
+                    updateBlockContent<CatalogGridContent>(selectedBlock.id, { cols: num })
                   }
                 }}
               >
@@ -792,7 +837,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="catalog-show-search"
                 size="sm"
                 onCheckedChange={checked =>
-                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                  updateBlockContent<CatalogGridContent>(selectedBlock.id, {
                     showSearch: checked,
                   })
                 }
@@ -807,7 +852,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="catalog-show-category-bar"
                 size="sm"
                 onCheckedChange={checked =>
-                  updateSectionContent<CatalogGridContent>(selectedBlock.id, {
+                  updateBlockContent<CatalogGridContent>(selectedBlock.id, {
                     showCategoryBar: checked,
                   })
                 }
@@ -827,9 +872,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="story-eyebrow"
                 value={readString(content, 'eyebrow')}
                 onChange={e =>
-                  updateSectionContent<StoryContent>(selectedBlock.id, {
-                    eyebrow: e.target.value,
-                  })
+                  updateBlockContent<StoryContent>(
+                    selectedBlock.id,
+                    { eyebrow: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:eyebrow` },
+                  )
                 }
               />
             </Field>
@@ -839,9 +886,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="story-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<StoryContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<StoryContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -851,9 +900,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="story-body"
                 value={readString(content, 'body')}
                 onChange={e =>
-                  updateSectionContent<StoryContent>(selectedBlock.id, {
-                    body: e.target.value,
-                  })
+                  updateBlockContent<StoryContent>(
+                    selectedBlock.id,
+                    { body: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:body` },
+                  )
                 }
               />
             </Field>
@@ -863,9 +914,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="story-cta-label"
                 value={readString(content, 'ctaLabel')}
                 onChange={e =>
-                  updateSectionContent<StoryContent>(selectedBlock.id, {
-                    ctaLabel: e.target.value,
-                  })
+                  updateBlockContent<StoryContent>(
+                    selectedBlock.id,
+                    { ctaLabel: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:ctaLabel` },
+                  )
                 }
               />
             </Field>
@@ -875,9 +928,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="story-cta-href"
                 value={readString(content, 'ctaHref')}
                 onChange={e =>
-                  updateSectionContent<StoryContent>(selectedBlock.id, {
-                    ctaHref: e.target.value,
-                  })
+                  updateBlockContent<StoryContent>(
+                    selectedBlock.id,
+                    { ctaHref: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:ctaHref` },
+                  )
                 }
               />
             </Field>
@@ -896,9 +951,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="gallery-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<GalleryBlockContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -910,9 +967,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="gallery-description"
                 value={readString(content, 'description')}
                 onChange={e =>
-                  updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
-                    description: e.target.value,
-                  })
+                  updateBlockContent<GalleryBlockContent>(
+                    selectedBlock.id,
+                    { description: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:description` },
+                  )
                 }
               />
             </Field>
@@ -927,7 +986,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                   type="button"
                   variant="outline"
                   onClick={() =>
-                    updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                    updateBlockContent<GalleryBlockContent>(selectedBlock.id, {
                       images: [...images, { caption: '', imageUrl: '' }],
                     })
                   }
@@ -950,9 +1009,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       onChange={e => {
                         const next = [...images]
                         next[index] = { ...image, imageUrl: e.target.value }
-                        updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
-                          images: next,
-                        })
+                        updateBlockContent<GalleryBlockContent>(
+                          selectedBlock.id,
+                          { images: next },
+                          { coalesceKey: `block:${selectedBlock.id}:images:${index}:imageUrl` },
+                        )
                       }}
                     />
                     <Button
@@ -963,7 +1024,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       variant="ghost"
                       onClick={() => {
                         const next = images.filter((_, idx) => idx !== index)
-                        updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
+                        updateBlockContent<GalleryBlockContent>(selectedBlock.id, {
                           images: next,
                         })
                       }}
@@ -978,9 +1039,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                     onChange={e => {
                       const next = [...images]
                       next[index] = { ...image, caption: e.target.value }
-                      updateSectionContent<GalleryBlockContent>(selectedBlock.id, {
-                        images: next,
-                      })
+                      updateBlockContent<GalleryBlockContent>(
+                        selectedBlock.id,
+                        { images: next },
+                        { coalesceKey: `block:${selectedBlock.id}:images:${index}:caption` },
+                      )
                     }}
                   />
                 </div>
@@ -1010,9 +1073,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hours-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<OperatingHoursBlockContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -1022,9 +1087,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="hours-description"
                 value={readString(content, 'description')}
                 onChange={e =>
-                  updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
-                    description: e.target.value,
-                  })
+                  updateBlockContent<OperatingHoursBlockContent>(
+                    selectedBlock.id,
+                    { description: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:description` },
+                  )
                 }
               />
             </Field>
@@ -1039,7 +1106,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                   type="button"
                   variant="outline"
                   onClick={() =>
-                    updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                    updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {
                       schedules: [
                         ...schedules,
                         { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
@@ -1066,7 +1133,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                         if (!normalizedDay) return
                         const next = [...schedules]
                         next[index] = { ...schedule, day: normalizedDay }
-                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                        updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })
                       }}
@@ -1094,7 +1161,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       variant="ghost"
                       onClick={() => {
                         const next = schedules.filter((_, idx) => idx !== index)
-                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                        updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })
                       }}
@@ -1111,9 +1178,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       onChange={e => {
                         const next = [...schedules]
                         next[index] = { ...schedule, open: e.target.value }
-                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
-                          schedules: next,
-                        })
+                        updateBlockContent<OperatingHoursBlockContent>(
+                          selectedBlock.id,
+                          { schedules: next },
+                          { coalesceKey: `block:${selectedBlock.id}:schedules:${index}:open` },
+                        )
                       }}
                     />
                     <Input
@@ -1124,9 +1193,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       onChange={e => {
                         const next = [...schedules]
                         next[index] = { ...schedule, close: e.target.value }
-                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
-                          schedules: next,
-                        })
+                        updateBlockContent<OperatingHoursBlockContent>(
+                          selectedBlock.id,
+                          { schedules: next },
+                          { coalesceKey: `block:${selectedBlock.id}:schedules:${index}:close` },
+                        )
                       }}
                     />
                   </div>
@@ -1139,7 +1210,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       onCheckedChange={checked => {
                         const next = [...schedules]
                         next[index] = { ...schedule, isClosed: checked }
-                        updateSectionContent<OperatingHoursBlockContent>(selectedBlock.id, {
+                        updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })
                       }}
@@ -1172,9 +1243,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="reviews-title"
                 value={readString(content, 'title')}
                 onChange={e =>
-                  updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
-                    title: e.target.value,
-                  })
+                  updateBlockContent<ReviewsBlockContent>(
+                    selectedBlock.id,
+                    { title: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:title` },
+                  )
                 }
               />
             </Field>
@@ -1186,9 +1259,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="reviews-description"
                 value={readString(content, 'description')}
                 onChange={e =>
-                  updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
-                    description: e.target.value,
-                  })
+                  updateBlockContent<ReviewsBlockContent>(
+                    selectedBlock.id,
+                    { description: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:description` },
+                  )
                 }
               />
             </Field>
@@ -1203,7 +1278,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                   type="button"
                   variant="outline"
                   onClick={() =>
-                    updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                    updateBlockContent<ReviewsBlockContent>(selectedBlock.id, {
                       testimonials: [
                         ...testimonials,
                         { authorName: '', quote: '', roleOrSource: '' },
@@ -1229,9 +1304,13 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       onChange={e => {
                         const next = [...testimonials]
                         next[index] = { ...item, authorName: e.target.value }
-                        updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
-                          testimonials: next,
-                        })
+                        updateBlockContent<ReviewsBlockContent>(
+                          selectedBlock.id,
+                          { testimonials: next },
+                          {
+                            coalesceKey: `block:${selectedBlock.id}:testimonials:${index}:authorName`,
+                          },
+                        )
                       }}
                     />
                     <Button
@@ -1242,7 +1321,7 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                       variant="ghost"
                       onClick={() => {
                         const next = testimonials.filter((_, idx) => idx !== index)
-                        updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
+                        updateBlockContent<ReviewsBlockContent>(selectedBlock.id, {
                           testimonials: next,
                         })
                       }}
@@ -1257,9 +1336,13 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                     onChange={e => {
                       const next = [...testimonials]
                       next[index] = { ...item, roleOrSource: e.target.value }
-                      updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
-                        testimonials: next,
-                      })
+                      updateBlockContent<ReviewsBlockContent>(
+                        selectedBlock.id,
+                        { testimonials: next },
+                        {
+                          coalesceKey: `block:${selectedBlock.id}:testimonials:${index}:roleOrSource`,
+                        },
+                      )
                     }}
                   />
                   <Textarea
@@ -1269,9 +1352,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                     onChange={e => {
                       const next = [...testimonials]
                       next[index] = { ...item, quote: e.target.value }
-                      updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
-                        testimonials: next,
-                      })
+                      updateBlockContent<ReviewsBlockContent>(
+                        selectedBlock.id,
+                        { testimonials: next },
+                        { coalesceKey: `block:${selectedBlock.id}:testimonials:${index}:quote` },
+                      )
                     }}
                   />
                 </div>
@@ -1283,9 +1368,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="reviews-gmaps"
                 value={readString(content, 'googleMapsUrl')}
                 onChange={e =>
-                  updateSectionContent<ReviewsBlockContent>(selectedBlock.id, {
-                    googleMapsUrl: e.target.value,
-                  })
+                  updateBlockContent<ReviewsBlockContent>(
+                    selectedBlock.id,
+                    { googleMapsUrl: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:googleMapsUrl` },
+                  )
                 }
               />
             </Field>
@@ -1302,13 +1389,17 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
           key: 'facebook' | 'instagram' | 'tiktok' | 'whatsapp',
           value: string,
         ) => {
-          updateSectionContent<StorefrontFooterContent>(selectedBlock.id, prev => ({
-            ...prev,
-            socialLinks: {
-              ...(prev.socialLinks ?? {}),
-              [key]: value,
-            },
-          }))
+          updateBlockContent<StorefrontFooterContent>(
+            selectedBlock.id,
+            prev => ({
+              ...prev,
+              socialLinks: {
+                ...(prev.socialLinks ?? {}),
+                [key]: value,
+              },
+            }),
+            { coalesceKey: `block:${selectedBlock.id}:socialLinks:${key}` },
+          )
         }
 
         return (
@@ -1319,9 +1410,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="footer-tagline"
                 value={readString(content, 'tagline')}
                 onChange={e =>
-                  updateSectionContent<StorefrontFooterContent>(selectedBlock.id, {
-                    tagline: e.target.value,
-                  })
+                  updateBlockContent<StorefrontFooterContent>(
+                    selectedBlock.id,
+                    { tagline: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:tagline` },
+                  )
                 }
               />
             </Field>
@@ -1387,9 +1480,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="wa-button-label"
                 value={readString(content, 'label')}
                 onChange={e =>
-                  updateSectionContent<WhatsAppButtonContent>(selectedBlock.id, {
-                    label: e.target.value,
-                  })
+                  updateBlockContent<WhatsAppButtonContent>(
+                    selectedBlock.id,
+                    { label: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:label` },
+                  )
                 }
               />
               {renderCtaUpgradeHint('wa-cta-upgrade-hint')}
@@ -1400,9 +1495,11 @@ export function StorefrontEditorInspector({ className, locale }: StorefrontEdito
                 id="wa-prefill-message"
                 value={readString(content, 'prefillMessage')}
                 onChange={e =>
-                  updateSectionContent<WhatsAppButtonContent>(selectedBlock.id, {
-                    prefillMessage: e.target.value,
-                  })
+                  updateBlockContent<WhatsAppButtonContent>(
+                    selectedBlock.id,
+                    { prefillMessage: e.target.value },
+                    { coalesceKey: `block:${selectedBlock.id}:prefillMessage` },
+                  )
                 }
               />
             </Field>

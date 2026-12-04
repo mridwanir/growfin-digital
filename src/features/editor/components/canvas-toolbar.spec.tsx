@@ -289,7 +289,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
 
   it('renders localized Platform UI labels when locale is Indonesian', async () => {
     renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <StorefrontEditor.Canvas />
       </StorefrontEditor.Root>,

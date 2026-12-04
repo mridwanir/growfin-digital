@@ -2,17 +2,17 @@ import type { ReactNode } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
-import type {
-  MeracikPreviewSelectBlockMessage,
-  MeracikPreviewUpdateMessage,
-} from '@/features/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { MERACIK_PREVIEW_UPDATE, StorefrontPreviewClient } from '@/features/storefront'
+import {
+  MERACIK_PREVIEW_SELECT_BLOCK,
+  MERACIK_PREVIEW_UPDATE,
+  StorefrontPreviewClient,
+} from '@/features/storefront'
 import { createTestStorefrontChromeLabels } from '@/features/storefront/__fixtures__/chrome-labels'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
@@ -179,6 +179,24 @@ const initialConfig: StorefrontConfig = {
   },
 }
 
+function forwardBridgeMessage(
+  message: unknown,
+  targetOriginOrOptions: string | WindowPostMessageOptions | undefined,
+  source: MessageEventSource | null,
+) {
+  const origin =
+    typeof targetOriginOrOptions === 'string'
+      ? targetOriginOrOptions
+      : (targetOriginOrOptions?.targetOrigin ?? '')
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      data: message,
+      origin,
+      source,
+    }),
+  )
+}
+
 describe('Storefront Editor and Preview end-to-end browser integration', () => {
   it('emits MERACIK_PREVIEW_UPDATE postMessage to iframe when editing inspector form inputs', async () => {
     renderEditor(
@@ -308,19 +326,8 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
   })
 
   it('executes full roundtrip across inspector inputs, section reordering, visibility toggling, and draft state updates', async () => {
-    let latestDraft: StorefrontConfig | null = null
-    const getDraft = (): StorefrontConfig => {
-      expect(latestDraft).not.toBeNull()
-      return latestDraft as unknown as StorefrontConfig
-    }
     renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={initialConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          latestDraft = draft
-        }}
-      >
+      <StorefrontEditor.Root initialConfig={initialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <div className="flex">
           <StorefrontEditor.Sidebar />
@@ -342,23 +349,16 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     // Step 1: Edit Hero content via Inspector
     const heroTitleInput = page.getByLabelText(/title/i).first()
     await heroTitleInput.fill('Seduhan Kopi Istimewa')
-
-    const heroSection1 = getDraft().sections.find(s => s.id === 'sec-hero')
-    expect(heroSection1?.content.title).toBe('Seduhan Kopi Istimewa')
+    await expect.element(heroTitleInput).toHaveValue('Seduhan Kopi Istimewa')
 
     // Step 2: Reorder sections in Sidebar - Move Hero banner down
     const moveHeroDownBtn = page.getByRole('button', { name: /move hero banner down/i })
     await moveHeroDownBtn.click()
 
-    const reorderedSections = getDraft().sections.filter(
-      s => 'region' in s && s.region === 'sections',
-    )
-    expect(reorderedSections[0]?.id).toBe('sec-catalog')
-    expect(reorderedSections[0]?.sortOrder).toBe(1)
-    expect(reorderedSections[1]?.id).toBe('sec-hero')
-    expect(reorderedSections[1]?.sortOrder).toBe(2)
-    expect(reorderedSections[2]?.id).toBe('sec-reviews')
-    expect(reorderedSections[2]?.sortOrder).toBe(3)
+    const reorderedIds = Array.from(
+      document.querySelectorAll('[data-testid="region-list-sections"] [data-block-id]'),
+    ).map(el => el.getAttribute('data-block-id'))
+    expect(reorderedIds).toEqual(['sec-catalog', 'sec-hero', 'sec-reviews'])
 
     expect(postMessageSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -381,9 +381,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     // Step 3: Toggle section visibility in Sidebar - Hide Reviews
     const toggleReviewsSwitch = page.getByRole('switch', { name: /toggle reviews visibility/i })
     await toggleReviewsSwitch.click()
-
-    const reviewsSection = getDraft().sections.find(s => s.id === 'sec-reviews')
-    expect(reviewsSection?.isVisible).toBe(false)
+    await expect.element(toggleReviewsSwitch).toHaveAttribute('aria-checked', 'false')
 
     expect(postMessageSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -402,27 +400,42 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await catalogSidebarBtn.click()
     const catalogDescTextarea = page.getByLabelText(/description/i)
     await catalogDescTextarea.fill('Pilihan biji kopi arabika pilihan dari petani lokal')
+    await expect
+      .element(catalogDescTextarea)
+      .toHaveValue('Pilihan biji kopi arabika pilihan dari petani lokal')
 
-    const catalogSection = getDraft().sections.find(s => s.id === 'sec-catalog')
-    expect(catalogSection?.content.description).toBe(
-      'Pilihan biji kopi arabika pilihan dari petani lokal',
+    // Verify earlier modifications are preserved in the bridge payload
+    expect(postMessageSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-catalog',
+              sortOrder: 1,
+              content: expect.objectContaining({
+                description: 'Pilihan biji kopi arabika pilihan dari petani lokal',
+              }),
+            }),
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Seduhan Kopi Istimewa' }),
+              sortOrder: 2,
+            }),
+            expect.objectContaining({
+              id: 'sec-reviews',
+              isVisible: false,
+              sortOrder: 3,
+            }),
+          ]),
+        }),
+      }),
+      window.location.origin,
     )
-    expect(catalogSection?.sortOrder).toBe(1)
-
-    // Verify earlier modifications are preserved in latestDraft
-    const preservedHero = getDraft().sections.find(s => s.id === 'sec-hero')
-    expect(preservedHero?.content.title).toBe('Seduhan Kopi Istimewa')
-    expect(preservedHero?.sortOrder).toBe(2)
-
-    const preservedReviews = getDraft().sections.find(s => s.id === 'sec-reviews')
-    expect(preservedReviews?.isVisible).toBe(false)
-    expect(preservedReviews?.sortOrder).toBe(3)
 
     // Step 5: Toggle Reviews visibility back to true
     await toggleReviewsSwitch.click()
-
-    const restoredReviews = getDraft().sections.find(s => s.id === 'sec-reviews')
-    expect(restoredReviews?.isVisible).toBe(true)
+    await expect.element(toggleReviewsSwitch).toHaveAttribute('aria-checked', 'true')
 
     expect(postMessageSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -467,8 +480,11 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(iframeLocator).toBeInTheDocument()
     const iframe = iframeLocator.element() as HTMLIFrameElement
     if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage = (message: unknown) => {
-        window.postMessage(message as MeracikPreviewUpdateMessage, '*')
+      iframe.contentWindow.postMessage = (
+        message: unknown,
+        targetOriginOrOptions?: string | WindowPostMessageOptions,
+      ) => {
+        forwardBridgeMessage(message, targetOriginOrOptions, window.parent)
       }
     }
 
@@ -531,8 +547,11 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(iframeLocator).toBeInTheDocument()
     const iframe = iframeLocator.element() as HTMLIFrameElement
     if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage = (message: unknown) => {
-        window.postMessage(message as MeracikPreviewUpdateMessage, '*')
+      iframe.contentWindow.postMessage = (
+        message: unknown,
+        targetOriginOrOptions?: string | WindowPostMessageOptions,
+      ) => {
+        forwardBridgeMessage(message, targetOriginOrOptions, window.parent)
       }
     }
 
@@ -567,12 +586,14 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
   })
 
   it('synchronizes block selection pill and accent reset between StorefrontEditor and StorefrontPreviewClient', async () => {
+    let previewIframeWindow: Window | null = null
     const parentPostMessageSpy = vi
       .spyOn(window.parent, 'postMessage')
-      .mockImplementation((message: unknown) => {
-        window.postMessage(message, '*')
-      })
-
+      .mockImplementation(
+        (message: unknown, targetOriginOrOptions?: string | WindowPostMessageOptions) => {
+          forwardBridgeMessage(message, targetOriginOrOptions, previewIframeWindow)
+        },
+      )
     try {
       await renderEditor(
         <div className="flex flex-col gap-4">
@@ -601,11 +622,13 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       )
 
       const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+      previewIframeWindow = iframe.contentWindow
       if (iframe.contentWindow) {
         iframe.contentWindow.postMessage = (
-          message: MeracikPreviewSelectBlockMessage | MeracikPreviewUpdateMessage | unknown,
+          message: unknown,
+          targetOriginOrOptions?: string | WindowPostMessageOptions,
         ) => {
-          window.postMessage(message, '*')
+          forwardBridgeMessage(message, targetOriginOrOptions, window.parent)
         }
       }
 
@@ -643,6 +666,52 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
           return themedEl?.getAttribute('style') ?? ''
         })
         .toContain('#C6936B')
+
+      // Untrusted empty-origin, cross-origin, and mismatched-source events are ignored by both frames
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: '',
+          source: iframe.contentWindow,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-reviews' },
+          },
+        }),
+      )
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://evil.example',
+          source: window.parent,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-reviews' },
+          },
+        }),
+      )
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-reviews' },
+          },
+        }),
+      )
+
+      const flushFrame = () => {
+        const { promise, resolve } = Promise.withResolvers<void>()
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        return promise
+      }
+      await flushFrame()
+
+      expect(
+        document.querySelector('[data-slot="preview-block-selection-pill"]')?.textContent,
+      ).toBe('Hero banner')
+      await expect
+        .element(page.getByLabelText(/title/i).first())
+        .toHaveValue('Kopi Artisan Terbaik')
     } finally {
       parentPostMessageSpy.mockRestore()
     }

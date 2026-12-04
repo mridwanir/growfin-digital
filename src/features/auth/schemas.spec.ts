@@ -5,7 +5,13 @@ import { z } from 'zod'
 
 import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
-import { buildCreateStoreOnboardingSchema } from './schemas'
+import {
+  buildCreateStoreOnboardingSchema,
+  buildLoginSchema,
+  buildMapsLookupSchema,
+  buildPasswordResetSchema,
+  buildRegisterSchema,
+} from './schemas'
 
 function makeValidPayload(
   overrides: Partial<CreateStoreOnboardingInput> = {},
@@ -206,5 +212,184 @@ describe('buildCreateStoreOnboardingSchema', () => {
       phone: ['Enter a valid Indonesian mobile number starting with 8 (for example: 81234567890)'],
       transactionIntent: ['Invalid selection'],
     })
+  })
+})
+
+describe('buildLoginSchema', () => {
+  it('accepts valid credentials, trims email, and leaves password untrimmed', () => {
+    const schema = buildLoginSchema(createTestLocaleTranslator('en', 'common'))
+
+    const result = schema.safeParse({
+      email: '  merchant@example.com  ',
+      password: '  Secret123!  ',
+    })
+
+    expect(result.success).toBe(true)
+    expect(result.data).toEqual({
+      email: 'merchant@example.com',
+      password: '  Secret123!  ',
+    })
+  })
+
+  it('returns localized errors across Indonesian and English locales', () => {
+    const idSchema = buildLoginSchema(createTestLocaleTranslator('id', 'common'))
+    const enSchema = buildLoginSchema(createTestLocaleTranslator('en', 'common'))
+
+    const idEmpty = idSchema.safeParse({ email: '   ', password: '' })
+    expect(idEmpty.success).toBe(false)
+    expect(idEmpty.error ? z.flattenError(idEmpty.error).fieldErrors : undefined).toEqual({
+      email: ['Wajib diisi'],
+      password: ['Wajib diisi'],
+    })
+
+    const idBadEmail = idSchema.safeParse({ email: 'bukan-email', password: 'secret' })
+    expect(idBadEmail.success).toBe(false)
+    expect(idBadEmail.error ? z.flattenError(idBadEmail.error).fieldErrors : undefined).toEqual({
+      email: ['Format email tidak valid'],
+    })
+
+    const enEmpty = enSchema.safeParse({ email: '', password: '' })
+    expect(enEmpty.success).toBe(false)
+    expect(enEmpty.error ? z.flattenError(enEmpty.error).fieldErrors : undefined).toEqual({
+      email: ['This field is required'],
+      password: ['This field is required'],
+    })
+
+    const enBadEmail = enSchema.safeParse({ email: 'invalid-email', password: 'secret' })
+    expect(enBadEmail.success).toBe(false)
+    expect(enBadEmail.error ? z.flattenError(enBadEmail.error).fieldErrors : undefined).toEqual({
+      email: ['Invalid email format'],
+    })
+  })
+})
+
+describe('buildPasswordResetSchema', () => {
+  it('trims valid email and rejects invalid or blank emails with localized resetInvalidEmail', () => {
+    const idSchema = buildPasswordResetSchema(createTestLocaleTranslator('id', 'auth'))
+    const enSchema = buildPasswordResetSchema(createTestLocaleTranslator('en', 'auth'))
+
+    expect(enSchema.safeParse({ email: '  owner@kopisenja.id  ' }).data).toEqual({
+      email: 'owner@kopisenja.id',
+    })
+
+    const idInvalid = idSchema.safeParse({ email: 'not-valid' })
+    expect(idInvalid.success).toBe(false)
+    expect(idInvalid.error ? z.flattenError(idInvalid.error).fieldErrors : undefined).toEqual({
+      email: ['Masukkan alamat email yang valid untuk mengatur ulang kata sandi.'],
+    })
+
+    const enEmpty = enSchema.safeParse({ email: '   ' })
+    expect(enEmpty.success).toBe(false)
+    expect(enEmpty.error ? z.flattenError(enEmpty.error).fieldErrors : undefined).toEqual({
+      email: ['Enter a valid email address to reset your password.'],
+    })
+  })
+})
+
+describe('buildRegisterSchema', () => {
+  it('accepts valid registration inputs and trims email', () => {
+    const schema = buildRegisterSchema(createTestLocaleTranslator('en', 'auth'))
+
+    const result = schema.safeParse({
+      consentAccepted: true,
+      email: '  siti@warungmaju.id  ',
+      password: 'Password123!',
+    })
+
+    expect(result.success).toBe(true)
+    expect(result.data).toEqual({
+      consentAccepted: true,
+      email: 'siti@warungmaju.id',
+      password: 'Password123!',
+    })
+  })
+
+  it('returns localized email, password, and consent errors in Indonesian and English', () => {
+    const idSchema = buildRegisterSchema(createTestLocaleTranslator('id', 'auth'))
+    const enSchema = buildRegisterSchema(createTestLocaleTranslator('en', 'auth'))
+
+    const idResult = idSchema.safeParse({
+      consentAccepted: false,
+      email: 'salah',
+      password: 'short',
+    })
+    expect(idResult.success).toBe(false)
+    expect(idResult.error ? z.flattenError(idResult.error).fieldErrors : undefined).toEqual({
+      email: ['Format email tidak valid.'],
+      password: ['Kata sandi minimal 8 karakter.'],
+      consentAccepted: [
+        'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi untuk melanjutkan.',
+      ],
+    })
+
+    const enResult = enSchema.safeParse({
+      consentAccepted: false,
+      email: '',
+      password: '123',
+    })
+    expect(enResult.success).toBe(false)
+    expect(enResult.error ? z.flattenError(enResult.error).fieldErrors : undefined).toEqual({
+      consentAccepted: ['You must accept the Terms and Privacy Policy to continue.'],
+      email: ['Please enter a valid email address.'],
+      password: ['Password must be at least 8 characters.'],
+    })
+  })
+})
+
+describe('buildMapsLookupSchema', () => {
+  it('accepts valid HTTPS Google Maps URLs and ChIJ/GhIJ Place IDs while trimming whitespace', () => {
+    const schema = buildMapsLookupSchema(createTestLocaleTranslator('en', 'auth'))
+
+    expect(schema.safeParse({ mapsInput: '  https://maps.app.goo.gl/kopisenja  ' })).toEqual({
+      data: { mapsInput: 'https://maps.app.goo.gl/kopisenja' },
+      success: true,
+    })
+    expect(schema.safeParse({ mapsInput: 'https://www.google.com/maps/place/Kopi+Senja' })).toEqual(
+      {
+        data: { mapsInput: 'https://www.google.com/maps/place/Kopi+Senja' },
+        success: true,
+      },
+    )
+    expect(schema.safeParse({ mapsInput: '  ChIJ_kopi_senja  ' })).toEqual({
+      data: { mapsInput: 'ChIJ_kopi_senja' },
+      success: true,
+    })
+    expect(schema.safeParse({ mapsInput: 'GhIJQWDl0CIeQUARxks3icF9U8A' })).toEqual({
+      data: { mapsInput: 'GhIJQWDl0CIeQUARxks3icF9U8A' },
+      success: true,
+    })
+  })
+
+  it('returns localized errors for empty and malformed Google Maps inputs in id and en', () => {
+    const idSchema = buildMapsLookupSchema(createTestLocaleTranslator('id', 'auth'))
+    const enSchema = buildMapsLookupSchema(createTestLocaleTranslator('en', 'auth'))
+
+    const expectedIdMessage =
+      'Masukkan tautan Google Maps atau Place ID yang valid, atau isi detail usaha secara manual.'
+    const expectedEnMessage =
+      'Enter a valid Google Maps link or Place ID, or enter your business details manually.'
+
+    for (const badInput of [
+      '',
+      '   ',
+      'not a valid maps link',
+      'ChIJ',
+      'http://maps.google.com/?cid=123',
+      'javascript:alert(1)',
+      'https://user:pass@maps.google.com/?cid=123',
+      'https://maps.google.com:8443/?cid=123',
+    ]) {
+      const idResult = idSchema.safeParse({ mapsInput: badInput })
+      expect(idResult.success).toBe(false)
+      expect(idResult.error ? z.flattenError(idResult.error).fieldErrors : undefined).toEqual({
+        mapsInput: [expectedIdMessage],
+      })
+
+      const enResult = enSchema.safeParse({ mapsInput: badInput })
+      expect(enResult.success).toBe(false)
+      expect(enResult.error ? z.flattenError(enResult.error).fieldErrors : undefined).toEqual({
+        mapsInput: [expectedEnMessage],
+      })
+    }
   })
 })

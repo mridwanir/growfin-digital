@@ -20,23 +20,21 @@ export default async function StorefrontEditorPage() {
 
   return (
     <NextIntlClientProvider locale={platformLocale} messages={{ editor: messages.editor }}>
-      <div className="flex h-dvh flex-col overflow-hidden">
-        <StorefrontEditor.Root
-          categories={categories}
-          className="flex h-full flex-col"
-          initialConfig={config}
-          initialHasDraftChanges={Boolean(hasPersistedDraftChanges)}
-          locale={platformLocale}
-          tenant={tenant}
-        >
-          <StorefrontEditor.Toolbar />
-          <div className="flex flex-1 overflow-hidden">
-            <StorefrontEditor.Sidebar />
-            <StorefrontEditor.Canvas />
-            <StorefrontEditor.Inspector />
-          </div>
-        </StorefrontEditor.Root>
-      </div>
+      <StorefrontEditor.Root
+        key={tenant.id}
+        categories={categories}
+        className="flex h-dvh flex-col overflow-hidden"
+        initialConfig={config}
+        initialHasDraftChanges={Boolean(hasPersistedDraftChanges)}
+        tenant={tenant}
+      >
+        <StorefrontEditor.Toolbar />
+        <div className="flex flex-1 overflow-hidden">
+          <StorefrontEditor.Sidebar />
+          <StorefrontEditor.Canvas />
+          <StorefrontEditor.Inspector />
+        </div>
+      </StorefrontEditor.Root>
     </NextIntlClientProvider>
   )
 }

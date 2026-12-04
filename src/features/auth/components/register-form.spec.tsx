@@ -1,4 +1,5 @@
 import { NextIntlClientProvider } from 'next-intl'
+import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -130,6 +131,13 @@ describe('RegisterAccountView', () => {
     expect(authClient.signUp.email).not.toHaveBeenCalled()
 
     await userEvent.click(page.getByRole('checkbox'))
+    await expect
+      .element(
+        page.getByText(
+          'Anda harus menyetujui Syarat & Ketentuan serta Kebijakan Privasi untuk melanjutkan.',
+        ),
+      )
+      .not.toBeInTheDocument()
     await userEvent.click(page.getByRole('button', { name: 'Buat Akun' }))
 
     expect(authClient.signUp.email).toHaveBeenCalledWith({
@@ -197,5 +205,80 @@ describe('RegisterAccountView', () => {
       callbackURL: '/onboarding?plan=scale',
       provider: 'google',
     })
+  })
+
+  it('shows localized email and password validation errors and surfaces Better Auth errors', async () => {
+    await renderRegisterView({ locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Email address'), 'not-an-email')
+    await userEvent.fill(page.getByLabelText('Password'), 'short')
+    await userEvent.click(page.getByRole('checkbox'))
+    await userEvent.click(page.getByRole('button', { name: 'Create account' }))
+
+    await expect.element(page.getByText('Please enter a valid email address.')).toBeVisible()
+    await expect.element(page.getByText('Password must be at least 8 characters.')).toBeVisible()
+    expect(authClient.signUp.email).not.toHaveBeenCalled()
+
+    vi.mocked(authClient.signUp.email).mockResolvedValueOnce({
+      data: null,
+      error: { message: 'Email already in use' },
+    } as never)
+
+    await userEvent.fill(page.getByLabelText('Email address'), 'owner@toko.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'Password123!')
+    await userEvent.click(page.getByRole('button', { name: 'Create account' }))
+
+    await expect.element(page.getByText('Email already in use')).toBeVisible()
+  })
+
+  it('clears formError and resets fields across Activity hide and reveal', async () => {
+    const messages = getTestMessagesForLocale('en')
+
+    function ActivityHarness() {
+      const [visible, setVisible] = useState(true)
+      return (
+        <NextIntlClientProvider
+          locale="en"
+          timeZone="Asia/Jakarta"
+          messages={{
+            auth: messages.auth,
+            common: messages.common,
+          }}
+        >
+          <button type="button" onClick={() => setVisible(prev => !prev)}>
+            Toggle activity
+          </button>
+          <Activity mode={visible ? 'visible' : 'hidden'}>
+            <RegisterAccountView />
+          </Activity>
+        </NextIntlClientProvider>
+      )
+    }
+
+    await render(<ActivityHarness />)
+
+    vi.mocked(authClient.signUp.email).mockResolvedValueOnce({
+      data: null,
+      error: { message: 'Temporary sign-up failure' },
+    } as never)
+
+    await userEvent.fill(page.getByLabelText('Email address'), 'owner@toko.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'Password123!')
+    await userEvent.click(page.getByRole('checkbox'))
+    await userEvent.click(page.getByRole('button', { name: 'Create account' }))
+    await expect.element(page.getByText('Temporary sign-up failure')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByText('Temporary sign-up failure')).not.toBeInTheDocument()
+
+    await userEvent.click(page.getByRole('button', { name: 'Create account' }))
+    expect(mockPush).toHaveBeenCalledWith('/onboarding')
+
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByLabelText('Email address')).toHaveValue('')
+    await expect.element(page.getByLabelText('Password')).toHaveValue('')
+    await expect.element(page.getByRole('checkbox')).not.toBeChecked()
   })
 })

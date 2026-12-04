@@ -5,9 +5,11 @@ import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
+import { Activity, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
+import { useShallow } from 'zustand/react/shallow'
 
 import {
   MERACIK_PREVIEW_SELECT_BLOCK,
@@ -22,7 +24,14 @@ import {
   publishStorefrontDraftAction,
   saveStorefrontDraftAction,
 } from '../actions'
-import { StorefrontEditor, useStorefrontEditor } from './index'
+import {
+  StorefrontEditor,
+  useEditorHistoryStatus,
+  useEditorSaveStatus,
+  useEditorStore,
+  useEditorViewport,
+  useSelectedBlock,
+} from './index'
 
 import '@/styles/globals.css'
 
@@ -134,17 +143,24 @@ const mockCategories: Category[] = [
 describe('StorefrontEditor compound components and context', () => {
   it('renders compound component tree and provides context via React 19 use()', async () => {
     function ContextProbe() {
-      const { activeViewport, draft, saveStatus, selectedSectionId, tenant } = useStorefrontEditor()
+      const { activeViewport } = useEditorViewport()
+      const { saveStatus } = useEditorSaveStatus()
+      const { sections, selectedBlockId, tenant, updatedAt } = useEditorStore(
+        useShallow(state => ({
+          sections: state.sections,
+          selectedBlockId: state.selectedBlockId,
+          tenant: state.tenant,
+          updatedAt: state.updatedAt,
+        })),
+      )
       return (
         <div data-testid="context-probe">
           <span data-testid="probe-slug">{tenant.slug}</span>
           <span data-testid="probe-viewport">{activeViewport}</span>
           <span data-testid="probe-status">{saveStatus}</span>
-          <span data-testid="probe-selected">{selectedSectionId}</span>
-          <span data-testid="probe-sections-count">{draft.sections.length}</span>
-          <span data-testid="probe-draft-updated-is-date">
-            {String(draft.updatedAt instanceof Date)}
-          </span>
+          <span data-testid="probe-selected">{selectedBlockId}</span>
+          <span data-testid="probe-sections-count">{sections.length}</span>
+          <span data-testid="probe-draft-updated-is-date">{String(updatedAt instanceof Date)}</span>
           <span data-testid="probe-tenant-created-is-date">
             {String(tenant.createdAt instanceof Date)}
           </span>
@@ -194,16 +210,16 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('reorders sections in Sidebar updating sortOrder sequentially', async () => {
-    let capturedDraft: StorefrontConfig | null = null
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig })
 
-    renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={mockInitialConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          capturedDraft = draft
-        }}
-      >
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
         <StorefrontEditor.Sidebar />
       </StorefrontEditor.Root>,
     )
@@ -212,10 +228,17 @@ describe('StorefrontEditor compound components and context', () => {
     const moveHeroDownBtn = page.getByRole('button', { name: /move hero banner down/i })
     await moveHeroDownBtn.click()
 
-    expect(capturedDraft).not.toBeNull()
-    const updatedSections = (capturedDraft as unknown as StorefrontConfig).sections.filter(
-      s => 'region' in s && s.region === 'sections',
-    )
+    const regionItems = Array.from(
+      document.querySelectorAll('[data-testid="region-list-sections"] [data-block-id]'),
+    ).map(el => el.getAttribute('data-block-id'))
+    expect(regionItems).toEqual(['sec-catalog', 'sec-hero', 'sec-reviews'])
+    await expect.element(page.getByRole('button', { name: /move catalog grid up/i })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: /move hero banner up/i })).toBeEnabled()
+
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    const savedSections = mockSave.mock.calls[0]?.[0]?.sections ?? []
+    const updatedSections = savedSections.filter(s => s.region === 'sections')
     expect(updatedSections[0]?.id).toBe('sec-catalog')
     expect(updatedSections[0]?.sortOrder).toBe(1)
     expect(updatedSections[1]?.id).toBe('sec-hero')
@@ -225,30 +248,36 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('toggles section visibility in Sidebar', async () => {
-    let capturedDraft: StorefrontConfig | null = null
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig })
 
-    renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={mockInitialConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          capturedDraft = draft
-        }}
-      >
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
         <StorefrontEditor.Sidebar />
       </StorefrontEditor.Root>,
     )
 
-    const toggleHeroSwitch = page.getByRole('switch', { name: /toggle hero banner visibility/i })
+    const toggleHeroSwitch = page.getByRole('switch', {
+      name: /toggle hero banner visibility/i,
+    })
     await expect.element(toggleHeroSwitch).toBeInTheDocument()
     await toggleHeroSwitch.click()
-    expect(capturedDraft).not.toBeNull()
-    const heroSection = (capturedDraft as unknown as StorefrontConfig).sections.find(
-      s => s.id === 'sec-hero',
-    )
-    expect(heroSection?.isVisible).toBe(false)
-  })
+    await expect.element(toggleHeroSwitch).toHaveAttribute('aria-checked', 'false')
 
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sections: expect.arrayContaining([
+          expect.objectContaining({ id: 'sec-hero', isVisible: false }),
+        ]),
+      }),
+    )
+  })
   it('selects a section and renders contextual form inputs in Inspector', async () => {
     renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
@@ -270,30 +299,36 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('updates section content when editing inspector inputs', async () => {
-    let capturedDraft: StorefrontConfig | null = null
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig })
 
-    renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={mockInitialConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          capturedDraft = draft
-        }}
-      >
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
 
     const titleInput = page.getByLabelText(/title/i).first()
     await titleInput.fill('Kopi Susu Premium')
+    await expect.element(titleInput).toHaveValue('Kopi Susu Premium')
 
-    expect(capturedDraft).not.toBeNull()
-    const heroSection = (capturedDraft as unknown as StorefrontConfig).sections.find(
-      s => s.id === 'sec-hero',
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sections: expect.arrayContaining([
+          expect.objectContaining({
+            id: 'sec-hero',
+            content: expect.objectContaining({ title: 'Kopi Susu Premium' }),
+          }),
+        ]),
+      }),
     )
-    expect(heroSection?.content.title).toBe('Kopi Susu Premium')
   })
-
   it('renders canvas preview iframe and dispatches MERACIK_PREVIEW_UPDATE postMessage on draft changes', async () => {
     renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
@@ -356,26 +391,28 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('triggers debounced autosave (800ms) calling saveStorefrontDraftAction on form changes', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    mockSave.mockReset()
+    mockSave.mockResolvedValue({
+      data: mockInitialConfig,
+    })
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    expect(mockSave).not.toHaveBeenCalled()
+
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.click()
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      const mockSave = vi.mocked(saveStorefrontDraftAction)
-      mockSave.mockReset()
-      mockSave.mockResolvedValue({
-        data: mockInitialConfig,
-      })
-
-      await renderEditor(
-        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-          <StorefrontEditor.Toolbar />
-          <StorefrontEditor.Inspector />
-        </StorefrontEditor.Root>,
-      )
-
-      expect(mockSave).not.toHaveBeenCalled()
-
-      const titleInput = page.getByLabelText(/title/i).first()
-      await titleInput.fill('Kopi Susu Mantap')
-
+      await userEvent.keyboard('Kopi Susu Mantap')
       await vi.advanceTimersByTimeAsync(799)
       expect(mockSave).not.toHaveBeenCalled()
 
@@ -549,7 +586,7 @@ describe('StorefrontEditor compound components and context', () => {
         messages={{ editor: getTestMessagesForLocale('id').editor }}
         timeZone="Asia/Jakarta"
       >
-        <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
           <StorefrontEditor.Toolbar />
         </StorefrontEditor.Root>
       </NextIntlClientProvider>,
@@ -672,7 +709,7 @@ describe('StorefrontEditor compound components and context', () => {
         messages={{ editor: getTestMessagesForLocale('id').editor }}
         timeZone="Asia/Jakarta"
       >
-        <StorefrontEditor.Root initialConfig={ctaConfig} locale="id" tenant={starterTenant}>
+        <StorefrontEditor.Root initialConfig={ctaConfig} tenant={starterTenant}>
           <StorefrontEditor.Sidebar />
           <StorefrontEditor.Inspector />
         </StorefrontEditor.Root>
@@ -849,9 +886,9 @@ describe('StorefrontEditor compound components and context', () => {
       await titleInput.fill('Unpublished Experiment')
       await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
 
-      // Click Discard changes before 800ms timer fires
+      // Trigger Discard synchronously so CDP click latency cannot advance fake timers past 800ms
       const discardBtn = page.getByRole('button', { name: /discard changes/i })
-      await discardBtn.click()
+      ;(discardBtn.element() as HTMLButtonElement).click()
       await expect.element(page.getByRole('button', { name: /discarding/i })).toBeDisabled()
       expect(mockDiscard).toHaveBeenCalledTimes(1)
 
@@ -893,16 +930,11 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('groups blocks into 3 collapsible regions, adds allowlisted blocks without newsletter_signup, scopes repeatable catalog_grid by category, and deletes blocks', async () => {
-    let capturedDraft: StorefrontConfig | null = null
-
     await renderEditor(
       <StorefrontEditor.Root
         categories={mockCategories}
         initialConfig={mockInitialConfig}
         tenant={mockTenant}
-        onDraftChange={draft => {
-          capturedDraft = draft
-        }}
       >
         <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
@@ -924,11 +956,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     // Add a second repeatable Catalog grid
     await page.getByTestId('add-block-option-sections-catalog_grid').click()
-    expect(capturedDraft).not.toBeNull()
-    const addedGrid = (capturedDraft as unknown as StorefrontConfig).sections.filter(
-      s => s.type === 'catalog_grid',
-    )
-    expect(addedGrid).toHaveLength(2)
+    expect(page.getByRole('button', { name: /delete catalog grid/i }).all()).toHaveLength(2)
 
     // Scope the newly selected Catalog grid to Signature Coffee via Inspector
     await page.getByLabelText(/category scope/i).click()
@@ -942,14 +970,17 @@ describe('StorefrontEditor compound components and context', () => {
     const deleteBtns = page.getByRole('button', { name: /delete catalog grid/i }).all()
     await deleteBtns[1]!.click()
 
-    const remainingGrids = (capturedDraft as unknown as StorefrontConfig).sections.filter(
-      s => s.type === 'catalog_grid',
-    )
-    expect(remainingGrids).toHaveLength(1)
+    expect(page.getByRole('button', { name: /delete catalog grid/i }).all()).toHaveLength(1)
   })
 
   it('renders global Theme accent color picker and Reset to #C6936B even when no block is selected', async () => {
-    let capturedDraft: StorefrontConfig | null = null
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig })
+
     const emptyConfig: StorefrontConfig = {
       ...mockInitialConfig,
       sections: [],
@@ -960,13 +991,8 @@ describe('StorefrontEditor compound components and context', () => {
     }
 
     await renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={emptyConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          capturedDraft = draft
-        }}
-      >
+      <StorefrontEditor.Root initialConfig={emptyConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
     )
@@ -976,13 +1002,25 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(hexInput).toHaveValue('#123456')
 
     await hexInput.fill('#2563EB')
-    expect((capturedDraft as unknown as StorefrontConfig).theme?.themeColor).toBe('#2563EB')
+    await expect.element(hexInput).toHaveValue('#2563EB')
+
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        theme: expect.objectContaining({ themeColor: '#2563EB' }),
+      }),
+    )
 
     await page.getByTestId('reset-accent-button').click()
-    expect((capturedDraft as unknown as StorefrontConfig).theme?.themeColor).toBe(
-      ROAST_CRAFT_MANIFEST.defaultTokens.accent,
-    )
+    await expect.element(hexInput).toHaveValue(ROAST_CRAFT_MANIFEST.defaultTokens.accent)
     await expect.element(hexInput).toHaveValue('#C6936B')
+
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        theme: expect.objectContaining({ themeColor: '#C6936B' }),
+      }),
+    )
   })
 
   it('synchronizes MERACIK_PREVIEW_SELECT_BLOCK bidirectionally between editor and canvas iframe', async () => {
@@ -1011,15 +1049,89 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     // Inbound MERACIK_PREVIEW_SELECT_BLOCK from iframe -> switches selected block & Inspector
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_SELECT_BLOCK,
-        payload: { blockId: 'sec-hero' },
-      },
-      '*',
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        origin: window.location.origin,
+        source: iframe.contentWindow,
+        data: {
+          type: MERACIK_PREVIEW_SELECT_BLOCK,
+          payload: { blockId: 'sec-hero' },
+        },
+      }),
     )
 
     await expect.element(page.getByLabelText(/title/i).first()).toHaveValue('Kopi Artisan Terbaik')
+  })
+
+  it('ignores empty-origin, null-origin, wildcard-origin, cross-origin, and mismatched-source MERACIK_PREVIEW_SELECT_BLOCK events', async () => {
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Canvas />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const iframe = page.getByTitle('Storefront Preview').element() as HTMLIFrameElement
+    const decoyIframe = document.createElement('iframe')
+    document.body.appendChild(decoyIframe)
+
+    try {
+      // Select Reviews in Sidebar first
+      await page.getByRole('button', { name: /^reviews$/i }).click()
+      await expect.element(page.getByLabelText(/google maps/i)).toBeVisible()
+
+      const untrustedEvents: Array<{ origin: string; source: MessageEventSource | null }> = [
+        { origin: '', source: iframe.contentWindow },
+        { origin: 'null', source: iframe.contentWindow },
+        { origin: '*', source: iframe.contentWindow },
+        { origin: 'https://evil.example', source: iframe.contentWindow },
+        { origin: window.location.origin, source: null },
+        { origin: window.location.origin, source: window },
+        { origin: window.location.origin, source: decoyIframe.contentWindow },
+      ]
+
+      for (const { origin, source } of untrustedEvents) {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin,
+            source,
+            data: {
+              type: MERACIK_PREVIEW_SELECT_BLOCK,
+              payload: { blockId: 'sec-hero' },
+            },
+          }),
+        )
+      }
+
+      const flushFrame = () => {
+        const { promise, resolve } = Promise.withResolvers<void>()
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        return promise
+      }
+      await flushFrame()
+
+      // Selection must stay on Reviews
+      await expect.element(page.getByLabelText(/google maps/i)).toBeVisible()
+
+      // Trusted event from the preview iframe contentWindow switches selection to Hero
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: iframe.contentWindow,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-hero' },
+          },
+        }),
+      )
+
+      await expect
+        .element(page.getByLabelText(/title/i).first())
+        .toHaveValue('Kopi Artisan Terbaik')
+    } finally {
+      decoyIframe.remove()
+    }
   })
 
   it('renders typed Inspector forms for all 11 StorefrontBlockTypes with zero ratings in reviews', async () => {
@@ -1084,20 +1196,21 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('adds and edits operating_hours schedules with canonical weekday Select and isClosed passing StorefrontConfigSchema', async () => {
-    let capturedDraft: StorefrontConfig | null = null
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: mockInitialConfig })
+
     const hoursConfig: StorefrontConfig = {
       ...mockInitialConfig,
       sections: ROAST_CRAFT_MANIFEST.defaultBlocks,
     }
 
     await renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={hoursConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          capturedDraft = draft
-        }}
-      >
+      <StorefrontEditor.Root initialConfig={hoursConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
         <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
       </StorefrontEditor.Root>,
@@ -1109,18 +1222,19 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByLabelText(/^day 1$/i).click()
     await page.getByRole('option', { name: 'Friday' }).click()
     await page.getByRole('switch', { name: /^closed 1$/i }).click()
+    await expect
+      .element(page.getByRole('switch', { name: /^closed 1$/i }))
+      .toHaveAttribute('aria-checked', 'true')
 
-    expect(capturedDraft).not.toBeNull()
-    const draft = capturedDraft as unknown as StorefrontConfig
-    const hoursBlock = draft.sections.find(s => s.type === 'operating_hours')
+    await page.getByRole('button', { name: /publish/i }).click()
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    const savedPayload = mockSave.mock.calls[0]?.[0]
+    const hoursBlock = savedPayload?.sections?.find(s => s.type === 'operating_hours')
     expect(hoursBlock?.content?.schedules).toEqual([
       { close: '21:00', day: 'friday', isClosed: true, open: '08:00' },
     ])
-    expect(
-      StorefrontConfigSchema.safeParse({ sections: draft.sections, theme: draft.theme }).success,
-    ).toBe(true)
+    expect(StorefrontConfigSchema.safeParse(savedPayload).success).toBe(true)
   })
-
   it('preserves Draft status pill on reload via initialHasDraftChanges and clears it on publish', async () => {
     const mockSave = vi.mocked(saveStorefrontDraftAction)
     const mockPublish = vi.mocked(publishStorefrontDraftAction)
@@ -1172,7 +1286,7 @@ describe('StorefrontEditor compound components and context', () => {
         messages={{ editor: getTestMessagesForLocale('id').editor }}
         timeZone="Asia/Jakarta"
       >
-        <StorefrontEditor.Root initialConfig={mockInitialConfig} locale="id" tenant={mockTenant}>
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
           <StorefrontEditor.Toolbar />
           <StorefrontEditor.Sidebar />
         </StorefrontEditor.Root>
@@ -1182,5 +1296,213 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(page.getByTestId('draft-status-pill')).toHaveTextContent('Draf')
     await expect.element(page.getByRole('button', { name: 'Publikasikan' })).toBeVisible()
     await expect.element(page.getByText('Blok Etalase')).toBeVisible()
+  })
+
+  it('coalesces rapid Inspector typing within 500ms into a single undo step and restores full burst on redo', async () => {
+    vi.mocked(saveStorefrontDraftAction).mockResolvedValue({ data: mockInitialConfig })
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.click()
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-06-01T10:00:00Z'))
+      await userEvent.keyboard('Kopi')
+      await vi.advanceTimersByTimeAsync(150)
+      await userEvent.keyboard(' Susu')
+      await vi.advanceTimersByTimeAsync(150)
+      await userEvent.keyboard(' Gula Aren')
+
+      // All three rapid updates coalesce into one undo step
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+      await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
+
+      await page.getByRole('button', { name: /^redo$/i }).click()
+      await expect.element(titleInput).toHaveValue('Kopi Susu Gula Aren')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('flushes pending 800ms autosave immediately when Activity hides', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const mockSave = vi.mocked(saveStorefrontDraftAction)
+      mockSave.mockReset()
+      mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+      function ActivityHarness() {
+        const [mode, setMode] = useState<'visible' | 'hidden'>('visible')
+        return (
+          <>
+            <button type="button" onClick={() => setMode('hidden')}>
+              Hide Editor
+            </button>
+            <Activity mode={mode}>
+              <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+                <StorefrontEditor.Inspector />
+              </StorefrontEditor.Root>
+            </Activity>
+          </>
+        )
+      }
+
+      await renderEditor(<ActivityHarness />)
+
+      const titleInput = page.getByLabelText(/title/i).first()
+      await titleInput.fill('Pending Activity Flush')
+      await vi.advanceTimersByTimeAsync(200)
+      expect(mockSave).not.toHaveBeenCalled()
+
+      await page.getByRole('button', { name: 'Hide Editor' }).click()
+      expect(mockSave).toHaveBeenCalledTimes(1)
+      expect(mockSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Pending Activity Flush' }),
+            }),
+          ]),
+        }),
+      )
+
+      // Advancing past 800ms must not trigger a duplicate autosave
+      await vi.advanceTimersByTimeAsync(800)
+      expect(mockSave).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('isolates panel subscriptions so unrelated state changes do not re-render unaffected panels', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    mockSave.mockReset()
+    const { promise: savePromise, resolve: resolveSave } = Promise.withResolvers<{
+      data: StorefrontConfig
+    }>()
+    mockSave.mockReturnValue(savePromise)
+
+    const renders = {
+      canvas: 0,
+      inspector: 0,
+      sidebar: 0,
+      toolbar: 0,
+    }
+
+    function CanvasSpy() {
+      renders.canvas += 1
+      const { activeViewport } = useEditorViewport()
+      const tenantSlug = useEditorStore(state => state.tenant.slug)
+      return (
+        <div data-testid="canvas-spy">
+          {tenantSlug}:{activeViewport}
+        </div>
+      )
+    }
+
+    function SidebarSpy() {
+      renders.sidebar += 1
+      const { layoutId, selectedBlockId, sidebarBlocks } = useEditorStore(
+        useShallow(state => ({
+          layoutId: state.theme.layoutId,
+          selectedBlockId: state.selectedBlockId,
+          sidebarBlocks: state.sidebarBlocks,
+        })),
+      )
+      return (
+        <div data-testid="sidebar-spy">
+          {layoutId}:{sidebarBlocks.length}:{selectedBlockId}
+        </div>
+      )
+    }
+
+    function InspectorSpy() {
+      renders.inspector += 1
+      const block = useSelectedBlock()
+      return <div data-testid="inspector-spy">{String(block?.content.title ?? '')}</div>
+    }
+
+    function ToolbarSpy() {
+      renders.toolbar += 1
+      const { activeViewport } = useEditorViewport()
+      const { canRedo, canUndo } = useEditorHistoryStatus()
+      const { saveStatus } = useEditorSaveStatus()
+      return (
+        <div data-testid="toolbar-spy">
+          {activeViewport}:{saveStatus}:{String(canUndo)}:{String(canRedo)}
+        </div>
+      )
+    }
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <ToolbarSpy />
+        <SidebarSpy />
+        <CanvasSpy />
+        <InspectorSpy />
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const baseline = { ...renders }
+
+    // 1. Typing in Inspector updates Inspector, enables Undo once in Toolbar, and NEVER re-renders Sidebar or Canvas
+    const titleInput = page.getByLabelText(/title/i).first()
+    await titleInput.fill('Isolated Edit 1')
+    expect(renders.inspector).toBeGreaterThan(baseline.inspector)
+    expect(renders.sidebar).toBe(baseline.sidebar)
+    expect(renders.canvas).toBe(baseline.canvas)
+
+    const afterFirstEdit = { ...renders }
+    await titleInput.fill('Isolated Edit 2')
+    expect(renders.inspector).toBeGreaterThan(afterFirstEdit.inspector)
+    expect(renders.sidebar).toBe(baseline.sidebar)
+    expect(renders.canvas).toBe(baseline.canvas)
+    expect(renders.toolbar).toBe(afterFirstEdit.toolbar)
+
+    // 2. Switching viewport in Toolbar updates Canvas and Toolbar, NEVER Sidebar or Inspector
+    const afterEdit = { ...renders }
+    await page.getByRole('button', { name: 'Mobile (375px)' }).click()
+    expect(renders.canvas).toBeGreaterThan(afterEdit.canvas)
+    expect(renders.toolbar).toBeGreaterThan(afterEdit.toolbar)
+    expect(renders.sidebar).toBe(afterEdit.sidebar)
+    expect(renders.inspector).toBe(afterEdit.inspector)
+
+    // 3. Updating saveStatus via 800ms autosave updates Toolbar, NEVER Canvas, Sidebar, or Inspector
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const afterViewport = { ...renders }
+      await vi.advanceTimersByTimeAsync(800)
+      await expect
+        .element(page.getByTestId('toolbar-spy'))
+        .toHaveTextContent('mobile:saving:true:false')
+      expect(renders.toolbar).toBeGreaterThan(afterViewport.toolbar)
+      expect(renders.canvas).toBe(afterViewport.canvas)
+      expect(renders.sidebar).toBe(afterViewport.sidebar)
+      expect(renders.inspector).toBe(afterViewport.inspector)
+
+      const afterSaving = { ...renders }
+      resolveSave({ data: mockInitialConfig })
+      await expect
+        .element(page.getByTestId('toolbar-spy'))
+        .toHaveTextContent('mobile:saved:true:false')
+      expect(renders.toolbar).toBeGreaterThan(afterSaving.toolbar)
+      expect(renders.canvas).toBe(afterSaving.canvas)
+      expect(renders.sidebar).toBe(afterSaving.sidebar)
+      expect(renders.inspector).toBe(afterSaving.inspector)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

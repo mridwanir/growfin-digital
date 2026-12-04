@@ -16,6 +16,20 @@ import { StorefrontPreviewClient } from './preview-client'
 import { MERACIK_PREVIEW_SELECT_BLOCK, MERACIK_PREVIEW_UPDATE } from './preview-protocol'
 
 describe('StorefrontPreviewClient (Browser Mode)', () => {
+  function dispatchParentMessage(data: unknown) {
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data,
+        origin: window.location.origin,
+        source: window.parent,
+      }),
+    )
+  }
+  function flushFrame() {
+    const { promise, resolve } = Promise.withResolvers<void>()
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    return promise
+  }
   const initialSections: StorefrontSection[] = [
     {
       id: 'sec-hero',
@@ -118,15 +132,12 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
       },
     ]
 
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_UPDATE,
-        payload: {
-          sections: updatedSections,
-        },
+    dispatchParentMessage({
+      type: MERACIK_PREVIEW_UPDATE,
+      payload: {
+        sections: updatedSections,
       },
-      '*',
-    )
+    })
 
     await expect.element(page.getByText('Live Synchronized Hero Title')).toBeVisible()
     await expect.element(page.getByText('Updated From Editor Sidebar')).toBeVisible()
@@ -144,18 +155,15 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
       />,
     )
 
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_UPDATE,
-        payload: {
-          theme: {
-            ...initialConfig.theme,
-            themeColor: '#ef4444',
-          },
+    dispatchParentMessage({
+      type: MERACIK_PREVIEW_UPDATE,
+      payload: {
+        theme: {
+          ...initialConfig.theme,
+          themeColor: '#ef4444',
         },
       },
-      '*',
-    )
+    })
 
     // DynamicThemeProvider sets --storefront-accent* and omits legacy --brand-* names
     await expect
@@ -186,23 +194,20 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
     await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
 
-    window.postMessage(
-      {
-        type: 'SOME_UNRELATED_EVENT',
-        payload: {
-          sections: [
-            {
-              id: 'sec-hero',
-              type: 'hero',
-              content: { title: 'Should NOT Appear' },
-              isVisible: true,
-              sortOrder: 1,
-            },
-          ],
-        },
+    dispatchParentMessage({
+      type: 'SOME_UNRELATED_EVENT',
+      payload: {
+        sections: [
+          {
+            id: 'sec-hero',
+            type: 'hero',
+            content: { title: 'Should NOT Appear' },
+            isVisible: true,
+            sortOrder: 1,
+          },
+        ],
       },
-      '*',
-    )
+    })
 
     await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
     await expect.element(page.getByText('Should NOT Appear')).not.toBeInTheDocument()
@@ -300,30 +305,24 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     expect(document.querySelector('[data-slot="floating-safety-trigger"]')).toBeNull()
 
     // Hide header_nav via MERACIK_PREVIEW_UPDATE
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_UPDATE,
-        payload: {
-          sections: [{ ...blocksWithHeader[0], isVisible: false }, blocksWithHeader[1]],
-        },
+    dispatchParentMessage({
+      type: MERACIK_PREVIEW_UPDATE,
+      payload: {
+        sections: [{ ...blocksWithHeader[0], isVisible: false }, blocksWithHeader[1]],
       },
-      '*',
-    )
+    })
 
     await expect
       .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
       .not.toBeNull()
 
     // Restore header_nav via MERACIK_PREVIEW_UPDATE
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_UPDATE,
-        payload: {
-          sections: blocksWithHeader,
-        },
+    dispatchParentMessage({
+      type: MERACIK_PREVIEW_UPDATE,
+      payload: {
+        sections: blocksWithHeader,
       },
-      '*',
-    )
+    })
 
     await expect
       .poll(() => document.querySelector('[data-slot="floating-safety-trigger"]'))
@@ -344,13 +343,10 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
     expect(container.querySelector('[data-slot="preview-block-selection-pill"]')).toBeNull()
 
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_SELECT_BLOCK,
-        payload: { blockId: 'sec-hero' },
-      },
-      '*',
-    )
+    dispatchParentMessage({
+      type: MERACIK_PREVIEW_SELECT_BLOCK,
+      payload: { blockId: 'sec-hero' },
+    })
 
     await expect
       .poll(
@@ -369,13 +365,10 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     expect(ring.className).toContain('ring-focus')
     expect(ring.className).toContain('ring-inset')
 
-    window.postMessage(
-      {
-        type: MERACIK_PREVIEW_SELECT_BLOCK,
-        payload: { blockId: null },
-      },
-      '*',
-    )
+    dispatchParentMessage({
+      type: MERACIK_PREVIEW_SELECT_BLOCK,
+      payload: { blockId: null },
+    })
 
     await expect
       .poll(() => container.querySelector('[data-slot="preview-block-selection-pill"]'))
@@ -411,10 +404,179 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
           type: MERACIK_PREVIEW_SELECT_BLOCK,
           payload: { blockId: 'sec-hero' },
         },
-        expect.any(String),
+        window.location.origin,
       )
     } finally {
       postMessageSpy.mockRestore()
+    }
+  })
+  it('ignores empty-origin, null-origin, wildcard-origin, cross-origin, and mismatched-source postMessage events while accepting trusted parent messages', async () => {
+    const { container } = await render(
+      <StorefrontPreviewClient
+        categories={mockFnbCategories}
+        chrome={previewChrome}
+        config={initialConfig}
+        products={[mockFnbProduct]}
+        tenant={tenant}
+      />,
+    )
+
+    await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
+
+    const decoyIframe = document.createElement('iframe')
+    document.body.appendChild(decoyIframe)
+
+    try {
+      const maliciousSections = [
+        {
+          id: 'sec-hero',
+          type: 'hero' as const,
+          isVisible: true,
+          sortOrder: 1,
+          content: {
+            subtitle: 'Should Never Render',
+            title: 'Injected Untrusted Hero Title',
+          },
+        },
+      ]
+
+      const untrustedEvents: Array<{ origin: string; source: MessageEventSource | null }> = [
+        { origin: '', source: window.parent },
+        { origin: 'null', source: window.parent },
+        { origin: '*', source: window.parent },
+        { origin: 'https://evil.example', source: window.parent },
+        { origin: window.location.origin, source: null },
+        { origin: window.location.origin, source: window },
+        { origin: window.location.origin, source: decoyIframe.contentWindow },
+      ]
+
+      for (const { origin, source } of untrustedEvents) {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin,
+            source,
+            data: {
+              type: MERACIK_PREVIEW_UPDATE,
+              payload: { sections: maliciousSections },
+            },
+          }),
+        )
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            origin,
+            source,
+            data: {
+              type: MERACIK_PREVIEW_SELECT_BLOCK,
+              payload: { blockId: 'sec-hero' },
+            },
+          }),
+        )
+      }
+      await flushFrame()
+
+      await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
+      await expect.element(page.getByText('Injected Untrusted Hero Title')).not.toBeInTheDocument()
+      expect(container.querySelector('[data-slot="preview-block-selection-pill"]')).toBeNull()
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window.parent,
+          data: {
+            type: MERACIK_PREVIEW_UPDATE,
+            payload: {
+              sections: [
+                {
+                  id: 'sec-hero',
+                  type: 'hero',
+                  isVisible: true,
+                  sortOrder: 1,
+                  content: {
+                    subtitle: 'Synced From Parent',
+                    title: 'Trusted Parent Hero Title',
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      )
+
+      await expect.element(page.getByText('Trusted Parent Hero Title')).toBeVisible()
+    } finally {
+      decoyIframe.remove()
+    }
+  })
+
+  it('rejects same-origin postMessage when rendered in a top-level tab outside an iframe', async () => {
+    const originalSelfDescriptor = Object.getOwnPropertyDescriptor(window, 'self')
+    const originalParentDescriptor = Object.getOwnPropertyDescriptor(window, 'parent')
+    Object.defineProperty(window, 'self', { configurable: true, value: window.top })
+    Object.defineProperty(window, 'parent', { configurable: true, value: window.top })
+
+    try {
+      const { container } = await render(
+        <StorefrontPreviewClient
+          categories={mockFnbCategories}
+          chrome={previewChrome}
+          config={initialConfig}
+          products={[mockFnbProduct]}
+          tenant={tenant}
+        />,
+      )
+
+      await expect
+        .element(
+          page.getByText('Storefront preview is intended to be viewed within the editor canvas.'),
+        )
+        .toBeVisible()
+      await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window.parent,
+          data: {
+            type: MERACIK_PREVIEW_UPDATE,
+            payload: {
+              sections: [
+                {
+                  id: 'sec-hero',
+                  type: 'hero',
+                  isVisible: true,
+                  sortOrder: 1,
+                  content: {
+                    subtitle: 'Should Be Rejected',
+                    title: 'Standalone Tab Injected Title',
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      )
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: window.parent,
+          data: {
+            type: MERACIK_PREVIEW_SELECT_BLOCK,
+            payload: { blockId: 'sec-hero' },
+          },
+        }),
+      )
+
+      await flushFrame()
+
+      await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
+      await expect.element(page.getByText('Standalone Tab Injected Title')).not.toBeInTheDocument()
+      expect(container.querySelector('[data-slot="preview-block-selection-pill"]')).toBeNull()
+    } finally {
+      if (originalSelfDescriptor) {
+        Object.defineProperty(window, 'self', originalSelfDescriptor)
+      }
+      if (originalParentDescriptor) {
+        Object.defineProperty(window, 'parent', originalParentDescriptor)
+      }
     }
   })
 })

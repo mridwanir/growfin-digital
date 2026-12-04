@@ -141,6 +141,76 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
   })
 
+  it('validates empty and malformed Step 1 Google Maps inputs locally in id and en without calling fetch', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    const idRender = await renderOnboardingWizard({ locale: 'id' })
+
+    await page.getByRole('button', { name: 'Impor dari Google Maps' }).click()
+    await expect
+      .element(
+        page.getByText(
+          'Masukkan tautan Google Maps atau Place ID yang valid, atau isi detail usaha secara manual.',
+        ),
+      )
+      .toBeVisible()
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await userEvent.fill(page.getByLabelText('Tautan Google Maps'), 'bukan-tautan-maps')
+    await page.getByRole('button', { name: 'Impor dari Google Maps' }).click()
+    await expect
+      .element(
+        page.getByText(
+          'Masukkan tautan Google Maps atau Place ID yang valid, atau isi detail usaha secara manual.',
+        ),
+      )
+      .toBeVisible()
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await idRender.unmount()
+
+    await renderOnboardingWizard({ locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Google Maps link'), 'http://maps.google.com/?cid=1')
+    await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+    await expect
+      .element(
+        page.getByText(
+          'Enter a valid Google Maps link or Place ID, or enter your business details manually.',
+        ),
+      )
+      .toBeVisible()
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          cached: false,
+          profile: SAMPLE_VERIFIED_PROFILE,
+          status: 'resolved',
+          warnings: [],
+        }),
+        { headers: { 'Content-Type': 'application/json' }, status: 200 },
+      ),
+    )
+
+    await userEvent.fill(
+      page.getByLabelText('Google Maps link'),
+      'https://maps.app.goo.gl/kopisenja',
+    )
+    expect(
+      page
+        .getByText(
+          'Enter a valid Google Maps link or Place ID, or enter your business details manually.',
+        )
+        .query(),
+    ).toBeNull()
+
+    await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
   it('resolves a Google Maps link, renders Verified Card without ratings/reviews, pre-fills Step 2 & hours, and submits normalized 628...', async () => {
     const mapsDeferred = Promise.withResolvers<Response>()
     const submitDeferred = Promise.withResolvers<{
@@ -842,5 +912,128 @@ describe('OnboardingWizard browser mode component', () => {
     await expect
       .element(page.getByText('Failed to create storefront. Please try again.'))
       .toBeVisible()
+  })
+
+  it('supports adding, editing, and clearing weekly operating hours and submits edited schedules', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kedai-jam' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kedai Jam')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+
+    await page.getByRole('button', { name: 'Add operating hours' }).click()
+    await expect.element(page.getByLabelText('Monday Open')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear hours' }).click()
+    await expect.element(page.getByText(/No operating hours provided yet/i)).toBeVisible()
+
+    await page.getByRole('button', { name: 'Add operating hours' }).click()
+
+    const mondayOpen = page.getByLabelText('Monday Open')
+    const mondayClose = page.getByLabelText('Monday Close')
+    await userEvent.fill(mondayOpen, '09:30')
+    await userEvent.fill(mondayClose, '20:00')
+
+    await page.getByRole('switch', { name: 'Sunday Closed' }).click()
+    await expect.element(page.getByLabelText('Sunday Open')).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operatingHours: expect.objectContaining({
+          schedules: expect.arrayContaining([
+            expect.objectContaining({
+              close: '20:00',
+              closed: false,
+              day: 'monday',
+              open: '09:30',
+            }),
+            expect.objectContaining({
+              closed: true,
+              day: 'sunday',
+            }),
+          ]),
+        }),
+      }),
+    )
+  })
+
+  it('maps nested SafeActionResult fieldErrors onto weekly schedule fields and clears stale errors on Maps re-hydration', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = getRequestUrl(input)
+      if (url.includes('/api/onboarding/resolve-maps-link')) {
+        const bodyText = input instanceof Request ? await input.text() : String(init?.body ?? '')
+        const isSecondLookup = bodyText.includes('ChIJ_second_place')
+        return new Response(
+          JSON.stringify({
+            cached: false,
+            status: 'resolved',
+            warnings: [],
+            profile: isSecondLookup
+              ? {
+                  ...SAMPLE_VERIFIED_PROFILE,
+                  name: 'Bakmi Dago Asli',
+                  googlePlaceId: 'ChIJ_second_place',
+                }
+              : SAMPLE_VERIFIED_PROFILE,
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-senja' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      })
+    })
+
+    vi.mocked(createStoreOnboardingAction).mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'operatingHours.schedules.0.close': ['Invalid Monday close time'],
+          'operatingHours.schedules.0.open': ['Invalid Monday open time'],
+          slug: ['Slug already exists'],
+        },
+      },
+    })
+
+    renderOnboardingWizard({ locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_kopi_senja')
+    await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+
+    await expect.element(page.getByText('Invalid Monday open time')).toBeVisible()
+    await expect.element(page.getByText('Invalid Monday close time')).toBeVisible()
+    const mondayOpenInput = page.getByLabelText('Monday Open')
+    const mondayCloseInput = page.getByLabelText('Monday Close')
+    await expect.element(mondayOpenInput).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(mondayCloseInput).toHaveAttribute('aria-invalid', 'true')
+    expect(mondayOpenInput.element().closest('[data-slot="field"]')).toHaveAttribute(
+      'data-invalid',
+      'true',
+    )
+    expect(mondayCloseInput.element().closest('[data-slot="field"]')).toHaveAttribute(
+      'data-invalid',
+      'true',
+    )
+    await expect.element(page.getByText('Slug already exists').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Change' }).click()
+    await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_second_place')
+    await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('Bakmi Dago Asli')
+    expect(page.getByText('Invalid Monday open time').query()).toBeNull()
+    expect(page.getByText('Slug already exists').query()).toBeNull()
   })
 })

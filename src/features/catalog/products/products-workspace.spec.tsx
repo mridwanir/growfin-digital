@@ -6,7 +6,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
@@ -298,11 +298,12 @@ describe('ProductsWorkspace', () => {
     })
 
     // Search updates UI immediately and debounces URL update by 300ms
+    const searchInput = page.getByRole('searchbox')
+    await searchInput.click()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       onUrlUpdate.mockClear()
-      const searchInput = page.getByRole('searchbox')
-      await searchInput.fill('PAS-001')
+      await userEvent.keyboard('PAS-001')
       await expect.element(page.getByText('Search: PAS-001')).toBeVisible()
       await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
       await vi.advanceTimersByTimeAsync(299)
@@ -318,7 +319,7 @@ describe('ProductsWorkspace', () => {
 
       // Clearing search flushes URL immediately without waiting 300ms debounce
       onUrlUpdate.mockClear()
-      await searchInput.fill('')
+      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}{Backspace}')
       await vi.advanceTimersByTimeAsync(60)
       expect(onUrlUpdate).toHaveBeenLastCalledWith(
         expect.objectContaining({

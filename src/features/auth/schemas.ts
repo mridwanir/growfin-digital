@@ -224,3 +224,47 @@ export interface RegisterInput {
   email: string
   password: string
 }
+
+const MAPS_PLACE_ID_REGEX = /^(?:ChIJ|GhIJ)[\w-]{5,}$/
+
+function isValidMapsLookupInput(value: string): boolean {
+  if (MAPS_PLACE_ID_REGEX.test(value)) {
+    return true
+  }
+
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      url.hostname.includes('.') &&
+      url.username === '' &&
+      url.password === '' &&
+      url.port === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+export function buildMapsLookupSchema(tAuth: LocaleTranslator<'auth'>) {
+  const invalidInputMessage = tAuth('onboarding.step1.errors.INVALID_INPUT')
+
+  return z.object({
+    mapsInput: z
+      .string({ error: invalidInputMessage })
+      .trim()
+      .min(1, invalidInputMessage)
+      .superRefine((value, ctx) => {
+        if (value.length > 0 && !isValidMapsLookupInput(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: invalidInputMessage,
+          })
+        }
+      }),
+  })
+}
+
+export interface MapsLookupInput {
+  mapsInput: string
+}

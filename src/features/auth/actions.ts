@@ -29,6 +29,7 @@ import {
   ActionTenantError,
   authActionClient,
   extractPgErrorInfo,
+  flattenNestedValidationErrors,
   isNavigationError,
   resolveActionLocale,
   returnValidationErrors,
@@ -54,17 +55,20 @@ export interface CreateStoreOnboardingData {
 }
 
 export const createStoreOnboardingAction = authActionClient
-  .inputSchema(async (_prevSchema, { clientInput }) => {
-    const overrideLocale =
-      clientInput !== null && typeof clientInput === 'object' && 'locale' in clientInput
-        ? clientInput.locale
-        : undefined
-    const activeLocale = await resolveActionLocale(overrideLocale)
-    return buildCreateStoreOnboardingSchema(
-      createLocaleTranslator(activeLocale, 'auth'),
-      createLocaleTranslator(activeLocale, 'common'),
-    )
-  })
+  .inputSchema(
+    async (_prevSchema, { clientInput }) => {
+      const overrideLocale =
+        clientInput !== null && typeof clientInput === 'object' && 'locale' in clientInput
+          ? clientInput.locale
+          : undefined
+      const activeLocale = await resolveActionLocale(overrideLocale)
+      return buildCreateStoreOnboardingSchema(
+        createLocaleTranslator(activeLocale, 'auth'),
+        createLocaleTranslator(activeLocale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
   .action(async ({ ctx, parsedInput }): Promise<CreateStoreOnboardingData> => {
     const activeLocale = ctx.locale
     const t = createLocaleTranslator(activeLocale, 'auth')

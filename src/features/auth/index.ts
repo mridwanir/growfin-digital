@@ -4,10 +4,12 @@ export { RegisterAccountView } from './components/register-form'
 export {
   buildCreateStoreOnboardingSchema,
   buildLoginSchema,
+  buildMapsLookupSchema,
   buildPasswordResetSchema,
   buildRegisterSchema,
   type CreateStoreOnboardingInput,
   type LoginInput,
+  type MapsLookupInput,
   type PasswordResetInput,
   type RegisterInput,
 } from './schemas'

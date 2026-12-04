@@ -4,7 +4,9 @@ import type { StorefrontBlock } from '@/features/storefront'
 import { describe, expect, it } from 'vitest'
 
 import {
+  breakHistoryCoalescing,
   createHistory,
+  EDITOR_HISTORY_COALESCE_WINDOW_MS,
   MAX_EDITOR_HISTORY_STEPS,
   pushHistory,
   redoHistory,
@@ -142,5 +144,101 @@ describe('editor history (50-step Undo/Redo)', () => {
     expect(state.past).toEqual([s0, s1])
     expect(state.future).toEqual([])
     expect(redoHistory(state)).toBe(state)
+  })
+
+  it('coalesces same-key edits within 500ms into a single undo step and breaks on gaps, key changes, or structural boundaries', () => {
+    expect(EDITOR_HISTORY_COALESCE_WINDOW_MS).toBe(500)
+
+    const initial = makeSnapshot('Initial')
+    let state = createHistory(initial)
+
+    // First keystroke pushes pre-burst snapshot immediately so canUndo is true
+    state = pushHistory(state, makeSnapshot('H'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 1000,
+    })
+    expect(state.past).toEqual([initial])
+    expect(state.present.sections[0]?.content.title).toBe('H')
+
+    // Rapid keystrokes (<500ms apart) amend present in place across a sliding window
+    state = pushHistory(state, makeSnapshot('He'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 1200,
+    })
+    state = pushHistory(state, makeSnapshot('Hel'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 1450,
+    })
+    state = pushHistory(state, makeSnapshot('Hello'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 1800,
+    })
+    expect(state.past).toHaveLength(1)
+    expect(state.past[0]).toEqual(initial)
+    expect(state.present.sections[0]?.content.title).toBe('Hello')
+
+    // Pause >= 500ms starts a new undo step
+    state = pushHistory(state, makeSnapshot('Hello!'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 2300,
+    })
+    expect(state.past).toHaveLength(2)
+    expect(state.past[1]?.sections[0]?.content.title).toBe('Hello')
+
+    // Changing coalesceKey within 500ms starts a new undo step
+    state = pushHistory(state, makeSnapshot('Hello!', '#111111'), {
+      coalesceKey: 'theme:themeColor',
+      now: 2400,
+    })
+    expect(state.past).toHaveLength(3)
+    expect(state.present.theme.themeColor).toBe('#111111')
+
+    // breakHistoryCoalescing forces next same-key edit within 500ms to push a new step
+    state = breakHistoryCoalescing(state)
+    state = pushHistory(state, makeSnapshot('Hello!', '#222222'), {
+      coalesceKey: 'theme:themeColor',
+      now: 2500,
+    })
+    expect(state.past).toHaveLength(4)
+
+    // undoHistory breaks active coalescing boundary
+    state = undoHistory(state)
+    expect(state.present.theme.themeColor).toBe('#111111')
+    state = pushHistory(state, makeSnapshot('Hello!', '#333333'), {
+      coalesceKey: 'theme:themeColor',
+      now: 2600,
+    })
+    expect(state.past).toHaveLength(4)
+
+    // redoHistory breaks active coalescing boundary
+    const afterStructural = pushHistory(state, makeSnapshot('Structural'))
+    expect(afterStructural.past).toHaveLength(5)
+    let afterRedo = undoHistory(afterStructural)
+    afterRedo = redoHistory(afterRedo)
+    const afterPostRedoCoalesce = pushHistory(afterRedo, makeSnapshot('After Redo'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 2700,
+    })
+    expect(afterPostRedoCoalesce.past).toHaveLength(6)
+  })
+
+  it('amends present in place during coalescing without running recursive deep equality', () => {
+    const initial = makeSnapshot('A')
+    let state = createHistory(initial)
+    state = pushHistory(state, makeSnapshot('AB'), {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 1000,
+    })
+
+    // Even if a cyclic or throwing getter were not expected, an identical snapshot within the
+    // 500ms burst amends present in place instead of short-circuiting via isDeepEqual.
+    const nextSameContent = makeSnapshot('AB')
+    const amended = pushHistory(state, nextSameContent, {
+      coalesceKey: 'block:blk-hero-1:title',
+      now: 1100,
+    })
+    expect(amended).not.toBe(state)
+    expect(amended.present).toBe(nextSameContent)
+    expect(amended.past).toHaveLength(1)
   })
 })

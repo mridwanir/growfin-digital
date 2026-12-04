@@ -326,19 +326,8 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
   })
 
   it('executes full roundtrip across inspector inputs, section reordering, visibility toggling, and draft state updates', async () => {
-    let latestDraft: StorefrontConfig | null = null
-    const getDraft = (): StorefrontConfig => {
-      expect(latestDraft).not.toBeNull()
-      return latestDraft as unknown as StorefrontConfig
-    }
     renderEditor(
-      <StorefrontEditor.Root
-        initialConfig={initialConfig}
-        tenant={mockTenant}
-        onDraftChange={draft => {
-          latestDraft = draft
-        }}
-      >
+      <StorefrontEditor.Root initialConfig={initialConfig} tenant={mockTenant}>
         <StorefrontEditor.Toolbar />
         <div className="flex">
           <StorefrontEditor.Sidebar />
@@ -360,23 +349,16 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     // Step 1: Edit Hero content via Inspector
     const heroTitleInput = page.getByLabelText(/title/i).first()
     await heroTitleInput.fill('Seduhan Kopi Istimewa')
-
-    const heroSection1 = getDraft().sections.find(s => s.id === 'sec-hero')
-    expect(heroSection1?.content.title).toBe('Seduhan Kopi Istimewa')
+    await expect.element(heroTitleInput).toHaveValue('Seduhan Kopi Istimewa')
 
     // Step 2: Reorder sections in Sidebar - Move Hero banner down
     const moveHeroDownBtn = page.getByRole('button', { name: /move hero banner down/i })
     await moveHeroDownBtn.click()
 
-    const reorderedSections = getDraft().sections.filter(
-      s => 'region' in s && s.region === 'sections',
-    )
-    expect(reorderedSections[0]?.id).toBe('sec-catalog')
-    expect(reorderedSections[0]?.sortOrder).toBe(1)
-    expect(reorderedSections[1]?.id).toBe('sec-hero')
-    expect(reorderedSections[1]?.sortOrder).toBe(2)
-    expect(reorderedSections[2]?.id).toBe('sec-reviews')
-    expect(reorderedSections[2]?.sortOrder).toBe(3)
+    const reorderedIds = Array.from(
+      document.querySelectorAll('[data-testid="region-list-sections"] [data-block-id]'),
+    ).map(el => el.getAttribute('data-block-id'))
+    expect(reorderedIds).toEqual(['sec-catalog', 'sec-hero', 'sec-reviews'])
 
     expect(postMessageSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -399,9 +381,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     // Step 3: Toggle section visibility in Sidebar - Hide Reviews
     const toggleReviewsSwitch = page.getByRole('switch', { name: /toggle reviews visibility/i })
     await toggleReviewsSwitch.click()
-
-    const reviewsSection = getDraft().sections.find(s => s.id === 'sec-reviews')
-    expect(reviewsSection?.isVisible).toBe(false)
+    await expect.element(toggleReviewsSwitch).toHaveAttribute('aria-checked', 'false')
 
     expect(postMessageSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -420,27 +400,42 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await catalogSidebarBtn.click()
     const catalogDescTextarea = page.getByLabelText(/description/i)
     await catalogDescTextarea.fill('Pilihan biji kopi arabika pilihan dari petani lokal')
+    await expect
+      .element(catalogDescTextarea)
+      .toHaveValue('Pilihan biji kopi arabika pilihan dari petani lokal')
 
-    const catalogSection = getDraft().sections.find(s => s.id === 'sec-catalog')
-    expect(catalogSection?.content.description).toBe(
-      'Pilihan biji kopi arabika pilihan dari petani lokal',
+    // Verify earlier modifications are preserved in the bridge payload
+    expect(postMessageSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: MERACIK_PREVIEW_UPDATE,
+        payload: expect.objectContaining({
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-catalog',
+              sortOrder: 1,
+              content: expect.objectContaining({
+                description: 'Pilihan biji kopi arabika pilihan dari petani lokal',
+              }),
+            }),
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Seduhan Kopi Istimewa' }),
+              sortOrder: 2,
+            }),
+            expect.objectContaining({
+              id: 'sec-reviews',
+              isVisible: false,
+              sortOrder: 3,
+            }),
+          ]),
+        }),
+      }),
+      window.location.origin,
     )
-    expect(catalogSection?.sortOrder).toBe(1)
-
-    // Verify earlier modifications are preserved in latestDraft
-    const preservedHero = getDraft().sections.find(s => s.id === 'sec-hero')
-    expect(preservedHero?.content.title).toBe('Seduhan Kopi Istimewa')
-    expect(preservedHero?.sortOrder).toBe(2)
-
-    const preservedReviews = getDraft().sections.find(s => s.id === 'sec-reviews')
-    expect(preservedReviews?.isVisible).toBe(false)
-    expect(preservedReviews?.sortOrder).toBe(3)
 
     // Step 5: Toggle Reviews visibility back to true
     await toggleReviewsSwitch.click()
-
-    const restoredReviews = getDraft().sections.find(s => s.id === 'sec-reviews')
-    expect(restoredReviews?.isVisible).toBe(true)
+    await expect.element(toggleReviewsSwitch).toHaveAttribute('aria-checked', 'true')
 
     expect(postMessageSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({

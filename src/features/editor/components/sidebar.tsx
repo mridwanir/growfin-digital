@@ -1,28 +1,23 @@
 'use client'
 
-import type {
-  CatalogGridContent,
-  StorefrontBlock,
-  StorefrontBlockType,
-  StorefrontRegion,
-} from '@/features/storefront'
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { SidebarBlockItem } from './store'
+import type { StorefrontBlockType, StorefrontRegion } from '@/features/storefront'
 
 import { cn } from 'cn'
 import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { getRegionBlocks, getThemeManifest, STOREFRONT_REGIONS } from '@/features/storefront'
 
-import { useStorefrontEditor } from './context'
-import { useEditorTranslator } from './editor-i18n'
+import { useEditorActions, useEditorStore } from './context'
 
 export interface StorefrontEditorSidebarProps {
   className?: string
-  locale?: AppLocale
 }
 
 const REGION_LABEL_KEYS: Record<
@@ -61,23 +56,20 @@ const SECTION_TRANSLATION_KEYS: Record<StorefrontBlockType, SectionTranslationKe
   whatsapp_button: 'sections.whatsapp_button',
 }
 
-export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorSidebarProps) {
-  const {
-    addBlock,
-    categories,
-    deleteBlock,
-    locale: editorLocale,
-    moveSection,
-    sections,
-    selectedSectionId,
-    setSelectedSectionId,
-    theme,
-    toggleSectionVisibility,
-  } = useStorefrontEditor()
+export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarProps) {
+  const { categories, layoutId, selectedBlockId, sidebarBlocks } = useEditorStore(
+    useShallow(state => ({
+      categories: state.categories,
+      layoutId: state.theme.layoutId,
+      selectedBlockId: state.selectedBlockId,
+      sidebarBlocks: state.sidebarBlocks,
+    })),
+  )
+  const { addBlock, deleteBlock, moveBlock, setSelectedBlockId, toggleBlockVisibility } =
+    useEditorActions()
 
-  const t = useEditorTranslator(locale ?? editorLocale)
-  const manifest = getThemeManifest(theme.layoutId)
-
+  const t = useTranslations('editor')
+  const manifest = getThemeManifest(layoutId)
   const [expandedRegions, setExpandedRegions] = useState<Record<StorefrontRegion, boolean>>({
     footer: true,
     header: true,
@@ -99,11 +91,9 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
     return key ? t(key) : blockType
   }
 
-  function getScopedCategoryHint(block: StorefrontBlock): string | null {
-    if (block.type !== 'catalog_grid') return null
-    const categoryId = (block.content as CatalogGridContent | undefined)?.categoryId?.trim()
-    if (!categoryId) return null
-    return categoryNameById.get(categoryId) ?? null
+  function getScopedCategoryHint(block: SidebarBlockItem): string | null {
+    if (block.type !== 'catalog_grid' || !block.categoryId) return null
+    return categoryNameById.get(block.categoryId) ?? null
   }
 
   return (
@@ -120,7 +110,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
         {STOREFRONT_REGIONS.map(region => {
           const regionLabel = t(REGION_LABEL_KEYS[region])
-          const regionBlocks = getRegionBlocks(sections, region)
+          const regionBlocks = getRegionBlocks(sidebarBlocks, region)
           const allowedBlockTypes = manifest.allowedBlocks[region] ?? []
           const isExpanded = expandedRegions[region]
 
@@ -206,7 +196,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                     regionBlocks.map((block, index) => {
                       const label = getBlockLabel(block.type)
                       const categoryHint = getScopedCategoryHint(block)
-                      const isSelected = selectedSectionId === block.id
+                      const isSelected = selectedBlockId === block.id
                       const isFirst = index === 0
                       const isLast = index === regionBlocks.length - 1
 
@@ -226,7 +216,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                           <button
                             className="focus-visible:outline-focus text-primary min-w-0 flex-1 rounded-sm text-left text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                             type="button"
-                            onClick={() => setSelectedSectionId(block.id)}
+                            onClick={() => setSelectedBlockId(block.id)}
                           >
                             <span className="block truncate">{label}</span>
                             {categoryHint && (
@@ -244,7 +234,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                               size="icon-sm"
                               type="button"
                               variant="ghost"
-                              onClick={() => moveSection(block.id, 'up')}
+                              onClick={() => moveBlock(block.id, 'up')}
                             >
                               <ChevronUp />
                             </Button>
@@ -256,7 +246,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                               size="icon-sm"
                               type="button"
                               variant="ghost"
-                              onClick={() => moveSection(block.id, 'down')}
+                              onClick={() => moveBlock(block.id, 'down')}
                             >
                               <ChevronDown />
                             </Button>
@@ -265,9 +255,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                               aria-label={t('sidebar.toggleVisibility', { section: label })}
                               checked={block.isVisible}
                               size="sm"
-                              onCheckedChange={checked =>
-                                toggleSectionVisibility(block.id, checked)
-                              }
+                              onCheckedChange={checked => toggleBlockVisibility(block.id, checked)}
                             />
 
                             <Button

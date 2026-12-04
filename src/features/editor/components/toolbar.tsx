@@ -3,7 +3,6 @@
 import type { KeyboardEvent } from 'react'
 
 import type { ViewportMode } from './context'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import {
@@ -18,8 +17,10 @@ import {
   Smartphone,
   Undo2,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -38,49 +39,48 @@ import { Input } from '@/components/ui/input'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACTIVE_THEMES, ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
 
-import { useStorefrontEditor } from './context'
-import { useEditorTranslator } from './editor-i18n'
+import {
+  useEditorActions,
+  useEditorHistoryStatus,
+  useEditorSaveStatus,
+  useEditorStore,
+  useEditorViewport,
+} from './context'
 
 export interface StorefrontEditorToolbarProps {
   className?: string
-  locale?: AppLocale
 }
 
 const VIEWPORT_MODES: ViewportMode[] = ['desktop', 'mobile']
 
-export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorToolbarProps) {
+export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarProps) {
+  const { activeViewport, setActiveViewport } = useEditorViewport()
+  const { canRedo, canUndo } = useEditorHistoryStatus()
   const {
-    activeViewport,
-    canRedo,
-    canUndo,
-    discardDraft,
     discardError,
     hasDraftChanges,
     isDiscarding,
-    isPending,
     isPublishing,
-    locale: editorLocale,
-    publishDraft,
     publishError,
     publishNotification,
-    redo,
     saveStatus,
-    setActiveViewport,
-    tenant,
-    theme,
-    undo,
-    updateTheme,
-  } = useStorefrontEditor()
+  } = useEditorSaveStatus()
+  const { layoutId, tenantName } = useEditorStore(
+    useShallow(state => ({
+      layoutId: state.theme.layoutId,
+      tenantName: state.tenant.name,
+    })),
+  )
+  const { discardDraft, publishDraft, redo, undo, updateTheme } = useEditorActions()
 
-  const t = useEditorTranslator(locale ?? editorLocale)
+  const t = useTranslations('editor')
   const [themeDialogOpen, setThemeDialogOpen] = useState(false)
   const [themeSearch, setThemeSearch] = useState('')
 
   const activeTheme = useMemo(
-    () => ACTIVE_THEMES.find(item => item.id === theme.layoutId) ?? ROAST_CRAFT_MANIFEST,
-    [theme.layoutId],
+    () => ACTIVE_THEMES.find(item => item.id === layoutId) ?? ROAST_CRAFT_MANIFEST,
+    [layoutId],
   )
-
   const normalizedSearch = themeSearch.trim().toLowerCase()
 
   const filteredActiveThemes = useMemo(
@@ -171,9 +171,7 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         <span aria-hidden="true" className="bg-separator h-4 w-px shrink-0" />
 
         <div className="flex items-center gap-1.5">
-          <span className="text-primary max-w-48 truncate text-sm font-semibold">
-            {tenant.name}
-          </span>
+          <span className="text-primary max-w-48 truncate text-sm font-semibold">{tenantName}</span>
           <span
             className="bg-sunken text-secondary rounded px-1.5 py-0.5 font-mono text-xs"
             data-testid="toolbar-page-context"
@@ -428,11 +426,15 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         )}
 
         <Button
-          disabled={isPending || isPublishing || isDiscarding}
+          disabled={saveStatus === 'saving' || isPublishing || isDiscarding}
           size="sm"
           type="button"
           variant="outline"
-          onClick={() => discardDraft()}
+          onClick={() =>
+            void discardDraft({
+              discardDraftFailed: t('errors.discardDraftFailed'),
+            })
+          }
         >
           {isDiscarding ? (
             <>
@@ -445,11 +447,17 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         </Button>
 
         <Button
-          disabled={isPending || isPublishing || isDiscarding || saveStatus === 'saving'}
+          disabled={saveStatus === 'saving' || isPublishing || isDiscarding}
           size="sm"
           type="button"
           variant="default"
-          onClick={() => publishDraft()}
+          onClick={() =>
+            void publishDraft({
+              publishDraftFailed: t('errors.publishDraftFailed'),
+              publishSuccess: t('toolbar.publishSuccess'),
+              saveBeforePublishFailed: t('errors.saveBeforePublishFailed'),
+            })
+          }
         >
           {isPublishing ? (
             <>

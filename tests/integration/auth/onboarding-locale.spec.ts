@@ -28,12 +28,6 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 const FROZEN_CHROME_HEADINGS = [
   'Toko Online',
   'Belanja mudah dan cepat',

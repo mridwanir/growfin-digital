@@ -356,94 +356,110 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('triggers debounced autosave (800ms) calling saveStorefrontDraftAction on form changes', async () => {
-    const mockSave = vi.mocked(saveStorefrontDraftAction)
-    mockSave.mockReset()
-    mockSave.mockResolvedValue({
-      data: mockInitialConfig,
-    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const mockSave = vi.mocked(saveStorefrontDraftAction)
+      mockSave.mockReset()
+      mockSave.mockResolvedValue({
+        data: mockInitialConfig,
+      })
 
-    renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-        <StorefrontEditor.Toolbar />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
-    )
+      await renderEditor(
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>,
+      )
 
-    expect(mockSave).not.toHaveBeenCalled()
+      expect(mockSave).not.toHaveBeenCalled()
 
-    const titleInput = page.getByLabelText(/title/i).first()
-    await titleInput.fill('Kopi Susu Mantap')
+      const titleInput = page.getByLabelText(/title/i).first()
+      await titleInput.fill('Kopi Susu Mantap')
 
-    await vi.waitFor(
-      () => {
-        expect(mockSave).toHaveBeenCalledTimes(1)
-      },
-      { timeout: 2000 },
-    )
-    expect(mockSave).toHaveBeenCalledTimes(1)
-    expect(mockSave).toHaveBeenCalledWith(
-      expect.objectContaining({
-        theme: mockInitialConfig.theme,
-        sections: expect.arrayContaining([
-          expect.objectContaining({
-            id: 'sec-hero',
-            content: expect.objectContaining({ title: 'Kopi Susu Mantap' }),
-          }),
-        ]),
-      }),
-    )
+      await vi.advanceTimersByTimeAsync(799)
+      expect(mockSave).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(mockSave).toHaveBeenCalledTimes(1)
+      expect(mockSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          theme: mockInitialConfig.theme,
+          sections: expect.arrayContaining([
+            expect.objectContaining({
+              id: 'sec-hero',
+              content: expect.objectContaining({ title: 'Kopi Susu Mantap' }),
+            }),
+          ]),
+        }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reflects saving during save and saved once persisted in the status badge', async () => {
-    const mockSave = vi.mocked(saveStorefrontDraftAction)
-    mockSave.mockReset()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const mockSave = vi.mocked(saveStorefrontDraftAction)
+      mockSave.mockReset()
 
-    const { promise: savePromise, resolve: resolveSave } = Promise.withResolvers<{
-      data: StorefrontConfig
-    }>()
-    mockSave.mockReturnValue(savePromise)
+      const { promise: savePromise, resolve: resolveSave } = Promise.withResolvers<{
+        data: StorefrontConfig
+      }>()
+      mockSave.mockReturnValue(savePromise)
 
-    renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-        <StorefrontEditor.Toolbar />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
-    )
+      await renderEditor(
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>,
+      )
 
-    await expect.element(page.getByText('Saved')).toBeInTheDocument()
+      await expect.element(page.getByText('Saved')).toBeInTheDocument()
 
-    const titleInput = page.getByLabelText(/title/i).first()
-    await titleInput.fill('Kopi Tubruk')
+      const titleInput = page.getByLabelText(/title/i).first()
+      await titleInput.fill('Kopi Tubruk')
 
-    await expect.element(page.getByText('Saving...')).toBeInTheDocument()
+      await vi.advanceTimersByTimeAsync(800)
+      await expect.element(page.getByText('Saving...')).toBeInTheDocument()
 
-    resolveSave({ data: mockInitialConfig })
+      resolveSave({ data: mockInitialConfig })
 
-    await expect.element(page.getByText('Saved')).toBeInTheDocument()
+      await expect.element(page.getByText('Saved')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reflects error state with destructive badge and icon on save failure', async () => {
-    const mockSave = vi.mocked(saveStorefrontDraftAction)
-    mockSave.mockReset()
-    mockSave.mockResolvedValue({
-      serverError: 'Database connection failed',
-    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const mockSave = vi.mocked(saveStorefrontDraftAction)
+      mockSave.mockReset()
+      mockSave.mockResolvedValue({
+        serverError: 'Database connection failed',
+      })
 
-    renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-        <StorefrontEditor.Toolbar />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
-    )
+      await renderEditor(
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>,
+      )
 
-    const titleInput = page.getByLabelText(/title/i).first()
-    await titleInput.fill('Failed Save Test')
+      const titleInput = page.getByLabelText(/title/i).first()
+      await titleInput.fill('Failed Save Test')
 
-    const errorBadge = page.getByText('Save error')
-    await expect.element(errorBadge).toBeInTheDocument()
-    const errorBadgeEl = page.getByTestId('save-status-error')
-    await expect.element(errorBadgeEl).toBeInTheDocument()
-    await expect.element(errorBadgeEl).toHaveAttribute('data-tone', 'danger')
+      await vi.advanceTimersByTimeAsync(800)
+
+      const errorBadge = page.getByText('Save error')
+      await expect.element(errorBadge).toBeInTheDocument()
+      const errorBadgeEl = page.getByTestId('save-status-error')
+      await expect.element(errorBadgeEl).toBeInTheDocument()
+      await expect.element(errorBadgeEl).toHaveAttribute('data-tone', 'danger')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('invokes publishStorefrontDraftAction in a transition and displays success notification upon completion', async () => {
@@ -669,195 +685,211 @@ describe('StorefrontEditor compound components and context', () => {
   })
 
   it('supports Undo/Redo via toolbar buttons and keyboard shortcuts, syncing iframe and triggering 800ms autosave', async () => {
-    const mockSave = vi.mocked(saveStorefrontDraftAction)
-    mockSave.mockReset()
-    mockSave.mockResolvedValue({ data: mockInitialConfig })
-
-    await renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-        <StorefrontEditor.Toolbar />
-        <StorefrontEditor.Canvas />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
-    )
-
-    const iframeLocator = page.getByTitle('Storefront Preview')
-    await expect.element(iframeLocator).toBeInTheDocument()
-    const iframe = iframeLocator.element() as HTMLIFrameElement
-    const postMessageSpy = vi.fn()
-    if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage = postMessageSpy
-    }
-
-    const undoBtn = page.getByRole('button', { name: /^undo$/i })
-    const redoBtn = page.getByRole('button', { name: /^redo$/i })
-    await expect.element(undoBtn).toBeDisabled()
-    await expect.element(redoBtn).toBeDisabled()
-
-    const titleInput = page.getByLabelText(/title/i).first()
-    await titleInput.fill('Kopi Tubruk Spesial')
-
-    await expect.element(undoBtn).toBeEnabled()
-    await expect.element(redoBtn).toBeDisabled()
-
-    // Wait for initial edit autosave so we can verify undo triggers its own 800ms autosave
-    await vi.waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1), { timeout: 2000 })
-    mockSave.mockClear()
-    postMessageSpy.mockClear()
-
-    // Undo via toolbar button
-    await undoBtn.click()
-    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
-    await expect.element(undoBtn).toBeDisabled()
-    await expect.element(redoBtn).toBeEnabled()
-
-    expect(postMessageSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: MERACIK_PREVIEW_UPDATE,
-        payload: expect.objectContaining({
-          sections: expect.arrayContaining([
-            expect.objectContaining({
-              id: 'sec-hero',
-              content: expect.objectContaining({ title: 'Kopi Artisan Terbaik' }),
-            }),
-          ]),
-        }),
-      }),
-      window.location.origin,
-    )
-
-    await vi.waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1), { timeout: 2000 })
-
-    // Redo via toolbar button
-    await redoBtn.click()
-    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
-    await expect.element(undoBtn).toBeEnabled()
-    await expect.element(redoBtn).toBeDisabled()
-
-    // Keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) work outside form inputs
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
-    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
-
-    window.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Z', bubbles: true, ctrlKey: true, shiftKey: true }),
-    )
-    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, metaKey: true }))
-    await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true, ctrlKey: true }))
-    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
-
-    // Keyboard shortcuts are ignored when target is input, textarea, select, or contentEditable
-    const inputEl = titleInput.element() as HTMLInputElement
-    inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
-    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
-
-    const textareaEl = page.getByLabelText(/description/i).element() as HTMLTextAreaElement
-    textareaEl.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
-    )
-    await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
-
-    const editableEl = document.createElement('div')
-    editableEl.contentEditable = 'true'
-    document.body.appendChild(editableEl)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
-      editableEl.dispatchEvent(
+      const mockSave = vi.mocked(saveStorefrontDraftAction)
+      mockSave.mockReset()
+      mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+      await renderEditor(
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Canvas />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>,
+      )
+
+      const iframeLocator = page.getByTitle('Storefront Preview')
+      await expect.element(iframeLocator).toBeInTheDocument()
+      const iframe = iframeLocator.element() as HTMLIFrameElement
+      const postMessageSpy = vi.fn()
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage = postMessageSpy
+      }
+
+      const undoBtn = page.getByRole('button', { name: /^undo$/i })
+      const redoBtn = page.getByRole('button', { name: /^redo$/i })
+      await expect.element(undoBtn).toBeDisabled()
+      await expect.element(redoBtn).toBeDisabled()
+
+      const titleInput = page.getByLabelText(/title/i).first()
+      await titleInput.fill('Kopi Tubruk Spesial')
+
+      await expect.element(undoBtn).toBeEnabled()
+      await expect.element(redoBtn).toBeDisabled()
+
+      // Advance past initial edit autosave so we can verify undo triggers its own 800ms autosave
+      await vi.advanceTimersByTimeAsync(800)
+      expect(mockSave).toHaveBeenCalledTimes(1)
+      mockSave.mockClear()
+      postMessageSpy.mockClear()
+
+      // Undo via toolbar button
+      await undoBtn.click()
+      await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+      await expect.element(undoBtn).toBeDisabled()
+      await expect.element(redoBtn).toBeEnabled()
+
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: MERACIK_PREVIEW_UPDATE,
+          payload: expect.objectContaining({
+            sections: expect.arrayContaining([
+              expect.objectContaining({
+                id: 'sec-hero',
+                content: expect.objectContaining({ title: 'Kopi Artisan Terbaik' }),
+              }),
+            ]),
+          }),
+        }),
+        window.location.origin,
+      )
+
+      await vi.advanceTimersByTimeAsync(800)
+      expect(mockSave).toHaveBeenCalledTimes(1)
+
+      // Redo via toolbar button
+      await redoBtn.click()
+      await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+      await expect.element(undoBtn).toBeEnabled()
+      await expect.element(redoBtn).toBeDisabled()
+
+      // Keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) work outside form inputs
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }))
+      await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Z', bubbles: true, ctrlKey: true, shiftKey: true }),
+      )
+      await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, metaKey: true }))
+      await expect.element(titleInput).toHaveValue('Kopi Artisan Terbaik')
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'y', bubbles: true, ctrlKey: true }))
+      await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+      // Keyboard shortcuts are ignored when target is input, textarea, select, or contentEditable
+      const inputEl = titleInput.element() as HTMLInputElement
+      inputEl.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
       )
       await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+      const textareaEl = page.getByLabelText(/description/i).element() as HTMLTextAreaElement
+      textareaEl.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
+      )
+      await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+
+      const editableEl = document.createElement('div')
+      editableEl.contentEditable = 'true'
+      document.body.appendChild(editableEl)
+      try {
+        editableEl.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'z', bubbles: true, ctrlKey: true }),
+        )
+        await expect.element(titleInput).toHaveValue('Kopi Tubruk Spesial')
+      } finally {
+        editableEl.remove()
+      }
     } finally {
-      editableEl.remove()
+      vi.useRealTimers()
     }
   })
 
   it('discards draft changes back to normalized published snapshot, clears pending save timer, and surfaces discard errors', async () => {
-    const mockSave = vi.mocked(saveStorefrontDraftAction)
-    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
-    mockSave.mockReset()
-    mockDiscard.mockReset()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const mockSave = vi.mocked(saveStorefrontDraftAction)
+      const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+      mockSave.mockReset()
+      mockDiscard.mockReset()
 
-    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
-    const restoredConfig: StorefrontConfig = {
-      ...mockInitialConfig,
-      sections: [
-        {
-          id: 'sec-hero',
-          type: 'hero',
-          isVisible: true,
-          sortOrder: 1,
-          content: {
-            subtitle: 'Published Subtitle',
-            title: 'Published Baseline Hero',
+      const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+      const restoredConfig: StorefrontConfig = {
+        ...mockInitialConfig,
+        sections: [
+          {
+            id: 'sec-hero',
+            type: 'hero',
+            isVisible: true,
+            sortOrder: 1,
+            content: {
+              subtitle: 'Published Subtitle',
+              title: 'Published Baseline Hero',
+            },
           },
-        },
-      ],
-    }
+        ],
+      }
 
-    const { promise: discardPromise, resolve: resolveDiscard } = Promise.withResolvers<{
-      data: StorefrontConfig
-    }>()
-    mockDiscard.mockReturnValueOnce(discardPromise)
+      const { promise: discardPromise, resolve: resolveDiscard } = Promise.withResolvers<{
+        data: StorefrontConfig
+      }>()
+      mockDiscard.mockReturnValueOnce(discardPromise)
 
-    await renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={publishedTenant}>
-        <StorefrontEditor.Toolbar />
-        <StorefrontEditor.Canvas />
-        <StorefrontEditor.Inspector />
-      </StorefrontEditor.Root>,
-    )
+      await renderEditor(
+        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={publishedTenant}>
+          <StorefrontEditor.Toolbar />
+          <StorefrontEditor.Canvas />
+          <StorefrontEditor.Inspector />
+        </StorefrontEditor.Root>,
+      )
 
-    const iframeLocator = page.getByTitle('Storefront Preview')
-    await expect.element(iframeLocator).toBeInTheDocument()
-    const iframe = iframeLocator.element() as HTMLIFrameElement
-    const postMessageSpy = vi.fn()
-    if (iframe.contentWindow) {
-      iframe.contentWindow.postMessage = postMessageSpy
-    }
+      const iframeLocator = page.getByTitle('Storefront Preview')
+      await expect.element(iframeLocator).toBeInTheDocument()
+      const iframe = iframeLocator.element() as HTMLIFrameElement
+      const postMessageSpy = vi.fn()
+      if (iframe.contentWindow) {
+        iframe.contentWindow.postMessage = postMessageSpy
+      }
 
-    // Edit Hero title (starts 800ms autosave debounce and shows Draft pill)
-    const titleInput = page.getByLabelText(/title/i).first()
-    await titleInput.fill('Unpublished Experiment')
-    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+      // Edit Hero title (starts 800ms autosave debounce and shows Draft pill)
+      const titleInput = page.getByLabelText(/title/i).first()
+      await titleInput.fill('Unpublished Experiment')
+      await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
 
-    // Click Discard changes immediately before 800ms timer fires
-    const discardBtn = page.getByRole('button', { name: /discard changes/i })
-    await discardBtn.click()
-    await expect.element(page.getByRole('button', { name: /discarding/i })).toBeDisabled()
-    expect(mockDiscard).toHaveBeenCalledTimes(1)
+      // Click Discard changes before 800ms timer fires
+      const discardBtn = page.getByRole('button', { name: /discard changes/i })
+      await discardBtn.click()
+      await expect.element(page.getByRole('button', { name: /discarding/i })).toBeDisabled()
+      expect(mockDiscard).toHaveBeenCalledTimes(1)
 
-    resolveDiscard({ data: restoredConfig })
+      resolveDiscard({ data: restoredConfig })
 
-    await expect.element(titleInput).toHaveValue('Published Baseline Hero')
-    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
-    await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
-    await expect.element(page.getByRole('button', { name: /^redo$/i })).toBeDisabled()
-    expect(mockSave).not.toHaveBeenCalled()
-    expect(postMessageSpy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: MERACIK_PREVIEW_UPDATE,
-        payload: expect.objectContaining({
-          sections: expect.arrayContaining([
-            expect.objectContaining({
-              id: 'sec-hero',
-              content: expect.objectContaining({ title: 'Published Baseline Hero' }),
-            }),
-          ]),
+      await expect.element(titleInput).toHaveValue('Published Baseline Hero')
+      await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+      await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
+      await expect.element(page.getByRole('button', { name: /^redo$/i })).toBeDisabled()
+      expect(mockSave).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mockSave).not.toHaveBeenCalled()
+      expect(postMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: MERACIK_PREVIEW_UPDATE,
+          payload: expect.objectContaining({
+            sections: expect.arrayContaining([
+              expect.objectContaining({
+                id: 'sec-hero',
+                content: expect.objectContaining({ title: 'Published Baseline Hero' }),
+              }),
+            ]),
+          }),
         }),
-      }),
-      window.location.origin,
-    )
+        window.location.origin,
+      )
 
-    // Error path surfaces alert
-    mockDiscard.mockResolvedValueOnce({
-      serverError: 'No published configuration found to discard to',
-    })
-    await discardBtn.click()
-    await expect
-      .element(page.getByRole('alert'))
-      .toHaveTextContent('No published configuration found to discard to')
+      // Error path surfaces alert
+      mockDiscard.mockResolvedValueOnce({
+        serverError: 'No published configuration found to discard to',
+      })
+      await discardBtn.click()
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent('No published configuration found to discard to')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('groups blocks into 3 collapsible regions, adds allowlisted blocks without newsletter_signup, scopes repeatable catalog_grid by category, and deletes blocks', async () => {

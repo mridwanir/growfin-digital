@@ -72,14 +72,6 @@ const mockNavigation = vi.hoisted(() => ({
 vi.mock('next/navigation', () => mockNavigation)
 vi.mock('next/navigation.js', () => mockNavigation)
 
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 vi.mock('next-intl/server', async () => {
   const { createLocaleTranslator } = await import('@/lib/i18n/messages')
   return {

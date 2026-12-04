@@ -55,14 +55,6 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 vi.mock('next-intl/server', async () => {
   // Vitest hoists vi.mock factories before module-level imports are initialized.
   const { createLocaleTranslator } = await import('@/lib/i18n/messages')

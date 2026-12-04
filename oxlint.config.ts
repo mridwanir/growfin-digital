@@ -49,6 +49,12 @@ export default ashtrathLint(
         },
       },
       {
+        files: ['**/src/**/*.spec.{ts,tsx}', '**/tests/**/*.spec.{ts,tsx}'],
+        rules: {
+          'boundaries-ast/no-wall-clock-debounce-wait': 'error',
+        },
+      },
+      {
         excludeFiles: ['**/src/**/*.spec.{ts,tsx}', '**/src/features/storefront/cart/store.ts'],
         files: ['**/src/features/**/*.{ts,tsx}', '**/src/app/api/**/*.{ts,tsx}'],
         rules: {

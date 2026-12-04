@@ -677,6 +677,227 @@ const noDeprecatedZodFlatten = {
   },
 }
 
+const DEBOUNCE_TEST_PATTERN = /\b(?:debounc\w*|autosav\w*|throttl\w*)\b/i
+const VITEST_TEST_KINDS = new Set(['it', 'test'])
+const VITEST_HOOK_KINDS = new Set(['beforeAll', 'beforeEach'])
+
+function getVitestCallKind(node) {
+  if (!node || node.type !== 'CallExpression') return null
+  let current = node.callee
+  while (current) {
+    if (current.type === 'Identifier') {
+      return VITEST_TEST_KINDS.has(current.name) ||
+        VITEST_HOOK_KINDS.has(current.name) ||
+        current.name === 'describe'
+        ? current.name
+        : null
+    }
+    if (current.type === 'MemberExpression' && current.object) {
+      current = current.object
+      continue
+    }
+    if (current.type === 'CallExpression' && current.callee) {
+      current = current.callee
+      continue
+    }
+    return null
+  }
+  return null
+}
+
+function isViMemberCall(node, objectName, propertyName) {
+  return (
+    node.callee?.type === 'MemberExpression' &&
+    !node.callee.computed &&
+    node.callee.object?.type === 'Identifier' &&
+    node.callee.object.name === objectName &&
+    node.callee.property?.type === 'Identifier' &&
+    node.callee.property.name === propertyName
+  )
+}
+
+function isRawTimerCall(node) {
+  if (
+    node.callee?.type === 'Identifier' &&
+    (node.callee.name === 'setTimeout' || node.callee.name === 'sleep')
+  ) {
+    return node.callee.name
+  }
+  if (
+    node.callee?.type === 'MemberExpression' &&
+    !node.callee.computed &&
+    node.callee.object?.type === 'Identifier' &&
+    (node.callee.object.name === 'window' || node.callee.object.name === 'globalThis') &&
+    node.callee.property?.type === 'Identifier' &&
+    node.callee.property.name === 'setTimeout'
+  ) {
+    return `${node.callee.object.name}.setTimeout`
+  }
+  return null
+}
+
+function getFakeTimerScopeNode(useFakeTimersCall, programNode) {
+  let current = useFakeTimersCall.parent
+  let insideHook = false
+  while (current) {
+    if (current.type === 'CallExpression') {
+      const kind = getVitestCallKind(current)
+      if (VITEST_HOOK_KINDS.has(kind)) {
+        insideHook = true
+      } else if (kind === 'describe') {
+        return current
+      } else if (!insideHook && VITEST_TEST_KINDS.has(kind)) {
+        return current
+      }
+    }
+    current = current.parent
+  }
+  return programNode
+}
+
+function isInsideScopeNode(node, scopeNode) {
+  let current = node
+  while (current) {
+    if (current === scopeNode) return true
+    current = current.parent
+  }
+  return false
+}
+
+function getEnclosingTestTitle(node) {
+  let current = node.parent
+  while (current) {
+    if (current.type === 'CallExpression' && VITEST_TEST_KINDS.has(getVitestCallKind(current))) {
+      const firstArg = current.arguments?.[0]
+      if (firstArg?.type === 'Literal' && typeof firstArg.value === 'string') {
+        return firstArg.value
+      }
+      if (firstArg?.type === 'TemplateLiteral') {
+        return firstArg.quasis.map(q => q.value.cooked ?? '').join(' ')
+      }
+      return ''
+    }
+    current = current.parent
+  }
+  return ''
+}
+
+function getWaitForNumericTimeout(optionsNode) {
+  if (!optionsNode || optionsNode.type !== 'ObjectExpression') return null
+  for (const prop of optionsNode.properties) {
+    if (prop.type !== 'Property' || prop.computed) continue
+    const keyName =
+      prop.key?.type === 'Identifier'
+        ? prop.key.name
+        : prop.key?.type === 'Literal'
+          ? prop.key.value
+          : null
+    if (
+      keyName === 'timeout' &&
+      prop.value?.type === 'Literal' &&
+      typeof prop.value.value === 'number'
+    ) {
+      return prop.value.value
+    }
+  }
+  return null
+}
+
+function hasDebounceLeadingComment(node, sourceCode) {
+  if (!sourceCode || typeof sourceCode.getCommentsBefore !== 'function') return false
+  const targets = [node]
+  let current = node.parent
+  while (
+    current &&
+    (current.type === 'AwaitExpression' ||
+      current.type === 'ExpressionStatement' ||
+      current.type === 'VariableDeclarator' ||
+      current.type === 'VariableDeclaration')
+  ) {
+    targets.push(current)
+    current = current.parent
+  }
+  return targets.some(target =>
+    sourceCode.getCommentsBefore(target).some(comment => DEBOUNCE_TEST_PATTERN.test(comment.value)),
+  )
+}
+
+const noWallClockDebounceWait = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    docs: {
+      description:
+        'Disallow wall-clock timer or debounce waits in Vitest specs without vi.useFakeTimers()',
+    },
+    messages: {
+      noRawTimerWait:
+        "Spec calls '{{callee}}' without vi.useFakeTimers(); use vi.useFakeTimers() + vi.advanceTimersByTimeAsync() or vi.waitFor().",
+      noWallClockDebounceWait:
+        'Debounce/autosave wait uses wall-clock polling without vi.useFakeTimers(); use vi.useFakeTimers() + vi.advanceTimersByTimeAsync() instead.',
+    },
+  },
+  create(context) {
+    const sourceCode = context.sourceCode ?? context.getSourceCode?.()
+    let programNode = null
+    const fakeTimerCalls = []
+    const rawTimerNodes = []
+    const waitForNodes = []
+
+    return {
+      CallExpression(node) {
+        if (isViMemberCall(node, 'vi', 'useFakeTimers')) {
+          fakeTimerCalls.push(node)
+          return
+        }
+        const rawTimerName = isRawTimerCall(node)
+        if (rawTimerName) {
+          rawTimerNodes.push({ name: rawTimerName, node })
+          return
+        }
+        if (isViMemberCall(node, 'vi', 'waitFor') || isViMemberCall(node, 'expect', 'poll')) {
+          waitForNodes.push(node)
+        }
+      },
+      Program(node) {
+        programNode = node
+      },
+      'Program:exit': function () {
+        const fakeTimerScopes = fakeTimerCalls.map(callNode =>
+          getFakeTimerScopeNode(callNode, programNode),
+        )
+        const hasFakeTimers = node => fakeTimerScopes.some(scope => isInsideScopeNode(node, scope))
+
+        for (const { name, node } of rawTimerNodes) {
+          if (!hasFakeTimers(node)) {
+            context.report({
+              data: { callee: name },
+              messageId: 'noRawTimerWait',
+              node,
+            })
+          }
+        }
+
+        for (const node of waitForNodes) {
+          if (hasFakeTimers(node)) continue
+          const timeoutMs = getWaitForNumericTimeout(node.arguments?.[1])
+          const testTitle = getEnclosingTestTitle(node)
+          if (
+            (timeoutMs !== null && timeoutMs > 1000) ||
+            DEBOUNCE_TEST_PATTERN.test(testTitle) ||
+            hasDebounceLeadingComment(node, sourceCode)
+          ) {
+            context.report({
+              messageId: 'noWallClockDebounceWait',
+              node,
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
 const plugin = {
   meta: {
     name: 'boundaries-ast',
@@ -687,6 +908,7 @@ const plugin = {
     'no-client-server-imports': noClientServerImports,
     'no-deprecated-zod-flatten': noDeprecatedZodFlatten,
     'no-feature-module-level-map-state': noFeatureModuleLevelMapState,
+    'no-wall-clock-debounce-wait': noWallClockDebounceWait,
   },
 }
 

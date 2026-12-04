@@ -18,7 +18,7 @@ When creating an isolated worktree for an implementer subagent:
    pnpm install
    ```
 
-   Standard `pnpm install` executes the `prepare` lifecycle hook (`simple-git-hooks && skills sync -y`), synchronizing all required agent skills (such as `tdd`, `code-review`, `drizzle`, `diagnosing-bugs`) into the worktree's `.agents/skills` directory.
+   Standard `pnpm install` executes the `prepare` lifecycle hook (`simple-git-hooks && skills sync -a universal -y`), synchronizing all required agent skills (such as `tdd`, `code-review`, `drizzle`, `diagnosing-bugs`) into the worktree's `.agents/skills` directory.
 
    Do not use `--ignore-scripts`. Omitting lifecycle scripts prevents skill synchronization and leaves the subagent without the necessary domain and engineering skills.
 
@@ -26,6 +26,7 @@ When creating an isolated worktree for an implementer subagent:
 
    - **Use absolute paths for file tools.** File tools (`read`, `edit`, `write`, `grep`, `glob`) resolve relative paths against the parent session working directory, not a bash subshell `cd` directory. Isolated worktree subagents must pass `<worktree-abs-path>/...` to every file tool call.
    - **Quote Next.js route group paths in bash.** Single-quote paths that contain `(group)` segments, such as `'src/app/(marketing)'`, so the shell does not interpret parentheses as subshell syntax.
+   - **Resolve installed packages through `node_modules/.pnpm/`.** pnpm stores actual installed packages under `node_modules/.pnpm/<pkg>@*/node_modules/...`, so inspecting installed dependencies with file tools requires resolving through `node_modules/.pnpm/` or running `node -e "console.log(require.resolve('<pkg>'))"`.
 
 ## Teardown and cleanup
 

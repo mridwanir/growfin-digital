@@ -27,10 +27,6 @@ import { createTestTenant } from '../../fixtures/tenant-fixture'
 import { mockOpenAiError } from '../msw/handlers'
 import { server } from '../setup'
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-}))
 const mockOpenAiSeed: GeneratedSeed = generatedSeedSchema.parse({
   heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
   heroTitle: 'Nikmati Kopi Senja Autentik',

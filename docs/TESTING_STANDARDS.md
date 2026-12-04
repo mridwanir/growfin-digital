@@ -64,11 +64,14 @@ Integration tests run in Node under `tests/integration/<name>/*.spec.ts` and `te
 
 Modules guarded by `import 'server-only'` throw at import time outside Next.js React Server Component bundler conditions. Vitest runs in standard Node without RSC conditions.
 
-All Tier 3 integration test files import `tests/integration/setup.ts`, which mocks `server-only` globally:
+All Tier 3 integration test files load `tests/integration/setup.ts`, which globally mocks both `server-only` and `next/cache` (`revalidatePath`, `revalidateTag`, `updateTag`, `cacheTag`, and `cacheLife`) and clears the five `next/cache` mocks in `afterEach`:
 
 ```typescript
 vi.mock('server-only', () => ({}))
+vi.mock('next/cache', () => nextCacheMocks)
 ```
+
+Import `revalidatePath`, `revalidateTag`, `updateTag`, `cacheTag`, or `cacheLife` directly from `next/cache` when asserting cache invalidation calls in integration specs. Add a per-file `vi.mock('next/cache', ...)` override only when a spec needs custom error injection.
 
 If an individual unit test in `src/**/*.spec.ts` needs to exercise a server-only module directly in Node, either include `vi.mock('server-only', () => ({}))` at the top of the test file or run it as an integration test.
 

@@ -51,12 +51,6 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getLocale: () => mockGetLocale(),

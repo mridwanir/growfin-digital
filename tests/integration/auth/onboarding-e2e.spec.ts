@@ -41,12 +41,6 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 function buildOpenAiSeedForLocale(locale: 'en' | 'id', businessName: string) {
   if (locale === 'en') {
     return {

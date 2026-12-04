@@ -31,11 +31,6 @@ vi.mock('next/headers', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
 describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
   const userAId = crypto.randomUUID()
   const userBId = crypto.randomUUID()

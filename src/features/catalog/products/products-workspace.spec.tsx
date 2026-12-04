@@ -298,38 +298,36 @@ describe('ProductsWorkspace', () => {
     })
 
     // Search updates UI immediately and debounces URL update by 300ms
-    onUrlUpdate.mockClear()
-    const searchInput = page.getByRole('searchbox')
-    await searchInput.fill('PAS-001')
-    await expect.element(page.getByText('Search: PAS-001')).toBeVisible()
-    await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
-    expect(onUrlUpdate).not.toHaveBeenCalled()
-    await vi.waitFor(
-      () => {
-        expect(onUrlUpdate).toHaveBeenCalledTimes(1)
-      },
-      { interval: 20, timeout: 1000 },
-    )
-    expect(onUrlUpdate).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        options: expect.objectContaining({ history: 'replace', shallow: true }),
-        queryString: '?q=PAS-001',
-      }),
-    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      onUrlUpdate.mockClear()
+      const searchInput = page.getByRole('searchbox')
+      await searchInput.fill('PAS-001')
+      await expect.element(page.getByText('Search: PAS-001')).toBeVisible()
+      await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
+      await vi.advanceTimersByTimeAsync(299)
+      expect(onUrlUpdate).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60)
+      expect(onUrlUpdate).toHaveBeenCalledTimes(1)
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          options: expect.objectContaining({ history: 'replace', shallow: true }),
+          queryString: '?q=PAS-001',
+        }),
+      )
 
-    // Clearing search flushes URL immediately (< 150ms) without waiting 300ms debounce
-    onUrlUpdate.mockClear()
-    await searchInput.fill('')
-    await vi.waitFor(
-      () => {
-        expect(onUrlUpdate).toHaveBeenLastCalledWith(
-          expect.objectContaining({
-            queryString: '',
-          }),
-        )
-      },
-      { interval: 10, timeout: 150 },
-    )
+      // Clearing search flushes URL immediately without waiting 300ms debounce
+      onUrlUpdate.mockClear()
+      await searchInput.fill('')
+      await vi.advanceTimersByTimeAsync(60)
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '',
+        }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
     await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
 
     // Sort Select

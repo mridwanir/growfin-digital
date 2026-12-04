@@ -20,12 +20,6 @@ import { createMerchantSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 import { server } from '../setup'
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 function signMidtransNotification(orderId: string, statusCode: string, grossAmount: string) {
   return crypto
     .createHash('sha512')

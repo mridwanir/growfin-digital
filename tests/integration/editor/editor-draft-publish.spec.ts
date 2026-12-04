@@ -31,11 +31,6 @@ vi.mock('next/headers', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
 describe('Storefront Editor draft save and transactional publish integration suite (Ticket 06)', () => {
   const merchantUserId = crypto.randomUUID()
   const otherUserId = crypto.randomUUID()

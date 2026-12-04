@@ -40,12 +40,6 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => ''),
   permanentRedirect: vi.fn((url: string) => {

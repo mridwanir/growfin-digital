@@ -42,12 +42,6 @@ import {
 } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-  updateTag: vi.fn(),
-}))
-
 vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'id'),
   setRequestLocale: vi.fn(),

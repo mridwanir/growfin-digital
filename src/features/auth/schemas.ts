@@ -172,3 +172,55 @@ export function buildCreateStoreOnboardingSchema(
 export type CreateStoreOnboardingInput = z.infer<
   ReturnType<typeof buildCreateStoreOnboardingSchema>
 >
+
+export function buildLoginSchema(tCommon: LocaleTranslator<'common'>) {
+  const requiredMessage = tCommon('validation.required')
+
+  return z.object({
+    email: z
+      .string({ error: createTypeError(tCommon, 'string', requiredMessage) })
+      .trim()
+      .min(1, requiredMessage)
+      .pipe(z.email(tCommon('validation.invalidEmail'))),
+    password: z
+      .string({ error: createTypeError(tCommon, 'string', requiredMessage) })
+      .min(1, requiredMessage),
+  })
+}
+
+export interface LoginInput {
+  email: string
+  password: string
+}
+
+export function buildPasswordResetSchema(tAuth: LocaleTranslator<'auth'>) {
+  const invalidEmailMessage = tAuth('login.resetInvalidEmail')
+
+  return z.object({
+    email: z.string({ error: invalidEmailMessage }).trim().pipe(z.email(invalidEmailMessage)),
+  })
+}
+
+export interface PasswordResetInput {
+  email: string
+}
+
+export function buildRegisterSchema(tAuth: LocaleTranslator<'auth'>) {
+  const emailInvalidMessage = tAuth('register.errors.emailInvalid')
+  const passwordMinMessage = tAuth('register.errors.passwordMin')
+  const consentRequiredMessage = tAuth('register.consentRequired')
+
+  return z.object({
+    email: z.string({ error: emailInvalidMessage }).trim().pipe(z.email(emailInvalidMessage)),
+    password: z.string({ error: passwordMinMessage }).min(8, passwordMinMessage),
+    consentAccepted: z
+      .boolean({ error: consentRequiredMessage })
+      .refine(value => value === true, { error: consentRequiredMessage }),
+  })
+}
+
+export interface RegisterInput {
+  consentAccepted: boolean
+  email: string
+  password: string
+}

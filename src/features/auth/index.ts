@@ -1,7 +1,16 @@
 export { LoginForm } from './components/login-form'
 export { OnboardingWizard } from './components/onboarding-wizard'
 export { RegisterAccountView } from './components/register-form'
-export { buildCreateStoreOnboardingSchema, type CreateStoreOnboardingInput } from './schemas'
+export {
+  buildCreateStoreOnboardingSchema,
+  buildLoginSchema,
+  buildPasswordResetSchema,
+  buildRegisterSchema,
+  type CreateStoreOnboardingInput,
+  type LoginInput,
+  type PasswordResetInput,
+  type RegisterInput,
+} from './schemas'
 export type {
   ActiveTenantContext,
   MerchantTenantSummary,

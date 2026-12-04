@@ -36,11 +36,15 @@ _Avoid_: Zone, slot, band
 
 **Storefront Block**:
 A single configurable content or catalog unit placed inside a storefront region, such as an announcement bar, hero banner, catalog grid, or WhatsApp button.
-_Avoid_: Widget, module, gadget
+_Avoid_: Section, widget, module, gadget
 
 **Storefront Editor**:
 The merchant interface within the dashboard for customizing a tenant's storefront blocks, theme configuration, and branding content in real time with an interactive preview.
 _Avoid_: Page editor, site builder, visual composer, website designer
+
+**Storefront Draft**:
+The unpublished working configuration of a tenant's storefront blocks and theme kept separate from the live published storefront.
+_Avoid_: Preview config, working copy
 
 ### Catalog and pricing
 

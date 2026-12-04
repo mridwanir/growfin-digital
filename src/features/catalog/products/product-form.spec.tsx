@@ -1,6 +1,7 @@
 import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
+import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -531,7 +532,7 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     await expect
-      .element(page.getByRole('alert').filter({ hasText: 'Fix 1 field before saving' }))
+      .element(page.getByRole('alert').filter({ hasText: 'Fix 2 fields before saving' }))
       .toBeVisible()
     await expect.element(page.getByText('Variant name is required').first()).toBeVisible()
     await expect.element(page.getByText('Option label is required').first()).toBeVisible()
@@ -606,5 +607,74 @@ describe('ProductForm', () => {
     await expect.element(page.getByText('Nama varian wajib diisi').first()).toBeVisible()
     await expect.element(page.getByText('Label opsi varian wajib diisi').first()).toBeVisible()
     await idView.unmount()
+  })
+
+  it('resets create form before router.push and clears edit success banner on Activity hide/unmount', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      data: createMockProduct(),
+    })
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      data: createMockProduct({ name: 'Updated Kopi' }),
+    })
+
+    const messages = getTestMessagesForLocale('en')
+
+    function ActivityHarness({
+      initialProduct,
+      mode,
+    }: {
+      initialProduct?: CatalogProduct
+      mode: 'create' | 'edit'
+    }) {
+      const [visible, setVisible] = useState(true)
+      return (
+        <NextIntlClientProvider
+          locale="en"
+          messages={{ catalog: messages.catalog, common: messages.common }}
+          timeZone="Asia/Jakarta"
+        >
+          <button type="button" onClick={() => setVisible(prev => !prev)}>
+            Toggle activity
+          </button>
+          <Activity mode={visible ? 'visible' : 'hidden'}>
+            <ProductForm
+              categories={mockCategories}
+              initialProduct={initialProduct}
+              mode={mode}
+              tenantTransactionIntent="direct_order"
+            />
+          </Activity>
+        </NextIntlClientProvider>
+      )
+    }
+
+    const createView = await render(<ActivityHarness mode="create" />)
+    await page.getByLabelText(/Product name/i).fill('Activity Latte')
+    await page.getByLabelText(/Base price/i).fill('30000')
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByLabelText(/Product name/i)).toHaveValue('')
+    await createView.unmount()
+
+    await render(<ActivityHarness initialProduct={createMockProduct()} mode="edit" />)
+    await page.getByLabelText(/Product name/i).fill('Updated Kopi')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect.element(page.getByText('Product changes saved.')).toBeVisible()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByText('Product changes saved.')).not.toBeInTheDocument()
+
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      serverError: 'Database temporarily unavailable',
+    })
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect.element(page.getByText('Database temporarily unavailable')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByText('Database temporarily unavailable')).not.toBeInTheDocument()
   })
 })

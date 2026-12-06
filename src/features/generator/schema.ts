@@ -1,5 +1,4 @@
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
-import type { BrandingContent, ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { z } from 'zod'
@@ -8,6 +7,11 @@ import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 import { specificationItemSchema } from '@/lib/schemas/catalog'
 import { operatingHoursSchema } from '@/lib/schemas/operating-hours'
+import {
+  FooterSocialLinksSchema,
+  GalleryBlockContentSchema,
+  StorefrontThemeSchema,
+} from '@/lib/schemas/storefront'
 
 export interface StorefrontSeedInput {
   address?: string | null
@@ -188,15 +192,23 @@ const generatedCategorySchema = z.object({
 const generatedBusinessMetadataSchema = z.object({
   name: z.string().trim().min(1, { message: 'Business name is required' }),
   address: z.string().trim().optional().default(''),
-  brandingContent: z.custom<BrandingContent>().optional().default({}),
   category: z.string().trim().default('Retail'),
   city: z.string().trim().optional().default(''),
   defaultLocale: z.enum(SUPPORTED_LOCALES).optional(),
+  galleryDescription: z.string().trim().optional(),
+  galleryImages: GalleryBlockContentSchema.shape.images,
   googleMapsUrl: z.string().trim().optional(),
+  heroImageUrl: z.string().trim().optional(),
+  heroSubtitle: z.string().trim().optional(),
+  heroTitle: z.string().trim().optional(),
+  iconEmoji: z.string().trim().optional(),
+  logoUrl: z.string().trim().optional(),
+  menuDescription: z.string().trim().optional(),
   operatingHours: operatingHoursSchema.optional().default({}),
   phone: z.string().trim().optional().default(''),
+  socialLinks: FooterSocialLinksSchema.optional(),
   tagline: z.string().trim().optional(),
-  themeConfig: z.custom<ThemeConfig>().optional().default({}),
+  theme: StorefrontThemeSchema.optional().default({}),
 })
 
 export const generatedWebsiteSchema = z.object({

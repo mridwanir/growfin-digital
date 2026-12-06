@@ -5,7 +5,7 @@ export const MAX_EDITOR_HISTORY_STEPS = 50
 export const EDITOR_HISTORY_COALESCE_WINDOW_MS = 500
 
 export interface EditorSnapshot {
-  sections: StorefrontBlock[]
+  blocks: StorefrontBlock[]
   theme: StorefrontTheme
 }
 

@@ -142,6 +142,7 @@ describe('Dashboard Navigation Integration Seam', () => {
     singleTenantFixture = await createTestTenant({
       name: 'Kopi Toko Djawa',
       address: 'Jl. Riau No. 45',
+      businessType: 'fnb',
       category: 'Food & Beverage',
       city: 'Bandung',
       customDomain: 'kopitokodjawa.com',
@@ -150,14 +151,6 @@ describe('Dashboard Navigation Integration Seam', () => {
       slug: `kopi-toko-djawa-${seed}`,
       status: 'published',
       userId: singleUserId,
-      brandingContent: {
-        socialLinks: {
-          instagram: {
-            active: true,
-            url: 'https://instagram.com/kopitokodjawa',
-          },
-        },
-      },
     })
 
     const [singleCategory] = await db

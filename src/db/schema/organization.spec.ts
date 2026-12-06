@@ -34,6 +34,7 @@ import type { acquisitionSchema, analyticsEventDataSchema } from '@/lib/schemas/
 import type { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
 import type { specificationItemSchema } from '@/lib/schemas/catalog'
 import type { operatingHoursSchema } from '@/lib/schemas/operating-hours'
+import type { StorefrontBlock, StorefrontTheme } from '@/lib/schemas/storefront'
 
 import { getTableColumns } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
@@ -523,5 +524,27 @@ describe('Catalog schema lifecycle, SKU, and lowStockThreshold (Ticket 108)', ()
     expect(skuUniqueIdx).toBeDefined()
     expect(skuUniqueIdx?.config.unique).toBe(true)
     expect(skuUniqueIdx?.config.where).toBeDefined()
+  })
+})
+
+describe('Storefront schema leaf consolidation (Ticket 208)', () => {
+  it('maps storefront_configs.blocks to PostgreSQL sections column with StorefrontBlock[] and StorefrontTheme types', () => {
+    const columns = getTableColumns(storefrontConfigs)
+    expect(columns).toHaveProperty('blocks')
+    expect(columns).not.toHaveProperty('sections')
+    expect(columns.blocks.name).toBe('sections')
+    expect(columns.blocks.dataType).toBe('object json')
+    expect(columns.blocks.notNull).toBe(true)
+    expect(columns.blocks.hasDefault).toBe(true)
+    expect(columns.blocks.default).toEqual([])
+
+    expect(columns.theme.name).toBe('theme')
+    expect(columns.theme.dataType).toBe('object json')
+    expect(columns.theme.notNull).toBe(true)
+    expect(columns.theme.hasDefault).toBe(true)
+    expect(columns.theme.default).toEqual({})
+
+    expectTypeOf<StorefrontConfig['blocks']>().toEqualTypeOf<StorefrontBlock[]>()
+    expectTypeOf<StorefrontConfig['theme']>().toEqualTypeOf<StorefrontTheme>()
   })
 })

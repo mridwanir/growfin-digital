@@ -20,7 +20,7 @@ import type {
 } from '../types'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
@@ -72,17 +72,12 @@ const PREVIEW_BLOCK_LABELS: Record<StorefrontBlockType, string> = {
   story: 'Story',
   whatsapp_button: 'WhatsApp button',
 }
-type RenderableEntry = StorefrontBlock | StorefrontSection
-
-function hasRegion(entry: RenderableEntry): entry is StorefrontBlock {
-  return 'region' in entry && typeof entry.region === 'string'
-}
-
-function resolveEntryRegion(entry: RenderableEntry): StorefrontRegion {
-  if (hasRegion(entry)) {
+function resolveEntryRegion(entry: StorefrontBlock): StorefrontRegion {
+  if (typeof entry.region === 'string') {
     return entry.region
   }
-  switch (entry.type as string) {
+  const rawType: string = entry.type
+  switch (rawType) {
     case 'announcement_bar':
     case 'header_nav':
       return 'header'
@@ -96,9 +91,9 @@ function resolveEntryRegion(entry: RenderableEntry): StorefrontRegion {
 }
 
 function sortRegionEntries(
-  entries: RenderableEntry[],
+  entries: StorefrontBlock[],
   region: StorefrontRegion,
-): RenderableEntry[] {
+): StorefrontBlock[] {
   return entries
     .filter(entry => resolveEntryRegion(entry) === region)
     .toSorted((a, b) => a.sortOrder - b.sortOrder)
@@ -111,7 +106,7 @@ function readRecord(value: unknown): Record<string, unknown> {
 }
 
 function toTypedBlock<T extends Record<string, unknown>>(
-  entry: RenderableEntry,
+  entry: StorefrontBlock,
   region: StorefrontRegion,
   type: StorefrontBlockType,
 ): StorefrontBlock<T> {
@@ -146,16 +141,17 @@ export function RoastCraftRenderer({
   const isInteractivePreview = onSelectBlock !== undefined || selectedBlockId !== undefined
   const resolvedBlockLabels = { ...PREVIEW_BLOCK_LABELS, ...blockLabels }
 
-  const rawEntries: RenderableEntry[] =
-    config?.sections && config.sections.length > 0
-      ? (config.sections as RenderableEntry[])
-      : manifest.defaultBlocks
+  const rawEntries: StorefrontBlock[] =
+    config?.blocks && config.blocks.length > 0 ? config.blocks : manifest.defaultBlocks
   const headerEntries = sortRegionEntries(rawEntries, 'header')
   const sectionEntries = sortRegionEntries(rawEntries, 'sections')
   const footerEntries = sortRegionEntries(rawEntries, 'footer')
 
   const primaryCatalogBlock = sectionEntries.find(entry => {
-    if (!entry.isVisible || (entry.type !== 'catalog_grid' && entry.type !== 'catalog')) {
+    if (
+      !entry.isVisible ||
+      (entry.type !== 'catalog_grid' && (entry.type as string) !== 'catalog')
+    ) {
       return false
     }
     const content = readRecord(entry.content)
@@ -184,12 +180,12 @@ export function RoastCraftRenderer({
     )
   }
 
-  const renderEntry = (entry: RenderableEntry) => {
+  const renderEntry = (entry: StorefrontBlock) => {
     if (!entry.isVisible) {
       return null
     }
 
-    switch (entry.type) {
+    switch (entry.type as string) {
       case 'announcement_bar':
         return wrapPreviewBlock(
           entry.id,

@@ -1,5 +1,4 @@
-import type { StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
-import type { StorefrontBlock } from '@/features/storefront'
+import type { StorefrontBlock, StorefrontTheme } from '@/db/schema/storefront'
 
 import { and, eq } from 'drizzle-orm'
 import crypto from 'node:crypto'
@@ -28,11 +27,12 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       layoutId: 'classic',
       themeColor: '#7c3aed',
     }
-    const publishedSections: StorefrontSection[] = [
+    const publishedBlocks: StorefrontBlock[] = [
       {
         id: 'sec-hero-1',
         type: 'hero',
         isVisible: true,
+        region: 'sections',
         sortOrder: 1,
         content: {
           subtitle: 'Koleksi busana terbaik',
@@ -41,8 +41,9 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       },
       {
         id: 'sec-catalog-1',
-        type: 'catalog',
+        type: 'catalog_grid',
         isVisible: true,
+        region: 'sections',
         sortOrder: 2,
         content: {
           title: 'Katalog Pilihan',
@@ -52,7 +53,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
     const fixture = await createTestTenant({
       name: 'Published Config Store',
-      sections: publishedSections,
+      blocks: publishedBlocks,
       theme: publishedTheme,
     })
     createdTenantIds.push(fixture.tenantId)
@@ -64,7 +65,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
     expect(data?.config).toBeDefined()
     expect(data?.config.status).toBe('published')
     expect(data?.config.theme).toEqual(publishedTheme)
-    expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(publishedSections))
+    expect(data?.config.blocks).toEqual(normalizeStorefrontBlocks(publishedBlocks))
   })
 
   it('does not alter returned config or sections in public loader when draft records are updated', async () => {
@@ -73,11 +74,12 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       layoutId: 'modern',
       themeColor: '#10b981',
     }
-    const publishedSections: StorefrontSection[] = [
+    const publishedBlocks: StorefrontBlock[] = [
       {
         id: 'sec-hero-pub',
         type: 'hero',
         isVisible: true,
+        region: 'sections',
         sortOrder: 1,
         content: {
           subtitle: 'Published Subtitle',
@@ -91,11 +93,12 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       layoutId: 'tech',
       themeColor: '#ef4444',
     }
-    const draftSections: StorefrontSection[] = [
+    const draftBlocks: StorefrontBlock[] = [
       {
         id: 'sec-hero-draft',
         type: 'hero',
         isVisible: true,
+        region: 'sections',
         sortOrder: 1,
         content: {
           subtitle: 'Unpublished Draft Subtitle',
@@ -106,9 +109,9 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
     const fixture = await createTestTenant({
       name: 'Draft Isolation Store',
-      draftSections,
+      blocks: publishedBlocks,
+      draftBlocks,
       draftTheme,
-      sections: publishedSections,
       theme: publishedTheme,
     })
     createdTenantIds.push(fixture.tenantId)
@@ -118,11 +121,12 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       .update(storefrontConfigs)
       .set({
         updatedAt: new Date(),
-        sections: [
+        blocks: [
           {
             id: 'sec-hero-draft-mutated',
             type: 'hero',
             isVisible: false,
+            region: 'sections',
             sortOrder: 1,
             content: {
               subtitle: 'Mutated Draft Subtitle',
@@ -144,10 +148,10 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
     expect(data?.config).toBeDefined()
     expect(data?.config.status).toBe('published')
     expect(data?.config.theme).toEqual(publishedTheme)
-    expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(publishedSections))
+    expect(data?.config.blocks).toEqual(normalizeStorefrontBlocks(publishedBlocks))
 
     // Verify draft content is not present
-    const heroSection = data?.config.sections.find(s => s.type === 'hero')
+    const heroSection = data?.config.blocks.find(s => s.type === 'hero')
     const heroContent = heroSection?.content
     const heroTitle =
       heroContent && typeof heroContent === 'object' && 'title' in heroContent
@@ -180,11 +184,11 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
     expect(data?.config.status).toBe('published')
     expect(data?.config.organizationId).toBe(bareTenant.id)
     expect(data?.config.theme).toBeDefined()
-    expect(Array.isArray(data?.config.sections)).toBe(true)
-    expect(data?.config.sections.length).toBeGreaterThan(0)
+    expect(Array.isArray(data?.config.blocks)).toBe(true)
+    expect(data?.config.blocks.length).toBeGreaterThan(0)
 
     // Ensure hero section is present in fallback sections
-    const heroSection = data?.config.sections.find(s => s.type === 'hero')
+    const heroSection = data?.config.blocks.find(s => s.type === 'hero')
     expect(heroSection).toBeDefined()
   })
 
@@ -215,11 +219,12 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
         layoutId: 'modern',
         themeColor: '#10b981',
       }
-      const draftSections: StorefrontSection[] = [
+      const draftBlocks: StorefrontBlock[] = [
         {
           id: 'sec-hero-draft',
           type: 'hero',
           isVisible: true,
+          region: 'sections',
           sortOrder: 1,
           content: {
             subtitle: 'Draft Subtitle',
@@ -230,7 +235,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
       const fixture = await createTestTenant({
         name: 'Draft Storefront Test',
-        draftSections,
+        draftBlocks,
         draftTheme,
         theme: publishedTheme,
       })
@@ -243,7 +248,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config).toBeDefined()
       expect(data?.config.status).toBe('draft')
       expect(data?.config.theme).toEqual(draftTheme)
-      expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(draftSections))
+      expect(data?.config.blocks).toEqual(normalizeStorefrontBlocks(draftBlocks))
     })
 
     it('falls back to published configuration when no draft config exists', async () => {
@@ -252,11 +257,12 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
         layoutId: 'vibrant',
         themeColor: '#8b5cf6',
       }
-      const publishedSections: StorefrontSection[] = [
+      const publishedBlocks: StorefrontBlock[] = [
         {
           id: 'sec-hero-published',
           type: 'hero',
           isVisible: true,
+          region: 'sections',
           sortOrder: 1,
           content: {
             title: 'Only Published Title',
@@ -266,7 +272,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
       const fixture = await createTestTenant({
         name: 'Published Only Storefront',
-        sections: publishedSections,
+        blocks: publishedBlocks,
         theme: publishedTheme,
       })
       createdTenantIds.push(fixture.tenantId)
@@ -287,7 +293,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config).toBeDefined()
       expect(data?.config.status).toBe('published')
       expect(data?.config.theme).toEqual(publishedTheme)
-      expect(data?.config.sections).toEqual(normalizeStorefrontBlocks(publishedSections))
+      expect(data?.config.blocks).toEqual(normalizeStorefrontBlocks(publishedBlocks))
     })
 
     it('falls back to default configuration when neither draft nor published config exists', async () => {
@@ -311,8 +317,8 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config).toBeDefined()
       expect(data?.config.organizationId).toBe(bareTenant.id)
       expect(data?.config.theme).toBeDefined()
-      expect(Array.isArray(data?.config.sections)).toBe(true)
-      expect(data?.config.sections.length).toBeGreaterThan(0)
+      expect(Array.isArray(data?.config.blocks)).toBe(true)
+      expect(data?.config.blocks.length).toBeGreaterThan(0)
     })
 
     it('resolves draft config by custom domain', async () => {
@@ -336,7 +342,7 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
       expect(data?.config.theme).toEqual(draftTheme)
     })
     it('computes hasPersistedDraftChanges accurately when draft matches or differs from published', async () => {
-      const sharedSections = normalizeStorefrontBlocks([
+      const sharedBlocks = normalizeStorefrontBlocks([
         {
           id: 'blk-hero-sync',
           type: 'hero',
@@ -354,9 +360,9 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
       const syncedFixture = await createTestTenant({
         name: 'Synced Draft Tenant',
-        draftSections: sharedSections,
+        blocks: sharedBlocks,
+        draftBlocks: sharedBlocks,
         draftTheme: sharedTheme,
-        sections: sharedSections,
         status: 'published',
         theme: sharedTheme,
       })
@@ -367,11 +373,11 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
       const divergedFixture = await createTestTenant({
         name: 'Diverged Draft Tenant',
+        blocks: sharedBlocks,
         draftTheme: sharedTheme,
-        sections: sharedSections,
         status: 'published',
         theme: sharedTheme,
-        draftSections: normalizeStorefrontBlocks([
+        draftBlocks: normalizeStorefrontBlocks([
           {
             id: 'blk-hero-sync',
             type: 'hero',
@@ -440,17 +446,17 @@ describe('Storefront Loader & Config Integration (Ticket 04)', () => {
 
     const fixture = await createTestTenant({
       name: 'Modern 3-Region Store',
-      draftSections: modernBlocksWithoutNav,
-      sections: modernBlocksWithoutNav,
+      blocks: modernBlocksWithoutNav,
+      draftBlocks: modernBlocksWithoutNav,
     })
     createdTenantIds.push(fixture.tenantId)
 
     const liveData = await getStorefrontDataBySlug(fixture.slug)
-    expect(liveData?.config.sections).toEqual(modernBlocksWithoutNav)
-    expect(liveData?.config.sections.some(b => b.type === 'header_nav')).toBe(false)
+    expect(liveData?.config.blocks).toEqual(modernBlocksWithoutNav)
+    expect(liveData?.config.blocks.some(b => b.type === 'header_nav')).toBe(false)
 
     const draftData = await getStorefrontDraftDataBySlug(fixture.slug)
-    expect(draftData?.config.sections).toEqual(modernBlocksWithoutNav)
-    expect(draftData?.config.sections.some(b => b.type === 'header_nav')).toBe(false)
+    expect(draftData?.config.blocks).toEqual(modernBlocksWithoutNav)
+    expect(draftData?.config.blocks.some(b => b.type === 'header_nav')).toBe(false)
   })
 })

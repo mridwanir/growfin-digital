@@ -7,14 +7,7 @@ import type {
   TenantStatus,
   TransactionIntent,
 } from '@/db/schema/auth'
-import type {
-  BrandingContent,
-  StorefrontBlock,
-  StorefrontConfig,
-  StorefrontSection,
-  StorefrontTheme,
-  ThemeConfig,
-} from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig, StorefrontTheme } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { eq, inArray } from 'drizzle-orm'
@@ -25,16 +18,15 @@ import { invitation, member, organization, user } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
-import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
+import { DEFAULT_STOREFRONT_BLOCKS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 
 export const DEFAULT_TEST_THEME: StorefrontTheme = DEFAULT_STOREFRONT_THEME
-export const DEFAULT_TEST_SECTIONS: StorefrontSection[] = DEFAULT_STOREFRONT_SECTIONS
+export const DEFAULT_TEST_BLOCKS: StorefrontBlock[] = DEFAULT_STOREFRONT_BLOCKS
 
 export interface CreateTestTenantOptions {
   id?: string
   name?: string
   address?: string | null
-  brandingContent?: BrandingContent
   businessType?: BusinessType | null
   category?: string
   city?: string | null
@@ -52,14 +44,13 @@ export interface CreateTestTenantOptions {
   siteActiveUntil?: Date | null
   slug?: string
   status?: TenantStatus
-  themeConfig?: ThemeConfig
   transactionIntent?: TransactionIntent
   userId?: string | null
   // Storefront config overrides
   theme?: StorefrontTheme
-  sections?: Array<StorefrontBlock | StorefrontSection>
+  blocks?: StorefrontBlock[]
   draftTheme?: StorefrontTheme
-  draftSections?: Array<StorefrontBlock | StorefrontSection>
+  draftBlocks?: StorefrontBlock[]
 }
 
 export interface TestTenantFixture {
@@ -161,14 +152,14 @@ export async function createTestTenant(
     .insert(storefrontConfigs)
     .values([
       {
+        blocks: options.blocks ?? DEFAULT_TEST_BLOCKS,
         organizationId: tenant.id,
-        sections: options.sections ?? DEFAULT_TEST_SECTIONS,
         status: 'published',
         theme: options.theme ?? DEFAULT_TEST_THEME,
       },
       {
+        blocks: options.draftBlocks ?? options.blocks ?? DEFAULT_TEST_BLOCKS,
         organizationId: tenant.id,
-        sections: options.draftSections ?? options.sections ?? DEFAULT_TEST_SECTIONS,
         status: 'draft',
         theme: options.draftTheme ?? options.theme ?? DEFAULT_TEST_THEME,
       },

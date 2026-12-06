@@ -2,7 +2,6 @@
 import type { StorefrontFooterLabels, StorefrontHeaderNavLabels } from '../i18n'
 import type { HeaderNavContent, HeaderNavLink, StorefrontBlock } from '../types'
 import type { OperatingHours, Tenant } from '@/db/schema/auth'
-import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { Clock } from 'lucide-react'
@@ -27,13 +26,9 @@ export function HeaderNavBlock({
 }: HeaderNavBlockProps) {
   const resolvedLabels = labels
   const resolvedNavLabels = navigationLabels
-  const branding =
-    'brandingContent' in tenant && tenant.brandingContent
-      ? (tenant.brandingContent as BrandingContent)
-      : {}
   const operatingHours = (tenant.operatingHours as OperatingHours | null) ?? {}
 
-  const logoUrl = block.content?.logoUrl?.trim() || branding.logoUrl || tenant.logo || null
+  const logoUrl = block.content?.logoUrl?.trim() || tenant.logo || null
   const showSearch = block.content?.showSearch !== false
   const showTray = block.content?.showTray !== false
   const isOpen = operatingHours.isOpen !== false

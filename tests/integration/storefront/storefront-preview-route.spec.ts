@@ -1,7 +1,7 @@
 import type * as NextNavigationModule from 'next/navigation'
 
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
-import type { StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontTheme } from '@/db/schema/storefront'
 
 import { inArray } from 'drizzle-orm'
 import { notFound, redirect } from 'next/navigation'
@@ -221,11 +221,12 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
         layoutId: 'modern',
         themeColor: '#3b82f6',
       }
-      const draftSections: StorefrontSection[] = [
+      const draftBlocks: StorefrontBlock[] = [
         {
           id: 'sec-hero-draft',
           type: 'hero',
           isVisible: true,
+          region: 'sections',
           sortOrder: 1,
           content: {
             subtitle: 'Work In Progress For Merchant',
@@ -236,7 +237,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
 
       const fixture = await createTestTenant({
         name: 'Draft Preview Active Store',
-        draftSections,
+        draftBlocks,
         draftTheme,
         status: 'draft',
         userId: ownerId,

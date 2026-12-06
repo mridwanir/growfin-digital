@@ -6,14 +6,14 @@ import type {
   OperatingHours,
   Tenant,
 } from '@/db/schema/auth'
-import type {
-  FooterSectionContent,
-  HeroSectionContent,
-  OperatingHoursSectionContent,
-  StorefrontConfig,
-} from '@/db/schema/storefront'
+import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 import type { Weekday } from '@/lib/schemas/operating-hours'
+import type {
+  HeroBlockContent,
+  OperatingHoursBlockContent,
+  StorefrontFooterContent,
+} from '@/lib/schemas/storefront'
 
 import { findBusinessPreset } from '@/lib/config/business-types'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -244,7 +244,7 @@ const SCHEMA_ORG_DAY_OF_WEEK: Record<Weekday, string> = {
 
 function buildOpeningHoursJsonLd(
   tenantHours: OperatingHours,
-  blockHours?: OperatingHoursSectionContent,
+  blockHours?: OperatingHoursBlockContent,
 ) {
   const schedules =
     Array.isArray(blockHours?.schedules) && blockHours.schedules.length > 0
@@ -319,8 +319,8 @@ function resolveStorefrontUrls(
     ? `https://${tenant.customDomain}`
     : `https://${baseDomain}/${tenant.slug}`
 
-  const heroSection = config?.sections?.find(s => s.type === 'hero')
-  const heroContent = heroSection?.content as HeroSectionContent | undefined
+  const heroBlock = config?.blocks?.find(b => b.type === 'hero')
+  const heroContent = heroBlock?.content as HeroBlockContent | undefined
 
   const rawImage =
     (heroContent?.logoUrl as string) ||
@@ -349,12 +349,12 @@ export function buildSiteMetadata(
   const locale = resolveTenantLocale(tenant, options?.locale)
   const t = createLocaleTranslator(locale, 'storefront')
   const { ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
-  const heroSection = config?.sections?.find(s => s.type === 'hero')
-  const heroContent = heroSection?.content as HeroSectionContent | undefined
-  const footerSection = config?.sections?.find(
-    s => s.type === 'storefront_footer' || s.type === 'footer',
+  const heroBlock = config?.blocks?.find(b => b.type === 'hero')
+  const heroContent = heroBlock?.content as HeroBlockContent | undefined
+  const footerBlock = config?.blocks?.find(
+    b => b.type === 'storefront_footer' || (b.type as string) === 'footer',
   )
-  const footerContent = footerSection?.content as FooterSectionContent | undefined
+  const footerContent = footerBlock?.content as StorefrontFooterContent | undefined
 
   const clientName = tenant.name
   const fullTitle = `${clientName} | ${t('seo.titleSuffix')}`
@@ -406,15 +406,15 @@ export function buildLocalBusinessJsonLd(
   const locale = resolveTenantLocale(tenant, options?.locale)
   const t = createLocaleTranslator(locale, 'storefront')
   const { logoUrl, ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
-  const heroSection = config?.sections?.find(s => s.type === 'hero')
-  const heroContent = heroSection?.content as HeroSectionContent | undefined
-  const footerSection = config?.sections?.find(
-    s => s.type === 'storefront_footer' || s.type === 'footer',
+  const heroBlock = config?.blocks?.find(b => b.type === 'hero')
+  const heroContent = heroBlock?.content as HeroBlockContent | undefined
+  const footerBlock = config?.blocks?.find(
+    b => b.type === 'storefront_footer' || (b.type as string) === 'footer',
   )
-  const footerContent = footerSection?.content as FooterSectionContent | undefined
+  const footerContent = footerBlock?.content as StorefrontFooterContent | undefined
   const operatingHours = (tenant.operatingHours as OperatingHours | null) || {}
-  const hoursSection = config?.sections?.find(s => s.type === 'operating_hours')
-  const hoursContent = hoursSection?.content as OperatingHoursSectionContent | undefined
+  const hoursBlock = config?.blocks?.find(b => b.type === 'operating_hours')
+  const hoursContent = hoursBlock?.content as OperatingHoursBlockContent | undefined
 
   const description =
     footerContent?.tagline ||

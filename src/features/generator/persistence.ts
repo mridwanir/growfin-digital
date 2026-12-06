@@ -4,7 +4,6 @@ import type { Tenant } from '@/db/schema/auth'
 import type {
   StorefrontBlock,
   StorefrontConfigStatus,
-  StorefrontSection,
   StorefrontTheme,
 } from '@/db/schema/storefront'
 
@@ -45,7 +44,7 @@ export interface HeroCopyInput {
 }
 
 export interface DefaultStorefrontConfigRow {
-  sections: StorefrontBlock[]
+  blocks: StorefrontBlock[]
   status: StorefrontConfigStatus
   theme: StorefrontTheme
 }
@@ -101,12 +100,12 @@ export function buildDefaultStorefrontConfigs(
 
   return [
     {
-      sections: buildRoastCraftSections(heroTitle, heroSubtitle, tagline),
+      blocks: buildRoastCraftSections(heroTitle, heroSubtitle, tagline),
       status: 'draft',
       theme: createTheme(),
     },
     {
-      sections: buildRoastCraftSections(heroTitle, heroSubtitle, tagline),
+      blocks: buildRoastCraftSections(heroTitle, heroSubtitle, tagline),
       status: 'published',
       theme: createTheme(),
     },
@@ -322,22 +321,19 @@ export async function insertCatalogSeedForTenant(
   )
 }
 
-type EditableStorefrontEntry = StorefrontBlock | StorefrontSection
-
-function applySeedHeroSection(
-  section: EditableStorefrontEntry,
+function applySeedHeroBlock(
+  block: StorefrontBlock,
   heroTitle: string,
   heroSubtitle: string,
-): { changed: boolean; section: EditableStorefrontEntry } {
-  const currentTitle =
-    typeof section.content?.title === 'string' ? section.content.title.trim() : ''
+): { block: StorefrontBlock; changed: boolean } {
+  const currentTitle = typeof block.content?.title === 'string' ? block.content.title.trim() : ''
   const currentSubtitle =
-    typeof section.content?.subtitle === 'string' ? section.content.subtitle.trim() : ''
+    typeof block.content?.subtitle === 'string' ? block.content.subtitle.trim() : ''
   if (currentTitle && currentSubtitle) {
-    return { changed: false, section }
+    return { block, changed: false }
   }
 
-  const nextContent = { ...section.content }
+  const nextContent = { ...block.content }
   let changed = false
   if (!currentTitle && heroTitle) {
     nextContent.title = heroTitle
@@ -347,38 +343,38 @@ function applySeedHeroSection(
     nextContent.subtitle = heroSubtitle
     changed = true
   }
-  return { changed, section: changed ? { ...section, content: nextContent } : section }
+  return { block: changed ? { ...block, content: nextContent } : block, changed }
 }
 
-function applySeedHeroCopyToSections(
-  existingSections: EditableStorefrontEntry[],
+function applySeedHeroCopyToBlocks(
+  existingBlocks: StorefrontBlock[],
   seed: GeneratedSeed,
-): { changed: boolean; sections: EditableStorefrontEntry[] } {
+): { blocks: StorefrontBlock[]; changed: boolean } {
   let changed = false
   const heroTitle = seed.heroTitle.trim()
   const heroSubtitle = seed.heroSubtitle.trim()
   const tagline = seed.tagline.trim()
 
-  const nextSections = existingSections.map(section => {
-    if (section.type === 'hero') {
-      const updatedHero = applySeedHeroSection(section, heroTitle, heroSubtitle)
+  const nextBlocks = existingBlocks.map(block => {
+    if (block.type === 'hero') {
+      const updatedHero = applySeedHeroBlock(block, heroTitle, heroSubtitle)
       if (updatedHero.changed) changed = true
-      return updatedHero.section
+      return updatedHero.block
     }
 
-    if (section.type === 'storefront_footer' || section.type === 'footer') {
+    if (block.type === 'storefront_footer' || (block.type as string) === 'footer') {
       const currentTagline =
-        typeof section.content?.tagline === 'string' ? section.content.tagline.trim() : ''
+        typeof block.content?.tagline === 'string' ? block.content.tagline.trim() : ''
       if (!currentTagline && tagline) {
         changed = true
-        return { ...section, content: { ...section.content, tagline } }
+        return { ...block, content: { ...block.content, tagline } }
       }
     }
 
-    return section
+    return block
   })
 
-  return { changed, sections: nextSections }
+  return { blocks: nextBlocks, changed }
 }
 
 export async function seedExistingTenantCatalog({
@@ -414,8 +410,8 @@ export async function seedExistingTenantCatalog({
       const existingConfig = existingConfigs.find(c => c.status === defaultConfig.status)
       if (!existingConfig) {
         await tx.insert(storefrontConfigs).values({
+          blocks: defaultConfig.blocks,
           organizationId: tenantId,
-          sections: defaultConfig.sections,
           status: defaultConfig.status,
           theme: defaultConfig.theme,
         })
@@ -423,11 +419,11 @@ export async function seedExistingTenantCatalog({
         continue
       }
 
-      const { changed, sections } = applySeedHeroCopyToSections(existingConfig.sections, seed)
+      const { blocks, changed } = applySeedHeroCopyToBlocks(existingConfig.blocks, seed)
       if (changed) {
         await tx
           .update(storefrontConfigs)
-          .set({ sections, updatedAt: new Date() })
+          .set({ blocks, updatedAt: new Date() })
           .where(
             and(
               eq(storefrontConfigs.id, existingConfig.id),
@@ -446,68 +442,47 @@ export async function seedExistingTenantCatalog({
   })
 }
 
-function mergeHeroBrandingContent(
-  content: Record<string, unknown>,
-  branding: GeneratedWebsiteData['business']['brandingContent'],
+function buildHeroOverrides(business: GeneratedWebsiteData['business']): Record<string, unknown> {
+  const overrides: Record<string, unknown> = {}
+  if (business.heroImageUrl) overrides.heroImageUrl = business.heroImageUrl
+  if (business.iconEmoji) overrides.iconEmoji = business.iconEmoji
+  if (business.logoUrl) overrides.logoUrl = business.logoUrl
+  return overrides
+}
+
+function buildGalleryOverrides(
+  business: GeneratedWebsiteData['business'],
 ): Record<string, unknown> {
-  return {
-    ...content,
-    ...(branding.heroImageUrl ? { heroImageUrl: branding.heroImageUrl } : {}),
-    ...(branding.iconEmoji ? { iconEmoji: branding.iconEmoji } : {}),
-    ...(branding.logoUrl ? { logoUrl: branding.logoUrl } : {}),
-  }
+  const overrides: Record<string, unknown> = {}
+  if (business.galleryDescription) overrides.description = business.galleryDescription
+  if (business.galleryImages) overrides.images = business.galleryImages
+  return overrides
 }
 
-function mergeSingleBrandingSection(
-  section: EditableStorefrontEntry,
-  branding: GeneratedWebsiteData['business']['brandingContent'],
-  galleryImages: unknown,
-  socialLinks:
-    | { facebook?: string; instagram?: string; tiktok?: string; whatsapp?: string }
-    | undefined,
-): EditableStorefrontEntry {
-  if (section.type === 'hero') {
-    return { ...section, content: mergeHeroBrandingContent(section.content, branding) }
+function mergeSingleBusinessBlock(
+  block: StorefrontBlock,
+  business: GeneratedWebsiteData['business'],
+): StorefrontBlock {
+  switch (block.type as string) {
+    case 'hero':
+      return { ...block, content: { ...block.content, ...buildHeroOverrides(business) } }
+    case 'catalog':
+    case 'catalog_grid':
+      return business.menuDescription
+        ? { ...block, content: { ...block.content, description: business.menuDescription } }
+        : block
+    case 'gallery':
+      return business.galleryDescription || business.galleryImages
+        ? { ...block, content: { ...block.content, ...buildGalleryOverrides(business) } }
+        : block
+    case 'footer':
+    case 'storefront_footer':
+      return business.socialLinks
+        ? { ...block, content: { ...block.content, socialLinks: business.socialLinks } }
+        : block
+    default:
+      return block
   }
-  if ((section.type === 'catalog_grid' || section.type === 'catalog') && branding.menuDescription) {
-    return {
-      ...section,
-      content: { ...section.content, description: branding.menuDescription },
-    }
-  }
-  if (section.type === 'gallery' && (branding.galleryDescription || galleryImages)) {
-    return {
-      ...section,
-      content: {
-        ...section.content,
-        ...(branding.galleryDescription ? { description: branding.galleryDescription } : {}),
-        ...(galleryImages ? { images: galleryImages } : {}),
-      },
-    }
-  }
-  if ((section.type === 'storefront_footer' || section.type === 'footer') && socialLinks) {
-    return { ...section, content: { ...section.content, socialLinks } }
-  }
-  return section
-}
-
-function mergeBrandingSections(
-  baseSections: EditableStorefrontEntry[],
-  branding: GeneratedWebsiteData['business']['brandingContent'],
-): EditableStorefrontEntry[] {
-  const galleryImages = branding.lookbook || branding.imageGallery || branding.images
-  const socialLinks = branding.socialLinks
-    ? {
-        facebook: branding.socialLinks.facebook?.url,
-        instagram: branding.socialLinks.instagram?.url,
-        tiktok: branding.socialLinks.tiktok?.url,
-        whatsapp: branding.socialLinks.whatsapp?.url,
-      }
-    : undefined
-
-  return baseSections.map(section =>
-    mergeSingleBrandingSection(section, branding, galleryImages, socialLinks),
-  )
 }
 
 /**
@@ -532,6 +507,7 @@ export async function persistGeneratedWebsite(
         city: data.business.city || null,
         defaultLocale: resolveSupportedLocale(data.business.defaultLocale),
         googleMapsUrl: data.business.googleMapsUrl || null,
+        logo: data.business.logoUrl || null,
         operatingHours: data.business.operatingHours,
         packageTier: null,
         phone: data.business.phone || null,
@@ -545,13 +521,13 @@ export async function persistGeneratedWebsite(
       throw new Error('Failed to insert tenant record')
     }
     // 1b. Batch insert draft and published storefront configs (Roast Craft defaults, no Chrome headings or reviews)
-    const branding = data.business.brandingContent || {}
-    const themeConfig = data.business.themeConfig || {}
+    const business = data.business
+    const inputTheme = business.theme || {}
 
     const defaultConfigs = buildDefaultStorefrontConfigs({
-      heroSubtitle: branding.tagline || branding.heroSubtitle || undefined,
-      heroTitle: branding.heroTitle || data.business.name,
-      tagline: branding.tagline,
+      heroSubtitle: business.tagline || business.heroSubtitle || undefined,
+      heroTitle: business.heroTitle || business.name,
+      tagline: business.tagline,
     })
 
     const resolvedTheme: StorefrontTheme = {
@@ -561,19 +537,19 @@ export async function persistGeneratedWebsite(
         ROAST_CRAFT_DEFAULTS.colorPalette !== null
           ? { ...ROAST_CRAFT_DEFAULTS.colorPalette }
           : ROAST_CRAFT_DEFAULTS.colorPalette,
-      ...(themeConfig.fontFamily ? { fontFamily: themeConfig.fontFamily } : {}),
-      ...(themeConfig.layoutId ? { layoutId: themeConfig.layoutId } : {}),
-      ...(themeConfig.themeColor ? { themeColor: themeConfig.themeColor } : {}),
-      ...(themeConfig.fbType ? { fbType: themeConfig.fbType } : {}),
-      ...(themeConfig.heroSecondaryAction
-        ? { heroSecondaryAction: themeConfig.heroSecondaryAction }
+      ...(inputTheme.fontFamily ? { fontFamily: inputTheme.fontFamily } : {}),
+      ...(inputTheme.layoutId ? { layoutId: inputTheme.layoutId } : {}),
+      ...(inputTheme.themeColor ? { themeColor: inputTheme.themeColor } : {}),
+      ...(inputTheme.fbType ? { fbType: inputTheme.fbType } : {}),
+      ...(inputTheme.heroSecondaryAction
+        ? { heroSecondaryAction: inputTheme.heroSecondaryAction }
         : {}),
     }
 
     await tx.insert(storefrontConfigs).values(
       defaultConfigs.map(cfg => ({
+        blocks: cfg.blocks.map(block => mergeSingleBusinessBlock(block, business)),
         organizationId: insertedTenant.id,
-        sections: mergeBrandingSections(cfg.sections, branding),
         status: cfg.status,
         theme: resolvedTheme,
       })),

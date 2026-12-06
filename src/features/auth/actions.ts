@@ -176,8 +176,8 @@ export const createStoreOnboardingAction = authActionClient
 
         await tx.insert(storefrontConfigs).values(
           defaultConfigs.map(cfg => ({
+            blocks: cfg.blocks,
             organizationId: newOrg.id,
-            sections: cfg.sections,
             status: cfg.status,
             theme: cfg.theme,
           })),

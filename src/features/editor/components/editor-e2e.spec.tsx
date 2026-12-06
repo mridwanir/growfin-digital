@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
@@ -134,11 +134,12 @@ const mockFnbProduct = {
   ],
 }
 
-const initialSections: StorefrontSection[] = [
+const initialBlocks: StorefrontBlock[] = [
   {
     id: 'sec-hero',
     type: 'hero',
     isVisible: true,
+    region: 'sections',
     sortOrder: 1,
     content: {
       description: 'Nikmati seduhan kopi terbaik setiap hari.',
@@ -151,8 +152,9 @@ const initialSections: StorefrontSection[] = [
   },
   {
     id: 'sec-catalog',
-    type: 'catalog',
+    type: 'catalog_grid',
     isVisible: true,
+    region: 'sections',
     sortOrder: 2,
     content: {
       description: 'Pilihan biji kopi dan minuman segar.',
@@ -164,6 +166,7 @@ const initialSections: StorefrontSection[] = [
     id: 'sec-reviews',
     type: 'reviews',
     isVisible: true,
+    region: 'sections',
     sortOrder: 3,
     content: {
       description: 'Pendapat pelanggan setia kami.',
@@ -175,8 +178,8 @@ const initialSections: StorefrontSection[] = [
 
 const initialConfig: StorefrontConfig = {
   id: 'cfg-e2e-test',
+  blocks: initialBlocks,
   organizationId: mockTenant.id,
-  sections: initialSections,
   status: 'draft',
   updatedAt: new Date(),
   theme: {
@@ -234,7 +237,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Kopi Specialty Nusantara' }),
@@ -253,7 +256,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({
@@ -275,7 +278,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ primaryButtonText: 'Order Online Sekarang' }),
@@ -296,7 +299,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-catalog',
               content: expect.objectContaining({ title: 'Daftar Kopi & Minuman' }),
@@ -318,7 +321,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-reviews',
               content: expect.objectContaining({
@@ -371,7 +374,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-catalog', sortOrder: 1 }),
             expect.objectContaining({
               id: 'sec-hero',
@@ -394,7 +397,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-reviews', isVisible: false }),
           ]),
         }),
@@ -416,7 +419,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-catalog',
               sortOrder: 1,
@@ -448,7 +451,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-reviews', isVisible: true }),
           ]),
         }),

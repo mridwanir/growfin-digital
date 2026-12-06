@@ -2,7 +2,6 @@
 import type { StorefrontGalleryLabels } from '../i18n'
 import type { GalleryBlockContent, StorefrontBlock } from '../types'
 import type { Tenant } from '@/db/schema/auth'
-import type { BrandingContent } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
@@ -65,28 +64,12 @@ function normalizeGalleryEntries(entries: unknown): GalleryItemData[] {
 
 function resolveGalleryItems(
   contentImages: GalleryBlockContent['images'],
-  branding: BrandingContent | undefined,
   formatDefaultCaption: (index: number) => string,
 ): GalleryItemData[] {
   const fromContent = normalizeGalleryEntries(contentImages)
   if (fromContent.length > 0) {
     return fromContent
   }
-
-  if (branding) {
-    const fromLookbook = normalizeGalleryEntries(branding['lookbook'])
-    if (fromLookbook.length > 0) {
-      return fromLookbook
-    }
-
-    const fromBrandingGallery = normalizeGalleryEntries(
-      branding['imageGallery'] ?? branding['images'],
-    )
-    if (fromBrandingGallery.length > 0) {
-      return fromBrandingGallery
-    }
-  }
-
   return DEFAULT_GALLERY_IMAGES.map((imageUrl, index) => ({
     caption: formatDefaultCaption(index + 1),
     imageUrl,
@@ -110,19 +93,10 @@ export function GalleryBlock({ block, tenant, labels, locale, className }: Galle
       },
     },
   })
-  const branding =
-    tenant && 'brandingContent' in tenant
-      ? ((tenant.brandingContent as BrandingContent | null | undefined) ?? undefined)
-      : undefined
+  const title = block.content.title?.trim() || resolvedLabels.defaultTitle
+  const description = block.content.description?.trim() || undefined
 
-  const title =
-    block.content.title?.trim() || branding?.galleryTitle?.trim() || resolvedLabels.defaultTitle
-  const description =
-    block.content.description?.trim() || branding?.galleryDescription?.trim() || undefined
-
-  const items = resolveGalleryItems(block.content.images, branding, index =>
-    t('defaultCaption', { index }),
-  )
+  const items = resolveGalleryItems(block.content.images, index => t('defaultCaption', { index }))
 
   return (
     <section

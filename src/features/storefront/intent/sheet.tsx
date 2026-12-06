@@ -46,7 +46,6 @@ import { getTransactionIntentAdapter } from './adapter'
 import { useOptionalStorefrontIntent } from './context'
 
 export interface StorefrontIntentSheetTenant {
-  brandingContent?: unknown
   defaultLocale?: AppLocale | string | null
   fulfillmentModes?: ReadonlyArray<FulfillmentMode>
   name: string
@@ -666,7 +665,6 @@ export function StorefrontIntentSheet({
   const resolvedOpen = open !== undefined ? open : (intent?.isSheetOpen ?? false)
   const resolvedTenant: StorefrontIntentSheetTenant = tenant ?? {
     name: intent?.tenant.name ?? '',
-    brandingContent: intent?.tenant.brandingContent,
     defaultLocale: intent?.tenant.defaultLocale,
     fulfillmentModes: intent?.fulfillmentModes,
     phone: intent?.tenant.phone,

@@ -480,8 +480,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       const publishedConfig = configs.find(c => c.status === 'published')
       expect(draftConfig?.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       expect(publishedConfig?.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-      expect(draftConfig?.sections).toEqual(expectedConfigs[0].sections)
-      expect(publishedConfig?.sections).toEqual(expectedConfigs[1].sections)
+      expect(draftConfig?.blocks).toEqual(expectedConfigs[0].blocks)
+      expect(publishedConfig?.blocks).toEqual(expectedConfigs[1].blocks)
 
       // Assert status: 'active' catalog rows persisted atomically
       const persistedCategories = await db
@@ -641,7 +641,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         for (const config of configs) {
           expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
           const expectedForStatus = expectedEmptyDefaults.find(c => c.status === config.status)
-          expect(config.sections).toEqual(expectedForStatus?.sections)
+          expect(config.blocks).toEqual(expectedForStatus?.blocks)
         }
 
         // Now OpenAI recovers and merchant retries via POST /api/generate
@@ -729,12 +729,12 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           .from(storefrontConfigs)
           .where(eq(storefrontConfigs.organizationId, fallbackOrgId))
         for (const cfg of updatedConfigs) {
-          expect(cfg.sections.find(s => s.type === 'hero')?.content).toEqual({
+          expect(cfg.blocks.find(s => s.type === 'hero')?.content).toEqual({
             showOperationalBadge: true,
             subtitle: 'Perawatan rambut profesional',
             title: 'Salon Fallback Cantik',
           })
-          expect(cfg.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({
+          expect(cfg.blocks.find(s => s.type === 'storefront_footer')?.content).toEqual({
             tagline: 'Tampil percaya diri setiap hari',
           })
         }

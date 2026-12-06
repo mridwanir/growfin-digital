@@ -1,5 +1,5 @@
 import type { UpdateTenantSettingsInput } from './types'
-import type { OperatingHours } from '@/db/schema/storefront'
+import type { OperatingHours } from '@/db/schema/auth'
 
 import { eq } from 'drizzle-orm'
 

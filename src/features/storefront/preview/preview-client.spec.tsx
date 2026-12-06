@@ -1,5 +1,5 @@
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
@@ -30,11 +30,12 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
     return promise
   }
-  const initialSections: StorefrontSection[] = [
+  const initialBlocks: StorefrontBlock[] = [
     {
       id: 'sec-hero',
       type: 'hero',
       isVisible: true,
+      region: 'sections',
       sortOrder: 1,
       content: {
         subtitle: 'Authentic Specialty Coffee',
@@ -43,8 +44,9 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     },
     {
       id: 'sec-catalog',
-      type: 'catalog',
+      type: 'catalog_grid',
       isVisible: true,
+      region: 'sections',
       sortOrder: 2,
       content: {
         title: 'Daftar Menu',
@@ -54,8 +56,8 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
   const initialConfig: StorefrontConfig = {
     id: 'cfg-preview-1',
+    blocks: initialBlocks,
     organizationId: mockStorefrontTenant.id,
-    sections: initialSections,
     status: 'draft',
     updatedAt: new Date(),
     theme: {
@@ -119,11 +121,12 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
     await expect.element(page.getByText('Initial Draft Hero Title')).toBeVisible()
 
-    const updatedSections: StorefrontSection[] = [
+    const updatedBlocks: StorefrontBlock[] = [
       {
         id: 'sec-hero',
         type: 'hero',
         isVisible: true,
+        region: 'sections',
         sortOrder: 1,
         content: {
           subtitle: 'Updated From Editor Sidebar',
@@ -135,7 +138,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     dispatchParentMessage({
       type: MERACIK_PREVIEW_UPDATE,
       payload: {
-        sections: updatedSections,
+        blocks: updatedBlocks,
       },
     })
 
@@ -197,12 +200,13 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     dispatchParentMessage({
       type: 'SOME_UNRELATED_EVENT',
       payload: {
-        sections: [
+        blocks: [
           {
             id: 'sec-hero',
             type: 'hero',
             content: { title: 'Should NOT Appear' },
             isVisible: true,
+            region: 'sections',
             sortOrder: 1,
           },
         ],
@@ -294,7 +298,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
       <StorefrontPreviewClient
         categories={mockFnbCategories}
         chrome={previewChrome}
-        config={{ ...initialConfig, sections: blocksWithHeader as unknown as StorefrontSection[] }}
+        config={{ ...initialConfig, blocks: blocksWithHeader }}
         products={[mockSimpleProduct]}
         tenant={tenant}
       />,
@@ -308,7 +312,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     dispatchParentMessage({
       type: MERACIK_PREVIEW_UPDATE,
       payload: {
-        sections: [{ ...blocksWithHeader[0], isVisible: false }, blocksWithHeader[1]],
+        blocks: [{ ...blocksWithHeader[0], isVisible: false }, blocksWithHeader[1]],
       },
     })
 
@@ -320,7 +324,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     dispatchParentMessage({
       type: MERACIK_PREVIEW_UPDATE,
       payload: {
-        sections: blocksWithHeader,
+        blocks: blocksWithHeader,
       },
     })
 
@@ -427,11 +431,12 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
     document.body.appendChild(decoyIframe)
 
     try {
-      const maliciousSections = [
+      const maliciousBlocks: StorefrontBlock[] = [
         {
           id: 'sec-hero',
-          type: 'hero' as const,
+          type: 'hero',
           isVisible: true,
+          region: 'sections',
           sortOrder: 1,
           content: {
             subtitle: 'Should Never Render',
@@ -457,7 +462,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
             source,
             data: {
               type: MERACIK_PREVIEW_UPDATE,
-              payload: { sections: maliciousSections },
+              payload: { blocks: maliciousBlocks },
             },
           }),
         )
@@ -484,11 +489,12 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
           data: {
             type: MERACIK_PREVIEW_UPDATE,
             payload: {
-              sections: [
+              blocks: [
                 {
                   id: 'sec-hero',
                   type: 'hero',
                   isVisible: true,
+                  region: 'sections',
                   sortOrder: 1,
                   content: {
                     subtitle: 'Synced From Parent',
@@ -538,11 +544,12 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
           data: {
             type: MERACIK_PREVIEW_UPDATE,
             payload: {
-              sections: [
+              blocks: [
                 {
                   id: 'sec-hero',
                   type: 'hero',
                   isVisible: true,
+                  region: 'sections',
                   sortOrder: 1,
                   content: {
                     subtitle: 'Should Be Rejected',

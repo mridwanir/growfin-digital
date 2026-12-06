@@ -119,13 +119,13 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     for (const config of configs) {
       expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-      const serialized = JSON.stringify(config.sections)
+      const serialized = JSON.stringify(config.blocks)
       for (const frozenHeading of FROZEN_CHROME_HEADINGS) {
         expect(serialized).not.toContain(frozenHeading)
       }
-      const heroSection = config.sections.find(s => s.type === 'hero')
-      const footerSection = config.sections.find(s => s.type === 'storefront_footer')
-      const otherSections = config.sections.filter(
+      const heroSection = config.blocks.find(s => s.type === 'hero')
+      const footerSection = config.blocks.find(s => s.type === 'storefront_footer')
+      const otherSections = config.blocks.filter(
         s => s.type !== 'hero' && s.type !== 'storefront_footer',
       )
       expect(heroSection?.content.title).toBeDefined()
@@ -159,7 +159,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       .where(eq(storefrontConfigs.organizationId, fallbackResult.data.tenantId))
     for (const config of fallbackConfigs) {
       expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-      for (const section of config.sections) {
+      for (const section of config.blocks) {
         expect(section.content).not.toHaveProperty('title')
         expect(section.content).not.toHaveProperty('subtitle')
         expect(section.content).not.toHaveProperty('tagline')
@@ -242,10 +242,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
         defaultLocale: 'en',
         operatingHours: {},
         phone: '081234567899',
-        themeConfig: { layoutId: 'modern' },
-        brandingContent: {
-          tagline: 'Freshly roasted daily',
-        },
+        tagline: 'Freshly roasted daily',
+        theme: { layoutId: 'modern' },
       },
       products: [
         {
@@ -271,10 +269,10 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     expect(configs).toHaveLength(2)
 
     for (const config of configs) {
-      const catalogSection = config.sections.find(s => s.type === 'catalog_grid')
-      const reviewsSection = config.sections.find(s => s.type === 'reviews')
-      const gallerySection = config.sections.find(s => s.type === 'gallery')
-      const hoursSection = config.sections.find(s => s.type === 'operating_hours')
+      const catalogSection = config.blocks.find(s => s.type === 'catalog_grid')
+      const reviewsSection = config.blocks.find(s => s.type === 'reviews')
+      const gallerySection = config.blocks.find(s => s.type === 'gallery')
+      const hoursSection = config.blocks.find(s => s.type === 'operating_hours')
 
       expect(catalogSection?.content).not.toHaveProperty('title')
       expect(reviewsSection?.content).not.toHaveProperty('title')

@@ -1927,13 +1927,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         packageTier: 'starter',
         siteActiveUntil: null,
         status: 'published',
-        brandingContent: {
-          heroTitle: 'Selamat Datang',
-          tagline: 'Kelezatan Asli Nusantara',
-        },
-        themeConfig: {
+        theme: {
           fbType: 'DINE_IN',
-          layoutId: 'fnb-theme-classic',
+          layoutId: 'roast-craft',
         },
       })
       activeFixtures.push(fixture)

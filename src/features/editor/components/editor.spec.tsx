@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { Activity, useState } from 'react'
@@ -86,11 +86,23 @@ const mockTenant: Tenant = {
   updatedAt: new Date(),
 }
 
-const mockSections: StorefrontSection[] = [
+const mockBlocks: StorefrontBlock[] = [
+  {
+    id: 'blk-header-nav',
+    type: 'header_nav',
+    isVisible: true,
+    region: 'header',
+    sortOrder: 1,
+    content: {
+      showSearch: true,
+      showTray: true,
+    },
+  },
   {
     id: 'sec-hero',
     type: 'hero',
     isVisible: true,
+    region: 'sections',
     sortOrder: 1,
     content: {
       subtitle: 'Belanja mudah dan cepat',
@@ -99,8 +111,9 @@ const mockSections: StorefrontSection[] = [
   },
   {
     id: 'sec-catalog',
-    type: 'catalog',
+    type: 'catalog_grid',
     isVisible: true,
+    region: 'sections',
     sortOrder: 2,
     content: {
       title: 'Katalog Menu Kami',
@@ -110,6 +123,7 @@ const mockSections: StorefrontSection[] = [
     id: 'sec-reviews',
     type: 'reviews',
     isVisible: true,
+    region: 'sections',
     sortOrder: 3,
     content: {
       title: 'Ulasan Pelanggan',
@@ -119,8 +133,8 @@ const mockSections: StorefrontSection[] = [
 
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-editor-1',
+  blocks: mockBlocks,
   organizationId: mockTenant.id,
-  sections: mockSections,
   status: 'draft',
   updatedAt: new Date(),
   theme: {
@@ -152,9 +166,9 @@ describe('StorefrontEditor compound components and context', () => {
     function ContextProbe() {
       const { activeViewport } = useEditorViewport()
       const { saveStatus } = useEditorSaveStatus()
-      const { sections, selectedBlockId, tenant, updatedAt } = useEditorStore(
+      const { blocks, selectedBlockId, tenant, updatedAt } = useEditorStore(
         useShallow(state => ({
-          sections: state.sections,
+          blocks: state.blocks,
           selectedBlockId: state.selectedBlockId,
           tenant: state.tenant,
           updatedAt: state.updatedAt,
@@ -166,7 +180,7 @@ describe('StorefrontEditor compound components and context', () => {
           <span data-testid="probe-viewport">{activeViewport}</span>
           <span data-testid="probe-status">{saveStatus}</span>
           <span data-testid="probe-selected">{selectedBlockId}</span>
-          <span data-testid="probe-sections-count">{sections.length}</span>
+          <span data-testid="probe-sections-count">{blocks.length}</span>
           <span data-testid="probe-draft-updated-is-date">{String(updatedAt instanceof Date)}</span>
           <span data-testid="probe-tenant-created-is-date">
             {String(tenant.createdAt instanceof Date)}
@@ -244,8 +258,8 @@ describe('StorefrontEditor compound components and context', () => {
 
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledTimes(1)
-    const savedSections = mockSave.mock.calls[0]?.[0]?.sections ?? []
-    const updatedSections = savedSections.filter(s => s.region === 'sections')
+    const savedBlocks = mockSave.mock.calls[0]?.[0]?.blocks ?? []
+    const updatedSections = savedBlocks.filter(s => s.region === 'sections')
     expect(updatedSections[0]?.id).toBe('sec-catalog')
     expect(updatedSections[0]?.sortOrder).toBe(1)
     expect(updatedSections[1]?.id).toBe('sec-hero')
@@ -279,7 +293,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        sections: expect.arrayContaining([
+        blocks: expect.arrayContaining([
           expect.objectContaining({ id: 'sec-hero', isVisible: false }),
         ]),
       }),
@@ -327,7 +341,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        sections: expect.arrayContaining([
+        blocks: expect.arrayContaining([
           expect.objectContaining({
             id: 'sec-hero',
             content: expect.objectContaining({ title: 'Kopi Susu Premium' }),
@@ -362,7 +376,7 @@ describe('StorefrontEditor compound components and context', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Updated via Inspector' }),
@@ -428,7 +442,7 @@ describe('StorefrontEditor compound components and context', () => {
       expect(mockSave).toHaveBeenCalledWith(
         expect.objectContaining({
           theme: mockInitialConfig.theme,
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Kopi Susu Mantap' }),
@@ -591,7 +605,7 @@ describe('StorefrontEditor compound components and context', () => {
       validationErrors: {
         formErrors: [],
         fieldErrors: {
-          sections: ['Invalid storefront block'],
+          blocks: ['Invalid storefront block'],
         },
       },
     })
@@ -656,7 +670,7 @@ describe('StorefrontEditor compound components and context', () => {
     ]
     const ctaConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: ctaBlocks as unknown as StorefrontSection[],
+      blocks: ctaBlocks,
     }
 
     const { rerender } = await renderEditor(
@@ -801,7 +815,7 @@ describe('StorefrontEditor compound components and context', () => {
         expect.objectContaining({
           type: MERACIK_PREVIEW_UPDATE,
           payload: expect.objectContaining({
-            sections: expect.arrayContaining([
+            blocks: expect.arrayContaining([
               expect.objectContaining({
                 id: 'sec-hero',
                 content: expect.objectContaining({ title: 'Kopi Artisan Terbaik' }),
@@ -876,11 +890,12 @@ describe('StorefrontEditor compound components and context', () => {
       const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
       const restoredConfig: StorefrontConfig = {
         ...mockInitialConfig,
-        sections: [
+        blocks: [
           {
             id: 'sec-hero',
             type: 'hero',
             isVisible: true,
+            region: 'sections',
             sortOrder: 1,
             content: {
               subtitle: 'Published Subtitle',
@@ -935,7 +950,7 @@ describe('StorefrontEditor compound components and context', () => {
         expect.objectContaining({
           type: MERACIK_PREVIEW_UPDATE,
           payload: expect.objectContaining({
-            sections: expect.arrayContaining([
+            blocks: expect.arrayContaining([
               expect.objectContaining({
                 id: 'sec-hero',
                 content: expect.objectContaining({ title: 'Published Baseline Hero' }),
@@ -1013,7 +1028,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     const emptyConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: [],
+      blocks: [],
       theme: {
         ...mockInitialConfig.theme,
         themeColor: '#123456',
@@ -1174,7 +1189,7 @@ describe('StorefrontEditor compound components and context', () => {
     }))
     const allBlocksConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: allElevenBlocks,
+      blocks: allElevenBlocks,
     }
 
     await renderEditor(
@@ -1235,7 +1250,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     const hoursConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: ROAST_CRAFT_MANIFEST.defaultBlocks,
+      blocks: ROAST_CRAFT_MANIFEST.defaultBlocks,
     }
 
     await renderEditor(
@@ -1259,7 +1274,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledTimes(1)
     const savedPayload = mockSave.mock.calls[0]?.[0]
-    const hoursBlock = savedPayload?.sections?.find(s => s.type === 'operating_hours')
+    const hoursBlock = savedPayload?.blocks?.find(s => s.type === 'operating_hours')
     expect(hoursBlock?.content?.schedules).toEqual([
       { close: '21:00', day: 'friday', isClosed: true, open: '08:00' },
     ])
@@ -1397,7 +1412,7 @@ describe('StorefrontEditor compound components and context', () => {
       expect(mockSave).toHaveBeenCalledTimes(1)
       expect(mockSave).toHaveBeenCalledWith(
         expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Pending Activity Flush' }),

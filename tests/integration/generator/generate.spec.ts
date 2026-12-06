@@ -91,18 +91,15 @@ const mockWebsiteOutput: GeneratedWebsiteData = generatedWebsiteSchema.parse({
     category: 'Coffee Shop & Roastery',
     city: 'Jakarta Selatan',
     googleMapsUrl: 'https://maps.google.com/?cid=123456789',
+    heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
+    heroTitle: 'Nikmati Kopi Senja Autentik',
     phone: '6281234567890',
     tagline: 'Secangkir Kopi Terbaik di Jakarta',
-    brandingContent: {
-      heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
-      heroTitle: 'Nikmati Kopi Senja Autentik',
-      tagline: 'Secangkir Kopi Terbaik di Jakarta',
-    },
     operatingHours: {
       raw: 'Senin - Minggu: 08:00 - 22:00',
       schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
-    themeConfig: {
+    theme: {
       fbType: 'DINE_IN',
       layoutId: 'fnb-theme-classic',
       themeColor: '#78350f',
@@ -379,14 +376,15 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       .where(eq(storefrontConfigs.organizationId, fixture.tenantId))
     expect(persistedConfigs).toHaveLength(2)
     for (const cfg of persistedConfigs) {
-      expect(cfg.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+      expect(cfg.blocks.find(s => s.type === 'hero')?.content).toEqual({
+        showOperationalBadge: true,
         subtitle: 'Diseduh dengan biji kopi pilihan nusantara',
         title: 'Nikmati Kopi Senja Autentik',
       })
-      expect(cfg.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+      expect(cfg.blocks.find(s => s.type === 'storefront_footer')?.content).toEqual({
         tagline: 'Secangkir Kopi Terbaik di Jakarta',
       })
-      expect(cfg.sections.find(s => s.id === 'sec-reviews')?.content).toEqual({})
+      expect(cfg.blocks.find(s => s.type === 'reviews')?.content).toEqual({})
     }
 
     // Assert Categories, Products, Variants, Variant Options inserted for fixture.tenantId

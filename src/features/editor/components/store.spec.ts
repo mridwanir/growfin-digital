@@ -91,8 +91,8 @@ const initialBlocks: StorefrontBlock[] = [
 
 const initialConfig: StorefrontConfig = {
   id: 'cfg-store-1',
+  blocks: initialBlocks,
   organizationId: mockTenant.id,
-  sections: initialBlocks,
   status: 'published',
   updatedAt: new Date('2026-01-01T00:00:00Z'),
   theme: {
@@ -134,7 +134,7 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
     expect(state.hasUnpublishedEdits).toBe(false)
     expect(state.history.past).toEqual([])
     expect(state.history.future).toEqual([])
-    expect(state.sections).toHaveLength(4)
+    expect(state.blocks).toHaveLength(4)
     expect('organizationId' in state).toBe(false)
     expect('configId' in state).toBe(false)
     expect('configStatus' in state).toBe(false)
@@ -188,8 +188,8 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
 
     // moveBlock moves blk-hero down after blk-catalog
     store.getState().moveBlock('blk-hero', 'down')
-    const afterMoveSections = store.getState().sections.filter(b => b.region === 'sections')
-    expect(afterMoveSections.map(b => [b.id, b.sortOrder])).toEqual([
+    const afterMoveBlocks = store.getState().blocks.filter(b => b.region === 'sections')
+    expect(afterMoveBlocks.map(b => [b.id, b.sortOrder])).toEqual([
       ['blk-catalog', 1],
       ['blk-hero', 2],
     ])
@@ -197,24 +197,24 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
 
     // toggleBlockVisibility updates isVisible
     store.getState().toggleBlockVisibility('blk-catalog', false)
-    expect(store.getState().sections.find(b => b.id === 'blk-catalog')?.isVisible).toBe(false)
+    expect(store.getState().blocks.find(b => b.id === 'blk-catalog')?.isVisible).toBe(false)
 
     // addBlock adds allowlisted block and selects it
     store.getState().addBlock('sections', 'reviews')
-    const addedReview = store.getState().sections.find(b => b.type === 'reviews')
+    const addedReview = store.getState().blocks.find(b => b.type === 'reviews')
     expect(addedReview).toBeDefined()
     expect(store.getState().selectedBlockId).toBe(addedReview?.id)
 
     // deleteBlock removes selected block and selects fallback neighbor
     store.getState().deleteBlock(addedReview!.id)
-    expect(store.getState().sections.some(b => b.id === addedReview!.id)).toBe(false)
+    expect(store.getState().blocks.some(b => b.id === addedReview!.id)).toBe(false)
     expect(store.getState().selectedBlockId).toBe('blk-hero')
     // reorderBlocks normalizes and reindexes
     store.getState().reorderBlocks([
       { ...initialBlocks[2]!, sortOrder: 1 },
       { ...initialBlocks[1]!, sortOrder: 2 },
     ])
-    expect(store.getState().sections.map(b => [b.id, b.sortOrder])).toEqual([
+    expect(store.getState().blocks.map(b => [b.id, b.sortOrder])).toEqual([
       ['blk-catalog', 1],
       ['blk-hero', 2],
     ])
@@ -251,7 +251,7 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
 
     // Still 1 undo step for the whole typing burst
     expect(store.getState().history.past).toHaveLength(1)
-    expect(store.getState().sections.find(b => b.id === 'blk-hero')?.content.title).toBe('ABC')
+    expect(store.getState().blocks.find(b => b.id === 'blk-hero')?.content.title).toBe('ABC')
 
     // Changing selectedBlockId breaks coalescing boundary even within 500ms
     store.getState().setSelectedBlockId('blk-catalog')
@@ -298,7 +298,7 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
     expect(saveStorefrontDraftAction).toHaveBeenCalledTimes(1)
     expect(saveStorefrontDraftAction).toHaveBeenCalledWith(
       expect.objectContaining({
-        sections: expect.arrayContaining([
+        blocks: expect.arrayContaining([
           expect.objectContaining({
             id: 'blk-hero',
             content: expect.objectContaining({ title: 'Flush Me' }),
@@ -317,7 +317,7 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
       ...initialConfig,
       theme: { layoutId: 'roast-craft', themeColor: '#000000' },
       updatedAt: new Date('2026-05-01T00:00:00Z'),
-      sections: [
+      blocks: [
         {
           id: 'blk-catalog',
           type: 'catalog_grid',

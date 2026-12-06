@@ -41,25 +41,17 @@ export function normalizeWaNumber(phone?: string | null): string {
 }
 
 /**
- * Resolves and normalizes a tenant's WhatsApp contact number from branding content, explicit
- * waNumber, or fallback phone number.
+ * Resolves and normalizes a tenant's WhatsApp contact number from explicit waNumber or fallback
+ * phone number.
  */
 export function resolveTenantWhatsAppNumber(
   tenant?: {
-    brandingContent?: unknown
     phone?: string | null
     waNumber?: string | null
   } | null,
 ): string {
   if (!tenant) return ''
-  const branding = (tenant.brandingContent as Record<string, unknown> | null) || {}
-  const socialLinks = branding.socialLinks as Record<string, { url?: string }> | undefined
-  const candidates = [
-    socialLinks?.whatsapp?.url,
-    typeof branding.waNumber === 'string' ? branding.waNumber : undefined,
-    tenant.waNumber,
-    tenant.phone,
-  ]
+  const candidates = [tenant.waNumber, tenant.phone]
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue
     const normalized = normalizeWaNumber(candidate)

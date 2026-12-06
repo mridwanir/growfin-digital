@@ -93,7 +93,7 @@ export function StorefrontPreviewClient({
                   : payload.theme,
             }
           : {}),
-        ...(payload.sections !== undefined ? { sections: payload.sections } : {}),
+        ...(payload.blocks !== undefined ? { blocks: payload.blocks } : {}),
       }))
     }
 
@@ -129,6 +129,7 @@ export function StorefrontPreviewClient({
       hasVisibleHeaderNav={headerNavVisible}
       locale={locale}
       tenant={tenant}
+      theme={config.theme}
     >
       {!isInIframe && (
         <aside

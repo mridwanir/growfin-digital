@@ -87,14 +87,9 @@ export const mockRetailProduct: ProductWithVariants = {
 export const mockStorefrontTenant = {
   id: 'fnb-tenant-123',
   name: 'Kopi Artisan Senopati',
+  businessType: 'fnb' as const,
   category: 'Cafe & Coffee Shop',
   fulfillmentModes: ['DINE_IN', 'TAKEAWAY', 'PICKUP', 'DELIVERY'] as const,
   phone: '081234567890',
   waNumber: '6281234567890',
-  brandingContent: {
-    waNumber: '6281234567890',
-  },
-  themeConfig: {
-    fulfillmentModes: ['DINE_IN', 'TAKEAWAY', 'PICKUP', 'DELIVERY'],
-  },
 }

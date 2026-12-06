@@ -51,7 +51,7 @@ export function useEditorActions() {
 export function useSelectedBlock(): StorefrontBlock | undefined {
   return useEditorStore(state =>
     state.selectedBlockId
-      ? state.sections.find(block => block.id === state.selectedBlockId)
+      ? state.blocks.find(block => block.id === state.selectedBlockId)
       : undefined,
   )
 }

@@ -1,6 +1,6 @@
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { ProductWithVariants } from '@/features/storefront'
 import type { StorefrontBlock } from '@/features/storefront/types'
 
@@ -121,8 +121,8 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
     const blocks: StorefrontBlock[] = ROAST_CRAFT_MANIFEST.defaultBlocks
     const retailConfig: StorefrontConfig = {
       id: 'cfg-retail-1',
+      blocks,
       organizationId: retailTenant.id,
-      sections: blocks,
       status: 'published',
       updatedAt: new Date(),
       theme: {
@@ -145,7 +145,7 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
   })
 
   it('normalizes legacy 6-section configs cleanly via normalizeStorefrontBlocks and StorefrontConfigSchema before rendering', () => {
-    const legacySections: StorefrontSection[] = [
+    const legacySections = [
       {
         id: 'sec-hero',
         type: 'hero',
@@ -171,14 +171,14 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
 
     const normalized = normalizeStorefrontBlocks(legacySections)
     const validated = StorefrontConfigSchema.parse({
-      sections: normalized,
+      blocks: normalized,
       theme: { layoutId: 'modern', themeColor: '#C6936B' },
     })
 
     const legacyConfig: StorefrontConfig = {
       id: 'cfg-legacy-1',
+      blocks: validated.blocks,
       organizationId: fnbTenant.id,
-      sections: validated.sections as StorefrontBlock[],
       status: 'published',
       theme: validated.theme,
       updatedAt: new Date(),

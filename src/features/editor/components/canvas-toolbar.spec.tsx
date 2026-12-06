@@ -72,8 +72,8 @@ const mockBlocks: StorefrontBlock[] = [
 
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-canvas-1',
+  blocks: mockBlocks,
   organizationId: mockTenant.id,
-  sections: mockBlocks,
   status: 'draft',
   updatedAt: new Date(),
   theme: {

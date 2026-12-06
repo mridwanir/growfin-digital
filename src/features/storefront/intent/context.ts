@@ -5,7 +5,6 @@ import type { StorefrontIntentChromeLabels } from '../i18n'
 import type { FulfillmentMode } from '../utils/fulfillment'
 import type { TransactionIntentAdapter } from './adapter'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
-import type { ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
 import { createContext, useContext } from 'react'
@@ -13,13 +12,11 @@ import { createContext, useContext } from 'react'
 export interface StorefrontIntentTenant {
   id?: string
   name: string
-  brandingContent?: Record<string, unknown> | null
   defaultLocale?: AppLocale | string | null
   businessType?: BusinessType | null
   category?: string | null
   phone?: string | null
   slug?: string
-  themeConfig?: ThemeConfig | Record<string, unknown> | null
   transactionIntent?: TransactionIntent | null
   waNumber?: string | null
   [key: string]: unknown

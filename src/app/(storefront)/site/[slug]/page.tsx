@@ -103,6 +103,7 @@ export default async function SitePage({ params }: SitePageProps) {
       hasVisibleHeaderNav={headerNavVisible}
       locale={tenantLocale}
       tenant={tenant}
+      theme={config.theme}
     >
       <script
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}

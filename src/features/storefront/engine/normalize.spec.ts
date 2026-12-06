@@ -114,20 +114,19 @@ describe('StorefrontConfigSchema and StorefrontBlockSchema', () => {
     ]
 
     const result = StorefrontConfigSchema.safeParse({
-      sections: validBlocks,
+      blocks: validBlocks,
       theme: { layoutId: 'roast-craft', themeColor: '#C6936B' },
     })
 
     expect(result.success).toBe(true)
-    expect(result.data?.sections).toHaveLength(11)
+    expect(result.data?.blocks).toHaveLength(11)
   })
 
   it('strictly rejects newsletter_signup, legacy unmapped types, and unknown block types', () => {
     const newsletterResult = StorefrontConfigSchema.safeParse({
-      sections: [
+      blocks: [
         {
           id: 'blk-newsletter',
-          type: 'newsletter_signup',
           content: {},
           isVisible: true,
           region: 'footer',

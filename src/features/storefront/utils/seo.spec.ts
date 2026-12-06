@@ -372,7 +372,7 @@ describe('SEO Domain Module (seo.ts)', () => {
         status: 'published' as const,
         theme: { layoutId: 'roast-craft', themeColor: '#C6936B' },
         updatedAt: new Date('2025-01-01T00:00:00Z'),
-        sections: [
+        blocks: [
           {
             id: 'blk-hero',
             type: 'hero' as const,

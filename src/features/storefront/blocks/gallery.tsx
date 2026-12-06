@@ -1,19 +1,21 @@
 /* oxlint-disable next/no-img-element, tailwindcss/no-hardcoded-colors -- Dynamic CDN images and Roast Craft Variant B theme palette */
 import type { StorefrontGalleryLabels } from '../i18n'
-import type { GalleryBlockContent, SerializedTenant, StorefrontBlock } from '../types'
-import type { BrandingContent } from '@/db/schema/storefront'
+import type { GalleryBlockContent, StorefrontBlock } from '../types'
+import type { Tenant } from '@/db/schema/auth'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
+import { createTranslator } from 'use-intl/core'
 
-import { DEFAULT_GALLERY_LABELS, formatChromeTemplate } from '../i18n'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 export interface GalleryBlockProps {
   block: StorefrontBlock<GalleryBlockContent>
-  tenant?: SerializedTenant
-  labels?: Partial<StorefrontGalleryLabels>
+  tenant?: Tenant
+  labels: StorefrontGalleryLabels
+  locale?: AppLocale
   className?: string
 }
-
 interface GalleryItemData {
   imageUrl: string
   caption?: string
@@ -62,51 +64,39 @@ function normalizeGalleryEntries(entries: unknown): GalleryItemData[] {
 
 function resolveGalleryItems(
   contentImages: GalleryBlockContent['images'],
-  branding: BrandingContent | undefined,
-  defaultCaptionTemplate: string,
+  formatDefaultCaption: (index: number) => string,
 ): GalleryItemData[] {
   const fromContent = normalizeGalleryEntries(contentImages)
   if (fromContent.length > 0) {
     return fromContent
   }
-
-  if (branding) {
-    const fromLookbook = normalizeGalleryEntries(branding['lookbook'])
-    if (fromLookbook.length > 0) {
-      return fromLookbook
-    }
-
-    const fromBrandingGallery = normalizeGalleryEntries(
-      branding['imageGallery'] ?? branding['images'],
-    )
-    if (fromBrandingGallery.length > 0) {
-      return fromBrandingGallery
-    }
-  }
-
   return DEFAULT_GALLERY_IMAGES.map((imageUrl, index) => ({
-    caption: formatChromeTemplate(defaultCaptionTemplate, { index: index + 1 }),
+    caption: formatDefaultCaption(index + 1),
     imageUrl,
   }))
 }
 
-export function GalleryBlock({ block, tenant, labels, className }: GalleryBlockProps) {
+export function GalleryBlock({ block, tenant, labels, locale, className }: GalleryBlockProps) {
   if (!block.isVisible) {
     return null
   }
 
-  const resolvedLabels = { ...DEFAULT_GALLERY_LABELS, ...labels }
-  const branding =
-    tenant && 'brandingContent' in tenant
-      ? ((tenant.brandingContent as BrandingContent | null | undefined) ?? undefined)
-      : undefined
+  const resolvedLabels = labels
+  const resolvedLocale = resolveSupportedLocale(locale ?? tenant?.defaultLocale)
+  const t = createTranslator({
+    locale: resolvedLocale,
+    namespace: 'gallery',
+    messages: {
+      gallery: {
+        defaultCaption: resolvedLabels.defaultCaption,
+        photoAlt: resolvedLabels.photoAlt,
+      },
+    },
+  })
+  const title = block.content.title?.trim() || resolvedLabels.defaultTitle
+  const description = block.content.description?.trim() || undefined
 
-  const title =
-    block.content.title?.trim() || branding?.galleryTitle?.trim() || resolvedLabels.defaultTitle
-  const description =
-    block.content.description?.trim() || branding?.galleryDescription?.trim() || undefined
-
-  const items = resolveGalleryItems(block.content.images, branding, resolvedLabels.defaultCaption)
+  const items = resolveGalleryItems(block.content.images, index => t('defaultCaption', { index }))
 
   return (
     <section
@@ -122,8 +112,7 @@ export function GalleryBlock({ block, tenant, labels, className }: GalleryBlockP
 
         <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
           {items.map((item, index) => {
-            const alt =
-              item.caption || formatChromeTemplate(resolvedLabels.photoAlt, { index: index + 1 })
+            const alt = item.caption || t('photoAlt', { index: index + 1 })
 
             return (
               <figure

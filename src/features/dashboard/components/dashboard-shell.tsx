@@ -9,6 +9,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/s
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
+import { buildDashboardSidebarLabels } from './labels'
 import { DashboardSidebar } from './sidebar'
 
 export interface DashboardShellProps {
@@ -28,7 +29,8 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const resolvedLocale = resolveSupportedLocale(currentLocale)
   const t = createLocaleTranslator(resolvedLocale, 'dashboard')
-
+  const billingT = createLocaleTranslator(resolvedLocale, 'billing')
+  const sidebarLabels = buildDashboardSidebarLabels(t, billingT)
   return (
     <SidebarProvider style={{ '--sidebar-width': '15rem' } as CSSProperties}>
       <a
@@ -41,6 +43,7 @@ export function DashboardShell({
         baseDomain={baseDomain}
         currentLocale={resolvedLocale}
         currentTenant={currentTenant}
+        labels={sidebarLabels}
         user={user}
       />
       <SidebarInset className="bg-page text-body">

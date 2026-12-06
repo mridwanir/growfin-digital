@@ -4,12 +4,15 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 
 import { resolveMapsLinkInputSchema } from '@/features/generator'
 import { resolveOnboardingMapsLink } from '@/features/generator/server'
-import { getSession } from '@/lib/auth/server'
+import { getTrustedClientIp } from '@/lib/http/client-ip'
 import { parseJsonBody } from '@/lib/http/request'
 import { NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
+
+export const maxDuration = 30
 
 async function resolveRequestLocale(
   request: NextRequest,
@@ -34,11 +37,6 @@ async function resolveRequestLocale(
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession(request.headers)
-    if (!session.data?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
     const bodyResult = await parseJsonBody(request)
     if ('response' in bodyResult) {
       return bodyResult.response
@@ -51,19 +49,19 @@ export async function POST(request: NextRequest) {
           code: 'INVALID_INPUT',
           error: parsed.error.issues[0]?.message || 'Google Maps link or Place ID is required',
           fallbackToManual: true,
-          fieldErrors: parsed.error.flatten().fieldErrors,
+          fieldErrors: z.flattenError(parsed.error).fieldErrors,
           status: 'error',
         },
         { status: 400 },
       )
     }
 
+    const { rateLimitIp } = getTrustedClientIp(request.headers)
     const locale = await resolveRequestLocale(request, parsed.data.locale)
     const result = await resolveOnboardingMapsLink({
       locale,
+      rateLimitIp,
       rawInput: parsed.data.input,
-      sessionId: session.data.session?.id ?? null,
-      userId: session.data.user.id,
     })
 
     if (result.status === 'error') {
@@ -74,7 +72,12 @@ export async function POST(request: NextRequest) {
           fallbackToManual: result.fallbackToManual,
           status: 'error',
         },
-        { status: result.httpStatus },
+        {
+          status: result.httpStatus,
+          ...(result.retryAfterSeconds !== undefined
+            ? { headers: { 'Retry-After': String(result.retryAfterSeconds) } }
+            : {}),
+        },
       )
     }
 

@@ -1,13 +1,9 @@
-/* oxlint-disable react/only-export-components -- Next.js route config */
 import type { ReactNode } from 'react'
 
-import { NextIntlClientProvider } from 'next-intl'
-
 import { requireActiveTenantContext } from '@/features/auth/server'
-import { DashboardShell } from '@/features/dashboard'
+import { DashboardShell } from '@/features/dashboard/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
-import { getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
 export const instant = false
@@ -17,7 +13,6 @@ export default async function DashboardWorkspaceLayout({ children }: { children:
     requireActiveTenantContext(),
     getPlatformRequestLocale(),
   ])
-  const messages = getMessagesForLocale(platformLocale)
   const baseDomain = env.NEXT_PUBLIC_BASE_DOMAIN || DEFAULT_BASE_DOMAIN
 
   const currentTenantDto = {
@@ -25,9 +20,9 @@ export default async function DashboardWorkspaceLayout({ children }: { children:
     name: currentTenant.name,
     category: currentTenant.category,
     customDomain: currentTenant.customDomain,
-    domainActiveUntil: currentTenant.domainActiveUntil?.toISOString() ?? null,
+    domainActiveUntil: currentTenant.domainActiveUntil,
     packageTier: currentTenant.packageTier,
-    siteActiveUntil: currentTenant.siteActiveUntil?.toISOString() ?? null,
+    siteActiveUntil: currentTenant.siteActiveUntil,
     slug: currentTenant.slug,
     status: currentTenant.status,
   }
@@ -36,27 +31,16 @@ export default async function DashboardWorkspaceLayout({ children }: { children:
     name: session.user.name,
     avatar: session.user.image,
     email: session.user.email,
-    role: session.user.role ?? null,
   }
 
   return (
-    <NextIntlClientProvider
-      locale={platformLocale}
-      timeZone="Asia/Jakarta"
-      messages={{
-        billing: messages.billing,
-        common: messages.common,
-        dashboard: messages.dashboard,
-      }}
+    <DashboardShell
+      baseDomain={baseDomain}
+      currentLocale={platformLocale}
+      currentTenant={currentTenantDto}
+      user={userDto}
     >
-      <DashboardShell
-        baseDomain={baseDomain}
-        currentLocale={platformLocale}
-        currentTenant={currentTenantDto}
-        user={userDto}
-      >
-        {children}
-      </DashboardShell>
-    </NextIntlClientProvider>
+      {children}
+    </DashboardShell>
   )
 }

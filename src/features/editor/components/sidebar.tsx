@@ -1,29 +1,23 @@
 'use client'
 
-import type {
-  CatalogGridContent,
-  StorefrontBlock,
-  StorefrontBlockType,
-  StorefrontRegion,
-} from '@/features/storefront'
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { SidebarBlockItem } from './store'
+import type { StorefrontBlockType, StorefrontRegion } from '@/features/storefront'
 
 import { cn } from 'cn'
 import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useTranslations } from 'next-intl'
+import { useEffect, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { getRegionBlocks, getThemeManifest, STOREFRONT_REGIONS } from '@/features/storefront'
 
-import { useStorefrontEditor } from './context'
-import { useEditorTranslator } from './editor-i18n'
+import { useEditorActions, useEditorStore } from './context'
 
 export interface StorefrontEditorSidebarProps {
   className?: string
-  locale?: AppLocale
 }
 
 const REGION_LABEL_KEYS: Record<
@@ -62,29 +56,36 @@ const SECTION_TRANSLATION_KEYS: Record<StorefrontBlockType, SectionTranslationKe
   whatsapp_button: 'sections.whatsapp_button',
 }
 
-export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorSidebarProps) {
-  const {
-    addBlock,
-    categories,
-    deleteBlock,
-    locale: editorLocale,
-    moveSection,
-    sections,
-    selectedSectionId,
-    setSelectedSectionId,
-    theme,
-    toggleSectionVisibility,
-  } = useStorefrontEditor()
+export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarProps) {
+  const { categories, layoutId, selectedBlockId, sidebarBlocks } = useEditorStore(
+    useShallow(state => ({
+      categories: state.categories,
+      layoutId: state.theme.layoutId,
+      selectedBlockId: state.selectedBlockId,
+      sidebarBlocks: state.sidebarBlocks,
+    })),
+  )
+  const { addBlock, deleteBlock, moveBlock, setSelectedBlockId, toggleBlockVisibility } =
+    useEditorActions()
 
-  const t = useEditorTranslator(locale ?? editorLocale)
-  const manifest = getThemeManifest(theme.layoutId)
-
+  const t = useTranslations('editor')
+  const manifest = getThemeManifest(layoutId)
   const [expandedRegions, setExpandedRegions] = useState<Record<StorefrontRegion, boolean>>({
     footer: true,
     header: true,
     sections: true,
   })
   const [openAddRegion, setOpenAddRegion] = useState<StorefrontRegion | null>(null)
+  const [statusMessage, setStatusMessage] = useState('')
+  const moveButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const pendingFocusRef = useRef<{ blockId: string; direction: 'down' | 'up' } | null>(null)
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (!pending) return
+    pendingFocusRef.current = null
+    moveButtonRefs.current.get(`${pending.blockId}:${pending.direction}`)?.focus()
+  }, [sidebarBlocks])
 
   const categoryNameById = new Map(categories.map(category => [category.id, category.name]))
 
@@ -100,11 +101,36 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
     return key ? t(key) : blockType
   }
 
-  function getScopedCategoryHint(block: StorefrontBlock): string | null {
-    if (block.type !== 'catalog_grid') return null
-    const categoryId = (block.content as CatalogGridContent | undefined)?.categoryId?.trim()
-    if (!categoryId) return null
-    return categoryNameById.get(categoryId) ?? null
+  function getScopedCategoryHint(block: SidebarBlockItem): string | null {
+    if (block.type !== 'catalog_grid' || !block.categoryId) return null
+    return categoryNameById.get(block.categoryId) ?? null
+  }
+
+  function handleMoveBlock(
+    block: SidebarBlockItem,
+    index: number,
+    regionTotal: number,
+    regionLabel: string,
+    direction: 'down' | 'up',
+  ) {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= regionTotal) {
+      return
+    }
+    if (targetIndex === 0) {
+      pendingFocusRef.current = { blockId: block.id, direction: 'down' }
+    } else if (targetIndex === regionTotal - 1) {
+      pendingFocusRef.current = { blockId: block.id, direction: 'up' }
+    }
+    moveBlock(block.id, direction)
+    setStatusMessage(
+      t('sidebar.moveBlockStatus', {
+        region: regionLabel,
+        section: getBlockLabel(block.type),
+        to: String(targetIndex + 1),
+        total: String(regionTotal),
+      }),
+    )
   }
 
   return (
@@ -121,7 +147,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
         {STOREFRONT_REGIONS.map(region => {
           const regionLabel = t(REGION_LABEL_KEYS[region])
-          const regionBlocks = getRegionBlocks(sections, region)
+          const regionBlocks = getRegionBlocks(sidebarBlocks, region)
           const allowedBlockTypes = manifest.allowedBlocks[region] ?? []
           const isExpanded = expandedRegions[region]
 
@@ -207,7 +233,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                     regionBlocks.map((block, index) => {
                       const label = getBlockLabel(block.type)
                       const categoryHint = getScopedCategoryHint(block)
-                      const isSelected = selectedSectionId === block.id
+                      const isSelected = selectedBlockId === block.id
                       const isFirst = index === 0
                       const isLast = index === regionBlocks.length - 1
 
@@ -227,7 +253,7 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                           <button
                             className="focus-visible:outline-focus text-primary min-w-0 flex-1 rounded-sm text-left text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                             type="button"
-                            onClick={() => setSelectedSectionId(block.id)}
+                            onClick={() => setSelectedBlockId(block.id)}
                           >
                             <span className="block truncate">{label}</span>
                             {categoryHint && (
@@ -238,46 +264,79 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
                           </button>
 
                           <div className="flex shrink-0 items-center gap-3">
-                            <IconButton
+                            <Button
+                              ref={el => {
+                                const refKey = `${block.id}:up`
+                                if (el) {
+                                  moveButtonRefs.current.set(refKey, el)
+                                } else {
+                                  moveButtonRefs.current.delete(refKey)
+                                }
+                              }}
                               aria-label={t('sidebar.moveBlockUp', { section: label })}
+                              className="text-secondary hover:text-primary"
                               disabled={isFirst}
-                              size="sm"
-                              tone="subtle"
+                              size="icon-sm"
                               type="button"
-                              onClick={() => moveSection(block.id, 'up')}
+                              variant="ghost"
+                              onClick={() =>
+                                handleMoveBlock(
+                                  block,
+                                  index,
+                                  regionBlocks.length,
+                                  regionLabel,
+                                  'up',
+                                )
+                              }
                             >
                               <ChevronUp />
-                            </IconButton>
+                            </Button>
 
-                            <IconButton
+                            <Button
+                              ref={el => {
+                                const refKey = `${block.id}:down`
+                                if (el) {
+                                  moveButtonRefs.current.set(refKey, el)
+                                } else {
+                                  moveButtonRefs.current.delete(refKey)
+                                }
+                              }}
                               aria-label={t('sidebar.moveBlockDown', { section: label })}
+                              className="text-secondary hover:text-primary"
                               disabled={isLast}
-                              size="sm"
-                              tone="subtle"
+                              size="icon-sm"
                               type="button"
-                              onClick={() => moveSection(block.id, 'down')}
+                              variant="ghost"
+                              onClick={() =>
+                                handleMoveBlock(
+                                  block,
+                                  index,
+                                  regionBlocks.length,
+                                  regionLabel,
+                                  'down',
+                                )
+                              }
                             >
                               <ChevronDown />
-                            </IconButton>
+                            </Button>
 
                             <Switch
                               aria-label={t('sidebar.toggleVisibility', { section: label })}
                               checked={block.isVisible}
                               size="sm"
-                              onCheckedChange={checked =>
-                                toggleSectionVisibility(block.id, checked)
-                              }
+                              onCheckedChange={checked => toggleBlockVisibility(block.id, checked)}
                             />
 
-                            <IconButton
+                            <Button
                               aria-label={t('sidebar.deleteBlock', { section: label })}
-                              size="sm"
-                              tone="subtle"
+                              className="text-secondary hover:text-primary"
+                              size="icon-sm"
                               type="button"
+                              variant="ghost"
                               onClick={() => deleteBlock(block.id)}
                             >
                               <Trash2 />
-                            </IconButton>
+                            </Button>
                           </div>
                         </div>
                       )
@@ -289,6 +348,9 @@ export function StorefrontEditorSidebar({ className, locale }: StorefrontEditorS
           )
         })}
       </div>
+      <p aria-live="polite" className="sr-only" role="status">
+        {statusMessage}
+      </p>
     </aside>
   )
 }

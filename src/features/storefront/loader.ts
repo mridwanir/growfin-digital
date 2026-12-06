@@ -21,8 +21,8 @@ import { normalizeStorefrontBlocks } from './engine/normalize'
 
 import 'server-only'
 
-export interface NormalizedStorefrontConfig extends Omit<StorefrontConfig, 'sections'> {
-  sections: StorefrontBlock[]
+export interface NormalizedStorefrontConfig extends Omit<StorefrontConfig, 'blocks'> {
+  blocks: StorefrontBlock[]
 }
 
 export interface StorefrontData {
@@ -119,18 +119,18 @@ export const getStorefrontDataBySlug = cache(
     ])
 
     const normalizedBlocks = publishedConfig
-      ? normalizeStorefrontBlocks(publishedConfig.sections)
+      ? normalizeStorefrontBlocks(publishedConfig.blocks)
       : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS)
 
     const config: NormalizedStorefrontConfig = publishedConfig
       ? {
           ...publishedConfig,
-          sections: normalizedBlocks,
+          blocks: normalizedBlocks,
         }
       : {
           id: crypto.randomUUID(),
+          blocks: normalizedBlocks,
           organizationId: tenant.id,
-          sections: normalizedBlocks,
           status: 'published',
           theme: DEFAULT_STOREFRONT_THEME,
           updatedAt: new Date(),
@@ -220,11 +220,11 @@ function areStorefrontConfigsEquivalent(
   publishedConfig: StorefrontConfig,
 ): boolean {
   const normalizedDraft = canonicalizeJsonValue({
-    sections: normalizeStorefrontBlocks(draftConfig.sections),
+    blocks: normalizeStorefrontBlocks(draftConfig.blocks),
     theme: draftConfig.theme ?? {},
   })
   const normalizedPublished = canonicalizeJsonValue({
-    sections: normalizeStorefrontBlocks(publishedConfig.sections),
+    blocks: normalizeStorefrontBlocks(publishedConfig.blocks),
     theme: publishedConfig.theme ?? {},
   })
   return JSON.stringify(normalizedDraft) === JSON.stringify(normalizedPublished)
@@ -272,18 +272,18 @@ export const getStorefrontDraftDataBySlug = cache(
 
     const activeConfig = draftConfig ?? publishedConfig
     const normalizedBlocks = activeConfig
-      ? normalizeStorefrontBlocks(activeConfig.sections)
+      ? normalizeStorefrontBlocks(activeConfig.blocks)
       : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS)
 
     const config: NormalizedStorefrontConfig = activeConfig
       ? {
           ...activeConfig,
-          sections: normalizedBlocks,
+          blocks: normalizedBlocks,
         }
       : {
           id: crypto.randomUUID(),
+          blocks: normalizedBlocks,
           organizationId: tenant.id,
-          sections: normalizedBlocks,
           status: 'draft',
           theme: DEFAULT_STOREFRONT_THEME,
           updatedAt: new Date(),

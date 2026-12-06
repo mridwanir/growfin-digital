@@ -22,8 +22,19 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
+      - name: Format Check
+        run: pnpm run fmt:check
+
+      - name: Knip
+        run: pnpm run knip
+
       - name: Install Playwright Browsers
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Test
         run: pnpm run test
+
+      - name: Build
+        run: pnpm run build:local
+        env:
+          SKIP_ENV_VALIDATION: '1'

@@ -75,6 +75,7 @@ describe('storefront theme registry and Roast Craft manifest', () => {
   it('resolves Roast Craft manifest for active, legacy, unknown, or missing theme IDs', () => {
     expect(getThemeManifest('roast-craft')).toBe(ROAST_CRAFT_MANIFEST)
     expect(getThemeManifest('modern')).toBe(ROAST_CRAFT_MANIFEST)
+    expect(getThemeManifest('classic')).toBe(ROAST_CRAFT_MANIFEST)
     expect(getThemeManifest('unknown-theme')).toBe(ROAST_CRAFT_MANIFEST)
     expect(getThemeManifest(null)).toBe(ROAST_CRAFT_MANIFEST)
     expect(getThemeManifest(undefined)).toBe(ROAST_CRAFT_MANIFEST)

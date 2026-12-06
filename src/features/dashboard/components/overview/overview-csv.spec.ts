@@ -2,11 +2,13 @@ import type { TenantAnalyticsMetrics } from '@/features/analytics'
 
 import { describe, expect, it } from 'vitest'
 
+import { createTestOverviewCsvLabels } from '../../__fixtures__/labels'
 import { serializeOverviewReportToCsv } from './overview-csv'
 
 function createMetricsFixture(): TenantAnalyticsMetrics {
   return {
     range: '7d',
+    timeZone: 'Asia/Jakarta',
     activitySeries: [
       {
         bucketKey: '2026-11-29',
@@ -109,7 +111,7 @@ describe('serializeOverviewReportToCsv', () => {
         tenantName: 'Kopi Senja',
         tenantSlug: 'kopi-senja',
       },
-      { locale: 'en' },
+      { labels: createTestOverviewCsvLabels('en'), locale: 'en' },
     )
 
     expect(csv.startsWith('\uFEFF')).toBe(true)
@@ -151,7 +153,7 @@ describe('serializeOverviewReportToCsv', () => {
         tenantName: 'Kopi Senja',
         tenantSlug: 'kopi-senja',
       },
-      { locale: 'id' },
+      { labels: createTestOverviewCsvLabels('id'), locale: 'id' },
     )
 
     expect(csv).toContain('Laporan Ringkasan Analitik Etalase')
@@ -164,28 +166,8 @@ describe('serializeOverviewReportToCsv', () => {
     expect(csv).toContain('Produk,Kategori,Harga Dasar (IDR),Klik,WhatsApp')
   })
 
-  it('prefixes spreadsheet formula triggers (=, +, -, @, tab, CR) and quotes RFC 4180 special characters', () => {
+  it('delegates untrusted tenant and product fields through shared CWE-1236 sanitization', () => {
     const metrics = createMetricsFixture()
-    metrics.trafficSources.items = [
-      {
-        channelKey: '+evil.example',
-        deltaPercent: null,
-        isCanonicalGroup: false,
-        label: '+SUM(A1:A2)',
-        previousVisits: 0,
-        sharePercent: 50,
-        visits: 10,
-      },
-      {
-        channelKey: '-dash.example',
-        deltaPercent: null,
-        isCanonicalGroup: false,
-        label: '-1+1',
-        previousVisits: 0,
-        sharePercent: 50,
-        visits: 10,
-      },
-    ]
     metrics.popularProducts = [
       {
         name: '=HYPERLINK("https://evil.test","Click")',
@@ -196,15 +178,6 @@ describe('serializeOverviewReportToCsv', () => {
         imageUrl: null,
         productId: 'prod-evil-1',
       },
-      {
-        name: '\rCarriageItem',
-        basePrice: 12000,
-        categoryName: '\tTabCat',
-        clicks: 2,
-        dispatches: 0,
-        imageUrl: null,
-        productId: 'prod-evil-2',
-      },
     ]
 
     const csv = serializeOverviewReportToCsv(
@@ -214,12 +187,53 @@ describe('serializeOverviewReportToCsv', () => {
         tenantName: '=CMD()',
         tenantSlug: 'evil-shop',
       },
-      { locale: 'en' },
+      { labels: createTestOverviewCsvLabels('en'), locale: 'en' },
     )
 
     expect(csv).toContain("Tenant,'=CMD() (evil-shop)")
-    expect(csv).toContain("'+SUM(A1:A2),10,50%,0,")
-    expect(csv).toContain("'-1+1,10,50%,0,")
-    expect(csv).toContain(`"'\rCarriageItem",'\tTabCat,12000,2,0`)
+    expect(csv).toContain(`"'=HYPERLINK(""https://evil.test"",""Click"")",'@cat,15000,3,1`)
+  })
+
+  it('formats generatedAt and CSV headers for Asia/Makassar (WITA) and Asia/Jayapura (WIT)', () => {
+    // 2026-11-30 16:30 UTC == 2026-12-01 00:30 WITA == 2026-12-01 01:30 WIT
+    const generatedAt = new Date('2026-11-30T16:30:00.000Z')
+    const witaMetrics = { ...createMetricsFixture(), timeZone: 'Asia/Makassar' as const }
+    const witMetrics = { ...createMetricsFixture(), timeZone: 'Asia/Jayapura' as const }
+
+    const witaCsv = serializeOverviewReportToCsv(
+      {
+        generatedAt,
+        metrics: witaMetrics,
+        tenantName: 'Kopi Bali',
+        tenantSlug: 'kopi-bali',
+      },
+      {
+        labels: createTestOverviewCsvLabels('en', 'Asia/Makassar'),
+        locale: 'en',
+        timeZone: 'Asia/Makassar',
+      },
+    )
+    expect(witaCsv).toContain('Generated at (WITA)')
+    expect(witaCsv).toContain('Bucket (WITA),Storefront Views,WhatsApp Dispatches')
+    expect(witaCsv).toContain('Dec 1, 2026')
+    expect(witaCsv).toMatch(/12:30 AM|00:30/)
+
+    const witCsv = serializeOverviewReportToCsv(
+      {
+        generatedAt,
+        metrics: witMetrics,
+        tenantName: 'Kopi Papua',
+        tenantSlug: 'kopi-papua',
+      },
+      {
+        labels: createTestOverviewCsvLabels('id', 'Asia/Jayapura'),
+        locale: 'id',
+        timeZone: 'Asia/Jayapura',
+      },
+    )
+    expect(witCsv).toContain('Dibuat pada (WIT)')
+    expect(witCsv).toContain('Waktu (WIT),Tayangan Etalase,Pengiriman WhatsApp')
+    expect(witCsv).toContain('1 Des 2026')
+    expect(witCsv).toMatch(/01[.:]30/)
   })
 })

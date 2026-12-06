@@ -2,12 +2,13 @@
 
 import type { ProductWithVariants } from '../catalog'
 import type { StorefrontCustomizationLabels } from '../i18n'
-import type { SerializedProduct } from '../types'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import { MinusIcon, PlusIcon, XIcon } from 'lucide-react'
 import Image from 'next/image'
 import { useMemo, useState } from 'react'
+import { createTranslator } from 'use-intl/core'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -20,12 +21,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
 import { Textarea } from '@/components/ui/textarea'
 import { trackEvent } from '@/features/analytics'
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { calculateItemSubtotal, formatCurrency, useCartActions } from '../cart'
-import { DEFAULT_CUSTOMIZATION_LABELS, formatChromeTemplate } from '../i18n'
 import { getDiscountPercentage } from '../utils/currency'
 import { useOptionalStorefrontIntent } from './context'
 
@@ -34,10 +34,11 @@ export interface StorefrontIntentCustomizationModalProps {
   initialNotes?: string
   initialQuantity?: number
   initialVariants?: Record<string, string>
+  locale?: AppLocale
   labels?: Partial<StorefrontCustomizationLabels>
   onOpenChange?: (open: boolean) => void
   open?: boolean
-  product?: SerializedProduct | ProductWithVariants | null
+  product?: ProductWithVariants | null
   tenantSlug?: string
 }
 
@@ -46,8 +47,9 @@ interface CustomizationModalContentProps {
   initialNotes?: string
   initialQuantity?: number
   initialVariants?: Record<string, string>
+  locale: AppLocale
   onClose: () => void
-  product: SerializedProduct | ProductWithVariants
+  product: ProductWithVariants
   resolvedLabels: StorefrontCustomizationLabels
   tenantSlug?: string
 }
@@ -57,13 +59,22 @@ function CustomizationModalContent({
   initialNotes,
   initialQuantity,
   initialVariants,
+  locale,
   onClose,
   product,
   resolvedLabels,
   tenantSlug,
 }: CustomizationModalContentProps) {
   const { addItem } = useCartActions()
-
+  const t = useMemo(
+    () =>
+      createTranslator({
+        locale,
+        messages: { customization: resolvedLabels },
+        namespace: 'customization',
+      }),
+    [locale, resolvedLabels],
+  )
   const defaultVariants = useMemo(() => {
     const defaults: Record<string, string> = {}
     if (product.variants) {
@@ -145,11 +156,11 @@ function CustomizationModalContent({
       <DialogClose
         data-slot="customization-close-button"
         render={
-          <IconButton
+          <Button
             aria-label={resolvedLabels.closeButtonLabel}
-            className="absolute top-3 right-3 z-10"
-            size="close"
-            tone="subtle"
+            className="text-secondary hover:text-primary absolute top-3 right-3 z-10 size-9 rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+            size="icon-sm"
+            variant="ghost"
           />
         }
       >
@@ -207,7 +218,7 @@ function CustomizationModalContent({
                 height={64}
                 src={imgUrl}
                 width={64}
-                alt={formatChromeTemplate(resolvedLabels.galleryAlt, {
+                alt={t('galleryAlt', {
                   productName: product.name,
                 })}
               />
@@ -343,7 +354,7 @@ function CustomizationModalContent({
           data-slot="customization-submit-button"
           size="lg"
           type="button"
-          variant="primary"
+          variant="default"
           onClick={handleSubmit}
         >
           {resolvedLabels.addToCart}
@@ -359,19 +370,42 @@ export function StorefrontIntentCustomizationModal({
   initialQuantity,
   initialVariants,
   labels,
+  locale,
   onOpenChange,
   open,
   product,
   tenantSlug,
 }: StorefrontIntentCustomizationModalProps) {
   const intent = useOptionalStorefrontIntent()
+  const resolvedLocale = resolveSupportedLocale(locale ?? intent?.locale)
   const resolvedProduct = product !== undefined ? product : (intent?.customizingProduct ?? null)
   const resolvedOpen = open !== undefined ? open : Boolean(resolvedProduct)
   const resolvedTenantSlug = tenantSlug ?? intent?.tenant.slug
-  const resolvedLabels: StorefrontCustomizationLabels = {
-    ...(intent?.chrome.customization ?? DEFAULT_CUSTOMIZATION_LABELS),
-    ...labels,
-  }
+  const resolvedLabels: StorefrontCustomizationLabels = (() => {
+    if (intent) {
+      return {
+        ...intent.chrome.customization,
+        ...labels,
+      }
+    }
+    if (
+      !labels ||
+      typeof labels.addToCart !== 'string' ||
+      typeof labels.addonsOptional !== 'string' ||
+      typeof labels.closeButtonLabel !== 'string' ||
+      typeof labels.decreaseQuantityLabel !== 'string' ||
+      typeof labels.galleryAlt !== 'string' ||
+      typeof labels.increaseQuantityLabel !== 'string' ||
+      typeof labels.notesOptional !== 'string' ||
+      typeof labels.notesPlaceholder !== 'string' ||
+      typeof labels.subtotal !== 'string'
+    ) {
+      throw new Error(
+        'StorefrontIntent.CustomizationModal requires StorefrontIntent.Root or explicit labels prop',
+      )
+    }
+    return labels as StorefrontCustomizationLabels
+  })()
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (onOpenChange) {
@@ -390,6 +424,7 @@ export function StorefrontIntentCustomizationModal({
           initialNotes={initialNotes}
           initialQuantity={initialQuantity}
           initialVariants={initialVariants}
+          locale={resolvedLocale}
           product={resolvedProduct}
           resolvedLabels={resolvedLabels}
           tenantSlug={resolvedTenantSlug}

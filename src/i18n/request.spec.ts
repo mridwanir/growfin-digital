@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { enMessages, idMessages } from '@/lib/i18n/messages'
 
+vi.mock('server-only', () => ({}))
+
 vi.mock('next-intl/server', () => ({
   getRequestConfig: (fn: unknown) => fn,
 }))
@@ -27,6 +29,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'en',
       messages: enMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -40,6 +43,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'en',
       messages: enMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -53,6 +57,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'id',
       messages: idMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -66,6 +71,7 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'id',
       messages: idMessages,
+      timeZone: 'Asia/Jakarta',
     })
   })
 
@@ -83,6 +89,32 @@ describe('i18n App Router config (src/i18n)', () => {
     expect(result).toEqual({
       locale: 'en',
       messages: enMessages,
+      timeZone: 'Asia/Jakarta',
+    })
+
+    vi.doUnmock('next/root-params')
+    vi.resetModules()
+  })
+
+  it('does not read the lazy requestLocale getter when root-params resolves a locale', async () => {
+    vi.resetModules()
+    vi.doMock('next/root-params', () => ({
+      locale: vi.fn(async () => 'en'),
+    }))
+
+    const requestLocaleSpy = vi.fn(async () => 'id')
+    const { default: resolveRequestConfig } = await import('./request')
+    const result = await resolveRequestConfig({
+      get requestLocale() {
+        return requestLocaleSpy()
+      },
+    })
+
+    expect(requestLocaleSpy).not.toHaveBeenCalled()
+    expect(result).toEqual({
+      locale: 'en',
+      messages: enMessages,
+      timeZone: 'Asia/Jakarta',
     })
 
     vi.doUnmock('next/root-params')

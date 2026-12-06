@@ -80,7 +80,7 @@
     "letsTalk": "Let's Talk",
     "lifetime": "Lifetime",
     "mostPopular": "Most Popular",
-    "paidAtValue": "{dateTime} WIB",
+    "paidAtValue": "{dateTime} {tzAbbr}",
     "paymentKinds": {
       "domain_renewal": "Domain Renewal",
       "tier_activation": "Plan Activation",
@@ -128,10 +128,5 @@
     "growth": "Growth Tier",
     "scale": "Scale Tier",
     "starter": "Starter Tier"
-  },
-  "validation": {
-    "invalidOrderId": "Invalid order ID format",
-    "orderIdRequired": "Order ID is required",
-    "packageTierRequired": "Subscription tier is required"
   }
 }

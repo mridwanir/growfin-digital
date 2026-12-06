@@ -3,7 +3,6 @@
 import type { KeyboardEvent } from 'react'
 
 import type { ViewportMode } from './context'
-import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import {
@@ -18,8 +17,11 @@ import {
   Smartphone,
   Undo2,
 } from 'lucide-react'
+import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,54 +36,47 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { IconButton } from '@/components/ui/icon-button'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACTIVE_THEMES, ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
 
-import { useStorefrontEditor } from './context'
-import { useEditorTranslator } from './editor-i18n'
+import {
+  useEditorActions,
+  useEditorHistoryStatus,
+  useEditorSaveStatus,
+  useEditorStore,
+  useEditorViewport,
+} from './context'
 
 export interface StorefrontEditorToolbarProps {
   className?: string
-  locale?: AppLocale
 }
 
 const VIEWPORT_MODES: ViewportMode[] = ['desktop', 'mobile']
 
-export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorToolbarProps) {
-  const {
-    activeViewport,
-    canRedo,
-    canUndo,
-    discardDraft,
-    discardError,
-    hasDraftChanges,
-    isDiscarding,
-    isPending,
-    isPublishing,
-    locale: editorLocale,
-    publishDraft,
-    publishError,
-    publishNotification,
-    redo,
-    saveStatus,
-    setActiveViewport,
-    tenant,
-    theme,
-    undo,
-    updateTheme,
-  } = useStorefrontEditor()
+export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarProps) {
+  const { activeViewport, setActiveViewport } = useEditorViewport()
+  const { canRedo, canUndo } = useEditorHistoryStatus()
+  const { discardError, hasDraftChanges, isDiscarding, isPublishing, publishError, saveStatus } =
+    useEditorSaveStatus()
+  const { layoutId, tenantName } = useEditorStore(
+    useShallow(state => ({
+      layoutId: state.theme.layoutId,
+      tenantName: state.tenant.name,
+    })),
+  )
+  const { discardDraft, publishDraft, redo, undo, updateTheme } = useEditorActions()
 
-  const t = useEditorTranslator(locale ?? editorLocale)
+  const router = useRouter()
+  const t = useTranslations('editor')
   const [themeDialogOpen, setThemeDialogOpen] = useState(false)
   const [themeSearch, setThemeSearch] = useState('')
 
   const activeTheme = useMemo(
-    () => ACTIVE_THEMES.find(item => item.id === theme.layoutId) ?? ROAST_CRAFT_MANIFEST,
-    [theme.layoutId],
+    () => ACTIVE_THEMES.find(item => item.id === layoutId) ?? ROAST_CRAFT_MANIFEST,
+    [layoutId],
   )
-
   const normalizedSearch = themeSearch.trim().toLowerCase()
 
   const filteredActiveThemes = useMemo(
@@ -172,9 +167,7 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         <span aria-hidden="true" className="bg-separator h-4 w-px shrink-0" />
 
         <div className="flex items-center gap-1.5">
-          <span className="text-primary max-w-48 truncate text-sm font-semibold">
-            {tenant.name}
-          </span>
+          <span className="text-primary max-w-48 truncate text-sm font-semibold">{tenantName}</span>
           <span
             className="bg-sunken text-secondary rounded px-1.5 py-0.5 font-mono text-xs"
             data-testid="toolbar-page-context"
@@ -340,17 +333,6 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
 
       {/* Right slot: Undo/Redo, autosave status, Discard changes, Publish */}
       <div className="flex items-center gap-2">
-        {publishNotification && (
-          <div
-            aria-live="polite"
-            className="bg-success-subtle text-success-text border-success-border motion-safe:animate-in motion-safe:fade-in shadow-raised flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium"
-            data-slot="publish-toast"
-            role="status"
-          >
-            <Check className="text-success-text size-3.5" />
-            <span>{publishNotification}</span>
-          </div>
-        )}
         {errorBanner && (
           <div
             className="text-danger-text flex items-center gap-1.5 text-xs font-medium"
@@ -362,28 +344,30 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         )}
 
         <div className="flex items-center gap-3">
-          <IconButton
+          <Button
             aria-label={t('toolbar.undo')}
+            className="text-secondary hover:text-primary"
             disabled={!canUndo || isDiscarding || isPublishing}
-            size="sm"
+            size="icon-sm"
             title={t('toolbar.undo')}
-            tone="subtle"
             type="button"
+            variant="ghost"
             onClick={undo}
           >
             <Undo2 />
-          </IconButton>
-          <IconButton
+          </Button>
+          <Button
             aria-label={t('toolbar.redo')}
+            className="text-secondary hover:text-primary"
             disabled={!canRedo || isDiscarding || isPublishing}
-            size="sm"
+            size="icon-sm"
             title={t('toolbar.redo')}
-            tone="subtle"
             type="button"
+            variant="ghost"
             onClick={redo}
           >
             <Redo2 />
-          </IconButton>
+          </Button>
         </div>
 
         {saveStatus === 'saving' && (
@@ -427,11 +411,15 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         )}
 
         <Button
-          disabled={isPending || isPublishing || isDiscarding}
+          disabled={saveStatus === 'saving' || isPublishing || isDiscarding}
           size="sm"
           type="button"
           variant="outline"
-          onClick={() => discardDraft()}
+          onClick={() =>
+            void discardDraft({
+              discardDraftFailed: t('errors.discardDraftFailed'),
+            })
+          }
         >
           {isDiscarding ? (
             <>
@@ -444,11 +432,26 @@ export function StorefrontEditorToolbar({ className, locale }: StorefrontEditorT
         </Button>
 
         <Button
-          disabled={isPending || isPublishing || isDiscarding || saveStatus === 'saving'}
+          disabled={saveStatus === 'saving' || isPublishing || isDiscarding}
           size="sm"
           type="button"
-          variant="primary"
-          onClick={() => publishDraft()}
+          variant="default"
+          onClick={async () => {
+            const outcome = await publishDraft({
+              publishDraftFailed: t('errors.publishDraftFailed'),
+              saveBeforePublishFailed: t('errors.saveBeforePublishFailed'),
+            })
+            if (outcome === 'requires_plan') {
+              router.push('/onboarding/publish')
+              return
+            }
+            if (outcome === 'published') {
+              toast.add({
+                type: 'success',
+                title: t('toolbar.publishSuccess'),
+              })
+            }
+          }}
         >
           {isPublishing ? (
             <>

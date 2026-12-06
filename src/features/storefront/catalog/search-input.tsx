@@ -5,15 +5,15 @@ import type { ProductCatalogSearchInputProps } from './types'
 import { cn } from 'cn'
 import { SearchIcon, XIcon } from 'lucide-react'
 
-import { IconButton } from '@/components/ui/icon-button'
+import { Button } from '@/components/ui/button'
 
 import { useProductCatalog } from './context'
 
 export function ProductCatalogSearchInput({
   value: controlledValue,
   onChange: controlledOnChange,
-  placeholder = 'Cari produk...',
-  clearSearchLabel = 'Hapus pencarian',
+  placeholder,
+  clearSearchLabel,
   showIcon = true,
   clearable = true,
   className,
@@ -59,16 +59,16 @@ export function ProductCatalogSearchInput({
       />
 
       {clearable && Boolean(value) && (
-        <IconButton
+        <Button
           aria-label={clearSearchLabel}
-          className="absolute right-1"
-          size="close"
-          tone="subtle"
+          className="text-secondary hover:text-primary absolute right-1 size-9 rounded-full after:absolute after:top-1/2 after:left-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+          size="icon-sm"
           type="button"
+          variant="ghost"
           onClick={handleClear}
         >
           <XIcon />
-        </IconButton>
+        </Button>
       )}
     </div>
   )

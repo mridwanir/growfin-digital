@@ -1,5 +1,7 @@
+import type { DashboardSettingsTab } from './search-params'
 import type {
   BusinessType,
+  IndonesianTimeZone,
   OperatingHours,
   StoreStatus,
   SubscriptionTier,
@@ -10,12 +12,10 @@ import type { AnalyticsRange, TenantAnalyticsMetrics } from '@/features/analytic
 import type { MerchantTenantSummary } from '@/features/auth'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
+import { DASHBOARD_SETTINGS_TABS } from './search-params'
 
-export const SETTINGS_TABS = ['general', 'hours', 'billing', 'domain'] as const
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
+export const SETTINGS_TABS = DASHBOARD_SETTINGS_TABS
+export type SettingsTab = DashboardSettingsTab
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
@@ -34,29 +34,48 @@ export interface UpdateTenantSettingsInput {
   name?: string
   operatingHours?: OperatingHours
   phone?: string | null
+  timeZone?: IndonesianTimeZone
   transactionIntent?: TransactionIntent
 }
 
-export interface SerializedOverviewTenant {
+export interface OverviewTenant {
   address: string | null
   businessType: BusinessType | null
   category: string | null
   city: string | null
   customDomain: string | null
-  domainActiveUntil: string | null
+  domainActiveUntil: Date | null
   id: string
   name: string
   packageTier: SubscriptionTier | null
   phone: string | null
-  siteActiveUntil: string | null
+  siteActiveUntil: Date | null
   slug: string
   status: StoreStatus
+  timeZone: IndonesianTimeZone
   transactionIntent: TransactionIntent
+}
+
+export interface DashboardOverviewTenant {
+  businessType?: string | null
+  category?: string | null
+  city?: string | null
+  customDomain?: string | null
+  domainActiveUntil?: Date | null
+  id: string
+  name: string
+  packageTier?: string | null
+  phone?: string | null
+  siteActiveUntil?: Date | null
+  slug: string
+  status?: string | null
+  timeZone?: IndonesianTimeZone | null
+  transactionIntent?: string | null
 }
 
 export interface DashboardOverviewData {
   metrics: TenantAnalyticsMetrics
   range: AnalyticsRange
-  tenant: SerializedOverviewTenant
+  tenant: OverviewTenant
   userName: string
 }

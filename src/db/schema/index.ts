@@ -5,6 +5,7 @@ export {
   type BusinessType,
   type DailySchedule,
   type GooglePlaceTypesPayload,
+  type IndonesianTimeZone,
   invitation,
   member,
   type NewTenant,

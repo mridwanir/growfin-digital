@@ -2,21 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import enStorefront from '@/lib/i18n/messages/en/storefront.json'
-
-import { mapStorefrontMessagesToChromeLabels } from '../i18n'
+import { createTestStorefrontChromeLabels } from '../__fixtures__/chrome-labels'
 import { MeracikWatermark } from './watermark'
+
+const idChrome = createTestStorefrontChromeLabels('id')
+const enChrome = createTestStorefrontChromeLabels('en')
 
 describe('MeracikWatermark component', () => {
   it('renders watermark landmark with accessible name', async () => {
-    render(<MeracikWatermark />)
+    render(<MeracikWatermark labels={idChrome.watermark} />)
 
     const landmark = page.getByRole('complementary', { name: 'Watermark MeracikWeb' })
     await expect.element(landmark).toBeVisible()
   })
 
   it('renders link to platform URL with MeracikWeb and Buat Web Gratis', async () => {
-    render(<MeracikWatermark href="https://meracik.web.id" />)
+    render(<MeracikWatermark href="https://meracik.web.id" labels={idChrome.watermark} />)
 
     const link = page.getByRole('link', { name: /Buat Web Gratis/i })
     await expect.element(link).toBeVisible()
@@ -37,7 +38,7 @@ describe('MeracikWatermark component', () => {
   })
 
   it('applies bottom safe-area inset clearance and omits outline-image-outline on transparent wordmark', async () => {
-    render(<MeracikWatermark />)
+    render(<MeracikWatermark labels={idChrome.watermark} />)
 
     const landmark = page.getByRole('complementary', { name: 'Watermark MeracikWeb' })
     await expect.element(landmark).toHaveClass('bottom-[calc(1rem+env(safe-area-inset-bottom))]')
@@ -47,7 +48,6 @@ describe('MeracikWatermark component', () => {
   })
 
   it('renders localized English Storefront Chrome watermark labels on MeracikWeb tokens', async () => {
-    const enChrome = mapStorefrontMessagesToChromeLabels(enStorefront)
     render(<MeracikWatermark labels={enChrome.watermark} />)
 
     const landmark = page.getByRole('complementary', { name: 'MeracikWeb Watermark' })

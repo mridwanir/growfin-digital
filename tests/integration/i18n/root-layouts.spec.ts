@@ -1,11 +1,24 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
+import { NextIntlClientProvider, useMessages, useTimeZone } from 'next-intl'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
+import { useQueryState } from 'nuqs'
 import React from 'react'
 import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import AuthRootLayout from '@/app/(auth)/layout'
+import { generateMetadata as generateLoginMetadata } from '@/app/(auth)/login/page'
+import { generateMetadata as generateOnboardingMetadata } from '@/app/(auth)/onboarding/page'
+import { generateMetadata as generateRegisterMetadata } from '@/app/(auth)/register/page'
+import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
+import DashboardRootLayout from '@/app/(dashboard)/layout'
+import MarketingLocaleLayout, { generateStaticParams } from '@/app/(marketing)/[locale]/layout'
+import MarketingHomePage, {
+  generateMetadata as generateMarketingHomeMetadata,
+} from '@/app/(marketing)/[locale]/page'
+import { useToastManager } from '@/components/ui/toast'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
@@ -38,8 +51,9 @@ vi.mock('next/headers', () => ({
   headers: () => mockHeaders(),
 }))
 
-vi.mock('next/navigation', () => ({
+const mockNavigation = vi.hoisted(() => ({
   usePathname: vi.fn(() => '/'),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND')
   }),
@@ -56,12 +70,8 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-}))
+vi.mock('next/navigation', () => mockNavigation)
+vi.mock('next/navigation.js', () => mockNavigation)
 
 vi.mock('next-intl/server', async () => {
   const { createLocaleTranslator } = await import('@/lib/i18n/messages')
@@ -78,6 +88,13 @@ vi.mock('next-intl/server', async () => {
     },
   }
 })
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  messages?: null
+  timeZone: string
+}>
 
 describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
   const fixtures: TestTenantFixture[] = []
@@ -96,14 +113,11 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
   })
 
   describe('(marketing)/[locale]/layout.tsx', () => {
-    it('exports generateStaticParams for id and en', async () => {
-      const { generateStaticParams } = await import('@/app/(marketing)/[locale]/layout')
+    it('exports generateStaticParams for id and en', () => {
       expect(generateStaticParams()).toEqual([{ locale: 'id' }, { locale: 'en' }])
     })
 
-    it('renders <html lang="id"> and <html lang="en"> without calling cookies() or headers()', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
-
+    it('renders <html lang="id"> and <html lang="en"> without calling setRequestLocale(), cookies(), or headers()', async () => {
       mockRootLocale.mockResolvedValueOnce('id')
       const idHtml = renderToStaticMarkup(
         await MarketingLocaleLayout({
@@ -114,7 +128,6 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('--font-sans')
       expect(idHtml).toContain('--font-heading')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
 
       mockRootLocale.mockResolvedValueOnce('en')
       const enHtml = renderToStaticMarkup(
@@ -123,13 +136,12 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
         }),
       )
       expect(enHtml).toContain('lang="en"')
-      expect(mockSetRequestLocale).toHaveBeenCalledWith('en')
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
 
     it('invokes notFound() for unsupported locale params', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
       mockRootLocale.mockResolvedValueOnce('fr')
 
       await expect(
@@ -140,21 +152,23 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
     })
 
     it('renders localized marketing home page and generateMetadata for id and en', async () => {
-      const { default: MarketingLocaleLayout } = await import('@/app/(marketing)/[locale]/layout')
-      const { default: MarketingHomePage, generateMetadata } =
-        await import('@/app/(marketing)/[locale]/page')
-
-      const idMeta = await generateMetadata({ params: Promise.resolve({ locale: 'id' }) })
-      const enMeta = await generateMetadata({ params: Promise.resolve({ locale: 'en' }) })
+      const idMeta = await generateMarketingHomeMetadata({
+        params: Promise.resolve({ locale: 'id' }),
+      })
+      const enMeta = await generateMarketingHomeMetadata({
+        params: Promise.resolve({ locale: 'en' }),
+      })
       expect(idMeta.alternates?.canonical).toBe('/')
       expect(enMeta.alternates?.canonical).toBe('/en')
 
       mockRootLocale.mockResolvedValue('id')
-      const idHtml = renderToStaticMarkup(
+      const idStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await MarketingHomePage(),
         }),
       )
+      await idStream.allReady
+      const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Buat dan pratinjau gratis')
       expect(idHtml).toContain('Dirancang untuk bisnis lokal di seluruh Indonesia')
@@ -162,48 +176,129 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(idHtml).toContain('Pilih bahasa')
 
       mockRootLocale.mockResolvedValue('en')
-      const enHtml = renderToStaticMarkup(
+      const enStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await MarketingHomePage(),
         }),
       )
+      await enStream.allReady
+      const enHtml = await new Response(enStream).text()
       expect(enHtml).toContain('lang="en"')
       expect(enHtml).toContain('Build and preview free')
       expect(enHtml).toContain('Built for local businesses across Indonesia')
       expect(enHtml).toContain('Rp 299.000')
       expect(enHtml).toContain('Select language')
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })
   })
 
   describe('(auth)/layout.tsx', () => {
-    it('exports instant = false and resolves <html lang> from NEXT_LOCALE cookie with id fallback', async () => {
+    it('exports instant = false, mounts Toaster without a global header, and resolves <html lang> from NEXT_LOCALE cookie with id fallback', async () => {
       const { default: AuthRootLayout, instant } = await import('@/app/(auth)/layout')
       expect(instant).toBe(false)
+
+      function AuthToasterProbe() {
+        const manager = useToastManager()
+        return React.createElement(
+          'div',
+          null,
+          typeof manager.add === 'function' ? 'toast-ready' : '',
+        )
+      }
 
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
       const enHtml = renderToStaticMarkup(
         await AuthRootLayout({
-          children: React.createElement('div', null, 'Login Form'),
+          children: React.createElement(AuthToasterProbe),
         }),
       )
       expect(enHtml).toContain('lang="en"')
-      expect(enHtml).toContain('href="/"')
-      expect(enHtml).toContain('Select language')
+      expect(enHtml).toContain('toast-ready')
+      expect(enHtml).not.toContain('<header')
+      expect(enHtml).not.toContain('Select language')
       expect(mockSetRequestLocale).toHaveBeenCalledWith('en')
 
       mockCookieGet.mockReturnValue(undefined)
       const fallbackHtml = renderToStaticMarkup(
         await AuthRootLayout({
-          children: React.createElement('div', null, 'Login Form'),
+          children: React.createElement(AuthToasterProbe),
         }),
       )
       expect(fallbackHtml).toContain('lang="id"')
-      expect(fallbackHtml).toContain('Pilih bahasa')
+      expect(fallbackHtml).toContain('toast-ready')
+      expect(fallbackHtml).not.toContain('<header')
+      expect(fallbackHtml).not.toContain('Pilih bahasa')
       expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
+    })
+
+    it('serializes only picked auth, billing, and common.validation sub-objects and Asia/Jakarta timeZone', async () => {
+      function AuthPayloadProbe() {
+        const messages = useMessages() as Record<string, Record<string, unknown>>
+        const timeZone = useTimeZone()
+        return React.createElement(
+          'pre',
+          { 'data-testid': 'auth-intl-probe' },
+          JSON.stringify({
+            authKeys: Object.keys(messages.auth ?? {}).sort(),
+            billingKeys: Object.keys(messages.billing ?? {}).sort(),
+            commonKeys: Object.keys(messages.common ?? {}).sort(),
+            namespaces: Object.keys(messages).sort(),
+            timeZone,
+          }),
+        )
+      }
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const html = renderToStaticMarkup(
+        await AuthRootLayout({
+          children: React.createElement(AuthPayloadProbe),
+        }),
+      )
+      const match = html.match(/<pre data-testid="auth-intl-probe">([^<]+)<\/pre>/)
+      expect(match).not.toBeNull()
+      const parsed = JSON.parse(match![1]!.replaceAll('&quot;', '"')) as {
+        authKeys: string[]
+        billingKeys: string[]
+        commonKeys: string[]
+        namespaces: string[]
+        timeZone: string
+      }
+
+      expect(parsed.namespaces).toEqual(['auth', 'billing', 'common'])
+      expect(parsed.authKeys).toEqual(['login', 'onboarding', 'register', 'shell'])
+      expect(parsed.authKeys).not.toContain('emails')
+      expect(parsed.billingKeys).toEqual(['checkout', 'planBilling'])
+      expect(parsed.billingKeys).not.toContain('invoice')
+      expect(parsed.commonKeys).toEqual(['validation'])
+      expect(parsed.timeZone).toBe('Asia/Jakarta')
+    })
+
+    it('generates localized metadata for login, register, and onboarding in id and en', async () => {
+      mockCookieGet.mockReturnValue(undefined)
+      const idLogin = await generateLoginMetadata()
+      const idRegister = await generateRegisterMetadata()
+      const idOnboarding = await generateOnboardingMetadata()
+
+      expect(idLogin.title).toBe('Masuk ke MeracikWeb')
+      expect(idRegister.title).toBe('Buat Akun MeracikWeb')
+      expect(idOnboarding.title).toBe('Siapkan usaha Anda - MeracikWeb')
+
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enLogin = await generateLoginMetadata()
+      const enRegister = await generateRegisterMetadata()
+      const enOnboarding = await generateOnboardingMetadata()
+
+      expect(enLogin.title).toBe('Sign in to MeracikWeb')
+      expect(enRegister.title).toBe('Create your MeracikWeb account')
+      expect(enOnboarding.title).toBe('Set up your business - MeracikWeb')
     })
   })
 
@@ -217,8 +312,9 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
           userId: ownerUserId,
         }),
       )
@@ -248,6 +344,98 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       const idHtml = await new Response(idStream).text()
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('Dashboard Child')
+    }, 15000)
+    it('mounts NuqsAdapter in (dashboard)/layout.tsx without wrapping (auth)/layout.tsx', async () => {
+      const { auth } = await import('@/lib/auth/server')
+      const ownerUserId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Nuqs Adapter Layout Tenant',
+        userId: ownerUserId,
+      })
+      fixtures.push(fixture)
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
+          userId: ownerUserId,
+        }),
+      )
+
+      function NuqsProbe() {
+        const [query] = useQueryState('q', { defaultValue: 'all' })
+        return React.createElement('span', null, `nuqs:${query}`)
+      }
+
+      const { default: DashboardRootLayout } = await import('@/app/(dashboard)/layout')
+      const probeElement = await DashboardRootLayout({
+        children: React.createElement(NuqsProbe),
+      })
+      const probeStream = await renderToReadableStream(probeElement)
+      await probeStream.allReady
+      const probeHtml = await new Response(probeStream).text()
+      expect(probeHtml).toContain('nuqs:all')
+
+      const { default: AuthRootLayout } = await import('@/app/(auth)/layout')
+      const authElement = await AuthRootLayout({
+        children: React.createElement(NuqsProbe),
+      })
+      expect(() => renderToStaticMarkup(authElement)).toThrow('NUQS-404')
+    })
+
+    it('sets messages={null} and timeZone="Asia/Jakarta" on (dashboard)/layout.tsx so nested providers inherit timezone without duplicating root messages', async () => {
+      const { auth } = await import('@/lib/auth/server')
+      const ownerUserId = crypto.randomUUID()
+      const fixture = await createTestTenant({
+        name: 'Timezone Inheritance Tenant',
+        userId: ownerUserId,
+      })
+      fixtures.push(fixture)
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: fixture.tenantId,
+          userId: ownerUserId,
+        }),
+      )
+
+      function DashboardTimezoneProbe() {
+        const timeZone = useTimeZone()
+        return React.createElement('span', null, `tz:${timeZone}`)
+      }
+      function DashboardMessagesProbe() {
+        useMessages()
+        return React.createElement('span', null, 'messages-present')
+      }
+
+      const rootElement = await DashboardRootLayout({
+        children: React.createElement(DashboardTimezoneProbe),
+      })
+      const rootStream = await renderToReadableStream(rootElement)
+      await rootStream.allReady
+      const rootHtml = await new Response(rootStream).text()
+      expect(rootHtml).toContain('tz:Asia/Jakarta')
+
+      const messagesProbeElement = await DashboardRootLayout({
+        children: React.createElement(DashboardMessagesProbe),
+      })
+      await expect(async () => {
+        const stream = await renderToReadableStream(messagesProbeElement)
+        await stream.allReady
+      }).rejects.toThrow('No messages found')
+
+      // Nested interactive route without explicit timeZone inherits Asia/Jakarta from parent provider
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const editorElement = await StorefrontEditorPage()
+      const nestedHtml = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'en', messages: null, timeZone: 'Asia/Jakarta' },
+          editorElement,
+        ),
+      )
+      expect(nestedHtml).toContain('Publish')
     })
   })
 

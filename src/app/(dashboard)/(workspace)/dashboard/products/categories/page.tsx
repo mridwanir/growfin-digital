@@ -20,10 +20,16 @@ export default async function ProductCategoriesPage() {
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
       messages={{
-        catalog: messages.catalog,
-        common: messages.common,
+        catalog: {
+          breadcrumbLabel: messages.catalog.breadcrumbLabel,
+          categoriesManager: messages.catalog.categoriesManager,
+          categoryFormDialog: messages.catalog.categoryFormDialog,
+          deleteCategoryDialog: messages.catalog.deleteCategoryDialog,
+        },
+        common: {
+          actions: messages.common.actions,
+        },
       }}
     >
       <CategoriesManager

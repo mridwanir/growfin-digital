@@ -1,6 +1,6 @@
 'use client'
 
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { NavUserLabels } from '../labels'
 
 import { ChevronsUpDown, LogOut } from 'lucide-react'
 import * as React from 'react'
@@ -21,28 +21,25 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { authClient } from '@/lib/auth/client'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
 export interface SidebarUser {
   name?: string | null
   email?: string | null
   avatar?: string | null
-  role?: string | null
   [key: string]: unknown
 }
 
+export type { NavUserLabels }
+
 export interface NavUserProps {
-  currentLocale?: AppLocale
+  labels: NavUserLabels
   user: SidebarUser
 }
 
-export function NavUser({ currentLocale = 'id', user }: NavUserProps) {
+export function NavUser({ labels, user }: NavUserProps) {
   const { isMobile } = useSidebar()
-  const resolvedLocale = resolveSupportedLocale(currentLocale)
-  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
 
-  const displayName = user.name || t('sidebar.merchantFallback')
+  const displayName = user.name || labels.merchantFallback
   const displayEmail = user.email || ''
   const initials = user.name
     ? user.name
@@ -97,7 +94,7 @@ export function NavUser({ currentLocale = 'id', user }: NavUserProps) {
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              aria-label={t('sidebar.signOut')}
+              aria-label={labels.signOut}
               className="cursor-pointer"
               variant="destructive"
               onClick={async () => {
@@ -111,7 +108,7 @@ export function NavUser({ currentLocale = 'id', user }: NavUserProps) {
               }}
             >
               <LogOut className="mr-2 size-4" />
-              <span>{t('sidebar.signOut')}</span>
+              <span>{labels.signOut}</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -6,6 +6,14 @@ import { DashboardShell } from './dashboard-shell'
 
 import '@/styles/globals.css'
 
+vi.mock('@/lib/i18n/messages', async () => {
+  const fixtures = await import('@/lib/i18n/__fixtures__/messages')
+  return {
+    createLocaleTranslator: fixtures.createTestLocaleTranslator,
+    getMessagesForLocale: fixtures.getTestMessagesForLocale,
+  }
+})
+
 vi.mock('@/i18n/navigation', () => ({
   usePathname: () => '/dashboard',
   useRouter: () => ({

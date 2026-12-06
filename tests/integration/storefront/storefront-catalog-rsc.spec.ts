@@ -15,7 +15,6 @@ import { afterAll, describe, expect, it } from 'vitest'
 
 import { db } from '@/db'
 import { categories, products } from '@/db/schema/catalog'
-import { serializeRecord } from '@/features/storefront'
 import { CatalogGridBlock } from '@/features/storefront/blocks/catalog-grid'
 import { FeaturedCategoriesBlock } from '@/features/storefront/blocks/featured-categories'
 import { GalleryBlock } from '@/features/storefront/blocks/gallery'
@@ -122,26 +121,28 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
     const storefrontData = await getStorefrontDataBySlug(fixture.slug)
     expect(storefrontData).not.toBeNull()
 
-    const serializedCategories = serializeRecord(storefrontData!.categories)
-    const serializedActiveProducts = serializeRecord(storefrontData!.products)
+    const categoriesList = storefrontData!.categories
+    const activeProducts = storefrontData!.products
+
+    expect(storefrontData!.tenant.createdAt).toBeInstanceOf(Date)
+    expect(storefrontData!.config.updatedAt).toBeInstanceOf(Date)
+    expect(activeProducts[0]?.createdAt).toBeInstanceOf(Date)
+    expect(activeProducts[0]?.updatedAt).toBeInstanceOf(Date)
 
     // Loader itself returns active products only
-    expect(serializedActiveProducts.map(p => p.name)).toEqual([
-      'Caramel Origin Latte',
-      'Butter Croissant',
-    ])
+    expect(activeProducts.map(p => p.name)).toEqual(['Caramel Origin Latte', 'Butter Croissant'])
 
     // Also pass explicit draft/archived records to verify CatalogGridBlock guards status === 'active'
     const mixedDtoProducts = [
-      ...serializedActiveProducts,
+      ...activeProducts,
       {
-        ...serializedActiveProducts[0]!,
+        ...activeProducts[0]!,
         id: 'dto-draft-id',
         name: 'Direct DTO Draft Item',
         status: 'draft' as const,
       },
       {
-        ...serializedActiveProducts[0]!,
+        ...activeProducts[0]!,
         id: 'dto-archived-id',
         name: 'Direct DTO Archived Item',
         status: 'archived' as const,
@@ -164,7 +165,7 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
       createElement(CatalogGridBlock, {
         anchorId: 'catalog',
         block: mainCatalogBlock,
-        categories: serializedCategories,
+        categories: categoriesList,
         labels: idChrome.catalog,
         products: mixedDtoProducts,
         tenantSlug: fixture.slug,
@@ -193,7 +194,7 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
       createElement(CatalogGridBlock, {
         anchorId: 'catalog',
         block: mainCatalogBlock,
-        categories: serializedCategories,
+        categories: categoriesList,
         labels: enChrome.catalog,
         products: mixedDtoProducts,
         tenantSlug: fixture.slug,
@@ -228,14 +229,14 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
         null,
         createElement(CatalogGridBlock, {
           block: espressoBlock,
-          categories: serializedCategories,
+          categories: categoriesList,
           labels: enChrome.catalog,
           products: mixedDtoProducts,
           tenantSlug: fixture.slug,
         }),
         createElement(CatalogGridBlock, {
           block: pastryBlock,
-          categories: serializedCategories,
+          categories: categoriesList,
           labels: enChrome.catalog,
           products: mixedDtoProducts,
           tenantSlug: fixture.slug,
@@ -288,7 +289,7 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
 
     const storefrontData = await getStorefrontDataBySlug(fixture.slug)
     expect(storefrontData).not.toBeNull()
-    const serializedCategories = serializeRecord(storefrontData!.categories)
+    const categoriesList = storefrontData!.categories
 
     const featuredBlock: StorefrontBlock<FeaturedCategoriesContent> = {
       id: 'blk-featured-1',
@@ -305,8 +306,8 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
     const markup = renderToStaticMarkup(
       createElement(FeaturedCategoriesBlock, {
         block: featuredBlock,
-        categories: serializedCategories,
-        defaultTitle: 'Browse Categories',
+        categories: categoriesList,
+        labels: { browseLabel: 'Browse', defaultTitle: 'Browse Categories' },
       }),
     )
 
@@ -357,9 +358,23 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
       createElement(GalleryBlock, {
         block: galleryBlock,
         labels: enChrome.gallery,
+        locale: 'en',
       }),
     )
     expect(enMarkup).toContain('Photo Gallery')
     expect(enMarkup).toContain('Gallery photo 2')
+
+    const emptyGalleryBlock: StorefrontBlock<GalleryBlockContent> = {
+      ...galleryBlock,
+      content: {},
+    }
+    const defaultCaptionMarkup = renderToStaticMarkup(
+      createElement(GalleryBlock, {
+        block: emptyGalleryBlock,
+        labels: enChrome.gallery,
+        locale: 'en',
+      }),
+    )
+    expect(defaultCaptionMarkup).toContain('Atmosphere photo 1')
   })
 })

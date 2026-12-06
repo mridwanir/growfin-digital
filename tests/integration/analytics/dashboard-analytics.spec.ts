@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { user } from '@/db/schema/auth'
+import { organization, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { getTenantAnalyticsMetrics } from '@/features/analytics/server'
 
@@ -762,5 +762,97 @@ describe('Dashboard analytics metrics seam (getTenantAnalyticsMetrics)', () => {
       { count: 1, dropPercent: 0, step: 'checkout_starts' },
       { count: 1, dropPercent: 0, step: 'whatsapp_dispatches' },
     ])
+  })
+
+  it('buckets today and 7d metrics in Asia/Makassar (WITA) and Asia/Jayapura (WIT) and rejects invalid timezones', async () => {
+    // Update tenant1 to Asia/Makassar (UTC+8)
+    await db
+      .update(organization)
+      .set({ timeZone: 'Asia/Makassar' })
+      .where(eq(organization.id, tenant1Id))
+
+    try {
+      // 2026-12-01 01:30 WITA = 2026-11-30 17:30 UTC
+      const nowWita = new Date('2026-11-30T17:30:00.000Z')
+      await db.insert(analyticsEvents).values([
+        // 2026-11-30 23:55 WITA (= 15:55 UTC) -> yesterday in WITA
+        {
+          createdAt: new Date('2026-11-30T15:55:00.000Z'),
+          event: 'page_view',
+          organizationId: tenant1Id,
+          visitorHash: 'wita-prev',
+        },
+        // 2026-12-01 00:05 WITA (= 16:05 UTC) -> today hour 00:00 in WITA
+        {
+          createdAt: new Date('2026-11-30T16:05:00.000Z'),
+          event: 'page_view',
+          organizationId: tenant1Id,
+          visitorHash: 'wita-today-1',
+        },
+        // 2026-12-01 01:10 WITA (= 17:10 UTC) -> today hour 01:00 in WITA
+        {
+          createdAt: new Date('2026-11-30T17:10:00.000Z'),
+          event: 'checkout_complete',
+          organizationId: tenant1Id,
+          visitorHash: 'wita-today-1',
+        },
+      ])
+
+      const witaToday = await getTenantAnalyticsMetrics(tenant1Id, merchant1Id, 'today', {
+        now: nowWita,
+      })
+      expect(witaToday?.timeZone).toBe('Asia/Makassar')
+      expect(witaToday?.kpis.storefrontViews).toBe(1)
+      expect(witaToday?.kpis.storefrontViewsPrevious).toBe(1)
+      expect(witaToday?.kpis.whatsappDispatches).toBe(1)
+      expect(witaToday?.activitySeries[0]).toEqual({
+        bucketKey: '00:00',
+        bucketLabel: '00:00',
+        dispatches: 0,
+        views: 1,
+      })
+      expect(witaToday?.activitySeries[1]).toEqual({
+        bucketKey: '01:00',
+        bucketLabel: '01:00',
+        dispatches: 1,
+        views: 0,
+      })
+
+      // Update tenant1 to Asia/Jayapura (UTC+9) for 7d date_trunc bucketing
+      await db
+        .update(organization)
+        .set({ timeZone: 'Asia/Jayapura' })
+        .where(eq(organization.id, tenant1Id))
+
+      // 2026-11-30 15:05 UTC == 2026-12-01 00:05 WIT (Dec 1 in WIT, Nov 30 in WIB/WITA/UTC!)
+      await db.insert(analyticsEvents).values([
+        {
+          createdAt: new Date('2026-11-30T15:05:00.000Z'),
+          event: 'page_view',
+          organizationId: tenant1Id,
+          visitorHash: 'wit-dec1',
+        },
+      ])
+
+      const wit7d = await getTenantAnalyticsMetrics(tenant1Id, merchant1Id, '7d', {
+        now: new Date('2026-11-30T18:00:00.000Z'), // 2026-12-01 03:00 WIT
+      })
+      expect(wit7d?.timeZone).toBe('Asia/Jayapura')
+      const dec1Bucket = wit7d?.activitySeries.find(point => point.bucketKey === '2026-12-01')
+      expect(dec1Bucket?.views).toBe(3) // 15:05Z + 15:55Z + 16:05Z are all Dec 1 in WIT (UTC+9)!
+      expect(dec1Bucket?.dispatches).toBe(1) // 17:10Z checkout_complete on Dec 1 WIT
+
+      // Invalid timezone must fail Zod allowlist before reaching SQL (no SQLSTATE 22023)
+      await expect(
+        getTenantAnalyticsMetrics(tenant1Id, merchant1Id, 'today', {
+          timeZone: 'Asia/Invalid' as never,
+        }),
+      ).rejects.toThrow()
+    } finally {
+      await db
+        .update(organization)
+        .set({ timeZone: 'Asia/Jakarta' })
+        .where(eq(organization.id, tenant1Id))
+    }
   })
 })

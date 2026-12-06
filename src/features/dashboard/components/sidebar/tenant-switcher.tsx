@@ -1,6 +1,6 @@
 'use client'
 
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { TenantSwitcherLabels } from '../labels'
 
 import { ChevronDown, ExternalLink, Settings, Store } from 'lucide-react'
 import Link from 'next/link'
@@ -11,9 +11,9 @@ import { Separator } from '@/components/ui/separator'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
 
+import { serializeSettingsTabHref } from '../../search-params'
+import { resolveTenantTierBadgeKey } from '../labels'
 import { TenantTierBadge } from '../tenant-badges'
 
 export interface TenantSwitcherTenant {
@@ -21,29 +21,27 @@ export interface TenantSwitcherTenant {
   name: string
   slug: string
   customDomain?: string | null
-  domainActiveUntil?: Date | string | null
+  domainActiveUntil?: Date | null
   packageTier?: string | null
   status?: string | null
-  siteActiveUntil?: Date | string | null
+  siteActiveUntil?: Date | null
   category?: string | null
   [key: string]: unknown
 }
 
+export type { TenantSwitcherLabels }
+
 export interface TenantSwitcherProps {
   baseDomain?: string
   currentTenant: TenantSwitcherTenant
-  locale?: AppLocale
+  labels: TenantSwitcherLabels
 }
 
 export function TenantSwitcher({
   baseDomain = DEFAULT_BASE_DOMAIN,
   currentTenant,
-  locale,
+  labels,
 }: TenantSwitcherProps) {
-  const resolvedLocale = resolveSupportedLocale(locale)
-  const billingT = createLocaleTranslator(resolvedLocale, 'billing')
-  const dashboardT = createLocaleTranslator(resolvedLocale, 'dashboard')
-
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(currentTenant))
   const activeCustomDomain = !entitlements.isDomainExpired
     ? currentTenant.customDomain?.trim()
@@ -52,11 +50,10 @@ export function TenantSwitcher({
   const storefrontUrl = `https://${host}`
   const isPublished = currentTenant.status === 'published' && !entitlements.isPlanExpired
   const statusLabel = entitlements.isPlanExpired
-    ? billingT('statuses.expired')
+    ? labels.statusExpired
     : currentTenant.status === 'published'
-      ? billingT('statuses.live')
-      : billingT('statuses.draft')
-
+      ? labels.statusLive
+      : labels.statusDraft
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -83,9 +80,7 @@ export function TenantSwitcher({
           </PopoverTrigger>
           <PopoverContent align="start" className="w-72 gap-3 p-3" side="bottom" sideOffset={6}>
             <div className="flex flex-col gap-1">
-              <span className="text-secondary text-xs font-medium">
-                {dashboardT('sidebar.activeBusiness')}
-              </span>
+              <span className="text-secondary text-xs font-medium">{labels.activeBusiness}</span>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-primary truncate text-sm font-semibold">
                   {currentTenant.name}
@@ -97,16 +92,15 @@ export function TenantSwitcher({
             </div>
 
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-secondary font-medium">
-                {dashboardT('sidebar.subscriptionTier')}
-              </span>
-              <TenantTierBadge locale={resolvedLocale} tier={currentTenant.packageTier} />
+              <span className="text-secondary font-medium">{labels.subscriptionTier}</span>
+              <TenantTierBadge
+                label={labels.tierBadges[resolveTenantTierBadgeKey(currentTenant.packageTier)]}
+                tier={currentTenant.packageTier}
+              />
             </div>
 
             <div className="flex flex-col gap-0.5 text-xs">
-              <span className="text-secondary font-medium">
-                {dashboardT('sidebar.storefrontUrl')}
-              </span>
+              <span className="text-secondary font-medium">{labels.storefrontUrl}</span>
               <span className="text-primary truncate font-mono text-xs">{storefrontUrl}</span>
             </div>
 
@@ -115,10 +109,10 @@ export function TenantSwitcher({
             <div className="flex flex-col gap-1">
               <Link
                 className="text-body hover:bg-sunken hover:text-primary focus-visible:outline-focus flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-                href="/dashboard/settings?tab=general"
+                href={serializeSettingsTabHref('general')}
               >
                 <Settings className="size-4 shrink-0" />
-                <span>{dashboardT('sidebar.businessSettings')}</span>
+                <span>{labels.businessSettings}</span>
               </Link>
               {isPublished ? (
                 <a
@@ -128,7 +122,7 @@ export function TenantSwitcher({
                   target="_blank"
                 >
                   <ExternalLink className="size-4 shrink-0" />
-                  <span>{dashboardT('sidebar.openStorefront')}</span>
+                  <span>{labels.openStorefront}</span>
                 </a>
               ) : (
                 <Link
@@ -136,7 +130,7 @@ export function TenantSwitcher({
                   href={`/preview/${currentTenant.slug}`}
                 >
                   <ExternalLink className="size-4 shrink-0" />
-                  <span>{dashboardT('sidebar.previewDraft')}</span>
+                  <span>{labels.previewDraft}</span>
                 </Link>
               )}
             </div>

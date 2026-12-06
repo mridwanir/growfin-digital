@@ -1,23 +1,19 @@
 /* oxlint-disable tailwindcss/no-hardcoded-colors -- Roast Craft Variant B theme palette */
+import type { ProductWithVariants } from '../catalog'
 import type { StorefrontCatalogLabels } from '../i18n'
-import type {
-  CatalogGridContent,
-  SerializedCategory,
-  SerializedProduct,
-  StorefrontBlock,
-} from '../types'
+import type { CatalogGridContent, StorefrontBlock } from '../types'
+import type { Category } from '@/db/schema/catalog'
 
 import { cn } from 'cn'
 
 import { CatalogFilterShell } from '../catalog/filter-shell'
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { CatalogCard } from './catalog-card'
 
 export interface CatalogGridBlockProps {
   block: StorefrontBlock<CatalogGridContent>
-  products: SerializedProduct[]
-  categories?: SerializedCategory[]
-  labels?: Partial<StorefrontCatalogLabels>
+  products: ProductWithVariants[]
+  categories?: Category[]
+  labels: StorefrontCatalogLabels
   tenantSlug?: string
   anchorId?: string
   className?: string
@@ -43,7 +39,7 @@ export function CatalogGridBlock({
     return null
   }
 
-  const resolvedLabels = { ...DEFAULT_CATALOG_LABELS, ...labels }
+  const resolvedLabels = labels
   const scopeCategoryId = block.content.categoryId?.trim() || null
   const categoryNameById = new Map(categories.map(category => [category.id, category.name]))
 
@@ -97,8 +93,7 @@ export function CatalogGridBlock({
             {activeProducts.map(product => (
               <CatalogCard
                 key={`${block.id}-${product.id}`}
-                fallbackAddLabel={resolvedLabels.add}
-                fallbackCustomizeLabel={resolvedLabels.chooseOptions}
+                labels={resolvedLabels}
                 product={product}
                 tenantSlug={tenantSlug}
                 categoryName={

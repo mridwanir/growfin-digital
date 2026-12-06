@@ -1,10 +1,18 @@
 import type {
   CatalogFilterState,
+  CatalogProduct,
   CatalogProductSort,
   CatalogStockFilter,
-  SerializedProduct,
 } from './types'
 import type { ProductStatus } from '@/db/schema/catalog'
+
+import {
+  createParser,
+  parseAsArrayOf,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+} from 'nuqs/server'
 
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 
@@ -22,111 +30,32 @@ export interface NormalizedCatalogFilterState {
 
 export interface FilteredCatalogResult {
   currentPage: number
-  filteredProducts: SerializedProduct[]
-  pagedProducts: SerializedProduct[]
+  filteredProducts: CatalogProduct[]
+  pagedProducts: CatalogProduct[]
   totalFiltered: number
   totalPages: number
 }
 
-const VALID_STATUS_SET = new Set<string>(PRODUCT_STATUSES)
-const VALID_STOCK_FILTER_SET = new Set<string>(CATALOG_STOCK_FILTERS)
-const VALID_SORT_SET = new Set<string>(CATALOG_SORT_OPTIONS)
+export const catalogPageParser = createParser({
+  parse(value) {
+    const parsed = parseAsInteger.parse(value)
+    return parsed !== null && parsed >= 1 ? parsed : null
+  },
+  serialize(value) {
+    return String(Math.max(1, Math.floor(value)))
+  },
+}).withDefault(1)
 
-function readParamValues(
-  params: URLSearchParams | Record<string, string | string[] | undefined>,
-  key: string,
-): string[] {
-  if (params instanceof URLSearchParams) {
-    return params.getAll(key)
-  }
-  const raw = params[key]
-  if (raw === undefined) {
-    return []
-  }
-  return Array.isArray(raw) ? raw : [raw]
+export const catalogSearchParams = {
+  category: parseAsArrayOf(parseAsString, ',').withDefault([]),
+  page: catalogPageParser,
+  q: parseAsString.withDefault(''),
+  sort: parseAsStringLiteral(CATALOG_SORT_OPTIONS).withDefault('default'),
+  status: parseAsArrayOf(parseAsStringLiteral(PRODUCT_STATUSES), ',').withDefault([]),
+  stock: parseAsArrayOf(parseAsStringLiteral(CATALOG_STOCK_FILTERS), ',').withDefault([]),
 }
 
-function splitAndDedupeCsv(values: string[]): string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const entry of values) {
-    for (const part of entry.split(',')) {
-      const trimmed = part.trim()
-      if (trimmed.length > 0 && !seen.has(trimmed)) {
-        seen.add(trimmed)
-        result.push(trimmed)
-      }
-    }
-  }
-  return result
-}
-
-export function parseCatalogSearchParams(
-  params: URLSearchParams | Record<string, string | string[] | undefined>,
-): NormalizedCatalogFilterState {
-  const qValues = readParamValues(params, 'q')
-  const q = (qValues[0] ?? '').trim()
-
-  const status = splitAndDedupeCsv(readParamValues(params, 'status')).filter(
-    (value): value is ProductStatus => VALID_STATUS_SET.has(value),
-  )
-
-  const category = splitAndDedupeCsv(readParamValues(params, 'category'))
-
-  const stock = splitAndDedupeCsv(readParamValues(params, 'stock')).filter(
-    (value): value is CatalogStockFilter => VALID_STOCK_FILTER_SET.has(value),
-  )
-
-  const rawSort = (readParamValues(params, 'sort')[0] ?? '').trim()
-  const sort: CatalogProductSort = VALID_SORT_SET.has(rawSort)
-    ? (rawSort as CatalogProductSort)
-    : 'default'
-
-  const rawPage = Number.parseInt(readParamValues(params, 'page')[0] ?? '', 10)
-  const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1
-
-  return {
-    category,
-    page,
-    q,
-    sort,
-    status,
-    stock,
-  }
-}
-
-export function buildCatalogSearchParams(state: CatalogFilterState): URLSearchParams {
-  const params = new URLSearchParams()
-
-  const trimmedQuery = state.q?.trim() ?? ''
-  if (trimmedQuery.length > 0) {
-    params.set('q', trimmedQuery)
-  }
-
-  if (state.status && state.status.length > 0) {
-    params.set('status', state.status.join(','))
-  }
-
-  if (state.category && state.category.length > 0) {
-    params.set('category', state.category.join(','))
-  }
-
-  if (state.stock && state.stock.length > 0) {
-    params.set('stock', state.stock.join(','))
-  }
-
-  if (state.sort && state.sort !== 'default') {
-    params.set('sort', state.sort)
-  }
-
-  if (state.page !== undefined && state.page > 1) {
-    params.set('page', String(Math.floor(state.page)))
-  }
-
-  return params
-}
-
-function matchesSearchQuery(product: SerializedProduct, query: string): boolean {
+function matchesSearchQuery(product: CatalogProduct, query: string): boolean {
   if (query.length === 0) {
     return true
   }
@@ -143,7 +72,7 @@ function matchesSearchQuery(product: SerializedProduct, query: string): boolean 
   return false
 }
 
-function matchesCategoryFilter(product: SerializedProduct, selectedCategories: string[]): boolean {
+function matchesCategoryFilter(product: CatalogProduct, selectedCategories: string[]): boolean {
   if (selectedCategories.length === 0) {
     return true
   }
@@ -153,10 +82,7 @@ function matchesCategoryFilter(product: SerializedProduct, selectedCategories: s
   return selectedCategories.includes(product.categoryId)
 }
 
-function matchesStockFilter(
-  product: SerializedProduct,
-  selectedStock: CatalogStockFilter[],
-): boolean {
+function matchesStockFilter(product: CatalogProduct, selectedStock: CatalogStockFilter[]): boolean {
   if (selectedStock.length === 0) {
     return true
   }
@@ -174,14 +100,10 @@ function matchesStockFilter(
   return false
 }
 
-function compareProducts(
-  a: SerializedProduct,
-  b: SerializedProduct,
-  sort: CatalogProductSort,
-): number {
+function compareProducts(a: CatalogProduct, b: CatalogProduct, sort: CatalogProductSort): number {
   switch (sort) {
     case 'newest': {
-      return b.createdAt.localeCompare(a.createdAt)
+      return b.createdAt.getTime() - a.createdAt.getTime()
     }
     case 'name_asc': {
       return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
@@ -205,13 +127,13 @@ function compareProducts(
       if (a.sortOrder !== b.sortOrder) {
         return a.sortOrder - b.sortOrder
       }
-      return b.createdAt.localeCompare(a.createdAt)
+      return b.createdAt.getTime() - a.createdAt.getTime()
     }
   }
 }
 
 export function filterAndSortCatalogProducts(
-  products: ReadonlyArray<SerializedProduct>,
+  products: ReadonlyArray<CatalogProduct>,
   state: CatalogFilterState,
 ): FilteredCatalogResult {
   const query = state.q?.trim() ?? ''

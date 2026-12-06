@@ -1,16 +1,24 @@
-/* oxlint-disable react/only-export-components -- Next.js route segment config */
 import type { Metadata } from 'next'
 
+import { getTranslations } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 
-import { OnboardingWizard, RegisterAccountView, sanitizePlanHint } from '@/features/auth'
+import { OnboardingWizard, sanitizePlanHint } from '@/features/auth'
 import { getMerchantTenants, getSession } from '@/features/auth/server'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
-export const metadata: Metadata = {
-  description: 'Daftarkan akun dan siapkan website toko online Anda dalam dua langkah mudah.',
-  title: 'Onboarding Toko Baru - MeracikWeb',
+export async function generateMetadata(): Promise<Metadata> {
+  const platformLocale = await getPlatformRequestLocale()
+  const [tAuth, tCommon] = await Promise.all([
+    getTranslations({ locale: platformLocale, namespace: 'auth' }),
+    getTranslations({ locale: platformLocale, namespace: 'common' }),
+  ])
+
+  return {
+    description: tAuth('onboarding.step1.subtitle'),
+    title: `${tAuth('onboarding.step1.title')} - ${tCommon('brand.name')}`,
+  }
 }
-
 export const instant = false
 export default async function OnboardingPage({
   searchParams,
@@ -19,7 +27,7 @@ export default async function OnboardingPage({
 }) {
   const resolvedSearchParams = searchParams ? await searchParams : {}
   const planHint = sanitizePlanHint(resolvedSearchParams.plan)
-  const { data: session } = await getSession()
+  const session = await getSession()
 
   if (session?.user) {
     const tenants = await getMerchantTenants(session.user.id)
@@ -27,14 +35,8 @@ export default async function OnboardingPage({
       redirect('/dashboard')
     }
 
-    return (
-      <OnboardingWizard
-        initialStep={1}
-        userEmail={session.user.email}
-        userName={session.user.name}
-      />
-    )
+    return <OnboardingWizard initialPlan={planHint} initialStep={1} isAuthenticated={true} />
   }
 
-  return <RegisterAccountView initialPlan={planHint} onSuccessRedirect={false} />
+  return <OnboardingWizard initialPlan={planHint} initialStep={1} isAuthenticated={false} />
 }

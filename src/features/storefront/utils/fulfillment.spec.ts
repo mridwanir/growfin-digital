@@ -29,7 +29,7 @@ describe('resolveFulfillmentModes pure domain helper', () => {
     expect(resolveFulfillmentModes('Other')).toEqual(RETAIL_FULFILLMENT_MODES)
   })
 
-  it('returns custom fulfillment modes when configured in themeConfig.fulfillmentModes', () => {
+  it('returns custom fulfillment modes when configured in StorefrontTheme.fulfillmentModes', () => {
     const customModes = ['TAKEAWAY', 'DELIVERY'] as const
     expect(
       resolveFulfillmentModes('Coffee Shop & Roastery', {

@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 
 import { StorefrontEditor } from '@/features/editor'
 import { getStorefrontEditorDraftData } from '@/features/editor/server'
-import { serializeRecord } from '@/features/storefront'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
@@ -20,28 +19,22 @@ export default async function StorefrontEditorPage() {
   const messages = getMessagesForLocale(platformLocale)
 
   return (
-    <NextIntlClientProvider
-      locale={platformLocale}
-      messages={{ common: messages.common, editor: messages.editor }}
-      timeZone="Asia/Jakarta"
-    >
-      <div className="flex h-dvh flex-col overflow-hidden">
-        <StorefrontEditor.Root
-          categories={serializeRecord(categories)}
-          className="flex h-full flex-col"
-          initialConfig={serializeRecord(config)}
-          initialHasDraftChanges={Boolean(hasPersistedDraftChanges)}
-          locale={platformLocale}
-          tenant={serializeRecord(tenant)}
-        >
-          <StorefrontEditor.Toolbar />
-          <div className="flex flex-1 overflow-hidden">
-            <StorefrontEditor.Sidebar />
-            <StorefrontEditor.Canvas />
-            <StorefrontEditor.Inspector />
-          </div>
-        </StorefrontEditor.Root>
-      </div>
+    <NextIntlClientProvider locale={platformLocale} messages={{ editor: messages.editor }}>
+      <StorefrontEditor.Root
+        key={tenant.id}
+        categories={categories}
+        className="flex h-dvh flex-col overflow-hidden"
+        initialConfig={config}
+        initialHasDraftChanges={Boolean(hasPersistedDraftChanges)}
+        tenant={tenant}
+      >
+        <StorefrontEditor.Toolbar />
+        <div className="flex flex-1 overflow-hidden">
+          <StorefrontEditor.Sidebar />
+          <StorefrontEditor.Canvas />
+          <StorefrontEditor.Inspector />
+        </div>
+      </StorefrontEditor.Root>
     </NextIntlClientProvider>
   )
 }

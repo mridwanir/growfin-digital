@@ -4,7 +4,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { S3Client } from '@aws-sdk/client-s3'
 import { eq, inArray } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, updateTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -32,10 +32,6 @@ import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
-
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-}))
 
 const mockCookieStore = {
   delete: vi.fn(),
@@ -117,19 +113,19 @@ describe('createProductCategoryAction seam', () => {
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const result = await createProductCategoryAction({ name: 'Makanan' })
 
     expect(result).toEqual({
-      error: 'Your session has expired. Please sign in again.',
-      success: false,
+      serverError: 'Your session has expired. Please sign in again.',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('rejects invalid schema inputs and invalid slug with field error details', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -140,35 +136,36 @@ describe('createProductCategoryAction seam', () => {
     })
 
     expect(result).toMatchObject({
-      error: 'Category name is required',
-      success: false,
-      fieldErrors: expect.objectContaining({
-        name: expect.arrayContaining(['Category name is required']),
-        sortOrder: expect.any(Array),
-        slug: expect.arrayContaining([
-          'Slug may only contain lowercase letters, numbers, and hyphens',
-        ]),
-      }),
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: expect.objectContaining({
+          name: expect.arrayContaining(['Category name is required']),
+          sortOrder: expect.any(Array),
+          slug: expect.arrayContaining([
+            'Slug may only contain lowercase letters, numbers, and hyphens',
+          ]),
+        }),
+      },
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
-
   it('rejects creation when tenant is not found or forbidden', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: crypto.randomUUID(), userId: mockUserId }),
     )
 
     const result = await createProductCategoryAction({ name: 'Minuman' })
 
     expect(result).toEqual({
-      error: 'Tenant not found or forbidden',
-      success: false,
+      serverError: 'Tenant not found or forbidden',
     })
     expect(revalidatePath).not.toHaveBeenCalled()
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
   it('creates category with serialized DTO, normalizes blank slug, and revalidates catalog routes', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -184,9 +181,10 @@ describe('createProductCategoryAction seam', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/editor')
     expect(revalidatePath).toHaveBeenCalledWith(`/site/${tenantFixture.slug}`)
     expect(revalidatePath).toHaveBeenCalledWith(`/preview/${tenantFixture.slug}`)
+    expect(updateTag).toHaveBeenCalledWith(`storefront-${tenantFixture.slug}`)
+    expect(updateTag).toHaveBeenCalledTimes(1)
 
     expect(result).toEqual({
-      success: true,
       data: {
         id: expect.any(String),
         name: 'Minuman Segar',
@@ -195,7 +193,7 @@ describe('createProductCategoryAction seam', () => {
         sortOrder: 0,
       },
     })
-    if (!result.success) {
+    if (result.data === undefined) {
       throw new Error('Expected category creation to succeed')
     }
     expect('organizationId' in result.data).toBe(false)
@@ -206,7 +204,7 @@ describe('createProductCategoryAction seam', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const duplicateSlug = `dup-cat-${Date.now()}`
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -214,7 +212,7 @@ describe('createProductCategoryAction seam', () => {
         name: 'Kopi Pertama',
         slug: duplicateSlug,
       })
-      expect(first.success).toBe(true)
+      expect(first.data).toBeDefined()
 
       const second = await createProductCategoryAction({
         name: 'Kopi Kedua',
@@ -222,9 +220,10 @@ describe('createProductCategoryAction seam', () => {
       })
 
       expect(second).toEqual({
-        error: 'Category slug already exists',
-        fieldErrors: { slug: ['Category slug already exists'] },
-        success: false,
+        validationErrors: {
+          fieldErrors: { slug: ['Category slug already exists'] },
+          formErrors: [],
+        },
       })
       expect(JSON.stringify(second)).not.toContain('categories_organization_id_slug_idx')
       expect(JSON.stringify(second)).not.toContain('23505')
@@ -246,40 +245,44 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
   it.each(['not-a-uuid', ''])(
     'rejects invalid categoryId (%j) before database query',
     async badId => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
-      const updateRes = await updateProductCategoryAction(badId, { name: 'Makanan Edit' })
+      const updateRes = await updateProductCategoryAction({
+        name: 'Makanan Edit',
+        categoryId: badId,
+      })
       expect(updateRes).toEqual({
-        error: 'Invalid category ID',
-        fieldErrors: { categoryId: ['Invalid UUID format'] },
-        success: false,
+        validationErrors: {
+          fieldErrors: { categoryId: ['Invalid UUID format'] },
+          formErrors: [],
+        },
       })
 
-      const deleteRes = await deleteProductCategoryAction(badId)
+      const deleteRes = await deleteProductCategoryAction({ categoryId: badId })
       expect(deleteRes).toEqual({
-        error: 'Invalid category ID',
-        fieldErrors: { categoryId: ['Invalid UUID format'] },
-        success: false,
+        validationErrors: {
+          fieldErrors: { categoryId: ['Invalid UUID format'] },
+          formErrors: [],
+        },
       })
       expect(revalidatePath).not.toHaveBeenCalled()
     },
   )
 
   it('updates and deletes category cleanly while preventing cross-tenant access', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
-    const crossTenantUpdate = await updateProductCategoryAction(foreignCategoryId, {
+    const crossTenantUpdate = await updateProductCategoryAction({
       name: 'Hijack',
+      categoryId: foreignCategoryId,
     })
     expect(crossTenantUpdate).toEqual({
-      error: 'Category or tenant not found',
-      success: false,
+      serverError: 'Category or tenant not found',
     })
-
     const [testCat] = await db
       .insert(categories)
       .values({
@@ -291,13 +294,13 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
       .returning()
 
     const updatedSlug = `makanan-hangat-${Date.now()}`
-    const updated = await updateProductCategoryAction(testCat.id, {
+    const updated = await updateProductCategoryAction({
       name: 'Makanan Hangat',
+      categoryId: testCat.id,
       slug: updatedSlug,
       sortOrder: 2,
     })
     expect(updated).toEqual({
-      success: true,
       data: {
         id: testCat.id,
         name: 'Makanan Hangat',
@@ -307,9 +310,8 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
       },
     })
 
-    const deleted = await deleteProductCategoryAction(testCat.id)
-    expect(deleted).toEqual({ data: { success: true }, success: true })
-
+    const deleted = await deleteProductCategoryAction({ categoryId: testCat.id })
+    expect(deleted).toEqual({ data: { success: true } })
     const rows = await db.select().from(categories).where(eq(categories.id, testCat.id))
     expect(rows).toHaveLength(0)
   })
@@ -354,47 +356,64 @@ describe('reorderProductCategoriesAction seam', () => {
   })
 
   it('rejects duplicate, incomplete, or foreign category IDs without mutating existing sortOrder', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: reorderFixture.tenantId,
         userId: reorderUserId,
       }),
     )
 
-    const duplicateRes = await reorderProductCategoriesAction([catAId, catBId, catBId])
-    expect(duplicateRes).toMatchObject({
-      fieldErrors: { orderedIds: expect.any(Array) },
-      success: false,
+    const duplicateRes = await reorderProductCategoriesAction({
+      orderedIds: [catAId, catBId, catBId],
     })
-
-    const incompleteRes = await reorderProductCategoriesAction([catCId, catAId])
-    expect(incompleteRes).toMatchObject({
-      error: 'Category order must include every existing category without duplicates',
-      success: false,
-      fieldErrors: {
-        orderedIds: ['Category order must include every existing category without duplicates'],
+    expect(duplicateRes).toMatchObject({
+      validationErrors: {
+        fieldErrors: { orderedIds: expect.any(Array) },
+        formErrors: [],
       },
     })
 
-    const foreignRes = await reorderProductCategoriesAction([catCId, catAId, foreignCategoryId])
-    expect(foreignRes.success).toBe(false)
+    const incompleteRes = await reorderProductCategoriesAction({
+      orderedIds: [catCId, catAId],
+    })
+    expect(incompleteRes).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          orderedIds: ['Category order must include every existing category without duplicates'],
+        },
+      },
+    })
 
+    const foreignRes = await reorderProductCategoriesAction({
+      orderedIds: [catCId, catAId, foreignCategoryId],
+    })
+    expect(foreignRes).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          orderedIds: ['Category order must include every existing category without duplicates'],
+        },
+      },
+    })
     const persisted = await getTenantCategories(reorderFixture.tenantId, reorderUserId)
     expect(persisted?.map(c => c.id)).toEqual([catAId, catBId, catCId])
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
   it('updates sequential sortOrder atomically inside db.transaction and returns serialized categories', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: reorderFixture.tenantId,
         userId: reorderUserId,
       }),
     )
 
-    const result = await reorderProductCategoriesAction([catCId, catAId, catBId])
-    expect(result.success).toBe(true)
-    if (!result.success) {
+    const result = await reorderProductCategoriesAction({
+      orderedIds: [catCId, catAId, catBId],
+    })
+    expect(result.data).toBeDefined()
+    if (result.data === undefined) {
       throw new Error('Expected category reorder to succeed')
     }
     expect(result.data.map(c => ({ id: c.id, sortOrder: c.sortOrder }))).toEqual([
@@ -403,6 +422,58 @@ describe('reorderProductCategoriesAction seam', () => {
       { id: catBId, sortOrder: 2 },
     ])
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/products/categories')
+  })
+
+  it('persists batched 20-category Move-to-top and Move-to-bottom permutations atomically', async () => {
+    const paidUserId = crypto.randomUUID()
+    const paidFixture = await createTestTenant({
+      packageTier: 'growth',
+      status: 'published',
+      userId: paidUserId,
+    })
+    try {
+      const inserted = await db
+        .insert(categories)
+        .values(
+          Array.from({ length: 20 }, (_, idx) => ({
+            name: `Category ${String(idx + 1).padStart(2, '0')}`,
+            organizationId: paidFixture.tenantId,
+            slug: `category-${idx + 1}`,
+            sortOrder: idx,
+          })),
+        )
+        .returning()
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: paidFixture.tenantId,
+          userId: paidUserId,
+        }),
+      )
+
+      const initialIds = inserted.map(row => row.id)
+      const moveLastToTopIds = [initialIds[19], ...initialIds.slice(0, 19)]
+      const topResult = await reorderProductCategoriesAction({ orderedIds: moveLastToTopIds })
+      expect(topResult.data?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual(
+        moveLastToTopIds.map((id, sortOrder) => ({ id, sortOrder })),
+      )
+
+      const moveTopToBottomIds = [...moveLastToTopIds.slice(1), moveLastToTopIds[0]]
+      const bottomResult = await reorderProductCategoriesAction({
+        orderedIds: moveTopToBottomIds,
+      })
+      expect(bottomResult.data?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual(
+        moveTopToBottomIds.map((id, sortOrder) => ({ id, sortOrder })),
+      )
+
+      const persisted = await getTenantCategories(paidFixture.tenantId, paidUserId)
+      expect(persisted?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual(
+        initialIds.map((id, sortOrder) => ({ id, sortOrder })),
+      )
+    } finally {
+      await paidFixture.cleanup()
+      await db.delete(user).where(eq(user.id, paidUserId))
+    }
   })
 })
 
@@ -415,21 +486,19 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
   })
 
   it('rejects unauthenticated and empty userId sessions', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     expect(await createProductAction({ name: 'Test', basePrice: 10000 })).toEqual({
-      error: 'Your session has expired. Please sign in again.',
-      success: false,
+      serverError: 'Your session has expired. Please sign in again.',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
     expect(await createProductAction({ name: 'Test', basePrice: 10000 })).toEqual({
-      error: 'Your session has expired. Please sign in again.',
-      success: false,
+      serverError: 'Your session has expired. Please sign in again.',
     })
   })
 
   it('rejects foreign-tenant and non-existent categoryId with fieldErrors.categoryId', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -439,9 +508,10 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
       categoryId: foreignCategoryId,
     })
     expect(foreignCatResult).toEqual({
-      error: 'Referenced category not found',
-      fieldErrors: { categoryId: ['Category does not exist'] },
-      success: false,
+      validationErrors: {
+        fieldErrors: { categoryId: ['Category does not exist'] },
+        formErrors: [],
+      },
     })
 
     const missingCatResult = await createProductAction({
@@ -450,9 +520,10 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
       categoryId: crypto.randomUUID(),
     })
     expect(missingCatResult).toEqual({
-      error: 'Referenced category not found',
-      fieldErrors: { categoryId: ['Category does not exist'] },
-      success: false,
+      validationErrors: {
+        fieldErrors: { categoryId: ['Category does not exist'] },
+        formErrors: [],
+      },
     })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
@@ -460,7 +531,7 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
   it('enforces case-insensitive per-tenant SKU uniqueness (23505) in id and en without leaking SQL, while allowing null SKUs and cross-tenant reuse', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -484,13 +555,14 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
           },
         ],
       })
-      expect(first.success).toBe(true)
-      if (!first.success) {
+      expect(first.data).toBeDefined()
+      if (first.data === undefined) {
         throw new Error('Expected product creation to succeed')
       }
       expect(first.data.sku).toBe('ESP-001')
       expect(first.data.categoryName).toBe('Kategori Default')
-      expect(typeof first.data.createdAt).toBe('string')
+      expect(first.data.createdAt).toBeInstanceOf(Date)
+      expect(first.data.updatedAt).toBeInstanceOf(Date)
       expect('organizationId' in first.data).toBe(false)
 
       // Case-insensitive collision in English
@@ -500,9 +572,10 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
         sku: 'esp-001',
       })
       expect(dupEn).toEqual({
-        error: 'SKU is already used by another product',
-        fieldErrors: { sku: ['SKU is already used by another product'] },
-        success: false,
+        validationErrors: {
+          fieldErrors: { sku: ['SKU is already used by another product'] },
+          formErrors: [],
+        },
       })
       expect(JSON.stringify(dupEn)).not.toContain('products_org_lower_sku_uidx')
       expect(JSON.stringify(dupEn)).not.toContain('23505')
@@ -515,9 +588,10 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
         sku: 'Esp-001',
       })
       expect(dupId).toEqual({
-        error: 'SKU sudah digunakan oleh produk lain',
-        fieldErrors: { sku: ['SKU sudah digunakan oleh produk lain'] },
-        success: false,
+        validationErrors: {
+          fieldErrors: { sku: ['SKU sudah digunakan oleh produk lain'] },
+          formErrors: [],
+        },
       })
 
       // Multiple blank/null SKUs are allowed for the same tenant
@@ -531,11 +605,11 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
         basePrice: 13000,
         sku: null,
       })
-      expect(blankSku1.success).toBe(true)
-      expect(blankSku2.success).toBe(true)
+      expect(blankSku1.data).toBeDefined()
+      expect(blankSku2.data).toBeDefined()
 
       // Same SKU in a different tenant is allowed
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: foreignFixture.tenantId,
           userId: foreignUserId,
@@ -546,7 +620,7 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
         basePrice: 80000,
         sku: 'esp-001',
       })
-      expect(otherTenantSku.success).toBe(true)
+      expect(otherTenantSku.data).toBeDefined()
     } finally {
       consoleErrorSpy.mockRestore()
     }
@@ -561,8 +635,34 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
     )
   })
 
+  it.each(['not-a-uuid', ''])(
+    'rejects invalid productId (%j) in updateProductAction and deleteProductAction before database query',
+    async badId => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+        createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
+      )
+
+      const updateRes = await updateProductAction({ name: 'Matcha Edit', productId: badId })
+      expect(updateRes).toEqual({
+        validationErrors: {
+          fieldErrors: { productId: ['Invalid UUID format'] },
+          formErrors: [],
+        },
+      })
+
+      const deleteRes = await deleteProductAction({ productId: badId })
+      expect(deleteRes).toEqual({
+        validationErrors: {
+          fieldErrors: { productId: ['Invalid UUID format'] },
+          formErrors: [],
+        },
+      })
+      expect(revalidatePath).not.toHaveBeenCalled()
+    },
+  )
+
   it('validates partial originalPrice > existing basePrice and clears lowStockThreshold when stock is null', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -573,37 +673,92 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
       originalPrice: 40000,
       stock: 25,
     })
-    expect(created.success).toBe(true)
-    if (!created.success) return
+    expect(created.data).toBeDefined()
+    if (created.data === undefined) return
 
-    const badOriginalPrice = await updateProductAction(created.data.id, {
+    const badOriginalPrice = await updateProductAction({
       originalPrice: 30000,
+      productId: created.data.id,
     })
     expect(badOriginalPrice).toEqual({
-      error: 'Compare-at price must be greater than base price',
-      fieldErrors: { originalPrice: ['Compare-at price must be greater than base price'] },
-      success: false,
+      validationErrors: {
+        fieldErrors: { originalPrice: ['Compare-at price must be greater than base price'] },
+        formErrors: [],
+      },
     })
 
-    const badBasePrice = await updateProductAction(created.data.id, {
+    const badBasePrice = await updateProductAction({
       basePrice: 45000,
+      productId: created.data.id,
     })
     expect(badBasePrice).toEqual({
-      error: 'Compare-at price must be greater than base price',
-      fieldErrors: { originalPrice: ['Compare-at price must be greater than base price'] },
-      success: false,
+      validationErrors: {
+        fieldErrors: { originalPrice: ['Compare-at price must be greater than base price'] },
+        formErrors: [],
+      },
     })
 
-    const untracked = await updateProductAction(created.data.id, {
+    const untracked = await updateProductAction({
       lowStockThreshold: 5,
+      productId: created.data.id,
       stock: null,
     })
-    expect(untracked.success).toBe(true)
-    if (!untracked.success) {
+    expect(untracked.data).toBeDefined()
+    if (untracked.data === undefined) {
       throw new Error('Expected product update to succeed')
     }
     expect(untracked.data.stock).toBeNull()
     expect(untracked.data.lowStockThreshold).toBeNull()
+  })
+
+  it('persists reordered variantOptions.sortOrder in PostgreSQL through updateProductAction and getProductById', async () => {
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
+    )
+
+    const created = await createProductAction({
+      name: 'Variant Sort Order Coffee',
+      basePrice: 28000,
+      variants: [
+        {
+          name: 'Size',
+          required: true,
+          options: [
+            { label: 'Small', priceModifier: 0, sortOrder: 0 },
+            { label: 'Medium', priceModifier: 3000, sortOrder: 1 },
+            { label: 'Large', priceModifier: 6000, sortOrder: 2 },
+          ],
+        },
+      ],
+    })
+    expect(created.data).toBeDefined()
+    if (created.data === undefined) return
+
+    const reordered = await updateProductAction({
+      productId: created.data.id,
+      variants: [
+        {
+          name: 'Size',
+          required: true,
+          options: [
+            { label: 'Large', priceModifier: 6000, sortOrder: 0 },
+            { label: 'Small', priceModifier: 0, sortOrder: 1 },
+            { label: 'Medium', priceModifier: 3000, sortOrder: 2 },
+          ],
+        },
+      ],
+    })
+    expect(reordered.data).toBeDefined()
+    if (reordered.data === undefined) return
+
+    const fetched = await getProductById(mockTenantId, mockUserId, created.data.id)
+    expect(
+      fetched?.variants[0]?.options.map(opt => ({ label: opt.label, sortOrder: opt.sortOrder })),
+    ).toEqual([
+      { label: 'Large', sortOrder: 0 },
+      { label: 'Small', sortOrder: 1 },
+      { label: 'Medium', sortOrder: 2 },
+    ])
   })
 
   it('deletes only removed tenant-scoped S3 keys after commit, skips S3 on DB rollback, and ignores S3 errors', async () => {
@@ -611,7 +766,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -625,7 +780,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
         basePrice: 20000,
         sku: 'COLLIDE-ME',
       })
-      expect(existingSkuProduct.success).toBe(true)
+      expect(existingSkuProduct.data).toBeDefined()
 
       const created = await createProductAction({
         name: 'S3 Tracked Product',
@@ -640,27 +795,32 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
           'https://images.unsplash.com/external.jpg',
         ],
       })
-      expect(created.success).toBe(true)
-      if (!created.success) return
+      expect(created.data).toBeDefined()
+      if (created.data === undefined) return
 
       // 1. Failing update (23505 SKU collision) MUST NOT delete any S3 object
-      const failedUpdate = await updateProductAction(created.data.id, {
+      const failedUpdate = await updateProductAction({
         imageGallery: [],
         imageStorageKey: null,
         imageUrl: null,
+        productId: created.data.id,
         sku: 'collide-me',
       })
-      expect(failedUpdate.success).toBe(false)
+      expect(failedUpdate.data).toBeUndefined()
+      expect(failedUpdate.validationErrors?.fieldErrors?.sku).toEqual([
+        'SKU is already used by another product',
+      ])
       expect(sendSpy).not.toHaveBeenCalled()
 
       // 2. Successful update deletes only removed tenant-scoped keys (keeps galleryKeptKey, ignores foreignKey & external URL)
       const primaryNewKey = `uploads/${mockTenantId}/products/new-primary.jpg`
-      const updated = await updateProductAction(created.data.id, {
+      const updated = await updateProductAction({
         imageGallery: [`${ENDPOINT}/${BUCKET}/${galleryKeptKey}`],
         imageStorageKey: primaryNewKey,
         imageUrl: `${ENDPOINT}/${BUCKET}/${primaryNewKey}`,
+        productId: created.data.id,
       })
-      expect(updated.success).toBe(true)
+      expect(updated.data).toBeDefined()
       expect(revalidatePath).toHaveBeenCalledWith(`/dashboard/products/${created.data.id}/edit`)
 
       const deletedAfterUpdate = sendSpy.mock.calls
@@ -673,8 +833,8 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
       sendSpy.mockClear()
       sendSpy.mockRejectedValue(new Error('S3 unavailable'))
 
-      const deleted = await deleteProductAction(created.data.id)
-      expect(deleted).toEqual({ data: { success: true }, success: true })
+      const deleted = await deleteProductAction({ productId: created.data.id })
+      expect(deleted).toEqual({ data: { success: true } })
       const deletedAfterDelete = sendSpy.mock.calls
         .map(call => (call[0] as DeleteObjectCommand).input.Key)
         .sort()
@@ -698,7 +858,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
   })
 
   it('performs atomic bulk status, category, and stock updates (clamping subtract at 0 and setting default threshold)', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -715,22 +875,23 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
       status: 'draft',
       stock: null,
     })
-    expect(p1.success && p2.success).toBe(true)
-    if (!p1.success || !p2.success) return
+    expect(p1.data).toBeDefined()
+    expect(p2.data).toBeDefined()
+    if (p1.data === undefined || p2.data === undefined) return
 
     // Bulk status update
     const statusRes = await bulkUpdateProductsAction({
       operation: { type: 'status', status: 'archived' },
       productIds: [p1.data.id, p2.data.id],
     })
-    expect(statusRes).toEqual({ data: { updatedCount: 2 }, success: true })
+    expect(statusRes).toEqual({ data: { updatedCount: 2 } })
 
     // Bulk category update
     const catRes = await bulkUpdateProductsAction({
       operation: { type: 'category', categoryId: seededCategoryId },
       productIds: [p1.data.id, p2.data.id],
     })
-    expect(catRes).toEqual({ data: { updatedCount: 2 }, success: true })
+    expect(catRes).toEqual({ data: { updatedCount: 2 } })
 
     // Subtract stock: p1 (4 - 10 -> 0, threshold stays 5), p2 (null -> 0 - 10 -> 0, threshold becomes 15)
     const subtractRes = await updateStockAction({
@@ -738,7 +899,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
       productIds: [p1.data.id, p2.data.id],
       quantity: 10,
     })
-    expect(subtractRes).toEqual({ data: { updatedCount: 2 }, success: true })
+    expect(subtractRes).toEqual({ data: { updatedCount: 2 } })
 
     // Add stock
     const addRes = await updateStockAction({
@@ -746,8 +907,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
       productIds: [p1.data.id],
       quantity: 12,
     })
-    expect(addRes).toEqual({ data: { updatedCount: 1 }, success: true })
-
+    expect(addRes).toEqual({ data: { updatedCount: 1 } })
     const updatedP1 = await getProductById(mockTenantId, mockUserId, p1.data.id)
     const updatedP2 = await getProductById(mockTenantId, mockUserId, p2.data.id)
 
@@ -763,7 +923,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
   it('rolls back atomically when any productId in bulkUpdate or bulkDelete belongs to another tenant and runs S3 cleanup only on committed bulkDelete', async () => {
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: foreignFixture.tenantId,
           userId: foreignUserId,
@@ -773,10 +933,9 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
         name: 'Foreign Product',
         basePrice: 50000,
       })
-      expect(foreignProd.success).toBe(true)
-      if (!foreignProd.success) return
-
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      expect(foreignProd.data).toBeDefined()
+      if (foreignProd.data === undefined) return
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
       const key1 = `uploads/${mockTenantId}/products/bulk-del-1.jpg`
@@ -787,29 +946,47 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
         imageUrl: `${ENDPOINT}/${BUCKET}/${key1}`,
         status: 'active',
       })
-      expect(ownedProd.success).toBe(true)
-      if (!ownedProd.success) return
+      expect(ownedProd.data).toBeDefined()
+      if (ownedProd.data === undefined) return
 
       // Mixed owned + foreign IDs must abort atomically without modifying ownedProd or calling S3
       const failedBulkUpdate = await bulkUpdateProductsAction({
         operation: { type: 'status', status: 'draft' },
         productIds: [ownedProd.data.id, foreignProd.data.id],
       })
-      expect(failedBulkUpdate.success).toBe(false)
+      expect(failedBulkUpdate).toEqual({
+        serverError: 'One or more selected products could not be found',
+      })
 
-      const failedBulkDelete = await bulkDeleteProductsAction([
-        ownedProd.data.id,
-        foreignProd.data.id,
-      ])
-      expect(failedBulkDelete.success).toBe(false)
+      const failedBulkCategory = await bulkUpdateProductsAction({
+        operation: { type: 'category', categoryId: foreignCategoryId },
+        productIds: [ownedProd.data.id],
+      })
+      expect(failedBulkCategory.data).toBeUndefined()
+      expect(failedBulkCategory.validationErrors?.fieldErrors).toEqual({
+        categoryId: ['Category does not exist'],
+      })
+
+      const failedBulkDelete = await bulkDeleteProductsAction({
+        productIds: [ownedProd.data.id, foreignProd.data.id],
+      })
+      expect(failedBulkDelete).toEqual({
+        serverError: 'One or more selected products could not be found',
+      })
       expect(sendSpy).not.toHaveBeenCalled()
+
+      const emptyBulkDelete = await bulkDeleteProductsAction({ productIds: [] })
+      expect(emptyBulkDelete.data).toBeUndefined()
+      expect(emptyBulkDelete.validationErrors?.fieldErrors?.productIds).toEqual([
+        'Select at least one item',
+      ])
 
       const stillExists = await getProductById(mockTenantId, mockUserId, ownedProd.data.id)
       expect(stillExists?.status).toBe('active')
 
       // Valid bulkDelete deletes DB row and cleans up S3
-      const okBulkDelete = await bulkDeleteProductsAction([ownedProd.data.id])
-      expect(okBulkDelete).toEqual({ data: { deletedCount: 1 }, success: true })
+      const okBulkDelete = await bulkDeleteProductsAction({ productIds: [ownedProd.data.id] })
+      expect(okBulkDelete).toEqual({ data: { deletedCount: 1 } })
       expect(sendSpy).toHaveBeenCalledTimes(1)
       expect((sendSpy.mock.calls[0]?.[0] as DeleteObjectCommand).input.Key).toBe(key1)
     } finally {
@@ -859,38 +1036,40 @@ describe('catalog cap enforcement seam', () => {
         )
         .returning()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: draftFixture.tenantId, userId: draftUserId }),
       )
 
       const catCapResult = await createProductCategoryAction({ name: 'Blocked Category' })
       expect(catCapResult).toEqual({
-        error: expect.stringContaining('5'),
-        success: false,
+        serverError: expect.stringContaining('5'),
       })
 
       const prodCapResult = await createProductAction({ name: 'Blocked Product', basePrice: 15000 })
       expect(prodCapResult).toEqual({
-        error: expect.stringContaining('7'),
-        success: false,
+        serverError: expect.stringContaining('7'),
       })
 
       // Grandfathered edits and deletes remain unrestricted above cap
-      const updateProdRes = await updateProductAction(insertedProducts[0].id, {
+      const updateProdRes = await updateProductAction({
         name: 'Grandfathered Updated Product',
+        productId: insertedProducts[0].id,
       })
-      expect(updateProdRes.success).toBe(true)
+      expect(updateProdRes.data).toBeDefined()
 
-      const updateCatRes = await updateProductCategoryAction(insertedCategories[0].id, {
+      const updateCatRes = await updateProductCategoryAction({
         name: 'Grandfathered Updated Category',
+        categoryId: insertedCategories[0].id,
       })
-      expect(updateCatRes.success).toBe(true)
+      expect(updateCatRes.data).toBeDefined()
 
-      const deleteProdRes = await deleteProductAction(insertedProducts[0].id)
-      expect(deleteProdRes).toEqual({ data: { success: true }, success: true })
+      const deleteProdRes = await deleteProductAction({ productId: insertedProducts[0].id })
+      expect(deleteProdRes).toEqual({ data: { success: true } })
 
-      const deleteCatRes = await deleteProductCategoryAction(insertedCategories[0].id)
-      expect(deleteCatRes).toEqual({ data: { success: true }, success: true })
+      const deleteCatRes = await deleteProductCategoryAction({
+        categoryId: insertedCategories[0].id,
+      })
+      expect(deleteCatRes).toEqual({ data: { success: true } })
     } finally {
       await draftFixture.cleanup()
       await db.delete(user).where(eq(user.id, draftUserId))
@@ -923,7 +1102,7 @@ describe('catalog cap enforcement seam', () => {
         })),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: starterFixture.tenantId,
           userId: starterUserId,
@@ -932,8 +1111,7 @@ describe('catalog cap enforcement seam', () => {
 
       const blockedCategory = await createProductCategoryAction({ name: 'Starter Cat 6' })
       expect(blockedCategory).toEqual({
-        error: expect.stringContaining('5'),
-        success: false,
+        serverError: expect.stringContaining('5'),
       })
 
       // 20th product allowed
@@ -941,7 +1119,7 @@ describe('catalog cap enforcement seam', () => {
         name: 'Starter Prod 20',
         basePrice: 25000,
       })
-      expect(twentiethProduct.success).toBe(true)
+      expect(twentiethProduct.data).toBeDefined()
 
       // 21st product blocked
       const blockedProduct = await createProductAction({
@@ -949,8 +1127,7 @@ describe('catalog cap enforcement seam', () => {
         basePrice: 25000,
       })
       expect(blockedProduct).toEqual({
-        error: expect.stringContaining('20'),
-        success: false,
+        serverError: expect.stringContaining('20'),
       })
     } finally {
       await starterFixture.cleanup()
@@ -966,31 +1143,87 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
   })
 
   it('returns Indonesian validation and error messages when NEXT_LOCALE is absent', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     expect(await createProductCategoryAction({ name: 'Test' })).toEqual({
-      error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-      success: false,
+      serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
     const categoryValidation = await createProductCategoryAction({ name: '' })
-    expect(categoryValidation).toMatchObject({
-      error: 'Nama kategori wajib diisi',
-      success: false,
-      fieldErrors: {
-        name: ['Nama kategori wajib diisi'],
+    expect(categoryValidation).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          name: ['Nama kategori wajib diisi'],
+        },
       },
     })
 
     const productValidation = await createProductAction({ name: '', basePrice: 0 })
-    expect(productValidation).toMatchObject({
-      success: false,
-      fieldErrors: {
-        name: ['Nama produk wajib diisi'],
-        basePrice: ['Harga dasar harus berupa bilangan bulat lebih dari 0'],
+    expect(productValidation).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          name: ['Nama produk wajib diisi'],
+          basePrice: ['Harga dasar harus berupa bilangan bulat lebih dari 0'],
+        },
+      },
+    })
+
+    const nestedProductId = await createProductAction({
+      name: 'Kopi Varian',
+      basePrice: 20000,
+      variants: [
+        { name: '   ', options: [{ label: '' }] },
+        { name: 'Ukuran', options: [] },
+      ],
+    })
+    expect(nestedProductId).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'variants.0.name': ['Nama varian wajib diisi'],
+          'variants.0.options.0.label': ['Label opsi varian wajib diisi'],
+          'variants.1.options': ['Varian harus memiliki minimal satu opsi'],
+        },
+      },
+    })
+
+    const bulkNestedId = await bulkUpdateProductsAction({
+      operation: { type: 'category', categoryId: 'bad-uuid' },
+      productIds: [],
+    })
+    expect(bulkNestedId).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'operation.categoryId': ['Format UUID tidak valid'],
+          productIds: ['Pilih minimal satu item terlebih dahulu'],
+        },
+      },
+    })
+
+    mockCookieStore.get.mockImplementation((name: string) =>
+      name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+    )
+    const nestedProductEn = await updateProductAction({
+      productId: crypto.randomUUID(),
+      variants: [
+        { name: '', options: [{ label: ' ' }] },
+        { name: 'Size', options: [] },
+      ],
+    })
+    expect(nestedProductEn).toEqual({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'variants.0.name': ['Variant name is required'],
+          'variants.0.options.0.label': ['Option label is required'],
+          'variants.1.options': ['Variant must have at least one option'],
+        },
       },
     })
   })
@@ -1010,15 +1243,53 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
     expect(prods).not.toBeNull()
     expect(
       prods?.every(
-        p =>
-          !('organizationId' in p) &&
-          typeof p.createdAt === 'string' &&
-          typeof p.updatedAt === 'string',
+        p => !('organizationId' in p) && p.createdAt instanceof Date && p.updatedAt instanceof Date,
       ),
     ).toBe(true)
 
     expect(await getTenantCategories(mockTenantId, foreignUserId)).toBeNull()
     expect(await getTenantProducts(mockTenantId, foreignUserId)).toBeNull()
     expect(await getProductById(mockTenantId, mockUserId, 'not-a-uuid')).toBeNull()
+  })
+
+  it('invalidates both slug and customDomain storefront cache tags on catalog mutation when customDomain is set', async () => {
+    const domainOwnerId = crypto.randomUUID()
+    await db.insert(user).values({
+      id: domainOwnerId,
+      name: 'Domain Catalog Merchant',
+      email: `domain-catalog-${Date.now()}@example.com`,
+      emailVerified: true,
+    })
+
+    const domainFixture = await createTestTenant({
+      name: 'Custom Domain Catalog Store',
+      customDomain: `catalog-${Date.now()}.example`,
+      packageTier: 'growth',
+      status: 'published',
+      userId: domainOwnerId,
+    })
+
+    try {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: domainFixture.tenantId,
+          userId: domainOwnerId,
+        }),
+      )
+
+      const res = await createProductCategoryAction({
+        name: 'Kopi Spesial Domain',
+      })
+      expect(res.data).toBeDefined()
+
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${domainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/preview/${domainFixture.slug}`)
+      expect(revalidatePath).toHaveBeenCalledWith(`/site/${domainFixture.tenant.customDomain}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${domainFixture.slug}`)
+      expect(updateTag).toHaveBeenCalledWith(`storefront-${domainFixture.tenant.customDomain}`)
+    } finally {
+      await domainFixture.cleanup()
+      await db.delete(user).where(eq(user.id, domainOwnerId))
+    }
   })
 })

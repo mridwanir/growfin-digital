@@ -1,4 +1,16 @@
 {
+  "errors": {
+    "discardDraftFailed": "Failed to discard storefront draft",
+    "draftNotFound": "Draft configuration not found",
+    "invalidInput": "Invalid storefront configuration data",
+    "publishDraftFailed": "Failed to publish storefront draft",
+    "publishRequiresSubscription": "Activate a subscription tier to publish your storefront",
+    "publishedConfigNotFound": "No published configuration found to discard to",
+    "saveBeforePublishFailed": "Failed to save draft before publishing",
+    "saveDraftFailed": "Failed to save storefront draft",
+    "tenantNotFound": "Tenant not found or forbidden",
+    "unauthorized": "Your session has expired. Please sign in again."
+  },
   "inspector": {
     "addGalleryImage": "Add image",
     "addNavLink": "Add link",
@@ -32,6 +44,9 @@
     "linkLabel": "Label",
     "logoUrl": "Logo URL",
     "maxItemsLabel": "Max Categories",
+    "moveItemDown": "Move item {index} down",
+    "moveItemStatus": "Moved {list} item {from} to position {to} of {total}",
+    "moveItemUp": "Move item {index} up",
     "navigationLinksLabel": "Navigation Links",
     "noCategoriesHint": "No product categories yet. Add categories in Catalog.",
     "openTime": "Open",
@@ -96,6 +111,7 @@
     "emptyRegion": "No blocks in this region",
     "moveBlockDown": "Move {section} down",
     "moveBlockUp": "Move {section} up",
+    "moveBlockStatus": "Moved {section} to position {to} of {total} in {region}",
     "moveDown": "Move down",
     "moveUp": "Move up",
     "regions": {

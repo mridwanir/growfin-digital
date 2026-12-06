@@ -2,7 +2,7 @@ import type { SubscriptionTier } from './plans'
 import type { ActivateSubscriptionPaymentParams, ActivationResult } from './types'
 
 import { and, eq, ne } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 import { db } from '@/db'
 import { member } from '@/db/schema/auth'
@@ -18,14 +18,15 @@ import 'server-only'
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 function computeExtendedDate(
-  currentExpiry: Date | string | null | undefined,
+  currentExpiry: Date | null | undefined,
   durationDays: number,
   now: Date,
 ): Date {
-  const currentDate = currentExpiry ? new Date(currentExpiry) : null
   const baseMs =
-    currentDate && Number.isFinite(currentDate.getTime()) && currentDate.getTime() > now.getTime()
-      ? currentDate.getTime()
+    currentExpiry &&
+    Number.isFinite(currentExpiry.getTime()) &&
+    currentExpiry.getTime() > now.getTime()
+      ? currentExpiry.getTime()
       : now.getTime()
   return new Date(baseMs + durationDays * MS_PER_DAY)
 }
@@ -176,8 +177,10 @@ export async function activateSubscriptionPayment({
       revalidatePath('/dashboard/editor')
       revalidatePath(`/site/${result.tenant.slug}`)
       revalidatePath(`/preview/${result.tenant.slug}`)
+      revalidateTag(`storefront-${result.tenant.slug}`, { expire: 0 })
       if (result.tenant.customDomain) {
         revalidatePath(`/site/${result.tenant.customDomain}`)
+        revalidateTag(`storefront-${result.tenant.customDomain}`, { expire: 0 })
       }
     } catch {
       // Revalidation errors are non-critical outside server request context

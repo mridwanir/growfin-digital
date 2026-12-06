@@ -1,4 +1,4 @@
-import type { CatalogCounts, SerializedCategory, SerializedProduct } from './types'
+import type { CatalogCategory, CatalogCounts, CatalogProduct } from './types'
 
 import { and, count, eq, isNotNull } from 'drizzle-orm'
 import { z } from 'zod'
@@ -8,7 +8,7 @@ import { member } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { tenants } from '@/features/auth/server'
 
-import { serializeCategory, serializeProduct } from './serializers'
+import { toCatalogCategory, toCatalogProduct } from './serializers'
 
 import 'server-only'
 
@@ -50,7 +50,7 @@ export async function getTenantCatalogCounts(tenantId: string): Promise<CatalogC
 export async function getTenantCategories(
   tenantId: string,
   userId: string,
-): Promise<SerializedCategory[] | null> {
+): Promise<CatalogCategory[] | null> {
   const isMember = await isTenantMember(tenantId, userId)
   if (!isMember) {
     return null
@@ -80,7 +80,7 @@ export async function getTenantCategories(
   }
 
   return categoryRows.map(category =>
-    serializeCategory(category, countByCategoryId.get(category.id) ?? 0),
+    toCatalogCategory(category, countByCategoryId.get(category.id) ?? 0),
   )
 }
 
@@ -90,7 +90,7 @@ export async function getTenantCategories(
 export async function getTenantProducts(
   tenantId: string,
   userId: string,
-): Promise<SerializedProduct[] | null> {
+): Promise<CatalogProduct[] | null> {
   const isMember = await isTenantMember(tenantId, userId)
   if (!isMember) {
     return null
@@ -111,7 +111,7 @@ export async function getTenantProducts(
     orderBy: (table, { asc, desc }) => [asc(table.sortOrder), desc(table.createdAt)],
   })
 
-  return productRows.map(product => serializeProduct(product))
+  return productRows.map(product => toCatalogProduct(product))
 }
 
 /**
@@ -121,7 +121,7 @@ export async function getProductById(
   tenantId: string,
   userId: string,
   productId: string,
-): Promise<SerializedProduct | null> {
+): Promise<CatalogProduct | null> {
   if (!uuidSchema.safeParse(productId).success) {
     return null
   }
@@ -149,5 +149,5 @@ export async function getProductById(
     return null
   }
 
-  return serializeProduct(product)
+  return toCatalogProduct(product)
 }

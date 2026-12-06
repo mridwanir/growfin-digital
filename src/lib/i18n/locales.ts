@@ -31,3 +31,7 @@ export function toOpenGraphLocale(locale: AppLocale): 'id_ID' | 'en_US' {
 export function toIntlLocale(locale: AppLocale): 'id-ID' | 'en-US' {
   return locale === 'en' ? 'en-US' : 'id-ID'
 }
+
+export function persistLocaleCookie(nextLocale: AppLocale): void {
+  document.cookie = `${NEXT_LOCALE_COOKIE}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`
+}

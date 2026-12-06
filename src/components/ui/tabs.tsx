@@ -73,5 +73,4 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   )
 }
 
-// oxlint-disable-next-line react/only-export-components -- shadcn UI component exports cva variants alongside component
 export { Tabs, TabsContent, TabsList, tabsListVariants, TabsTrigger }

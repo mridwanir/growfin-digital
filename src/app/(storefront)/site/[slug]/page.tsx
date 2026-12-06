@@ -4,22 +4,23 @@ import { notFound, redirect } from 'next/navigation'
 
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
-  buildLocalBusinessJsonLd,
-  buildSiteMetadata,
   ExpiredSiteScreen,
-  formatChromeTemplate,
   hasVisibleHeaderNav,
   MeracikWatermark,
   pickStorefrontIntentChrome,
   RoastCraftRenderer,
-  serializeRecord,
   StorefrontIntent,
 } from '@/features/storefront'
-import { getStorefrontChromeLabels, getStorefrontDataBySlug } from '@/features/storefront/server'
+import {
+  buildLocalBusinessJsonLd,
+  buildSiteMetadata,
+  getStorefrontChromeLabels,
+  getStorefrontDataBySlug,
+} from '@/features/storefront/server'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale } from '@/lib/i18n/locales'
-// oxlint-disable-next-line react/only-export-components -- Next.js 16 Route Segment Config for Cache Components
+
 export const instant = false
 
 // oxlint-disable react/no-danger -- Structured JSON-LD script for SEO
@@ -41,9 +42,12 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
-    const chrome = getStorefrontChromeLabels(tenantLocale)
+    const chrome = getStorefrontChromeLabels(tenantLocale, {
+      tenantName: tenant.name,
+      timeZone: tenant.timeZone,
+    })
     return {
-      description: formatChromeTemplate(chrome.expired.description, { businessName: tenant.name }),
+      description: chrome.expired.description,
       robots: { follow: false, index: false },
       title: `${tenant.name} - ${chrome.expired.heading}`,
     }
@@ -75,7 +79,10 @@ export default async function SitePage({ params }: SitePageProps) {
 
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const chrome = getStorefrontChromeLabels(tenantLocale)
+  const chrome = getStorefrontChromeLabels(tenantLocale, {
+    tenantName: tenant.name,
+    timeZone: tenant.timeZone,
+  })
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
@@ -93,11 +100,7 @@ export default async function SitePage({ params }: SitePageProps) {
   }
 
   const jsonLd = buildLocalBusinessJsonLd(tenant, config, { locale: tenantLocale })
-  const serializedTenant = serializeRecord(tenant)
-  const serializedConfig = serializeRecord(config)
-  const serializedCategories = serializeRecord(categories)
-  const serializedProducts = serializeRecord(products)
-  const headerNavVisible = hasVisibleHeaderNav(serializedConfig)
+  const headerNavVisible = hasVisibleHeaderNav(config)
   const intentChrome = pickStorefrontIntentChrome(chrome)
 
   return (
@@ -105,19 +108,20 @@ export default async function SitePage({ params }: SitePageProps) {
       chrome={intentChrome}
       hasVisibleHeaderNav={headerNavVisible}
       locale={tenantLocale}
-      tenant={serializedTenant}
+      tenant={tenant}
+      theme={config.theme}
     >
       <script
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         type="application/ld+json"
       />
       <RoastCraftRenderer
-        categories={serializedCategories}
+        categories={categories}
         chrome={chrome}
-        config={serializedConfig}
+        config={config}
         locale={tenantLocale}
-        products={serializedProducts}
-        tenant={serializedTenant}
+        products={products}
+        tenant={tenant}
       >
         <StorefrontIntent.FloatingSafetyTrigger />
         <StorefrontIntent.CustomizationModal />

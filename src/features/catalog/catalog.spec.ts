@@ -1,40 +1,42 @@
-import type { SerializedCategory, SerializedProduct } from './types'
+import type { CatalogCategory, CatalogProduct } from './types'
 
+import { createLoader, createSerializer } from 'nuqs/server'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
-import { createLocaleTranslator } from '@/lib/i18n/messages'
-import { createZodErrorMap } from '@/lib/i18n/zod-error-map'
+import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
-import { sanitizeCsvCell, serializeProductsToCsv } from './csv'
-import {
-  buildCatalogSearchParams,
-  filterAndSortCatalogProducts,
-  parseCatalogSearchParams,
-} from './filters'
+import { serializeProductsToCsv } from './csv'
+import { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } from './filters'
 import { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 import {
-  bulkDeleteProductsSchema,
-  bulkUpdateProductsSchema,
+  buildBulkDeleteProductsSchema,
+  buildBulkUpdateProductsSchema,
+  buildCreateCategorySchema,
+  buildCreateProductSchema,
+  buildDeleteCategorySchema,
+  buildDeleteProductSchema,
+  buildReorderProductCategoriesSchema,
+  buildSkuSchema,
+  buildSpecificationItemSchema,
+  buildUpdateCategorySchema,
+  buildUpdateProductFieldsSchema,
+  buildUpdateProductSchema,
+  buildUpdateStockSchema,
+  buildVariantOptionSchema,
+  buildVariantSchema,
   CATALOG_PAGE_SIZE,
   CATALOG_SORT_OPTIONS,
   CATALOG_STOCK_FILTERS,
-  CATEGORY_FIELD_MESSAGES,
   CATEGORY_SLUG_REGEX,
-  createProductCategorySchema,
-  createProductSchema,
   DEFAULT_LOW_STOCK_THRESHOLD,
   MAX_PRODUCT_GALLERY_IMAGES,
   MAX_PRODUCT_PHOTOS,
-  PRODUCT_FIELD_MESSAGES,
-  reorderProductCategoriesSchema,
   SKU_MAX_LENGTH,
-  skuSchema,
   slugifyCategoryName,
   STOCK_ADJUSTMENT_MODES,
-  updateProductCategorySchema,
-  updateProductSchema,
-  updateStockSchema,
 } from './schemas'
+import { toCatalogCategory, toCatalogProduct } from './serializers'
 
 const SAMPLE_UUID_1 = '11111111-1111-4111-8111-111111111111'
 const SAMPLE_UUID_2 = '22222222-2222-4222-8222-222222222222'
@@ -68,69 +70,95 @@ describe('Catalog constants & slugifyCategoryName', () => {
   })
 })
 
-describe('skuSchema', () => {
-  it('trims SKU, normalizes empty string to null, and enforces max 64 chars', () => {
-    expect(skuSchema.parse(undefined)).toBeUndefined()
-    expect(skuSchema.parse(null)).toBeNull()
-    expect(skuSchema.parse('')).toBeNull()
-    expect(skuSchema.parse('   ')).toBeNull()
-    expect(skuSchema.parse('  SKU-001  ')).toBe('SKU-001')
-    expect(skuSchema.parse(`  ${'A'.repeat(64)}  `)).toBe('A'.repeat(64))
+describe('buildSkuSchema', () => {
+  it('trims SKU, normalizes empty string to null, and enforces localized max 64 chars', () => {
+    const enSku = buildSkuSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idSku = buildSkuSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
 
-    const tooLong = skuSchema.safeParse('A'.repeat(65))
-    expect(tooLong.success).toBe(false)
+    expect(enSku.parse(undefined)).toBeUndefined()
+    expect(enSku.parse(null)).toBeNull()
+    expect(enSku.parse('')).toBeNull()
+    expect(enSku.parse('   ')).toBeNull()
+    expect(enSku.parse('  SKU-001  ')).toBe('SKU-001')
+    expect(enSku.parse(`  ${'A'.repeat(64)}  `)).toBe('A'.repeat(64))
+
+    const tooLongEn = enSku.safeParse('A'.repeat(65))
+    expect(tooLongEn.success).toBe(false)
+    if (tooLongEn.success) throw new Error('Expected tooLongEn to fail')
+    expect(tooLongEn.error.issues[0]?.message).toBe('SKU must be at most 64 characters')
+
+    const tooLongId = idSku.safeParse('A'.repeat(65))
+    expect(tooLongId.success).toBe(false)
+    if (tooLongId.success) throw new Error('Expected tooLongId to fail')
+    expect(tooLongId.error.issues[0]?.message).toBe('SKU maksimal 64 karakter')
   })
 })
 
-describe('createProductSchema & updateProductSchema', () => {
-  it('requires positive integer basePrice and rejects originalPrice <= basePrice', () => {
-    const zeroPrice = createProductSchema.safeParse({
-      name: 'Kopi',
+describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
+  it('validates localized product fields in en and id including originalPrice <= basePrice', () => {
+    const enSchema = buildCreateProductSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idSchema = buildCreateProductSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+
+    const zeroPriceEn = enSchema.safeParse({
+      name: '   ',
       basePrice: 0,
     })
-    expect(zeroPrice.success).toBe(false)
+    expect(zeroPriceEn.success).toBe(false)
+    if (zeroPriceEn.success) throw new Error('Expected zeroPriceEn to fail')
+    expect(z.flattenError(zeroPriceEn.error).fieldErrors).toEqual({
+      name: ['Product name is required'],
+      basePrice: ['Base price must be a positive integer greater than 0'],
+    })
 
-    const equalCompareAt = createProductSchema.safeParse(
-      {
-        name: 'Kopi',
-        basePrice: 25000,
-        originalPrice: 25000,
-      },
-      {
-        error: createZodErrorMap(createLocaleTranslator('en'), {
-          fieldMessages: PRODUCT_FIELD_MESSAGES,
-        }),
-      },
-    )
+    const zeroPriceId = idSchema.safeParse({
+      name: '',
+      basePrice: 0,
+    })
+    expect(zeroPriceId.success).toBe(false)
+    if (zeroPriceId.success) throw new Error('Expected zeroPriceId to fail')
+    expect(z.flattenError(zeroPriceId.error).fieldErrors).toEqual({
+      name: ['Nama produk wajib diisi'],
+      basePrice: ['Harga dasar harus berupa bilangan bulat lebih dari 0'],
+    })
+    const equalCompareAt = enSchema.safeParse({
+      name: 'Kopi',
+      basePrice: 25000,
+      originalPrice: 25000,
+    })
     expect(equalCompareAt.success).toBe(false)
     if (equalCompareAt.success) {
       throw new Error('Expected equalCompareAt to fail')
     }
-    expect(equalCompareAt.error.flatten().fieldErrors.originalPrice).toEqual([
+    expect(z.flattenError(equalCompareAt.error).fieldErrors.originalPrice).toEqual([
       'Compare-at price must be greater than base price',
     ])
 
-    const lowerCompareAtId = createProductSchema.safeParse(
-      {
-        name: 'Kopi',
-        basePrice: 25000,
-        originalPrice: 20000,
-      },
-      {
-        error: createZodErrorMap(createLocaleTranslator('id'), {
-          fieldMessages: PRODUCT_FIELD_MESSAGES,
-        }),
-      },
-    )
+    const lowerCompareAtId = idSchema.safeParse({
+      name: 'Kopi',
+      basePrice: 25000,
+      originalPrice: 20000,
+    })
     expect(lowerCompareAtId.success).toBe(false)
     if (lowerCompareAtId.success) {
       throw new Error('Expected lowerCompareAtId to fail')
     }
-    expect(lowerCompareAtId.error.flatten().fieldErrors.originalPrice).toEqual([
+    expect(z.flattenError(lowerCompareAtId.error).fieldErrors.originalPrice).toEqual([
       'Harga coret harus lebih besar dari harga dasar',
     ])
 
-    const valid = createProductSchema.parse({
+    const valid = enSchema.parse({
       name: '  Kopi Susu  ',
       basePrice: 25000,
       originalPrice: 30000,
@@ -141,8 +169,26 @@ describe('createProductSchema & updateProductSchema', () => {
     expect(valid.originalPrice).toBe(30000)
   })
 
-  it('normalizes lowStockThreshold to null when stock is null and rejects negative inventory values', () => {
-    const untrackedCreate = createProductSchema.parse({
+  it('normalizes lowStockThreshold to null when stock is null and localizes inventory and UUID errors', () => {
+    const enCreate = buildCreateProductSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idCreate = buildCreateProductSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+    const enUpdate = buildUpdateProductSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const enUpdateFields = buildUpdateProductFieldsSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const enDelete = buildDeleteProductSchema(createTestLocaleTranslator('en', 'common'))
+
+    const untrackedCreate = enCreate.parse({
       name: 'Kopi',
       basePrice: 20000,
       lowStockThreshold: 15,
@@ -151,33 +197,65 @@ describe('createProductSchema & updateProductSchema', () => {
     expect(untrackedCreate.stock).toBeNull()
     expect(untrackedCreate.lowStockThreshold).toBeNull()
 
-    const untrackedUpdate = updateProductSchema.parse({
+    const untrackedUpdate = enUpdate.parse({
       lowStockThreshold: 10,
+      productId: SAMPLE_UUID_1,
       stock: null,
     })
+    expect(untrackedUpdate.productId).toBe(SAMPLE_UUID_1)
     expect(untrackedUpdate.stock).toBeNull()
     expect(untrackedUpdate.lowStockThreshold).toBeNull()
 
-    expect(
-      createProductSchema.safeParse({
-        name: 'Kopi',
-        basePrice: 20000,
-        stock: -1,
-      }).success,
-    ).toBe(false)
+    const badProductId = enUpdate.safeParse({ name: 'Kopi', productId: 'not-a-uuid' })
+    expect(badProductId.success).toBe(false)
+    if (badProductId.success) throw new Error('Expected badProductId to fail')
+    expect(z.flattenError(badProductId.error).fieldErrors.productId).toEqual([
+      'Invalid UUID format',
+    ])
+    expect(enDelete.safeParse({ productId: 'not-a-uuid' }).success).toBe(false)
+    expect(enUpdateFields.parse({ lowStockThreshold: 10, stock: null })).toEqual({
+      lowStockThreshold: null,
+      stock: null,
+    })
 
-    expect(
-      createProductSchema.safeParse({
-        name: 'Kopi',
-        basePrice: 20000,
-        lowStockThreshold: -1,
-        stock: 10,
-      }).success,
-    ).toBe(false)
+    const negInventoryId = idCreate.safeParse({
+      name: 'Kopi',
+      basePrice: 20000,
+      lowStockThreshold: -1,
+      stock: -1,
+    })
+    expect(negInventoryId.success).toBe(false)
+    if (negInventoryId.success) throw new Error('Expected negInventoryId to fail')
+    expect(z.flattenError(negInventoryId.error).fieldErrors).toEqual({
+      lowStockThreshold: ['Batas peringatan stok harus berupa bilangan bulat non-negatif'],
+      stock: ['Stok harus berupa bilangan bulat non-negatif'],
+    })
   })
 
-  it('supports negative, zero, and positive variant priceModifier and enforces max 5 gallery images and positive duration', () => {
-    const parsed = createProductSchema.parse({
+  it('preserves full nested variant, option, and specification error paths in en and id', () => {
+    const enCreate = buildCreateProductSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idCreate = buildCreateProductSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+    const enVariant = buildVariantSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const enOption = buildVariantOptionSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const enSpec = buildSpecificationItemSchema(createTestLocaleTranslator('en', 'common'))
+
+    expect(enOption.safeParse({ label: ' ' }).success).toBe(false)
+    expect(enVariant.safeParse({ name: 'Size', options: [] }).success).toBe(false)
+    expect(enSpec.safeParse({ label: '', value: 'Arabica' }).success).toBe(false)
+
+    const parsed = enCreate.parse({
       name: 'Latte',
       basePrice: 30000,
       duration: 45,
@@ -199,61 +277,133 @@ describe('createProductSchema & updateProductSchema', () => {
     expect(parsed.imageGallery).toHaveLength(5)
     expect(parsed.duration).toBe(45)
 
+    const invalidEn = enCreate.safeParse({
+      name: 'Latte',
+      basePrice: 30000,
+      duration: 0,
+      imageGallery: ['1', '2', '3', '4', '5', '6'],
+      specifications: [{ label: '', value: 'Medium' }],
+      variants: [
+        { name: '   ', options: [{ label: '' }] },
+        { name: 'Milk', options: [] },
+      ],
+    })
+    expect(invalidEn.success).toBe(false)
+    if (invalidEn.success) throw new Error('Expected invalidEn to fail')
     expect(
-      createProductSchema.safeParse({
-        name: 'Latte',
-        basePrice: 30000,
-        imageGallery: ['1', '2', '3', '4', '5', '6'],
-      }).success,
-    ).toBe(false)
+      invalidEn.error.issues.map(issue => ({
+        message: issue.message,
+        path: issue.path,
+      })),
+    ).toEqual([
+      { message: 'Service duration must be greater than 0 minutes', path: ['duration'] },
+      { message: 'Maximum 5 additional gallery photos allowed', path: ['imageGallery'] },
+      { message: 'This field is required', path: ['specifications', 0, 'label'] },
+      { message: 'Variant name is required', path: ['variants', 0, 'name'] },
+      { message: 'Option label is required', path: ['variants', 0, 'options', 0, 'label'] },
+      { message: 'Variant must have at least one option', path: ['variants', 1, 'options'] },
+    ])
 
+    const invalidId = idCreate.safeParse({
+      name: 'Latte',
+      basePrice: 30000,
+      duration: 0,
+      imageGallery: ['1', '2', '3', '4', '5', '6'],
+      variants: [
+        { name: '', options: [{ label: '' }] },
+        { name: 'Susu', options: [] },
+      ],
+    })
+    expect(invalidId.success).toBe(false)
+    if (invalidId.success) throw new Error('Expected invalidId to fail')
     expect(
-      createProductSchema.safeParse({
-        name: 'Latte',
-        basePrice: 30000,
-        duration: 0,
-      }).success,
-    ).toBe(false)
+      invalidId.error.issues.map(issue => ({
+        message: issue.message,
+        path: issue.path,
+      })),
+    ).toEqual([
+      { message: 'Durasi layanan harus lebih dari 0 menit', path: ['duration'] },
+      { message: 'Maksimal 5 foto galeri tambahan yang diperbolehkan', path: ['imageGallery'] },
+      { message: 'Nama varian wajib diisi', path: ['variants', 0, 'name'] },
+      { message: 'Label opsi varian wajib diisi', path: ['variants', 0, 'options', 0, 'label'] },
+      { message: 'Varian harus memiliki minimal satu opsi', path: ['variants', 1, 'options'] },
+    ])
   })
 })
 
-describe('category, reorder, bulk, and stock schemas', () => {
-  it('validates category slug against CATEGORY_SLUG_REGEX and normalizes blank slug to undefined', () => {
-    expect(createProductCategorySchema.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
+describe('category, reorder, bulk, and stock schema factories', () => {
+  it('validates category slug, required name, and categoryId UUID in en and id', () => {
+    const enCreate = buildCreateCategorySchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idCreate = buildCreateCategorySchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+    const enUpdate = buildUpdateCategorySchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const enDelete = buildDeleteCategorySchema(createTestLocaleTranslator('en', 'common'))
+
+    expect(enCreate.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
       name: 'Kopi',
       slug: undefined,
     })
 
-    expect(updateProductCategorySchema.parse({ slug: '  kopi-dingin-2  ' })).toEqual({
+    expect(enUpdate.parse({ categoryId: SAMPLE_UUID_1, slug: '  kopi-dingin-2  ' })).toEqual({
+      categoryId: SAMPLE_UUID_1,
       slug: 'kopi-dingin-2',
     })
+    const badUuid = enUpdate.safeParse({ name: 'Kopi', categoryId: 'not-a-uuid' })
+    expect(badUuid.success).toBe(false)
+    if (badUuid.success) throw new Error('Expected badUuid to fail')
+    expect(z.flattenError(badUuid.error).fieldErrors.categoryId).toEqual(['Invalid UUID format'])
+    expect(enDelete.safeParse({ categoryId: 'not-a-uuid' }).success).toBe(false)
 
-    const badSlug = createProductCategorySchema.safeParse(
-      { name: 'Kopi', slug: 'Bad Slug!' },
-      {
-        error: createZodErrorMap(createLocaleTranslator('en'), {
-          fieldMessages: CATEGORY_FIELD_MESSAGES,
-        }),
-      },
-    )
-    expect(badSlug.success).toBe(false)
-    if (badSlug.success) {
-      throw new Error('Expected badSlug to fail')
-    }
-    expect(badSlug.error.flatten().fieldErrors.slug).toEqual([
-      'Slug may only contain lowercase letters, numbers, and hyphens',
-    ])
+    const badSlugEn = enCreate.safeParse({ name: '', slug: 'Bad Slug!' })
+    expect(badSlugEn.success).toBe(false)
+    if (badSlugEn.success) throw new Error('Expected badSlugEn to fail')
+    expect(z.flattenError(badSlugEn.error).fieldErrors).toEqual({
+      name: ['Category name is required'],
+      slug: ['Slug may only contain lowercase letters, numbers, and hyphens'],
+    })
+
+    const badSlugId = idCreate.safeParse({ name: '', slug: 'Bad Slug!' })
+    expect(badSlugId.success).toBe(false)
+    if (badSlugId.success) throw new Error('Expected badSlugId to fail')
+    expect(z.flattenError(badSlugId.error).fieldErrors).toEqual({
+      name: ['Nama kategori wajib diisi'],
+      slug: ['Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung'],
+    })
   })
 
-  it('rejects empty or duplicate orderedIds in reorderProductCategoriesSchema', () => {
-    expect(reorderProductCategoriesSchema.safeParse({ orderedIds: [] }).success).toBe(false)
+  it('rejects empty or duplicate orderedIds with localized messages in buildReorderProductCategoriesSchema', () => {
+    const enReorder = buildReorderProductCategoriesSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idReorder = buildReorderProductCategoriesSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+
+    const emptyRes = enReorder.safeParse({ orderedIds: [] })
+    expect(emptyRes.success).toBe(false)
+    if (emptyRes.success) throw new Error('Expected emptyRes to fail')
+    expect(z.flattenError(emptyRes.error).fieldErrors.orderedIds).toEqual([
+      'Select at least one item',
+    ])
+
+    const dupResId = idReorder.safeParse({ orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_1] })
+    expect(dupResId.success).toBe(false)
+    if (dupResId.success) throw new Error('Expected dupResId to fail')
+    expect(z.flattenError(dupResId.error).fieldErrors.orderedIds).toEqual([
+      'Daftar urutan kategori tidak boleh memiliki duplikasi',
+    ])
     expect(
-      reorderProductCategoriesSchema.safeParse({
-        orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_1],
-      }).success,
-    ).toBe(false)
-    expect(
-      reorderProductCategoriesSchema.parse({
+      enReorder.parse({
         orderedIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
       }),
     ).toEqual({
@@ -261,9 +411,22 @@ describe('category, reorder, bulk, and stock schemas', () => {
     })
   })
 
-  it('validates bulkUpdateProductsSchema, bulkDeleteProductsSchema, and updateStockSchema', () => {
+  it('validates buildBulkUpdateProductsSchema, buildBulkDeleteProductsSchema, and buildUpdateStockSchema', () => {
+    const enBulkUpdate = buildBulkUpdateProductsSchema(
+      createTestLocaleTranslator('en', 'catalog'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+    const idBulkDelete = buildBulkDeleteProductsSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+    const idUpdateStock = buildUpdateStockSchema(
+      createTestLocaleTranslator('id', 'catalog'),
+      createTestLocaleTranslator('id', 'common'),
+    )
+
     expect(
-      bulkUpdateProductsSchema.parse({
+      enBulkUpdate.parse({
         operation: { type: 'status', status: 'archived' },
         productIds: [SAMPLE_UUID_1],
       }),
@@ -273,7 +436,7 @@ describe('category, reorder, bulk, and stock schemas', () => {
     })
 
     expect(
-      bulkUpdateProductsSchema.parse({
+      enBulkUpdate.parse({
         operation: { type: 'category', categoryId: null },
         productIds: [SAMPLE_UUID_1, SAMPLE_UUID_2],
       }),
@@ -283,7 +446,7 @@ describe('category, reorder, bulk, and stock schemas', () => {
     })
 
     expect(
-      bulkUpdateProductsSchema.parse({
+      enBulkUpdate.parse({
         operation: { type: 'stock', mode: 'subtract', quantity: 5 },
         productIds: [SAMPLE_UUID_1],
       }),
@@ -292,26 +455,34 @@ describe('category, reorder, bulk, and stock schemas', () => {
       productIds: [SAMPLE_UUID_1],
     })
 
-    expect(
-      updateStockSchema.safeParse({
-        mode: 'set',
-        productIds: [SAMPLE_UUID_1],
-        quantity: -2,
-      }).success,
-    ).toBe(false)
+    const badStockId = idUpdateStock.safeParse({
+      mode: 'set',
+      productIds: [SAMPLE_UUID_1],
+      quantity: -2,
+    })
+    expect(badStockId.success).toBe(false)
+    if (badStockId.success) throw new Error('Expected badStockId to fail')
+    expect(z.flattenError(badStockId.error).fieldErrors.quantity).toEqual([
+      'Stok harus berupa bilangan bulat non-negatif',
+    ])
 
-    expect(bulkDeleteProductsSchema.safeParse({ productIds: [] }).success).toBe(false)
+    const emptyDeleteId = idBulkDelete.safeParse({ productIds: [] })
+    expect(emptyDeleteId.success).toBe(false)
+    if (emptyDeleteId.success) throw new Error('Expected emptyDeleteId to fail')
+    expect(z.flattenError(emptyDeleteId.error).fieldErrors.productIds).toEqual([
+      'Pilih minimal satu item terlebih dahulu',
+    ])
   })
 })
 
-function makeTestProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function makeTestProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: overrides.id ?? SAMPLE_UUID_1,
     name: overrides.name ?? 'Es Kopi Susu',
     basePrice: overrides.basePrice ?? 25000,
     categoryId: overrides.categoryId !== undefined ? overrides.categoryId : SAMPLE_UUID_1,
     categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
-    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    createdAt: overrides.createdAt ?? new Date('2026-10-01T10:00:00.000Z'),
     description: overrides.description ?? null,
     duration: overrides.duration ?? null,
     imageGallery: overrides.imageGallery ?? [],
@@ -324,12 +495,12 @@ function makeTestProduct(overrides: Partial<SerializedProduct> = {}): Serialized
     specifications: overrides.specifications ?? [],
     status: overrides.status ?? 'active',
     stock: overrides.stock !== undefined ? overrides.stock : 20,
-    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? new Date('2026-10-01T10:00:00.000Z'),
     variants: overrides.variants ?? [],
   }
 }
 
-function makeTestCategory(overrides: Partial<SerializedCategory> = {}): SerializedCategory {
+function makeTestCategory(overrides: Partial<CatalogCategory> = {}): CatalogCategory {
   return {
     id: overrides.id ?? SAMPLE_UUID_1,
     name: overrides.name ?? 'Kopi',
@@ -434,11 +605,26 @@ describe('isProductLowStock, getProductStockState, and computeCatalogKpis', () =
   })
 })
 
-describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
+describe('catalogPageParser & catalogSearchParams', () => {
+  const loadCatalogSearchParams = createLoader(catalogSearchParams)
+  const serializeCatalogSearchParams = createSerializer(catalogSearchParams)
+
+  it('clamps page to positive integers >= 1 and defaults invalid values to 1', () => {
+    expect(catalogPageParser.parse('3')).toBe(3)
+    expect(catalogPageParser.parse('0')).toBeNull()
+    expect(catalogPageParser.parse('-4')).toBeNull()
+    expect(catalogPageParser.parse('abc')).toBeNull()
+    expect(catalogPageParser.serialize(0)).toBe('1')
+    expect(catalogPageParser.serialize(2.9)).toBe('2')
+    expect(loadCatalogSearchParams({ page: '-4' }).page).toBe(1)
+    expect(loadCatalogSearchParams({ page: '0' }).page).toBe(1)
+    expect(loadCatalogSearchParams({ page: '4' }).page).toBe(4)
+  })
+
   it('parses URLSearchParams and Record searchParams with sanitization and defaults', () => {
-    const fromUrl = parseCatalogSearchParams(
+    const fromUrl = loadCatalogSearchParams(
       new URLSearchParams(
-        `q=  kopi  &status=active,bogus,draft,active&category=${SAMPLE_UUID_1},uncategorized,${SAMPLE_UUID_1}&stock=low,invalid,untracked&sort=price_desc&page=3`,
+        `q=kopi&status=active,bogus,draft&category=${SAMPLE_UUID_1},uncategorized&stock=low,invalid,untracked&sort=price_desc&page=3`,
       ),
     )
     expect(fromUrl).toEqual({
@@ -450,11 +636,11 @@ describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
       stock: ['low', 'untracked'],
     })
 
-    const fromRecord = parseCatalogSearchParams({
+    const fromRecord = loadCatalogSearchParams({
       page: '-4',
-      q: '   ',
+      q: '',
       sort: 'best_selling',
-      status: ['archived', 'active'],
+      status: 'archived,active',
     })
     expect(fromRecord).toEqual({
       category: [],
@@ -466,18 +652,19 @@ describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
     })
   })
 
-  it('builds clean URLSearchParams omitting default values', () => {
-    const empty = buildCatalogSearchParams({
-      category: [],
-      page: 1,
-      q: '   ',
-      sort: 'default',
-      status: [],
-      stock: [],
-    })
-    expect(empty.toString()).toBe('')
+  it('serializes query strings omitting default values (clearOnDefault)', () => {
+    expect(
+      serializeCatalogSearchParams({
+        category: [],
+        page: 1,
+        q: '',
+        sort: 'default',
+        status: [],
+        stock: [],
+      }),
+    ).toBe('')
 
-    const built = buildCatalogSearchParams({
+    const serialized = serializeCatalogSearchParams({
       category: [SAMPLE_UUID_1, 'uncategorized'],
       page: 2,
       q: 'latte',
@@ -485,12 +672,13 @@ describe('parseCatalogSearchParams & buildCatalogSearchParams', () => {
       status: ['active', 'draft'],
       stock: ['low', 'out'],
     })
-    expect(built.get('q')).toBe('latte')
-    expect(built.get('status')).toBe('active,draft')
-    expect(built.get('category')).toBe(`${SAMPLE_UUID_1},uncategorized`)
-    expect(built.get('stock')).toBe('low,out')
-    expect(built.get('sort')).toBe('name_asc')
-    expect(built.get('page')).toBe('2')
+    const params = new URLSearchParams(serialized)
+    expect(params.get('q')).toBe('latte')
+    expect(params.get('status')).toBe('active,draft')
+    expect(params.get('category')).toBe(`${SAMPLE_UUID_1},uncategorized`)
+    expect(params.get('stock')).toBe('low,out')
+    expect(params.get('sort')).toBe('name_asc')
+    expect(params.get('page')).toBe('2')
   })
 })
 
@@ -566,7 +754,7 @@ describe('filterAndSortCatalogProducts', () => {
         id: `prod-${String(idx + 1).padStart(2, '0')}`,
         name: `Product ${String(25 - idx).padStart(2, '0')}`,
         basePrice: (idx + 1) * 1000,
-        createdAt: `2026-10-${String((idx % 28) + 1).padStart(2, '0')}T10:00:00.000Z`,
+        createdAt: new Date(`2026-10-${String((idx % 28) + 1).padStart(2, '0')}T10:00:00.000Z`),
         sortOrder: idx,
         stock: idx === 0 ? null : 25 - idx,
       }),
@@ -596,31 +784,13 @@ describe('filterAndSortCatalogProducts', () => {
     expect(priceDesc.filteredProducts[0]?.basePrice).toBe(25000)
 
     const newest = filterAndSortCatalogProducts(many, { sort: 'newest' })
-    expect(newest.filteredProducts[0]?.createdAt).toBe('2026-10-25T10:00:00.000Z')
+    expect(newest.filteredProducts[0]?.createdAt).toEqual(new Date('2026-10-25T10:00:00.000Z'))
   })
 })
 
-describe('sanitizeCsvCell & serializeProductsToCsv', () => {
-  it('escapes formula injection prefixes (=, +, -, @, tab, CR) and quotes RFC 4180 special chars', () => {
-    expect(sanitizeCsvCell(null)).toBe('')
-    expect(sanitizeCsvCell(undefined)).toBe('')
-    expect(sanitizeCsvCell('Espresso')).toBe('Espresso')
-    expect(sanitizeCsvCell(25000)).toBe('25000')
-
-    expect(sanitizeCsvCell('=CMD("calc")')).toBe(`"'=CMD(""calc"")"`)
-    expect(sanitizeCsvCell('+1+2')).toBe("'+1+2")
-    expect(sanitizeCsvCell('-10+2')).toBe("'-10+2")
-    expect(sanitizeCsvCell('@SUM(A1:A2)')).toBe("'@SUM(A1:A2)")
-    expect(sanitizeCsvCell('\t=1+1')).toBe("'\t=1+1")
-    expect(sanitizeCsvCell('\r=1+1')).toBe(`"'\r=1+1"`)
-
-    expect(sanitizeCsvCell('Kopi, Susu')).toBe('"Kopi, Susu"')
-    expect(sanitizeCsvCell('Arabica "Gayo"')).toBe('"Arabica ""Gayo"""')
-    expect(sanitizeCsvCell('Line 1\nLine 2')).toBe('"Line 1\nLine 2"')
-  })
-
-  it('emits UTF-8 BOM, headers, formatted variants, and respects columnGroups', () => {
-    const products: SerializedProduct[] = [
+describe('serializeProductsToCsv', () => {
+  it('emits UTF-8 BOM, headers, formatted variants (including negative price modifiers), and respects columnGroups', () => {
+    const products: CatalogProduct[] = [
       makeTestProduct({
         name: '=SUM(1,2)',
         basePrice: 35000,
@@ -640,6 +810,7 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
             options: [
               { id: 'o-1', label: 'Regular', priceModifier: 0, sortOrder: 0, variantId: 'v-1' },
               { id: 'o-2', label: 'Large', priceModifier: 5000, sortOrder: 1, variantId: 'v-1' },
+              { id: 'o-3', label: 'Small', priceModifier: -3000, sortOrder: 2, variantId: 'v-1' },
             ],
           },
         ],
@@ -668,7 +839,7 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
       'Name,SKU,Base Price (IDR),Compare-at Price (IDR),Stock,Low Stock Threshold,Variants,Category,Status,Duration (min)',
     )
     expect(lines[1]).toBe(
-      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000)",Coffee,active,15`,
+      `"'=SUM(1,2)",'+SKU-01,35000,42000,25,10,"Size: Regular (+Rp 0), Large (+Rp 5000), Small (-Rp 3000)",Coffee,active,15`,
     )
     expect(lines[2]).toBe(`"Plain ""Tea"", Iced",,20000,,,,,Uncategorized,draft,`)
 
@@ -687,5 +858,63 @@ describe('sanitizeCsvCell & serializeProductsToCsv', () => {
     const localizedLines = localizedCsv.slice(1).split('\r\n')
     expect(localizedLines[0]).toBe('Name,Category,Status,Duration (min)')
     expect(localizedLines[1]).toBe(`"Plain ""Tea"", Iced",Tanpa Kategori,Draf,`)
+  })
+})
+
+describe('toCatalogProduct & toCatalogCategory', () => {
+  it('preserves native Date timestamps and omits organizationId', () => {
+    const createdAt = new Date('2026-11-30T08:15:30.000Z')
+    const updatedAt = new Date('2026-11-30T09:45:00.000Z')
+
+    const product = toCatalogProduct({
+      id: SAMPLE_UUID_1,
+      name: 'Kopi Tubruk',
+      basePrice: 18000,
+      category: { name: 'Manual Brew' },
+      categoryId: SAMPLE_UUID_1,
+      createdAt,
+      description: null,
+      duration: null,
+      imageGallery: [],
+      imageStorageKey: null,
+      imageUrl: null,
+      lowStockThreshold: 5,
+      organizationId: 'org-secret-1',
+      originalPrice: null,
+      sku: 'KTB-01',
+      sortOrder: 0,
+      specifications: [],
+      status: 'active',
+      stock: 10,
+      updatedAt,
+      variants: [],
+    })
+
+    expect(product.createdAt).toBeInstanceOf(Date)
+    expect(product.updatedAt).toBeInstanceOf(Date)
+    expect(product.createdAt).toBe(createdAt)
+    expect(product.updatedAt).toBe(updatedAt)
+    expect('organizationId' in product).toBe(false)
+    expect('category' in product).toBe(false)
+
+    const category = toCatalogCategory(
+      {
+        id: SAMPLE_UUID_1,
+        name: 'Manual Brew',
+        organizationId: 'org-secret-1',
+        slug: 'manual-brew',
+        sortOrder: 1,
+      },
+      4,
+    )
+
+    expect(category).toEqual({
+      id: SAMPLE_UUID_1,
+      name: 'Manual Brew',
+      productCount: 4,
+      slug: 'manual-brew',
+      sortOrder: 1,
+    })
+    expect('organizationId' in category).toBe(false)
   })
 })

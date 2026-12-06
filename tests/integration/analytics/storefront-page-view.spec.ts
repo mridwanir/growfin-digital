@@ -3,7 +3,7 @@ import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import { eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { POST as trackHandler } from '@/app/api/analytics/track/route'
 import { db } from '@/db'
@@ -11,11 +11,6 @@ import { analyticsEvents } from '@/db/schema/analytics'
 import { getCachedStorefrontBootstrapBySlug } from '@/features/storefront/server'
 
 import { createTestTenant } from '../../fixtures/tenant-fixture'
-
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-}))
 
 describe('Storefront Page View tracking integration', () => {
   let fixture: TestTenantFixture

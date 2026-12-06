@@ -462,7 +462,7 @@ describe('places-mapper', () => {
     expect(extractCityFromAddressComponents([])).toBeNull()
   })
 
-  it('normalizes regularOpeningHours onto Monday..Sunday keys and schedules[] with zero-padded HH:MM', () => {
+  it('normalizes regularOpeningHours onto canonical schedules[] with isClosed and zero-padded HH:MM', () => {
     const hours = normalizeRegularOpeningHours({
       weekdayDescriptions: ['Senin: 08.00 - 21.30', 'Jumat: 09.05 - 22.00'],
       periods: [
@@ -472,24 +472,18 @@ describe('places-mapper', () => {
     })
 
     expect(hours).toEqual({
-      friday: { close: '22:00', closed: false, open: '09:05' },
-      monday: { close: '21:30', closed: false, open: '08:00' },
       raw: 'Senin: 08.00 - 21.30 | Jumat: 09.05 - 22.00',
-      saturday: { close: '', closed: true, open: '' },
-      sunday: { close: '', closed: true, open: '' },
-      thursday: { close: '', closed: true, open: '' },
-      tuesday: { close: '', closed: true, open: '' },
-      wednesday: { close: '', closed: true, open: '' },
       schedules: [
-        { close: '21:30', closed: false, day: 'monday', open: '08:00' },
-        { close: '', closed: true, day: 'tuesday', open: '' },
-        { close: '', closed: true, day: 'wednesday', open: '' },
-        { close: '', closed: true, day: 'thursday', open: '' },
-        { close: '22:00', closed: false, day: 'friday', open: '09:05' },
-        { close: '', closed: true, day: 'saturday', open: '' },
-        { close: '', closed: true, day: 'sunday', open: '' },
+        { close: '21:30', day: 'monday', isClosed: false, open: '08:00' },
+        { close: '', day: 'tuesday', isClosed: true, open: '' },
+        { close: '', day: 'wednesday', isClosed: true, open: '' },
+        { close: '', day: 'thursday', isClosed: true, open: '' },
+        { close: '22:00', day: 'friday', isClosed: false, open: '09:05' },
+        { close: '', day: 'saturday', isClosed: true, open: '' },
+        { close: '', day: 'sunday', isClosed: true, open: '' },
       ],
     })
+    expect('monday' in (hours ?? {})).toBe(false)
   })
 
   it('expands 24-hour regularOpeningHours ({ day: 0, hour: 0, minute: 0 }, close: undefined) across all 7 days', () => {
@@ -502,18 +496,16 @@ describe('places-mapper', () => {
     expect(hours?.schedules).toHaveLength(7)
     expect(hours?.schedules?.[0]).toEqual({
       close: '23:59',
-      closed: false,
       day: 'monday',
+      isClosed: false,
       open: '00:00',
     })
     expect(hours?.schedules?.[6]).toEqual({
       close: '23:59',
-      closed: false,
       day: 'sunday',
+      isClosed: false,
       open: '00:00',
     })
-    expect(hours?.monday).toEqual({ close: '23:59', closed: false, open: '00:00' })
-    expect(hours?.sunday).toEqual({ close: '23:59', closed: false, open: '00:00' })
   })
 
   it('returns undefined when regularOpeningHours is omitted or empty', () => {
@@ -593,7 +585,12 @@ describe('places-mapper', () => {
         types: ['coffee_roastery', 'coffee_shop', 'cafe', 'food', 'point_of_interest'],
       },
     })
-    expect(profile.operatingHours?.monday).toEqual({ close: '22:00', closed: false, open: '07:00' })
+    expect(profile.operatingHours?.schedules?.[0]).toEqual({
+      close: '22:00',
+      day: 'monday',
+      isClosed: false,
+      open: '07:00',
+    })
   })
 
   it('marks non-merchant listings as isUnclassifiedNonMerchant without dropping factual fields', () => {
@@ -615,5 +612,29 @@ describe('places-mapper', () => {
       status: 'unclassified_non_merchant',
       transactionIntent: 'direct_order',
     })
+  })
+
+  it('infers Indonesian Tenant Timezone from addressComponents and formattedAddress', () => {
+    const baliProfile = mapGooglePlaceToProfile({
+      id: 'ChIJbali123',
+      displayName: { text: 'Warung Canggu' },
+      formattedAddress: 'Jl. Pantai Berawa, Badung, Bali',
+      addressComponents: [
+        { longText: 'Kabupaten Badung', types: ['administrative_area_level_2', 'political'] },
+        { longText: 'Bali', types: ['administrative_area_level_1', 'political'] },
+      ],
+    })
+    expect(baliProfile.timeZone).toBe('Asia/Makassar')
+
+    const papuaProfile = mapGooglePlaceToProfile({
+      id: 'ChIJpapua123',
+      displayName: { text: 'Kopi Jayapura' },
+      formattedAddress: 'Jayapura, Papua',
+      addressComponents: [
+        { longText: 'Kota Jayapura', types: ['administrative_area_level_2', 'political'] },
+        { longText: 'Papua', types: ['administrative_area_level_1', 'political'] },
+      ],
+    })
+    expect(papuaProfile.timeZone).toBe('Asia/Jayapura')
   })
 })

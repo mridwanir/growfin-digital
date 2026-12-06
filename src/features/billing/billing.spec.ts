@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildSupportWhatsAppUrl,
@@ -27,7 +27,12 @@ import {
 } from './policy'
 import {
   buildInvoiceEmailPayload,
+  createSnapTransaction,
+  fetchMidtransStatus,
   isSettlementOrAccept,
+  MidtransApiError,
+  midtransSnapResponseSchema,
+  midtransStatusResponseSchema,
   PaymentAmountMismatchError,
   verifyMidtransSignature,
 } from './server'
@@ -248,7 +253,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const starter = resolveTenantEntitlements(
         {
           customDomain: 'ignored.com',
-          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           packageTier: 'starter',
           siteActiveUntil: null,
           status: 'published',
@@ -268,7 +273,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const growth = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: null,
           status: 'published',
@@ -284,7 +289,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const scale = resolveTenantEntitlements(
         {
           customDomain: 'kopi.id',
-          domainActiveUntil: '2027-11-30T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           packageTier: 'scale',
           siteActiveUntil: null,
           status: 'published',
@@ -315,9 +320,9 @@ describe('Billing feature slice - domain unit logic', () => {
       const activeTerm = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
           packageTier: 'growth',
-          siteActiveUntil: '2026-11-30T12:00:00.001Z',
+          siteActiveUntil: new Date('2026-11-30T12:00:00.001Z'),
           status: 'published',
         },
         now,
@@ -328,7 +333,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const exactBoundaryExpired = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: now,
           status: 'published',
@@ -341,7 +346,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const lockedTenant = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
-          domainActiveUntil: '2027-06-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: null,
           status: 'locked',
@@ -372,7 +377,7 @@ describe('Billing feature slice - domain unit logic', () => {
       const detachedDomain = resolveTenantEntitlements(
         {
           customDomain: null,
-          domainActiveUntil: '2025-01-01T00:00:00.000Z',
+          domainActiveUntil: new Date('2025-01-01T00:00:00.000Z'),
           packageTier: 'growth',
           siteActiveUntil: null,
           status: 'published',
@@ -472,7 +477,7 @@ describe('Billing feature slice - domain unit logic', () => {
           customDomain: null,
           domainActiveUntil: null,
           packageTier: 'starter',
-          siteActiveUntil: '2026-01-01T00:00:00.000Z',
+          siteActiveUntil: new Date('2026-01-01T00:00:00.000Z'),
           status: 'published',
         },
         now,
@@ -809,14 +814,14 @@ describe('Billing feature slice - domain unit logic', () => {
       }
       const lifetimeGrowth = {
         customDomain: 'kopi.com',
-        domainActiveUntil: '2027-11-30T00:00:00.000Z',
+        domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
         packageTier: 'growth' as const,
         siteActiveUntil: null,
         status: 'published' as const,
       }
       const lifetimeScale = {
         customDomain: 'kopi.id',
-        domainActiveUntil: '2027-11-30T00:00:00.000Z',
+        domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
         packageTier: 'scale' as const,
         siteActiveUntil: null,
         status: 'published' as const,
@@ -912,8 +917,8 @@ describe('Billing feature slice - domain unit logic', () => {
   })
 
   describe('buildInvoiceEmailPayload', () => {
-    it('defaults to id locale with localized labels, canonical tier titles, Rp formatting, WIB time, and MeracikWeb branding', () => {
-      const payload = buildInvoiceEmailPayload(
+    it('defaults to id locale with localized labels, canonical tier titles, Rp formatting, WIB time, and MeracikWeb branding', async () => {
+      const payload = await buildInvoiceEmailPayload(
         {
           amount: 299000,
           businessName: 'Kopi Senja',
@@ -931,7 +936,7 @@ describe('Billing feature slice - domain unit logic', () => {
         subject: '[Lunas] Bukti Pembayaran Website Kopi Senja (ORD-ID-001)',
         to: 'owner@kopi.example.com',
       })
-      expect(payload.html).toContain('Pembayaran Berhasil & Website Aktif!')
+      expect(payload.html).toContain('Pembayaran Berhasil &amp; Website Aktif!')
       expect(payload.html).toContain('No. Transaksi / Order ID:')
       expect(payload.html).toContain('Paket Langganan:')
       expect(payload.html).toContain('Metode Pembayaran:')
@@ -948,8 +953,8 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(payload.html).not.toContain('Growfin')
     })
 
-    it('renders en locale invoice subject, labels, canonical tiers, Rp dot formatting, and WIB Jakarta time', () => {
-      const payload = buildInvoiceEmailPayload(
+    it('renders en locale invoice subject, labels, canonical tiers, Rp dot formatting, and WIB Jakarta time', async () => {
+      const payload = await buildInvoiceEmailPayload(
         {
           amount: 999000,
           businessName: 'Roast Craft',
@@ -967,7 +972,7 @@ describe('Billing feature slice - domain unit logic', () => {
         subject: '[Paid] Payment Receipt for Roast Craft (ORD-EN-002)',
         to: 'merchant@meracikweb.id',
       })
-      expect(payload.html).toContain('Payment Confirmed & Storefront Active!')
+      expect(payload.html).toContain('Payment Confirmed &amp; Storefront Active!')
       expect(payload.html).toContain('Transaction / Order ID:')
       expect(payload.html).toContain('Subscription Tier:')
       expect(payload.html).toContain('Payment Method:')
@@ -982,7 +987,7 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(payload.html).not.toContain('🎉')
     })
 
-    it('maps all canonical tiers and rejects legacy aliases by falling back to localized defaultTitle', () => {
+    it('maps all canonical tiers and rejects legacy aliases by falling back to localized defaultTitle', async () => {
       const cases = [
         { expected: 'Paket Starter', locale: 'id' as const, tier: 'starter' },
         { expected: 'Paket Growth', locale: 'id' as const, tier: 'growth' },
@@ -999,7 +1004,7 @@ describe('Billing feature slice - domain unit logic', () => {
       ]
 
       for (const testCase of cases) {
-        const payload = buildInvoiceEmailPayload(
+        const payload = await buildInvoiceEmailPayload(
           {
             amount: 2460000,
             businessName: 'Tier Check',
@@ -1023,7 +1028,7 @@ describe('Billing feature slice - domain unit logic', () => {
       try {
         // Dynamic import required to evaluate env fallbacks after stubbing process.env.
         const { buildInvoiceEmailPayload: buildWithFallback } = await import('./invoice')
-        const payload = buildWithFallback(
+        const payload = await buildWithFallback(
           {
             amount: 299000,
             businessName: 'Kopi Meracik',
@@ -1044,32 +1049,222 @@ describe('Billing feature slice - domain unit logic', () => {
       }
     })
 
-    it('escapes interpolated dynamic HTML fields while keeping plain-text subject unescaped', () => {
-      const payload = buildInvoiceEmailPayload(
+    it('rejects invalid non-DNS-label tenant slugs before constructing storefront URLs', async () => {
+      for (const invalidSlug of [
+        'evil.com#@',
+        'kopi"onclick="alert(1)',
+        'Kopi-Senja',
+        '-kopi',
+        'kopi/senja',
+      ]) {
+        await expect(
+          buildInvoiceEmailPayload(
+            {
+              amount: 299000,
+              businessName: 'Kopi Senja',
+              orderId: 'ORD-BAD-SLUG',
+              packageTier: 'starter',
+              slug: invalidSlug,
+            },
+            'owner@example.com',
+          ),
+        ).rejects.toThrow()
+      }
+    })
+
+    it('escapes interpolated dynamic HTML fields once and strips subject newlines', async () => {
+      const payload = await buildInvoiceEmailPayload(
         {
           amount: 299000,
-          businessName: '<script>alert("xss")</script> & Kopi',
+          businessName: '<script>alert("xss")</script> & Kopi\r\nBcc: evil@attacker.test',
           locale: 'en',
           orderId: 'ORD-<123>&"',
           packageTier: 'starter',
           paymentMethod: '<img src=x onerror=alert(1)>',
-          slug: 'kopi"onclick="alert(1)',
+          slug: 'kopi-senja',
         },
         'xss@example.com',
       )
 
       expect(payload.subject).toBe(
-        '[Paid] Payment Receipt for <script>alert("xss")</script> & Kopi (ORD-<123>&")',
+        '[Paid] Payment Receipt for <script>alert("xss")</script> & KopiBcc: evil@attacker.test (ORD-<123>&")',
       )
       expect(payload.html).not.toContain('<script>')
       expect(payload.html).not.toContain('<img src=x')
-      expect(payload.html).not.toContain('href="https://kopi"onclick="')
+      expect(payload.html).not.toContain('&amp;amp;')
       expect(payload.html).toContain(
         '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; Kopi',
       )
       expect(payload.html).toContain('ORD-&lt;123&gt;&amp;&quot;')
       expect(payload.html).toContain('&lt;img src=x onerror=alert(1)&gt;')
-      expect(payload.html).toContain('https://kopi&quot;onclick=&quot;alert(1).')
+    })
+  })
+  describe('midtrans response schemas and client resilience', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    it('validates Snap and Status payloads via Zod schemas including 404/407 body shapes', () => {
+      expect(
+        midtransSnapResponseSchema.safeParse({
+          redirect_url: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/tok-1',
+          token: 'tok-1',
+        }).success,
+      ).toBe(true)
+      expect(
+        midtransSnapResponseSchema.safeParse({
+          redirect_url: 'not-a-url',
+          token: '',
+        }).success,
+      ).toBe(false)
+
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          order_id: 'pay-1',
+          status_code: '200',
+          transaction_status: 'settlement',
+        }).success,
+      ).toBe(true)
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          status_code: '200',
+        }).success,
+      ).toBe(false)
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          status_code: '404',
+          status_message: "Transaction doesn't exist.",
+        }).success,
+      ).toBe(true)
+      expect(
+        midtransStatusResponseSchema.safeParse({
+          status_code: '407',
+          status_message: 'Expired transaction',
+        }).success,
+      ).toBe(true)
+    })
+
+    it('enforces maxRetries: 0 on Snap POST and maps upstream 4xx/5xx, timeout, and invalid JSON to MidtransApiError', async () => {
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const fetch503Spy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(
+          new Response(JSON.stringify({ error_messages: ['gateway error'] }), { status: 503 }),
+        )
+
+      await expect(
+        createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-snap-503',
+        }),
+      ).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'UPSTREAM_ERROR',
+        httpStatus: 503,
+      })
+      expect(fetch503Spy).toHaveBeenCalledTimes(1)
+
+      fetch503Spy.mockRestore()
+      vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+        new DOMException('The operation timed out.', 'TimeoutError'),
+      )
+      await expect(
+        createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-snap-timeout',
+        }),
+      ).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'TIMEOUT',
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(JSON.stringify({ redirect_url: 'invalid', token: '' }), { status: 200 }),
+      )
+      await expect(
+        createSnapTransaction({
+          grossAmount: 299000,
+          orderId: 'pay-snap-invalid',
+        }),
+      ).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'VALIDATION_ERROR',
+      })
+      errSpy.mockRestore()
+    })
+
+    it('retries GET status lookup up to maxRetries: 2 and classifies 407, 404, and >=400 status_code bodies', async () => {
+      vi.useFakeTimers()
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const retrySpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+        .mockResolvedValueOnce(new Response('busy', { status: 502 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              order_id: 'pay-retry-ok',
+              status_code: '200',
+              transaction_status: 'settlement',
+            }),
+            { status: 200 },
+          ),
+        )
+
+      const retryPromise = fetchMidtransStatus('pay-retry-ok')
+      await vi.runAllTimersAsync()
+      await expect(retryPromise).resolves.toMatchObject({
+        order_id: 'pay-retry-ok',
+        status_code: '200',
+        transaction_status: 'settlement',
+      })
+      expect(retrySpy).toHaveBeenCalledTimes(3)
+
+      retrySpy.mockRestore()
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status_code: '407',
+            status_message: 'Transaction has expired',
+          }),
+          { status: 200 },
+        ),
+      )
+      await expect(fetchMidtransStatus('pay-expired')).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'EXPIRED',
+        upstreamStatusCode: '407',
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status_code: '404',
+            status_message: "Transaction doesn't exist.",
+          }),
+          { status: 200 },
+        ),
+      )
+      await expect(fetchMidtransStatus('pay-missing')).rejects.toMatchObject({
+        name: 'MidtransApiError',
+        code: 'NOT_FOUND',
+        upstreamStatusCode: '404',
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status_code: '500',
+            status_message: 'Internal error',
+          }),
+          { status: 200 },
+        ),
+      )
+      await expect(fetchMidtransStatus('pay-500-body')).rejects.toBeInstanceOf(MidtransApiError)
+      errSpy.mockRestore()
     })
   })
 })

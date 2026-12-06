@@ -1,10 +1,10 @@
 'use client'
 
-import type { AnalyticsRange } from '@/features/analytics'
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { OverviewRangeSelectLabels } from '../labels'
 
 import { Calendar } from 'lucide-react'
-import { usePathname, useRouter } from 'next/navigation'
+import { useQueryState } from 'nuqs'
+import { useTransition } from 'react'
 
 import {
   Select,
@@ -14,45 +14,52 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { ANALYTICS_RANGES, resolveAnalyticsRange } from '@/features/analytics'
-import { resolveSupportedLocale } from '@/lib/i18n/locales'
-import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { cn } from '@/lib/utils'
+
+import { dashboardSearchParams } from '../../search-params'
+
+export type { OverviewRangeSelectLabels }
 
 export interface OverviewRangeSelectProps {
-  locale?: AppLocale
-  range: AnalyticsRange
+  labels: OverviewRangeSelectLabels
 }
 
-export function OverviewRangeSelect({ locale, range }: OverviewRangeSelectProps) {
-  const router = useRouter()
-  const pathname = usePathname() || '/dashboard'
-  const resolvedLocale = resolveSupportedLocale(locale)
-  const t = createLocaleTranslator(resolvedLocale, 'dashboard')
-  const resolvedRange = resolveAnalyticsRange(range)
+export function OverviewRangeSelect({ labels }: OverviewRangeSelectProps) {
+  const [isPending, startTransition] = useTransition()
+  const [selectedRange, setSelectedRange] = useQueryState(
+    'range',
+    dashboardSearchParams.range.withOptions({
+      clearOnDefault: true,
+      history: 'replace',
+      shallow: false,
+      startTransition,
+    }),
+  )
 
-  const rangeLabels: Record<AnalyticsRange, string> = {
-    '7d': t('overview.range.options.7d'),
-    '30d': t('overview.range.options.30d'),
-    today: t('overview.range.options.today'),
-  }
-
+  const rangeLabels = labels.options
   const handleValueChange = (nextValue: string | null) => {
     const nextRange = resolveAnalyticsRange(nextValue)
-    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '')
-    params.set('range', nextRange)
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+    startTransition(async () => {
+      await setSelectedRange(nextRange)
+    })
   }
 
   return (
     <Select
-      key={resolvedRange}
-      defaultValue={resolvedRange}
       items={rangeLabels}
+      readOnly={isPending}
+      value={selectedRange}
       onValueChange={handleValueChange}
     >
       <SelectTrigger
-        aria-label={t('overview.range.label')}
-        className="h-10 min-w-36 px-3 text-xs font-medium"
+        aria-busy={isPending}
+        aria-label={labels.label}
+        data-pending={isPending ? '' : undefined}
         size="sm"
+        className={cn(
+          'h-10 min-w-36 px-3 text-xs font-medium transition-opacity',
+          isPending && 'opacity-70',
+        )}
       >
         <Calendar aria-hidden="true" className="text-secondary size-3.5" />
         <SelectValue />

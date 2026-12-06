@@ -1,43 +1,46 @@
+import type { AppLocale } from '@/lib/i18n/locales'
+
 import { ArrowRight } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 import Image from 'next/image'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
+import { DRAFT_PREVIEW_CAPABILITIES, PLAN_DEFINITIONS } from '@/features/billing'
+import { toIntlLocale } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 
-export interface HeroLabels {
-  headline: string
-  imageAlt: string
-  primaryCta: string
-  secondaryCta: string
-  subhead: string
-  trustLine: string
-}
-
 export interface HeroSectionProps {
-  labels: HeroLabels
+  locale: AppLocale
 }
 
-export function HeroSection({ labels }: HeroSectionProps) {
+export async function HeroSection({ locale }: HeroSectionProps) {
+  const t = await getTranslations({ locale, namespace: 'marketing' })
+  const numberFormatter = new Intl.NumberFormat(toIntlLocale(locale))
+  const trustLine = t('hero.trustLine', {
+    maxProducts: numberFormatter.format(DRAFT_PREVIEW_CAPABILITIES.maxProducts),
+    starterPrice: PLAN_DEFINITIONS.starter.priceDisplay,
+  })
+
   return (
     <section className="bg-page desktop:px-24 px-4 pt-16 pb-7 md:px-8">
       <div className="mx-auto flex max-w-[860px] flex-col items-center gap-5 text-center">
         <h1 className="font-heading text-primary lg:text-display text-4xl font-bold text-balance sm:text-5xl">
-          {labels.headline}
+          {t('hero.headline')}
         </h1>
         <p className="text-secondary sm:text-lead max-w-[760px] text-base text-pretty">
-          {labels.subhead}
+          {t('hero.subhead')}
         </p>
         <div className="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
           <NextLink
-            href="/register"
+            href="/onboarding"
             className={buttonVariants({
               className: 'w-full sm:w-auto',
               size: 'xl',
-              variant: 'primary',
+              variant: 'default',
             })}
           >
-            {labels.primaryCta}
+            {t('hero.primaryCta')}
             <ArrowRight aria-hidden="true" data-icon="inline-end" />
           </NextLink>
           <a
@@ -50,16 +53,16 @@ export function HeroSection({ labels }: HeroSectionProps) {
               }),
             )}
           >
-            {labels.secondaryCta}
+            {t('hero.secondaryCta')}
           </a>
         </div>
-        <p className="text-caption text-secondary tabular-nums">{labels.trustLine}</p>
+        <p className="text-caption text-secondary tabular-nums">{trustLine}</p>
       </div>
 
       <div className="mx-auto mt-12 w-full max-w-[1320px]">
         <Image
           preload
-          alt={labels.imageAlt}
+          alt={t('hero.imageAlt')}
           className="h-auto w-full"
           height={1080}
           quality={90}

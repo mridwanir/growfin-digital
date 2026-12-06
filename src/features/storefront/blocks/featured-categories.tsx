@@ -1,5 +1,7 @@
 /* oxlint-disable tailwindcss/no-hardcoded-colors -- Roast Craft Variant B theme palette */
-import type { FeaturedCategoriesContent, SerializedCategory, StorefrontBlock } from '../types'
+import type { StorefrontFeaturedCategoriesLabels } from '../i18n'
+import type { FeaturedCategoriesContent, StorefrontBlock } from '../types'
+import type { Category } from '@/db/schema/catalog'
 
 import { cn } from 'cn'
 
@@ -7,8 +9,8 @@ import { FeaturedCategoryTrigger } from '../catalog/featured-category-trigger'
 
 export interface FeaturedCategoriesBlockProps {
   block: StorefrontBlock<FeaturedCategoriesContent>
-  categories: SerializedCategory[]
-  defaultTitle?: string
+  categories: Category[]
+  labels: StorefrontFeaturedCategoriesLabels
   targetCatalogId?: string
   className?: string
 }
@@ -16,7 +18,7 @@ export interface FeaturedCategoriesBlockProps {
 export function FeaturedCategoriesBlock({
   block,
   categories,
-  defaultTitle,
+  labels,
   targetCatalogId = 'catalog',
   className,
 }: FeaturedCategoriesBlockProps) {
@@ -38,7 +40,7 @@ export function FeaturedCategoriesBlock({
     return null
   }
 
-  const title = block.content.title?.trim() || defaultTitle?.trim()
+  const title = block.content.title?.trim() || labels.defaultTitle.trim()
   const description = block.content.description?.trim()
 
   return (

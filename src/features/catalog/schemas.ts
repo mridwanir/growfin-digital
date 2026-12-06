@@ -1,6 +1,9 @@
+import type { LocaleTranslator } from '@/lib/i18n/messages'
+
 import { z } from 'zod'
 
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
+import { buildSpecificationItemSchema } from '@/lib/schemas/catalog'
 
 export const CATALOG_PAGE_SIZE = 20
 export const DEFAULT_LOW_STOCK_THRESHOLD = 15
@@ -31,30 +34,46 @@ export function slugifyCategoryName(text: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export const skuSchema = z
-  .string()
-  .trim()
-  .max(SKU_MAX_LENGTH)
-  .transform(value => (value.length === 0 ? null : value))
-  .nullable()
-  .optional()
+function typeOrRequiredError(
+  expected: string,
+  tCommon: LocaleTranslator<'common'>,
+): (issue: { input?: unknown }) => string {
+  return issue =>
+    issue.input === undefined
+      ? tCommon('validation.required')
+      : tCommon('validation.invalidType', { expected })
+}
 
-export const specificationItemSchema = z.object({
-  label: z.string().trim().min(1),
-  value: z.string().trim().min(1),
-})
+function requiredTextSchema(requiredMessage: string, tCommon: LocaleTranslator<'common'>) {
+  return z
+    .string({ error: typeOrRequiredError('string', tCommon) })
+    .trim()
+    .min(1, requiredMessage)
+}
 
-export const variantOptionSchema = z.object({
-  label: z.string().trim().min(1),
-  priceModifier: z.number().int().default(0),
-  sortOrder: z.number().int().optional(),
-})
+function optionalTextSchema(tCommon: LocaleTranslator<'common'>) {
+  return z.string({ error: typeOrRequiredError('string', tCommon) })
+}
 
-export const variantSchema = z.object({
-  name: z.string().trim().min(1),
-  options: z.array(variantOptionSchema).min(1),
-  required: z.boolean().default(false),
-})
+function uuidSchema(tCommon: LocaleTranslator<'common'>) {
+  return z
+    .string({ error: typeOrRequiredError('string', tCommon) })
+    .uuid({ error: tCommon('validation.invalidUuid') })
+}
+
+function intSchema(tCommon: LocaleTranslator<'common'>) {
+  return z
+    .number({ error: typeOrRequiredError('number', tCommon) })
+    .int({ error: tCommon('validation.invalidType', { expected: 'int' }) })
+}
+
+function nonNegativeIntSchema(minMessage: string, tCommon: LocaleTranslator<'common'>) {
+  return intSchema(tCommon).min(0, minMessage)
+}
+
+function positiveIntSchema(minMessage: string, tCommon: LocaleTranslator<'common'>) {
+  return intSchema(tCommon).min(1, minMessage)
+}
 
 function validateProductPricingAndInventory<
   T extends {
@@ -63,18 +82,20 @@ function validateProductPricingAndInventory<
     originalPrice?: number | null
     stock?: number | null
   },
->(data: T, ctx: z.RefinementCtx) {
-  if (
-    data.originalPrice !== undefined &&
-    data.originalPrice !== null &&
-    data.basePrice !== undefined &&
-    data.originalPrice <= data.basePrice
-  ) {
-    ctx.addIssue({
-      code: 'custom',
-      params: { i18nKey: 'catalog.validation.originalPriceMustExceedBase' },
-      path: ['originalPrice'],
-    })
+>(tCatalog: LocaleTranslator<'catalog'>) {
+  return (data: T, ctx: z.RefinementCtx) => {
+    if (
+      data.originalPrice !== undefined &&
+      data.originalPrice !== null &&
+      data.basePrice !== undefined &&
+      data.originalPrice <= data.basePrice
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: tCatalog('validation.originalPriceMustExceedBase'),
+        path: ['originalPrice'],
+      })
+    }
   }
 }
 
@@ -93,133 +114,274 @@ function normalizePairedInventory<
   return data
 }
 
-export const createProductSchema = z
-  .object({
-    name: z.string().trim().min(1),
-    basePrice: z.number().int().min(1),
-    categoryId: z.string().uuid().nullable().optional(),
-    description: z.string().nullable().optional(),
-    duration: z.number().int().min(1).nullable().optional(),
-    imageGallery: z.array(z.string()).max(MAX_PRODUCT_GALLERY_IMAGES).optional(),
-    imageStorageKey: z.string().nullable().optional(),
-    imageUrl: z.string().nullable().optional(),
-    lowStockThreshold: z.number().int().min(0).nullable().optional(),
-    originalPrice: z.number().int().min(1).nullable().optional(),
-    sku: skuSchema,
-    sortOrder: z.number().int().optional(),
-    specifications: z.array(specificationItemSchema).optional(),
-    status: z.enum(PRODUCT_STATUSES).optional(),
-    stock: z.number().int().min(0).nullable().optional(),
-    variants: z.array(variantSchema).optional(),
-  })
-  .superRefine(validateProductPricingAndInventory)
-  .transform(normalizePairedInventory)
-
-export const updateProductSchema = z
-  .object({
-    name: z.string().trim().min(1).optional(),
-    basePrice: z.number().int().min(1).optional(),
-    categoryId: z.string().uuid().nullable().optional(),
-    description: z.string().nullable().optional(),
-    duration: z.number().int().min(1).nullable().optional(),
-    imageGallery: z.array(z.string()).max(MAX_PRODUCT_GALLERY_IMAGES).optional(),
-    imageStorageKey: z.string().nullable().optional(),
-    imageUrl: z.string().nullable().optional(),
-    lowStockThreshold: z.number().int().min(0).nullable().optional(),
-    originalPrice: z.number().int().min(1).nullable().optional(),
-    sku: skuSchema,
-    sortOrder: z.number().int().optional(),
-    specifications: z.array(specificationItemSchema).optional(),
-    status: z.enum(PRODUCT_STATUSES).optional(),
-    stock: z.number().int().min(0).nullable().optional(),
-    variants: z.array(variantSchema).optional(),
-  })
-  .superRefine(validateProductPricingAndInventory)
-  .transform(normalizePairedInventory)
-
-const optionalSlugSchema = z
-  .string()
-  .trim()
-  .transform(value => (value.length === 0 ? undefined : value))
-  .optional()
-  .refine(value => value === undefined || CATEGORY_SLUG_REGEX.test(value), {
-    params: { i18nKey: 'catalog.validation.invalidSlug' },
-  })
-
-export const createProductCategorySchema = z.object({
-  name: z.string().trim().min(1),
-  slug: optionalSlugSchema,
-  sortOrder: z.number().int().optional(),
-})
-
-export const updateProductCategorySchema = z.object({
-  name: z.string().trim().min(1).optional(),
-  slug: optionalSlugSchema,
-  sortOrder: z.number().int().optional(),
-})
-
-export const reorderProductCategoriesSchema = z.object({
-  orderedIds: z
-    .array(z.string().uuid())
-    .min(1)
-    .superRefine((ids, ctx) => {
-      if (new Set(ids).size !== ids.length) {
-        ctx.addIssue({
-          code: 'custom',
-          params: { i18nKey: 'catalog.validation.duplicateCategoryOrder' },
-        })
-      }
-    }),
-})
-
-export const bulkUpdateOperationSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('status'),
-    status: z.enum(PRODUCT_STATUSES),
-  }),
-  z.object({
-    type: z.literal('category'),
-    categoryId: z.string().uuid().nullable(),
-  }),
-  z.object({
-    type: z.literal('stock'),
-    mode: z.enum(STOCK_ADJUSTMENT_MODES),
-    quantity: z.number().int().min(0),
-  }),
-])
-
-export const bulkUpdateProductsSchema = z.object({
-  operation: bulkUpdateOperationSchema,
-  productIds: z.array(z.string().uuid()).min(1),
-})
-
-export const bulkDeleteProductsSchema = z.object({
-  productIds: z.array(z.string().uuid()).min(1),
-})
-
-export const updateStockSchema = z.object({
-  mode: z.enum(STOCK_ADJUSTMENT_MODES),
-  productIds: z.array(z.string().uuid()).min(1),
-  quantity: z.number().int().min(0),
-})
-
-export const CATEGORY_FIELD_MESSAGES: Record<string, string> = {
-  name: 'catalog.validation.categoryNameRequired',
-  'name.too_small': 'catalog.validation.categoryNameRequired',
-  'orderedIds.too_small': 'catalog.validation.bulkIdsRequired',
-  slug: 'catalog.validation.invalidSlug',
+export function buildSkuSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return optionalTextSchema(tCommon)
+    .trim()
+    .max(SKU_MAX_LENGTH, tCatalog('validation.skuMaxLength'))
+    .transform(value => (value.length === 0 ? null : value))
+    .nullable()
+    .optional()
 }
 
-export const PRODUCT_FIELD_MESSAGES: Record<string, string> = {
-  name: 'catalog.validation.productNameRequired',
-  basePrice: 'catalog.validation.basePricePositive',
-  'basePrice.too_small': 'catalog.validation.basePricePositive',
-  'duration.too_small': 'catalog.validation.durationPositive',
-  'imageGallery.too_big': 'catalog.validation.imageGalleryMax',
-  'lowStockThreshold.too_small': 'catalog.validation.thresholdNonNegative',
-  'name.too_small': 'catalog.validation.productNameRequired',
-  'productIds.too_small': 'catalog.validation.bulkIdsRequired',
-  'quantity.too_small': 'catalog.validation.stockNonNegative',
-  'sku.too_big': 'catalog.validation.skuMaxLength',
-  'stock.too_small': 'catalog.validation.stockNonNegative',
+export { buildSpecificationItemSchema }
+
+export function buildVariantOptionSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    label: requiredTextSchema(tCatalog('validation.optionLabelRequired'), tCommon),
+    priceModifier: intSchema(tCommon).default(0),
+    sortOrder: intSchema(tCommon).optional(),
+  })
 }
+
+export function buildVariantSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    name: requiredTextSchema(tCatalog('validation.variantNameRequired'), tCommon),
+    required: z.boolean({ error: typeOrRequiredError('boolean', tCommon) }).default(false),
+    options: z
+      .array(buildVariantOptionSchema(tCatalog, tCommon), {
+        error: typeOrRequiredError('array', tCommon),
+      })
+      .min(1, tCatalog('validation.variantOptionsMin')),
+  })
+}
+
+function buildProductBaseFields(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return {
+    categoryId: uuidSchema(tCommon).nullable().optional(),
+    description: optionalTextSchema(tCommon).nullable().optional(),
+    imageStorageKey: optionalTextSchema(tCommon).nullable().optional(),
+    imageUrl: optionalTextSchema(tCommon).nullable().optional(),
+    sku: buildSkuSchema(tCatalog, tCommon),
+    sortOrder: intSchema(tCommon).optional(),
+    status: z.enum(PRODUCT_STATUSES, { error: tCommon('validation.invalidValue') }).optional(),
+    duration: positiveIntSchema(tCatalog('validation.durationPositive'), tCommon)
+      .nullable()
+      .optional(),
+    imageGallery: z
+      .array(optionalTextSchema(tCommon), { error: typeOrRequiredError('array', tCommon) })
+      .max(MAX_PRODUCT_GALLERY_IMAGES, tCatalog('validation.imageGalleryMax'))
+      .optional(),
+    lowStockThreshold: nonNegativeIntSchema(tCatalog('validation.thresholdNonNegative'), tCommon)
+      .nullable()
+      .optional(),
+    originalPrice: positiveIntSchema(tCommon('validation.minNumber', { minimum: '1' }), tCommon)
+      .nullable()
+      .optional(),
+    specifications: z
+      .array(buildSpecificationItemSchema(tCommon), {
+        error: typeOrRequiredError('array', tCommon),
+      })
+      .optional(),
+    stock: nonNegativeIntSchema(tCatalog('validation.stockNonNegative'), tCommon)
+      .nullable()
+      .optional(),
+    variants: z
+      .array(buildVariantSchema(tCatalog, tCommon), {
+        error: typeOrRequiredError('array', tCommon),
+      })
+      .optional(),
+  }
+}
+
+export function buildCreateProductSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z
+    .object({
+      name: requiredTextSchema(tCatalog('validation.productNameRequired'), tCommon),
+      basePrice: positiveIntSchema(tCatalog('validation.basePricePositive'), tCommon),
+      ...buildProductBaseFields(tCatalog, tCommon),
+    })
+    .superRefine(validateProductPricingAndInventory(tCatalog))
+    .transform(normalizePairedInventory)
+}
+
+function buildUpdateProductFieldsObjectSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    name: requiredTextSchema(tCatalog('validation.productNameRequired'), tCommon).optional(),
+    basePrice: positiveIntSchema(tCatalog('validation.basePricePositive'), tCommon).optional(),
+    ...buildProductBaseFields(tCatalog, tCommon),
+  })
+}
+
+export function buildUpdateProductFieldsSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return buildUpdateProductFieldsObjectSchema(tCatalog, tCommon)
+    .superRefine(validateProductPricingAndInventory(tCatalog))
+    .transform(normalizePairedInventory)
+}
+
+export function buildUpdateProductSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return buildUpdateProductFieldsObjectSchema(tCatalog, tCommon)
+    .extend({
+      productId: uuidSchema(tCommon),
+    })
+    .superRefine(validateProductPricingAndInventory(tCatalog))
+    .transform(normalizePairedInventory)
+}
+
+export function buildDeleteProductSchema(tCommon: LocaleTranslator<'common'>) {
+  return z.object({
+    productId: uuidSchema(tCommon),
+  })
+}
+
+function buildOptionalSlugSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return optionalTextSchema(tCommon)
+    .trim()
+    .transform(value => (value.length === 0 ? undefined : value))
+    .optional()
+    .refine(value => value === undefined || CATEGORY_SLUG_REGEX.test(value), {
+      error: tCatalog('validation.invalidSlug'),
+    })
+}
+
+export function buildCreateCategorySchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    name: requiredTextSchema(tCatalog('validation.categoryNameRequired'), tCommon),
+    slug: buildOptionalSlugSchema(tCatalog, tCommon),
+    sortOrder: intSchema(tCommon).optional(),
+  })
+}
+
+export function buildUpdateCategorySchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    name: requiredTextSchema(tCatalog('validation.categoryNameRequired'), tCommon).optional(),
+    categoryId: uuidSchema(tCommon),
+    slug: buildOptionalSlugSchema(tCatalog, tCommon),
+    sortOrder: intSchema(tCommon).optional(),
+  })
+}
+
+export function buildDeleteCategorySchema(tCommon: LocaleTranslator<'common'>) {
+  return z.object({
+    categoryId: uuidSchema(tCommon),
+  })
+}
+
+export function buildReorderProductCategoriesSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    orderedIds: z
+      .array(uuidSchema(tCommon), { error: typeOrRequiredError('array', tCommon) })
+      .min(1, tCatalog('validation.bulkIdsRequired'))
+      .superRefine((ids, ctx) => {
+        if (new Set(ids).size !== ids.length) {
+          ctx.addIssue({
+            code: 'custom',
+            message: tCatalog('validation.duplicateCategoryOrder'),
+          })
+        }
+      }),
+  })
+}
+
+export function buildBulkUpdateOperationSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.discriminatedUnion(
+    'type',
+    [
+      z.object({
+        type: z.literal('status', { error: tCommon('validation.invalidValue') }),
+        status: z.enum(PRODUCT_STATUSES, { error: tCommon('validation.invalidValue') }),
+      }),
+      z.object({
+        type: z.literal('category', { error: tCommon('validation.invalidValue') }),
+        categoryId: uuidSchema(tCommon).nullable(),
+      }),
+      z.object({
+        type: z.literal('stock', { error: tCommon('validation.invalidValue') }),
+        mode: z.enum(STOCK_ADJUSTMENT_MODES, { error: tCommon('validation.invalidValue') }),
+        quantity: nonNegativeIntSchema(tCatalog('validation.stockNonNegative'), tCommon),
+      }),
+    ],
+    { error: tCommon('validation.invalidValue') },
+  )
+}
+
+export function buildBulkUpdateProductsSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    operation: buildBulkUpdateOperationSchema(tCatalog, tCommon),
+    productIds: z
+      .array(uuidSchema(tCommon), { error: typeOrRequiredError('array', tCommon) })
+      .min(1, tCatalog('validation.bulkIdsRequired')),
+  })
+}
+
+export function buildBulkDeleteProductsSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    productIds: z
+      .array(uuidSchema(tCommon), { error: typeOrRequiredError('array', tCommon) })
+      .min(1, tCatalog('validation.bulkIdsRequired')),
+  })
+}
+
+export function buildUpdateStockSchema(
+  tCatalog: LocaleTranslator<'catalog'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  return z.object({
+    mode: z.enum(STOCK_ADJUSTMENT_MODES, { error: tCommon('validation.invalidValue') }),
+    quantity: nonNegativeIntSchema(tCatalog('validation.stockNonNegative'), tCommon),
+    productIds: z
+      .array(uuidSchema(tCommon), { error: typeOrRequiredError('array', tCommon) })
+      .min(1, tCatalog('validation.bulkIdsRequired')),
+  })
+}
+
+export type SkuInput = z.infer<ReturnType<typeof buildSkuSchema>>
+export type SpecificationItemInput = z.infer<ReturnType<typeof buildSpecificationItemSchema>>
+export type CreateProductInput = z.infer<ReturnType<typeof buildCreateProductSchema>>
+export type UpdateProductFieldsInput = z.infer<ReturnType<typeof buildUpdateProductFieldsSchema>>
+export type UpdateProductInput = z.infer<ReturnType<typeof buildUpdateProductSchema>>
+export type DeleteProductInput = z.infer<ReturnType<typeof buildDeleteProductSchema>>
+export type CreateProductCategoryInput = z.infer<ReturnType<typeof buildCreateCategorySchema>>
+export type UpdateProductCategoryInput = z.infer<ReturnType<typeof buildUpdateCategorySchema>>
+export type DeleteProductCategoryInput = z.infer<ReturnType<typeof buildDeleteCategorySchema>>
+export type ReorderProductCategoriesInput = z.infer<
+  ReturnType<typeof buildReorderProductCategoriesSchema>
+>
+export type BulkUpdateOperationInput = z.infer<ReturnType<typeof buildBulkUpdateOperationSchema>>
+export type BulkUpdateProductsInput = z.infer<ReturnType<typeof buildBulkUpdateProductsSchema>>
+export type BulkDeleteProductsInput = z.infer<ReturnType<typeof buildBulkDeleteProductsSchema>>
+export type UpdateStockInput = z.infer<ReturnType<typeof buildUpdateStockSchema>>

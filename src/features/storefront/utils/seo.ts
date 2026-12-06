@@ -1,24 +1,21 @@
 import type { Metadata } from 'next'
 
-import type {
-  BusinessType,
-  GooglePlaceTypesPayload,
-  OperatingHours,
-  Tenant,
-} from '@/db/schema/auth'
-import type {
-  FooterSectionContent,
-  HeroSectionContent,
-  OperatingHoursSectionContent,
-  StorefrontConfig,
-} from '@/db/schema/storefront'
+import type { BusinessType, GooglePlaceTypesPayload, Tenant } from '@/db/schema/auth'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { OperatingHours, Weekday } from '@/lib/schemas/operating-hours'
+import type { OperatingHoursBlockContent } from '@/lib/schemas/storefront'
 
 import { findBusinessPreset } from '@/lib/config/business-types'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale, toOpenGraphLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+import {
+  HeroBlockContentSchema,
+  OperatingHoursBlockContentSchema,
+  StorefrontFooterContentSchema,
+} from '@/lib/schemas/storefront'
 
 export interface LocalBusinessTypeInput {
   businessType?: BusinessType | null
@@ -231,6 +228,53 @@ function resolveSchemaOrgFromGooglePlaceTypes(
   }
   return umbrellaMatch
 }
+const SCHEMA_ORG_DAY_OF_WEEK: Record<Weekday, string> = {
+  friday: 'Friday',
+  monday: 'Monday',
+  saturday: 'Saturday',
+  sunday: 'Sunday',
+  thursday: 'Thursday',
+  tuesday: 'Tuesday',
+  wednesday: 'Wednesday',
+}
+
+function buildOpeningHoursJsonLd(
+  tenantHours: OperatingHours,
+  blockHours?: OperatingHoursBlockContent,
+) {
+  const schedules =
+    Array.isArray(blockHours?.schedules) && blockHours.schedules.length > 0
+      ? blockHours.schedules
+      : (tenantHours.schedules ?? [])
+
+  const grouped = new Map<string, { closes: string; dayOfWeek: string[]; opens: string }>()
+  for (const row of schedules) {
+    if (row.isClosed || !row.open || !row.close) continue
+    const key = `${row.open}|${row.close}`
+    const dayName = SCHEMA_ORG_DAY_OF_WEEK[row.day]
+    if (!dayName) continue
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.dayOfWeek.push(dayName)
+    } else {
+      grouped.set(key, { closes: row.close, dayOfWeek: [dayName], opens: row.open })
+    }
+  }
+
+  if (grouped.size > 0) {
+    return {
+      openingHoursSpecification: Array.from(grouped.values()).map(entry => ({
+        '@type': 'OpeningHoursSpecification',
+        closes: entry.closes,
+        dayOfWeek: entry.dayOfWeek,
+        opens: entry.opens,
+      })),
+    }
+  }
+
+  const rawFallback = blockHours?.raw?.trim() || tenantHours.raw?.trim()
+  return rawFallback ? { openingHours: rawFallback } : {}
+}
 
 export function getLocalBusinessType(input: LocalBusinessTypeInput): string {
   const matchedPreset = findBusinessPreset(input.category)
@@ -258,6 +302,19 @@ export function getLocalBusinessType(input: LocalBusinessTypeInput): string {
   return googleSchemaType ?? BUSINESS_TYPE_DEFAULT_SCHEMA_ORG[effectiveBusinessType]
 }
 
+function findBlockContent<TContent>(
+  blocks: readonly StorefrontBlock[] | undefined,
+  types: readonly string[],
+  schema: {
+    safeParse: (input: unknown) => { data: TContent; success: true } | { success: false }
+  },
+): TContent | undefined {
+  const block = blocks?.find(b => types.includes(b.type))
+  if (!block) return undefined
+  const parsed = schema.safeParse(block.content)
+  return parsed.success ? parsed.data : undefined
+}
+
 function resolveStorefrontUrls(
   tenant: Tenant,
   config?: StorefrontConfig,
@@ -271,19 +328,18 @@ function resolveStorefrontUrls(
     ? `https://${tenant.customDomain}`
     : `https://${baseDomain}/${tenant.slug}`
 
-  const heroSection = config?.sections?.find(s => s.type === 'hero')
-  const heroContent = heroSection?.content as HeroSectionContent | undefined
+  const heroContent = findBlockContent(config?.blocks, ['hero'], HeroBlockContentSchema)
 
   const rawImage =
-    (heroContent?.logoUrl as string) ||
-    (heroContent?.heroImageUrl as string) ||
-    (tenant.logo as string) ||
+    heroContent?.logoUrl ||
+    heroContent?.heroImageUrl ||
+    tenant.logo ||
     '/image/landing/growfin-logo-icon.png'
   const ogImageUrl = rawImage.startsWith('http')
     ? rawImage
     : `https://${baseDomain}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`
 
-  const resolvedLogo = (heroContent?.logoUrl as string) || (tenant.logo as string)
+  const resolvedLogo = heroContent?.logoUrl || tenant.logo
   const logoUrl = resolvedLogo
     ? resolvedLogo.startsWith('http')
       ? resolvedLogo
@@ -301,12 +357,12 @@ export function buildSiteMetadata(
   const locale = resolveTenantLocale(tenant, options?.locale)
   const t = createLocaleTranslator(locale, 'storefront')
   const { ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
-  const heroSection = config?.sections?.find(s => s.type === 'hero')
-  const heroContent = heroSection?.content as HeroSectionContent | undefined
-  const footerSection = config?.sections?.find(
-    s => s.type === 'storefront_footer' || s.type === 'footer',
+  const heroContent = findBlockContent(config?.blocks, ['hero'], HeroBlockContentSchema)
+  const footerContent = findBlockContent(
+    config?.blocks,
+    ['storefront_footer', 'footer'],
+    StorefrontFooterContentSchema,
   )
-  const footerContent = footerSection?.content as FooterSectionContent | undefined
 
   const clientName = tenant.name
   const fullTitle = `${clientName} | ${t('seo.titleSuffix')}`
@@ -358,17 +414,18 @@ export function buildLocalBusinessJsonLd(
   const locale = resolveTenantLocale(tenant, options?.locale)
   const t = createLocaleTranslator(locale, 'storefront')
   const { logoUrl, ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
-  const heroSection = config?.sections?.find(s => s.type === 'hero')
-  const heroContent = heroSection?.content as HeroSectionContent | undefined
-  const footerSection = config?.sections?.find(
-    s => s.type === 'storefront_footer' || s.type === 'footer',
+  const heroContent = findBlockContent(config?.blocks, ['hero'], HeroBlockContentSchema)
+  const footerContent = findBlockContent(
+    config?.blocks,
+    ['storefront_footer', 'footer'],
+    StorefrontFooterContentSchema,
   )
-  const footerContent = footerSection?.content as FooterSectionContent | undefined
-  const operatingHours = (tenant.operatingHours as OperatingHours | null) || {}
-  const hoursSection = config?.sections?.find(s => s.type === 'operating_hours')
-  const hoursContent = hoursSection?.content as OperatingHoursSectionContent | undefined
-  const openTime = hoursContent?.openTime || operatingHours.openTime
-  const closeTime = hoursContent?.closeTime || operatingHours.closeTime
+  const operatingHours = tenant.operatingHours ?? {}
+  const hoursContent = findBlockContent(
+    config?.blocks,
+    ['operating_hours'],
+    OperatingHoursBlockContentSchema,
+  )
 
   const description =
     footerContent?.tagline ||
@@ -396,25 +453,6 @@ export function buildLocalBusinessJsonLd(
       streetAddress: tenant.address || (tenant.city ? `${tenant.city}, Indonesia` : 'Indonesia'),
     },
     ...(tenant.googleMapsUrl ? { hasMap: tenant.googleMapsUrl } : {}),
-    ...(openTime && closeTime
-      ? {
-          openingHoursSpecification: [
-            {
-              '@type': 'OpeningHoursSpecification',
-              closes: closeTime,
-              opens: openTime,
-              dayOfWeek: [
-                'Monday',
-                'Tuesday',
-                'Wednesday',
-                'Thursday',
-                'Friday',
-                'Saturday',
-                'Sunday',
-              ],
-            },
-          ],
-        }
-      : {}),
+    ...buildOpeningHoursJsonLd(operatingHours, hoursContent),
   }
 }

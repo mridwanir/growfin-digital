@@ -1,21 +1,19 @@
 /* oxlint-disable next/no-img-element -- Dynamic storefront logos require raw img elements for CDN URLs */
 import type { StorefrontFooterLabels, StorefrontHeaderNavLabels } from '../i18n'
-import type { HeaderNavContent, HeaderNavLink, SerializedTenant, StorefrontBlock } from '../types'
-import type { OperatingHours } from '@/db/schema/auth'
-import type { BrandingContent } from '@/db/schema/storefront'
+import type { HeaderNavContent, HeaderNavLink, StorefrontBlock } from '../types'
+import type { OperatingHours, Tenant } from '@/db/schema/auth'
 
 import { cn } from 'cn'
 import { Clock } from 'lucide-react'
 
-import { DEFAULT_FOOTER_LABELS, DEFAULT_HEADER_NAV_LABELS } from '../i18n'
 import { StorefrontIntent } from '../intent'
 import { HeaderNavSearchTrigger } from './header-nav-triggers'
 
 export interface HeaderNavBlockProps {
   block: StorefrontBlock<HeaderNavContent>
-  tenant: SerializedTenant
-  labels?: Partial<StorefrontHeaderNavLabels>
-  navigationLabels?: Partial<StorefrontFooterLabels['navigation']>
+  tenant: Tenant
+  labels: StorefrontHeaderNavLabels
+  navigationLabels: StorefrontFooterLabels['navigation']
   className?: string
 }
 
@@ -26,15 +24,11 @@ export function HeaderNavBlock({
   navigationLabels,
   className,
 }: HeaderNavBlockProps) {
-  const resolvedLabels = { ...DEFAULT_HEADER_NAV_LABELS, ...labels }
-  const resolvedNavLabels = { ...DEFAULT_FOOTER_LABELS.navigation, ...navigationLabels }
-  const branding =
-    'brandingContent' in tenant && tenant.brandingContent
-      ? (tenant.brandingContent as BrandingContent)
-      : {}
+  const resolvedLabels = labels
+  const resolvedNavLabels = navigationLabels
   const operatingHours = (tenant.operatingHours as OperatingHours | null) ?? {}
 
-  const logoUrl = block.content?.logoUrl?.trim() || branding.logoUrl || tenant.logo || null
+  const logoUrl = block.content?.logoUrl?.trim() || tenant.logo || null
   const showSearch = block.content?.showSearch !== false
   const showTray = block.content?.showTray !== false
   const isOpen = operatingHours.isOpen !== false

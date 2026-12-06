@@ -5,19 +5,15 @@ import Link from 'next/link'
 
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 
-import { DEFAULT_EXPIRED_LABELS, formatChromeTemplate } from '../i18n'
-
 export interface ExpiredSiteScreenProps {
   businessName?: string
-  labels?: Partial<StorefrontExpiredLabels>
+  labels: StorefrontExpiredLabels
 }
 
 export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenProps) {
-  const resolvedLabels = { ...DEFAULT_EXPIRED_LABELS, ...labels }
-  const displayTitle = businessName || resolvedLabels.fallbackBusinessName
-  const supportGreeting = formatChromeTemplate(resolvedLabels.supportWhatsAppGreeting, {
-    businessName: displayTitle,
-  })
+  const displayTitle = businessName?.trim() || labels.fallbackBusinessName
+  const description = labels.description.replaceAll('{businessName}', displayTitle)
+  const supportGreeting = labels.supportWhatsAppGreeting.replaceAll('{businessName}', displayTitle)
   return (
     <div className="bg-page text-primary selection:bg-accent-solid selection:text-on-accent flex min-h-screen flex-col items-center justify-center p-4">
       {/* Background radial glow */}
@@ -42,13 +38,11 @@ export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenPro
         </div>
 
         <h1 className="text-primary mb-4 text-xl leading-snug font-black sm:text-2xl">
-          {resolvedLabels.heading}
+          {labels.heading}
         </h1>
 
         {/* Visitor Message */}
-        <p className="text-secondary mb-8 text-sm leading-relaxed">
-          {formatChromeTemplate(resolvedLabels.description, { businessName: displayTitle })}
-        </p>
+        <p className="text-secondary mb-8 text-sm leading-relaxed">{description}</p>
 
         {/* Action Button */}
         <div className="flex flex-col gap-3">
@@ -56,7 +50,7 @@ export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenPro
             className="bg-accent-solid text-on-accent hover:bg-accent-solid-hover shadow-floating flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-black transition-all active:scale-95"
             href="/dashboard"
           >
-            <span>{resolvedLabels.dashboardCta}</span>
+            <span>{labels.dashboardCta}</span>
             <ArrowRight className="size-4" />
           </Link>
 
@@ -66,14 +60,14 @@ export function ExpiredSiteScreen({ businessName, labels }: ExpiredSiteScreenPro
             rel="noreferrer"
             target="_blank"
           >
-            <span>{resolvedLabels.supportCta}</span>
+            <span>{labels.supportCta}</span>
           </a>
         </div>
 
         {/* Footer info */}
         <div className="border-separator text-secondary mt-8 flex items-center justify-center gap-1.5 border-t pt-6 text-[11px]">
           <ShieldCheck className="text-accent-text size-3.5" />
-          <span>{resolvedLabels.footerBrand}</span>
+          <span>{labels.footerBrand}</span>
         </div>
       </div>
     </div>

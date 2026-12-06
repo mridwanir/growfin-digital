@@ -1,4 +1,5 @@
 'use client'
+import type { DashboardSidebarLabels } from '../labels'
 import type { SidebarUser } from './nav-user'
 import type { TenantSwitcherTenant } from './tenant-switcher'
 import type { AppLocale } from '@/lib/i18n/locales'
@@ -7,7 +8,7 @@ import Link from 'next/link'
 import * as React from 'react'
 
 import { BrandMark, MeracikWordmark } from '@/components/brand'
-import { LocaleSwitcher } from '@/components/ui/locale-switcher'
+import { LocaleSwitcher } from '@/components/shared/locale-switcher'
 import {
   Sidebar,
   SidebarContent,
@@ -21,10 +22,13 @@ import { NavMain } from './nav-main'
 import { NavUser } from './nav-user'
 import { TenantSwitcher } from './tenant-switcher'
 
+export type { DashboardSidebarLabels }
+
 export interface DashboardSidebarProps extends React.ComponentProps<typeof Sidebar> {
   baseDomain?: string
   currentLocale?: AppLocale
   currentTenant: TenantSwitcherTenant
+  labels: DashboardSidebarLabels
   user: SidebarUser
 }
 
@@ -32,10 +36,12 @@ export function DashboardSidebar({
   baseDomain,
   currentLocale = 'id',
   currentTenant,
+  labels,
   user,
   ...props
 }: DashboardSidebarProps) {
   const resolvedLocale = resolveSupportedLocale(currentLocale)
+  const helpHref = resolvedLocale === 'en' ? '/en/help' : '/help'
 
   return (
     <Sidebar collapsible="icon" {...props}>
@@ -52,17 +58,17 @@ export function DashboardSidebar({
         <TenantSwitcher
           baseDomain={baseDomain}
           currentTenant={currentTenant}
-          locale={resolvedLocale}
+          labels={labels.tenantSwitcher}
         />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain currentLocale={resolvedLocale} />
+        <NavMain helpHref={helpHref} labels={labels.navMain} />
       </SidebarContent>
       <SidebarFooter>
         <div className="flex items-center justify-end px-2 pb-1 group-data-[collapsible=icon]:hidden">
           <LocaleSwitcher currentLocale={resolvedLocale} mode="platform" />
         </div>
-        <NavUser currentLocale={resolvedLocale} user={user} />
+        <NavUser labels={labels.navUser} user={user} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

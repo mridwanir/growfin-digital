@@ -1,14 +1,19 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq } from 'drizzle-orm'
+import { delay, http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { POST as trackHandler } from '@/app/api/analytics/track/route'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
+import { organization } from '@/db/schema/auth'
+import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
+import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { server } from '../setup'
 
 describe('Analytics tracking API seam: POST /api/analytics/track', () => {
   let fixture: TestTenantFixture
@@ -25,9 +30,16 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
   })
 
   beforeEach(async () => {
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
     await db.delete(analyticsEvents).where(eq(analyticsEvents.organizationId, tenantId))
   })
 
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
+  })
   afterAll(async () => {
     await fixture?.cleanup()
   })
@@ -417,6 +429,61 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     expect(rows[0].visitorHash).toBe(rows[1].visitorHash)
   })
 
+  it('keeps visitor_hash continuous across 00:00 UTC (07:00 WIB) and rotates at Tenant Timezone local midnight', async () => {
+    const ip = '198.51.100.10'
+    const ua = 'Mozilla/5.0 MidnightCheck'
+    const makeRequest = () =>
+      new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'user-agent': ua,
+          'x-forwarded-for': ip,
+        },
+      })
+
+    vi.useFakeTimers()
+    try {
+      // WIB (Asia/Jakarta): 06:45 WIB (23:45 UTC Nov 30) and 07:15 WIB (00:15 UTC Dec 1) share the same WIB day
+      vi.setSystemTime(new Date('2026-11-30T23:45:00.000Z'))
+      await trackHandler(makeRequest())
+      vi.setSystemTime(new Date('2026-12-01T00:15:00.000Z'))
+      await trackHandler(makeRequest())
+
+      const wibRows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, tenantId))
+      expect(wibRows).toHaveLength(2)
+      expect(wibRows[0].visitorHash).toBe(wibRows[1].visitorHash)
+
+      // Switch tenant to WITA (Asia/Makassar): rotates at 16:00 UTC (00:00 WITA)
+      await db
+        .update(organization)
+        .set({ timeZone: 'Asia/Makassar' })
+        .where(eq(organization.id, tenantId))
+
+      vi.setSystemTime(new Date('2026-12-01T15:55:00.000Z')) // 23:55 WITA Dec 1
+      await trackHandler(makeRequest())
+      vi.setSystemTime(new Date('2026-12-01T16:05:00.000Z')) // 00:05 WITA Dec 2
+      await trackHandler(makeRequest())
+
+      const allRows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, tenantId))
+      expect(allRows).toHaveLength(4)
+      expect(allRows[2].visitorHash).not.toBe(allRows[3].visitorHash)
+    } finally {
+      vi.useRealTimers()
+      await db
+        .update(organization)
+        .set({ timeZone: 'Asia/Jakarta' })
+        .where(eq(organization.id, tenantId))
+    }
+  })
+
   it('returns 429 after 60 requests from the same IP within one minute', async () => {
     const ip = '172.16.0.99'
 
@@ -449,5 +516,212 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
     })
     const blockedRes = await trackHandler(blockedReq)
     expect(blockedRes.status).toBe(429)
+    expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+  })
+
+  it('ignores spoofed leftmost x-forwarded-for values for both rate limiting and visitor_hash', async () => {
+    const ua = 'Mozilla/5.0 SpoofCheck'
+    const realClientIp = '198.51.100.77'
+
+    for (let i = 0; i < 60; i++) {
+      const req = new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'user-agent': ua,
+          'x-forwarded-for': `10.0.0.${i + 1}, ${realClientIp}`,
+        },
+      })
+      const res = await trackHandler(req)
+      expect(res.status).toBe(204)
+    }
+
+    const blockedReq = new NextRequest('http://localhost:3000/api/analytics/track', {
+      body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'user-agent': ua,
+        'x-forwarded-for': `10.0.99.99, ${realClientIp}`,
+      },
+    })
+    const blockedRes = await trackHandler(blockedReq)
+    expect(blockedRes.status).toBe(429)
+    expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+
+    const rows = await db
+      .select({ visitorHash: analyticsEvents.visitorHash })
+      .from(analyticsEvents)
+      .where(eq(analyticsEvents.organizationId, tenantId))
+    expect(rows).toHaveLength(60)
+    expect(new Set(rows.map(r => r.visitorHash)).size).toBe(1)
+  })
+
+  it('shares rate-limit quota across an IPv6 /64 subnet while keeping distinct visitor_hash per host', async () => {
+    const ua = 'Mozilla/5.0 IPv6Test'
+
+    for (let i = 0; i < 30; i++) {
+      const resA = await trackHandler(
+        new NextRequest('http://localhost:3000/api/analytics/track', {
+          body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'user-agent': ua,
+            'x-real-ip': '2001:db8:aaaa:bbbb::1',
+          },
+        }),
+      )
+      expect(resA.status).toBe(204)
+
+      const resB = await trackHandler(
+        new NextRequest('http://localhost:3000/api/analytics/track', {
+          body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'user-agent': ua,
+            'x-real-ip': '2001:db8:aaaa:bbbb::2',
+          },
+        }),
+      )
+      expect(resB.status).toBe(204)
+    }
+
+    const blockedHostC = await trackHandler(
+      new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'user-agent': ua,
+          'x-real-ip': '2001:db8:aaaa:bbbb::3',
+        },
+      }),
+    )
+    expect(blockedHostC.status).toBe(429)
+    expect(Number(blockedHostC.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+
+    const rows = await db
+      .select({ visitorHash: analyticsEvents.visitorHash })
+      .from(analyticsEvents)
+      .where(eq(analyticsEvents.organizationId, tenantId))
+    expect(rows).toHaveLength(60)
+    expect(new Set(rows.map(r => r.visitorHash)).size).toBe(2)
+  })
+
+  describe('msw-mocked Upstash Redis mode', () => {
+    const UPSTASH_URL = 'https://mock-redis.upstash.io'
+    const UPSTASH_TOKEN = 'mock-upstash-token'
+
+    beforeEach(() => {
+      vi.stubEnv('UPSTASH_REDIS_REST_URL', UPSTASH_URL)
+      vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
+    })
+
+    it('enforces distributed rate limits via Upstash REST and returns 429 with Retry-After', async () => {
+      const counters = new Map<string, number>()
+      server.use(
+        http.post(`${UPSTASH_URL}/pipeline`, async ({ request }) => {
+          expect(request.headers.get('authorization')).toBe(`Bearer ${UPSTASH_TOKEN}`)
+          const commands = (await request.json()) as Array<Array<string | number>>
+          const results = commands.map(cmd => {
+            const key = String(cmd[3] ?? 'default')
+            const limit = Number(cmd[4] ?? 60)
+            const next = (counters.get(key) ?? 0) + 1
+            counters.set(key, next)
+            return { result: [next, limit] }
+          })
+          return HttpResponse.json(results)
+        }),
+      )
+
+      for (let i = 0; i < 60; i++) {
+        const res = await trackHandler(
+          new NextRequest('http://localhost:3000/api/analytics/track', {
+            body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-vercel-forwarded-for': '203.0.113.88',
+            },
+          }),
+        )
+        expect(res.status).toBe(204)
+      }
+
+      const blockedRes = await trackHandler(
+        new NextRequest('http://localhost:3000/api/analytics/track', {
+          body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-vercel-forwarded-for': '203.0.113.88',
+          },
+        }),
+      )
+      expect(blockedRes.status).toBe(429)
+      expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+    })
+
+    it('fails open and persists analytics event when Upstash REST returns 500', async () => {
+      let upstashCalled = false
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, () => {
+          upstashCalled = true
+          return HttpResponse.json({ error: 'Upstash outage' }, { status: 500 })
+        }),
+      )
+
+      const res = await trackHandler(
+        new NextRequest('http://localhost:3000/api/analytics/track', {
+          body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-real-ip': '203.0.113.91',
+          },
+        }),
+      )
+      expect(res.status).toBe(204)
+      expect(upstashCalled).toBe(true)
+
+      const rows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, tenantId))
+      expect(rows).toHaveLength(1)
+    })
+
+    it('fails open and persists analytics event when Upstash REST times out', async () => {
+      let upstashCalled = false
+      server.use(
+        http.post(`${UPSTASH_URL}/*`, async () => {
+          upstashCalled = true
+          await delay(1_250)
+          return HttpResponse.json([{ result: [1, 60] }])
+        }),
+      )
+
+      const res = await trackHandler(
+        new NextRequest('http://localhost:3000/api/analytics/track', {
+          body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-real-ip': '203.0.113.92',
+          },
+        }),
+      )
+      expect(res.status).toBe(204)
+      expect(upstashCalled).toBe(true)
+
+      const rows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, tenantId))
+      expect(rows).toHaveLength(1)
+    })
   })
 })

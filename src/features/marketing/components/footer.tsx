@@ -1,3 +1,6 @@
+import type { AppLocale } from '@/lib/i18n/locales'
+
+import { getTranslations } from 'next-intl/server'
 import Image from 'next/image'
 import NextLink from 'next/link'
 
@@ -9,38 +12,10 @@ import {
   SUPPORT_WHATSAPP_NUMBER,
 } from '@/lib/config/support'
 
-export interface FooterLinkLabels {
-  editor: string
-  emailSupport: string
-  faq: string
-  features: string
-  googleMaps: string
-  help: string
-  login: string
-  pricing: string
-  privacy: string
-  register: string
-  terms: string
-  themes: string
-  whatsappSupport: string
-}
-
-export interface FooterLabels {
-  contactEmail: string
-  contactWhatsApp: string
-  copyright: string
-  legalColumn: string
-  links: FooterLinkLabels
-  pageColumn: string
-  platformColumn: string
-  tagline: string
-}
-
 export interface FooterProps {
   anchorPrefix?: '' | '/'
-  labels: FooterLabels
+  locale: AppLocale
 }
-
 const PAGE_ANCHORS = [
   { id: 'features', key: 'features' },
   { id: 'themes', key: 'themes' },
@@ -58,8 +33,12 @@ function formatSupportWhatsAppDisplay(rawNumber: string): string {
 const FOOTER_LINK_CLASS =
   'text-secondary hover:text-primary focus-visible:outline-focus w-fit rounded-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
 
-export function Footer({ anchorPrefix = '', labels }: FooterProps) {
+export async function Footer({ anchorPrefix = '', locale }: FooterProps) {
+  const t = await getTranslations({ locale, namespace: 'marketing' })
   const formattedWhatsApp = formatSupportWhatsAppDisplay(SUPPORT_WHATSAPP_NUMBER)
+  const pageColumnLabel = t('footer.pageColumn')
+  const platformColumnLabel = t('footer.platformColumn')
+  const legalColumnLabel = t('footer.legalColumn')
 
   return (
     <footer className="bg-card border-separator border-t py-20">
@@ -82,11 +61,11 @@ export function Footer({ anchorPrefix = '', labels }: FooterProps) {
               <MeracikWordmark size="lg" />
             </MarketingLink>
 
-            <p className="text-ui text-secondary text-pretty">{labels.tagline}</p>
+            <p className="text-ui text-secondary text-pretty">{t('footer.tagline')}</p>
 
             <div className="text-ui text-secondary flex flex-col gap-1.5">
               <a
-                aria-label={`${labels.contactEmail}: ${SUPPORT_EMAIL}`}
+                aria-label={`${t('footer.contactEmail')}: ${SUPPORT_EMAIL}`}
                 className={FOOTER_LINK_CLASS}
                 href={`mailto:${SUPPORT_EMAIL}`}
               >
@@ -98,15 +77,15 @@ export function Footer({ anchorPrefix = '', labels }: FooterProps) {
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                {labels.contactWhatsApp} {formattedWhatsApp}
+                {t('footer.contactWhatsApp')} {formattedWhatsApp}
               </a>
-              <p className="text-caption text-secondary pt-2">{labels.copyright}</p>
+              <p className="text-caption text-secondary pt-2">{t('footer.copyright')}</p>
             </div>
           </div>
 
           <div className="text-ui grid grid-cols-2 gap-10 sm:grid-cols-3 lg:gap-14">
-            <nav aria-label={labels.pageColumn} className="flex flex-col gap-3">
-              <h2 className="font-heading text-primary font-semibold">{labels.pageColumn}</h2>
+            <nav aria-label={pageColumnLabel} className="flex flex-col gap-3">
+              <h2 className="font-heading text-primary font-semibold">{pageColumnLabel}</h2>
               {PAGE_ANCHORS.map(anchor =>
                 anchorPrefix === '/' ? (
                   <MarketingLink
@@ -114,53 +93,53 @@ export function Footer({ anchorPrefix = '', labels }: FooterProps) {
                     className={FOOTER_LINK_CLASS}
                     href={`/#${anchor.id}`}
                   >
-                    {labels.links[anchor.key]}
+                    {t(`footer.links.${anchor.key}`)}
                   </MarketingLink>
                 ) : (
                   <a key={anchor.id} className={FOOTER_LINK_CLASS} href={`#${anchor.id}`}>
-                    {labels.links[anchor.key]}
+                    {t(`footer.links.${anchor.key}`)}
                   </a>
                 ),
               )}
             </nav>
 
-            <nav aria-label={labels.platformColumn} className="flex flex-col gap-3">
-              <h2 className="font-heading text-primary font-semibold">{labels.platformColumn}</h2>
+            <nav aria-label={platformColumnLabel} className="flex flex-col gap-3">
+              <h2 className="font-heading text-primary font-semibold">{platformColumnLabel}</h2>
               <NextLink className={FOOTER_LINK_CLASS} href="/login">
-                {labels.links.login}
+                {t('footer.links.login')}
               </NextLink>
-              <NextLink className={FOOTER_LINK_CLASS} href="/register">
-                {labels.links.register}
+              <NextLink className={FOOTER_LINK_CLASS} href="/onboarding">
+                {t('footer.links.register')}
               </NextLink>
               <MarketingLink className={FOOTER_LINK_CLASS} href="/help#editor">
-                {labels.links.editor}
+                {t('footer.links.editor')}
               </MarketingLink>
               <MarketingLink className={FOOTER_LINK_CLASS} href="/help#google-maps">
-                {labels.links.googleMaps}
+                {t('footer.links.googleMaps')}
               </MarketingLink>
               <MarketingLink className={FOOTER_LINK_CLASS} href="/help">
-                {labels.links.help}
+                {t('footer.links.help')}
               </MarketingLink>
             </nav>
 
-            <nav aria-label={labels.legalColumn} className="flex flex-col gap-3">
-              <h2 className="font-heading text-primary font-semibold">{labels.legalColumn}</h2>
+            <nav aria-label={legalColumnLabel} className="flex flex-col gap-3">
+              <h2 className="font-heading text-primary font-semibold">{legalColumnLabel}</h2>
               <a
                 className={FOOTER_LINK_CLASS}
                 href={buildSupportWhatsAppUrl()}
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                {labels.links.whatsappSupport}
+                {t('footer.links.whatsappSupport')}
               </a>
               <a className={FOOTER_LINK_CLASS} href={`mailto:${SUPPORT_EMAIL}`}>
-                {labels.links.emailSupport}
+                {t('footer.links.emailSupport')}
               </a>
               <MarketingLink className={FOOTER_LINK_CLASS} href="/terms">
-                {labels.links.terms}
+                {t('footer.links.terms')}
               </MarketingLink>
               <MarketingLink className={FOOTER_LINK_CLASS} href="/privacy">
-                {labels.links.privacy}
+                {t('footer.links.privacy')}
               </MarketingLink>
             </nav>
           </div>

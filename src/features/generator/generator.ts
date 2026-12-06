@@ -1,9 +1,12 @@
 import type { GeneratedSeed } from './schema'
 import type { Tenant } from '@/db/schema/auth'
 
+import { z } from 'zod'
+
 import { getTenantCatalogCounts } from '@/features/catalog/server'
 import { OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 import { env } from '@/lib/env'
+import { HttpTimeoutError } from '@/lib/http/client'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { generateStorefrontSeed } from './openai'
@@ -31,10 +34,11 @@ export type GenerateTenantCatalogResult =
 
 function isTimeoutError(error: unknown): boolean {
   return (
-    error instanceof Error &&
-    (error.name === 'TimeoutError' ||
-      error.name === 'AbortError' ||
-      error.message.toLowerCase().includes('timed out'))
+    error instanceof HttpTimeoutError ||
+    (error instanceof Error &&
+      (error.name === 'TimeoutError' ||
+        error.name === 'AbortError' ||
+        error.message.toLowerCase().includes('timed out')))
   )
 }
 
@@ -47,7 +51,7 @@ export async function generateCatalogForTenant(
     const firstIssue = validationResult.error.issues[0]
     return {
       error: firstIssue?.message || 'Invalid input parameters',
-      fieldErrors: validationResult.error.flatten().fieldErrors,
+      fieldErrors: z.flattenError(validationResult.error).fieldErrors,
       status: 400,
       success: false,
     }

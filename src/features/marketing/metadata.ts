@@ -7,6 +7,8 @@ import { env } from '@/lib/env'
 import { resolveSupportedLocale, toOpenGraphLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
+import 'server-only'
+
 export type MarketingRouteSegment = '' | 'help' | 'terms' | 'privacy'
 
 export function buildMarketingMetadata(

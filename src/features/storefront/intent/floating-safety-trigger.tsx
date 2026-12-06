@@ -1,18 +1,23 @@
 'use client'
 
 import type { StorefrontFloatingSafetyTriggerLabels } from '../i18n'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { cn } from 'cn'
 import { ShoppingBagIcon } from 'lucide-react'
+import { useMemo } from 'react'
+import { createTranslator } from 'use-intl/core'
+
+import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { formatCurrency, useCartItemCount, useCartTotal } from '../cart'
-import { DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS, formatChromeTemplate } from '../i18n'
 import { useOptionalStorefrontIntent } from './context'
 
 export interface StorefrontIntentFloatingSafetyTriggerProps {
   className?: string
   hasVisibleHeaderNav?: boolean
   labels?: Partial<StorefrontFloatingSafetyTriggerLabels>
+  locale?: AppLocale
   onOpenSheet?: () => void
 }
 
@@ -20,20 +25,46 @@ export function StorefrontIntentFloatingSafetyTrigger({
   className,
   hasVisibleHeaderNav,
   labels,
+  locale,
   onOpenSheet,
 }: StorefrontIntentFloatingSafetyTriggerProps) {
   const intent = useOptionalStorefrontIntent()
   const itemCount = useCartItemCount()
   const total = useCartTotal()
 
+  const resolvedLocale = resolveSupportedLocale(locale ?? intent?.locale)
+  const resolvedLabels: StorefrontFloatingSafetyTriggerLabels = useMemo(() => {
+    if (intent) {
+      return {
+        ...intent.chrome.floatingSafetyTrigger,
+        ...labels,
+      }
+    }
+    if (
+      !labels ||
+      typeof labels.ariaLabel !== 'string' ||
+      typeof labels.itemCount !== 'string' ||
+      typeof labels.openLabel !== 'string'
+    ) {
+      throw new Error(
+        'StorefrontIntent.FloatingSafetyTrigger requires StorefrontIntent.Root or explicit labels prop',
+      )
+    }
+    return labels as StorefrontFloatingSafetyTriggerLabels
+  }, [intent, labels])
+  const t = useMemo(
+    () =>
+      createTranslator({
+        locale: resolvedLocale,
+        messages: { floatingSafetyTrigger: resolvedLabels },
+        namespace: 'floatingSafetyTrigger',
+      }),
+    [resolvedLabels, resolvedLocale],
+  )
+
   const resolvedHasVisibleHeaderNav = hasVisibleHeaderNav ?? intent?.hasVisibleHeaderNav ?? false
   if (resolvedHasVisibleHeaderNav || itemCount <= 0) {
     return null
-  }
-
-  const resolvedLabels: StorefrontFloatingSafetyTriggerLabels = {
-    ...(intent?.chrome.floatingSafetyTrigger ?? DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS),
-    ...labels,
   }
 
   return (
@@ -56,7 +87,7 @@ export function StorefrontIntentFloatingSafetyTrigger({
               intent?.setSheetOpen(true)
             }
           }}
-          aria-label={formatChromeTemplate(resolvedLabels.ariaLabel, {
+          aria-label={t('ariaLabel', {
             count: itemCount,
             total: formatCurrency(total),
           })}
@@ -69,9 +100,7 @@ export function StorefrontIntentFloatingSafetyTrigger({
               </span>
             </div>
             <div className="text-left">
-              <div className="text-xs opacity-90">
-                {formatChromeTemplate(resolvedLabels.itemCount, { count: itemCount })}
-              </div>
+              <div className="text-xs opacity-90">{t('itemCount', { count: itemCount })}</div>
               <div className="font-bold tabular-nums">{formatCurrency(total)}</div>
             </div>
           </div>

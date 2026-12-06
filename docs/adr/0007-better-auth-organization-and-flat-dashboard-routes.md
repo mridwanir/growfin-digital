@@ -1,6 +1,6 @@
 # Self-managed Better Auth organization Tenant modeling and flat dashboard routing
 
-> Status: Accepted. §4 (single-`Tenant` scope) and §6 (register-first onboarding as the only path) are partially superseded by [ADR-0015](./0015-blueprint-lifecycle-restoration-on-v1-architecture.md).
+> Status: Accepted. §4 (single-`Tenant` scope) and §6 (register-first onboarding as the only path) are partially superseded by [ADR-0022](./0022-blueprint-lifecycle-restoration-on-v1-architecture.md).
 
 MeracikWeb runs self-managed Better Auth inside the Next.js App Router route handler with the Drizzle PostgreSQL adapter. The Better Auth `organization` table replaces the standalone `tenants` table as the single source of truth for merchant `Tenant` configuration. Merchant dashboard navigation migrates from path-scoped `Tenant` slugs to flat routes driven by the active organization session cookie.
 

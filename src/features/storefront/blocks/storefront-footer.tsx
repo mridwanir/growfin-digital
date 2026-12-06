@@ -1,16 +1,10 @@
 import type { StorefrontFooterLabels } from '../i18n'
-import type {
-  HeaderNavLink,
-  SerializedTenant,
-  StorefrontBlock,
-  StorefrontFooterContent,
-} from '../types'
-import type { BrandingContent } from '@/db/schema/storefront'
+import type { HeaderNavLink, StorefrontBlock, StorefrontFooterContent } from '../types'
+import type { Tenant } from '@/db/schema/auth'
 
 import { cn } from 'cn'
 import { ExternalLink, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react'
 
-import { DEFAULT_FOOTER_LABELS, formatChromeTemplate } from '../i18n'
 import {
   isIndonesianMobileNumber,
   normalizeWaNumber,
@@ -38,12 +32,10 @@ function InstagramIcon({ className }: { className?: string }) {
   )
 }
 
-const CURRENT_YEAR = new Date().getFullYear()
-
 export interface StorefrontFooterBlockProps {
   block: StorefrontBlock<StorefrontFooterContent>
-  tenant: SerializedTenant
-  labels?: Partial<StorefrontFooterLabels>
+  tenant: Tenant
+  labels: StorefrontFooterLabels
   className?: string
 }
 
@@ -53,32 +45,16 @@ export function StorefrontFooterBlock({
   labels,
   className,
 }: StorefrontFooterBlockProps) {
-  const resolvedLabels: StorefrontFooterLabels = {
-    ...DEFAULT_FOOTER_LABELS,
-    ...labels,
-    navigation: {
-      ...DEFAULT_FOOTER_LABELS.navigation,
-      ...labels?.navigation,
-    },
-  }
-  const branding =
-    'brandingContent' in tenant && tenant.brandingContent
-      ? (tenant.brandingContent as BrandingContent)
-      : {}
-  const socialMedia = branding['socialMedia'] as Record<string, { url?: string }> | undefined
+  const resolvedLabels = labels
 
   const name = tenant.name || resolvedLabels.defaultTitle
-  const tagline = block.content?.tagline?.trim() || branding.tagline || branding.heroSubtitle || ''
+  const tagline = block.content?.tagline?.trim() || ''
   const address = tenant.address || null
   const city = tenant.city || null
   const phone = tenant.phone || null
   const googleMapsUrl = block.content?.socialLinks?.googleMaps || tenant.googleMapsUrl || null
 
-  const instagramUrl =
-    block.content?.socialLinks?.instagram ||
-    branding.socialLinks?.instagram?.url ||
-    socialMedia?.instagram?.url ||
-    null
+  const instagramUrl = block.content?.socialLinks?.instagram || null
 
   const waNumber = resolveTenantWhatsAppNumber(tenant)
   const rawContentWa = block.content?.socialLinks?.whatsapp
@@ -91,18 +67,9 @@ export function StorefrontFooterBlock({
     : null
   const waUrl = resolvedContentWa ?? (waNumber ? `https://wa.me/${waNumber}` : null)
 
-  const facebookUrl =
-    block.content?.socialLinks?.facebook ||
-    branding.socialLinks?.facebook?.url ||
-    socialMedia?.facebook?.url ||
-    null
+  const facebookUrl = block.content?.socialLinks?.facebook || null
 
-  const tiktokUrl =
-    block.content?.socialLinks?.tiktok ||
-    branding.socialLinks?.tiktok?.url ||
-    socialMedia?.tiktok?.url ||
-    null
-
+  const tiktokUrl = block.content?.socialLinks?.tiktok || null
   const hasSocials = Boolean(instagramUrl || waUrl || googleMapsUrl || facebookUrl || tiktokUrl)
 
   const defaultNavigation: HeaderNavLink[] = [
@@ -255,9 +222,7 @@ export function StorefrontFooterBlock({
         </div>
 
         <div className="flex flex-col items-center justify-between gap-2 border-t border-(--rc-border-dark,#2A221C) pt-6 text-xs text-white/45 sm:flex-row">
-          <span>
-            {formatChromeTemplate(resolvedLabels.copyright, { name, year: CURRENT_YEAR })}
-          </span>
+          <span>{resolvedLabels.copyright}</span>
           <span>{resolvedLabels.poweredBy}</span>
         </div>
       </div>

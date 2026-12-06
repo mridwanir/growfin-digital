@@ -1,16 +1,21 @@
-/* oxlint-disable react/only-export-components -- Next.js route segment config */
 import type { Metadata } from 'next'
 
+import { getTranslations } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 
 import { RegisterAccountView, sanitizePlanHint } from '@/features/auth'
 import { getMerchantTenants, getSession } from '@/features/auth/server'
+import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
-export const metadata: Metadata = {
-  description: 'Buat akun merchant MeracikWeb untuk mulai meluncurkan toko online Anda.',
-  title: 'Daftar Akun - MeracikWeb',
+export async function generateMetadata(): Promise<Metadata> {
+  const platformLocale = await getPlatformRequestLocale()
+  const tAuth = await getTranslations({ locale: platformLocale, namespace: 'auth' })
+
+  return {
+    description: tAuth('register.subtitle'),
+    title: tAuth('register.title'),
+  }
 }
-
 export const instant = false
 
 export default async function RegisterPage({
@@ -20,7 +25,7 @@ export default async function RegisterPage({
 }) {
   const resolvedSearchParams = searchParams ? await searchParams : {}
   const planHint = sanitizePlanHint(resolvedSearchParams.plan)
-  const { data: session } = await getSession()
+  const session = await getSession()
 
   if (session?.user) {
     const tenants = await getMerchantTenants(session.user.id)

@@ -1,6 +1,6 @@
 # 0013. Clean-slate proxy routing and auth boundaries
 
-> Status: Accepted. The retirement of `/demo` in §5 is reversed by [ADR-0015](./0015-blueprint-lifecycle-restoration-on-v1-architecture.md) (public demo route for unclaimed tenants).
+> Status: Accepted. The retirement of `/demo` in §5 is reversed by [ADR-0022](./0022-blueprint-lifecycle-restoration-on-v1-architecture.md) (public demo route for unclaimed tenants).
 
 MeracikWeb replaces the combined authentication and routing proxy in `src/proxy.ts` with a pure host router, optimistic `/dashboard` edge gate, and shared routing registry in `src/lib/config/routing.ts`. It retires `auth.middleware()` and `publicRoutes` from `src/lib/auth/server.ts`, excludes `/api/*` and static assets from `config.matcher` and `proxy()`, requires `Tenant` ownership on `/preview/[tenantSlug]`, standardizes host canonicalization on `meracikweb.id`, and synchronizes `src/lib/auth/server.ts` and `src/lib/env.ts` with version 1 schemas and branding.
 

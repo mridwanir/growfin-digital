@@ -10,7 +10,9 @@ import {
   verifyPaymentIdSchema,
 } from '@/features/billing/server'
 import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
+import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 
+export const maxDuration = 30
 export async function GET(request: NextRequest) {
   try {
     const authResult = await requireActiveTenantApiContext()
@@ -43,9 +45,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(result)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to verify checkout payment'
     console.error('[Checkout Verify GET Error]:', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to verify checkout payment' }, { status: 500 })
   }
 }
 
@@ -54,6 +55,14 @@ export async function POST(request: NextRequest) {
     const authResult = await requireActiveTenantApiContext()
     if ('response' in authResult) {
       return authResult.response
+    }
+
+    const rateLimit = await checkRateLimit(
+      'checkoutVerify',
+      authResult.tenantContext.currentTenant.id,
+    )
+    if (!rateLimit.success) {
+      return createRateLimitResponse(rateLimit)
     }
 
     const bodyResult = await parseJsonBody(request)
@@ -79,8 +88,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to verify checkout payment'
     console.error('[Checkout Verify POST Error]:', error)
-    return NextResponse.json({ error: message }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to verify checkout payment' }, { status: 500 })
   }
 }

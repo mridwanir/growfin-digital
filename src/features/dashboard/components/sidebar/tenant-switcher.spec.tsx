@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
 
+import { createTestDashboardSidebarLabels } from '../../__fixtures__/labels'
 import { DashboardSidebar } from './dashboard-sidebar'
 import { TenantSwitcher } from './tenant-switcher'
 
@@ -39,7 +40,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
       <SidebarProvider>
         <TenantSwitcher
           baseDomain="meracikweb.id"
-          locale="en"
+          labels={createTestDashboardSidebarLabels('en').tenantSwitcher}
           currentTenant={{
             id: 'tenant-1',
             name: 'Kopi Senja',
@@ -83,7 +84,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
       <SidebarProvider>
         <TenantSwitcher
           baseDomain="meracikweb.id"
-          locale="en"
+          labels={createTestDashboardSidebarLabels('en').tenantSwitcher}
           currentTenant={{
             id: 'tenant-2',
             name: 'Kopi Senja Custom',
@@ -116,14 +117,14 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
       <SidebarProvider>
         <TenantSwitcher
           baseDomain="meracikweb.id"
-          locale="en"
+          labels={createTestDashboardSidebarLabels('en').tenantSwitcher}
           currentTenant={{
             id: 'tenant-expired-domain',
             name: 'Kopi Senja Expired Domain',
             customDomain: 'kopisenja.id',
-            domainActiveUntil: '2020-01-01T00:00:00.000Z',
+            domainActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
             packageTier: 'growth',
-            siteActiveUntil: '2099-01-01T00:00:00.000Z',
+            siteActiveUntil: new Date('2099-01-01T00:00:00.000Z'),
             slug: 'kopi-senja',
             status: 'published',
           }}
@@ -148,14 +149,14 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
       <SidebarProvider>
         <TenantSwitcher
           baseDomain="meracikweb.id"
-          locale="en"
+          labels={createTestDashboardSidebarLabels('en').tenantSwitcher}
           currentTenant={{
             id: 'tenant-expired-plan',
             name: 'Kopi Senja Expired Plan',
             customDomain: 'kopisenja.id',
-            domainActiveUntil: '2099-01-01T00:00:00.000Z',
+            domainActiveUntil: new Date('2099-01-01T00:00:00.000Z'),
             packageTier: 'growth',
-            siteActiveUntil: '2020-01-01T00:00:00.000Z',
+            siteActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
             slug: 'kopi-senja',
             status: 'published',
           }}
@@ -177,7 +178,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     await render(
       <SidebarProvider>
         <TenantSwitcher
-          locale="id"
+          labels={createTestDashboardSidebarLabels('id').tenantSwitcher}
           currentTenant={{
             id: 'tenant-3',
             name: 'Batik Nusantara',
@@ -206,6 +207,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
         <DashboardSidebar
           baseDomain="meracikweb.id"
           currentLocale="en"
+          labels={createTestDashboardSidebarLabels('en')}
           currentTenant={{
             id: 'tenant-1',
             name: 'Kopi Senja',

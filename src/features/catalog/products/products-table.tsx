@@ -1,6 +1,6 @@
 'use client'
 
-import type { SerializedProduct } from '../types'
+import type { CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import {
@@ -20,6 +20,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 
+import { DataPagination } from '@/components/shared/data-pagination'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -31,7 +32,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { IconButton } from '@/components/ui/icon-button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { formatCurrency } from '@/lib/i18n/format'
 
 import { getProductStockState } from '../kpis'
@@ -39,12 +47,12 @@ import { CATALOG_PAGE_SIZE } from '../schemas'
 
 export interface ProductsTableProps {
   currentPage: number
-  onDeleteProduct: (product: SerializedProduct) => void
+  onDeleteProduct: (product: CatalogProduct) => void
   onPageChange: (page: number) => void
   onToggleSelectAllOnPage: (checked: boolean) => void
   onToggleSelectProduct: (productId: string, checked: boolean) => void
-  onUpdateStock: (product: SerializedProduct) => void
-  products: SerializedProduct[]
+  onUpdateStock: (product: CatalogProduct) => void
+  products: CatalogProduct[]
   selectedIds: Set<string>
   totalFiltered: number
   totalPages: number
@@ -116,230 +124,226 @@ export function ProductsTable({
 
   return (
     <Card className="overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-separator bg-sunken/60 border-b">
-              <th className="w-12 px-4 py-3">
-                <Checkbox
-                  aria-label={t('actions.selectAll')}
-                  checked={allOnPageSelected}
-                  indeterminate={someOnPageSelected}
-                  onCheckedChange={checked => onToggleSelectAllOnPage(checked)}
-                />
-              </th>
-              <th className="text-secondary text-caption tracking-caps px-4 py-3 font-semibold uppercase">
-                {t('table.columnProduct')}
-              </th>
-              <th className="text-secondary text-caption tracking-caps px-4 py-3 font-semibold uppercase">
-                {t('table.columnStatus')}
-              </th>
-              <th className="text-secondary text-caption tracking-caps px-4 py-3 font-semibold uppercase">
-                {t('table.columnInventory')}
-              </th>
-              <th className="text-secondary text-caption tracking-caps px-4 py-3 font-semibold uppercase">
-                {t('table.columnCategory')}
-              </th>
-              <th className="text-secondary text-caption tracking-caps px-4 py-3 text-right font-semibold uppercase">
-                {t('table.columnPrice')}
-              </th>
-              <th className="text-secondary text-caption tracking-caps w-16 px-4 py-3 text-right font-semibold uppercase">
-                <span className="sr-only">{t('table.columnActions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-separator divide-y">
-            {products.map(product => {
-              const isSelected = selectedIds.has(product.id)
-              const stockState = getProductStockState(product)
-              const discountPercent = getDiscountPercent(product.basePrice, product.originalPrice)
+      <Table>
+        <TableHeader>
+          <TableRow className="bg-sunken/60 hover:bg-sunken/60">
+            <TableHead className="h-auto w-12 px-4 py-3" scope="col">
+              <Checkbox
+                aria-label={t('actions.selectAll')}
+                checked={allOnPageSelected}
+                indeterminate={someOnPageSelected}
+                onCheckedChange={checked => onToggleSelectAllOnPage(checked)}
+              />
+            </TableHead>
+            <TableHead
+              className="text-secondary text-caption tracking-caps h-auto px-4 py-3 font-semibold uppercase"
+              scope="col"
+            >
+              {t('table.columnProduct')}
+            </TableHead>
+            <TableHead
+              className="text-secondary text-caption tracking-caps h-auto px-4 py-3 font-semibold uppercase"
+              scope="col"
+            >
+              {t('table.columnStatus')}
+            </TableHead>
+            <TableHead
+              className="text-secondary text-caption tracking-caps h-auto px-4 py-3 font-semibold uppercase"
+              scope="col"
+            >
+              {t('table.columnInventory')}
+            </TableHead>
+            <TableHead
+              className="text-secondary text-caption tracking-caps h-auto px-4 py-3 font-semibold uppercase"
+              scope="col"
+            >
+              {t('table.columnCategory')}
+            </TableHead>
+            <TableHead
+              className="text-secondary text-caption tracking-caps h-auto px-4 py-3 text-right font-semibold uppercase"
+              scope="col"
+            >
+              {t('table.columnPrice')}
+            </TableHead>
+            <TableHead
+              className="text-secondary text-caption tracking-caps h-auto w-16 px-4 py-3 text-right font-semibold uppercase"
+              scope="col"
+            >
+              <span className="sr-only">{t('table.columnActions')}</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {products.map(product => {
+            const isSelected = selectedIds.has(product.id)
+            const stockState = getProductStockState(product)
+            const discountPercent = getDiscountPercent(product.basePrice, product.originalPrice)
 
-              return (
-                <tr
-                  key={product.id}
-                  className="hover:bg-card-hover cursor-pointer transition-colors"
-                  onClick={event => handleRowClick(event, product.id)}
-                >
-                  <td className="px-4 py-3 align-middle" onClick={e => e.stopPropagation()}>
-                    <Checkbox
-                      aria-label={t('actions.selectProduct', { name: product.name })}
-                      checked={isSelected}
-                      onCheckedChange={checked => onToggleSelectProduct(product.id, checked)}
-                    />
-                  </td>
+            return (
+              <TableRow
+                key={product.id}
+                className="cursor-pointer"
+                data-state={isSelected ? 'selected' : undefined}
+                onClick={event => handleRowClick(event, product.id)}
+              >
+                <TableCell className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                  <Checkbox
+                    aria-label={t('actions.selectProduct', { name: product.name })}
+                    checked={isSelected}
+                    onCheckedChange={checked => onToggleSelectProduct(product.id, checked)}
+                  />
+                </TableCell>
 
-                  <td className="px-4 py-3 align-middle">
-                    <div className="flex items-center gap-3">
-                      {product.imageUrl ? (
-                        <Image
-                          alt=""
-                          className="outline-image-outline size-10 shrink-0 rounded-sm object-cover outline-1 -outline-offset-1"
-                          height={40}
-                          src={product.imageUrl}
-                          width={40}
-                        />
-                      ) : (
-                        <div className="bg-sunken text-secondary flex size-10 shrink-0 items-center justify-center rounded-sm">
-                          <ImageIcon aria-hidden="true" className="size-4" />
-                        </div>
-                      )}
-                      <div className="flex min-w-0 flex-col gap-0.5">
-                        <Link
-                          className="text-primary hover:text-accent-text focus-visible:outline-focus truncate font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-                          href={`/dashboard/products/${product.id}/edit`}
-                          onClick={e => e.stopPropagation()}
-                        >
-                          {product.name}
-                        </Link>
-                        {product.sku && (
-                          <span className="text-secondary truncate font-mono text-xs">
-                            {product.sku}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="px-4 py-3 align-middle">
-                    <Badge size="sm" tone={getStatusBadgeTone(product.status)}>
-                      {renderStatusIcon(product.status)}
-                      <span>{t(`statusBadges.${product.status}`)}</span>
-                    </Badge>
-                  </td>
-
-                  <td className="px-4 py-3 align-middle whitespace-nowrap">
-                    {stockState === 'unlimited' && (
-                      <span className="text-secondary text-sm">{t('table.unlimitedStock')}</span>
-                    )}
-                    {stockState === 'out' && (
-                      <span className="text-danger-text inline-flex items-center gap-1.5 text-sm font-medium">
-                        <AlertCircleIcon aria-hidden="true" className="size-4 shrink-0" />
-                        <span>{t('table.outOfStock')}</span>
-                      </span>
-                    )}
-                    {stockState === 'low' && product.stock !== null && (
-                      <span className="text-warning-text inline-flex items-center gap-1.5 text-sm font-medium tabular-nums">
-                        <AlertTriangleIcon aria-hidden="true" className="size-4 shrink-0" />
-                        <span>
-                          {t('table.inStock', { count: formatter.number(product.stock) })}
-                        </span>
-                      </span>
-                    )}
-                    {stockState === 'in_stock' && product.stock !== null && (
-                      <span className="text-body text-sm tabular-nums">
-                        {t('table.inStock', { count: formatter.number(product.stock) })}
-                      </span>
-                    )}
-                  </td>
-
-                  <td className="px-4 py-3 align-middle">
-                    <span className="text-body text-sm">
-                      {product.categoryName ?? t('table.uncategorized')}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-3 text-right align-middle whitespace-nowrap">
-                    <div className="flex flex-col items-end gap-0.5">
-                      <span className="text-primary font-medium tabular-nums">
-                        {formatCurrency(product.basePrice)}
-                      </span>
-                      {discountPercent !== null && product.originalPrice !== null && (
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-secondary text-xs tabular-nums line-through">
-                            {formatCurrency(product.originalPrice)}
-                          </span>
-                          <Badge size="sm" tone="accent">
-                            {t('table.discountBadge', {
-                              percent: formatter.number(discountPercent),
-                            })}
-                          </Badge>
-                        </div>
-                      )}
-                    </div>
-                  </td>
-
-                  <td
-                    className="px-4 py-3 text-right align-middle"
-                    onClick={e => e.stopPropagation()}
-                  >
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <IconButton
-                            aria-label={t('actions.rowMenuLabel', { name: product.name })}
-                            size="sm"
-                            tone="subtle"
-                          >
-                            <MoreHorizontalIcon aria-hidden="true" />
-                          </IconButton>
-                        }
+                <TableCell className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    {product.imageUrl ? (
+                      <Image
+                        alt=""
+                        className="outline-image-outline size-10 shrink-0 rounded-sm object-cover outline-1 -outline-offset-1"
+                        height={40}
+                        src={product.imageUrl}
+                        width={40}
                       />
-                      <DropdownMenuContent align="end" className="w-auto min-w-44">
-                        <DropdownMenuItem
-                          render={<Link href={`/dashboard/products/${product.id}/edit`} />}
+                    ) : (
+                      <div className="bg-sunken text-secondary flex size-10 shrink-0 items-center justify-center rounded-sm">
+                        <ImageIcon aria-hidden="true" className="size-4" />
+                      </div>
+                    )}
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <Link
+                        className="text-primary hover:text-accent-text focus-visible:outline-focus truncate font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                        href={`/dashboard/products/${product.id}/edit`}
+                        onClick={e => e.stopPropagation()}
+                      >
+                        {product.name}
+                      </Link>
+                      {product.sku && (
+                        <span className="text-secondary truncate font-mono text-xs">
+                          {product.sku}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </TableCell>
+
+                <TableCell className="px-4 py-3">
+                  <Badge size="sm" tone={getStatusBadgeTone(product.status)}>
+                    {renderStatusIcon(product.status)}
+                    <span>{t(`statusBadges.${product.status}`)}</span>
+                  </Badge>
+                </TableCell>
+
+                <TableCell className="px-4 py-3 whitespace-nowrap">
+                  {stockState === 'unlimited' && (
+                    <span className="text-secondary text-sm">{t('table.unlimitedStock')}</span>
+                  )}
+                  {stockState === 'out' && (
+                    <span className="text-danger-text inline-flex items-center gap-1.5 text-sm font-medium">
+                      <AlertCircleIcon aria-hidden="true" className="size-4 shrink-0" />
+                      <span>{t('table.outOfStock')}</span>
+                    </span>
+                  )}
+                  {stockState === 'low' && product.stock !== null && (
+                    <span className="text-warning-text inline-flex items-center gap-1.5 text-sm font-medium tabular-nums">
+                      <AlertTriangleIcon aria-hidden="true" className="size-4 shrink-0" />
+                      <span>{t('table.inStock', { count: formatter.number(product.stock) })}</span>
+                    </span>
+                  )}
+                  {stockState === 'in_stock' && product.stock !== null && (
+                    <span className="text-body text-sm tabular-nums">
+                      {t('table.inStock', { count: formatter.number(product.stock) })}
+                    </span>
+                  )}
+                </TableCell>
+
+                <TableCell className="px-4 py-3">
+                  <span className="text-body text-sm">
+                    {product.categoryName ?? t('table.uncategorized')}
+                  </span>
+                </TableCell>
+
+                <TableCell className="px-4 py-3 text-right whitespace-nowrap">
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="text-primary font-medium tabular-nums">
+                      {formatCurrency(product.basePrice)}
+                    </span>
+                    {discountPercent !== null && product.originalPrice !== null && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-secondary text-xs tabular-nums line-through">
+                          {formatCurrency(product.originalPrice)}
+                        </span>
+                        <Badge size="sm" tone="accent">
+                          {t('table.discountBadge', {
+                            percent: formatter.number(discountPercent),
+                          })}
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                </TableCell>
+
+                <TableCell className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          aria-label={t('actions.rowMenuLabel', { name: product.name })}
+                          className="text-secondary hover:text-primary"
+                          size="icon-sm"
+                          variant="ghost"
                         >
-                          <PencilIcon aria-hidden="true" />
-                          <span>{t('actions.edit')}</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onUpdateStock(product)}>
-                          <PackageCheckIcon aria-hidden="true" />
-                          <span>{t('actions.updateStock')}</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={() => onDeleteProduct(product)}
-                        >
-                          <Trash2Icon aria-hidden="true" />
-                          <span>{t('actions.delete')}</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+                          <MoreHorizontalIcon aria-hidden="true" />
+                        </Button>
+                      }
+                    />
+                    <DropdownMenuContent align="end" className="w-auto min-w-44">
+                      <DropdownMenuItem
+                        render={<Link href={`/dashboard/products/${product.id}/edit`} />}
+                      >
+                        <PencilIcon aria-hidden="true" />
+                        <span>{t('actions.edit')}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onUpdateStock(product)}>
+                        <PackageCheckIcon aria-hidden="true" />
+                        <span>{t('actions.updateStock')}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => onDeleteProduct(product)}
+                      >
+                        <Trash2Icon aria-hidden="true" />
+                        <span>{t('actions.delete')}</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
 
       {totalFiltered > 0 && (
-        <div className="border-separator flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
-          <p className="text-secondary text-xs tabular-nums">
-            {t('pagination.summary', {
+        <DataPagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+          labels={{
+            ariaLabel: t('pagination.ariaLabel'),
+            next: t('pagination.next'),
+            previous: t('pagination.previous'),
+            pageOf: t('pagination.pageOf', {
+              page: formatter.number(currentPage),
+              totalPages: formatter.number(totalPages),
+            }),
+            summary: t('pagination.summary', {
               end: formatter.number(endItem),
               start: formatter.number(startItem),
               total: formatter.number(totalFiltered),
-            })}
-          </p>
-
-          <div className="flex items-center gap-2">
-            <Button
-              disabled={currentPage <= 1}
-              size="sm"
-              type="button"
-              variant="outline"
-              onClick={() => onPageChange(currentPage - 1)}
-            >
-              {t('pagination.previous')}
-            </Button>
-            <span className="text-secondary px-1 text-xs font-medium tabular-nums">
-              {t('pagination.pageOf', {
-                page: formatter.number(currentPage),
-                totalPages: formatter.number(totalPages),
-              })}
-            </span>
-            <Button
-              disabled={currentPage >= totalPages}
-              size="sm"
-              type="button"
-              variant="outline"
-              onClick={() => onPageChange(currentPage + 1)}
-            >
-              {t('pagination.next')}
-            </Button>
-          </div>
-        </div>
+            }),
+          }}
+        />
       )}
     </Card>
   )

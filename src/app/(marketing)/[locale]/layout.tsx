@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { setRequestLocale } from 'next-intl/server'
 import { notFound } from 'next/navigation'
 import { locale as getRootLocale } from 'next/root-params'
 
@@ -26,12 +25,10 @@ export default async function MarketingLocaleLayout({ children }: MarketingLocal
     notFound()
   }
 
-  setRequestLocale(rawLocale)
-
   return (
     <html className={cn(rootFontClassName, 'scroll-smooth')} lang={rawLocale}>
       <body>
-        <NextIntlClientProvider locale={rawLocale} messages={null}>
+        <NextIntlClientProvider locale={rawLocale} messages={null} timeZone="Asia/Jakarta">
           {children}
         </NextIntlClientProvider>
       </body>

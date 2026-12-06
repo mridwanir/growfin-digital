@@ -1,6 +1,6 @@
 # Prompt Eksekusi — MeracikWeb `v1.1.0` · Agen B: Kebersihan Rebrand
 
-> Dokumen ini adalah **brief** yang dibaca agen. Owner tidak menyalinnya utuh; owner cukup mengetik perintah di bagian *Cara menjalankan* (workspace `D:\Project\Meracik Web\growfin-digital`).
+> Dokumen ini adalah **brief** yang dibaca agen. Owner tidak menyalinnya utuh; owner cukup mengetik perintah di bagian _Cara menjalankan_ (workspace `D:\Project\Meracik Web\growfin-digital`).
 > Brief ini memuat persetujuan owner untuk semua langkah di bagian **Wewenang**. Hal di luar itu tetap harus ditanyakan.
 
 > **Status per 6 Desember 2026:** rancangan [v1.1.0-design.md](v1.1.0-design.md) **DISETUJUI** owner (D1–D8, §10). Rilis dikerjakan **dua agen paralel** (§8.1 rancangan). Kamu **Agen B**: kebersihan rebrand. Agen A ([agent-prompt-v1.1.0-a.md](agent-prompt-v1.1.0-a.md)) mengerjakan arsip katalog di worktree lain, lalu menggabungkan branch-mu, menjalankan sesi uji owner, dan merilis. **Kamu tidak push, tidak membuka PR, dan tidak merilis.** Mulai dari Fase 0.
@@ -9,21 +9,21 @@
 
 Owner membuka sesi Claude Code kedua, bersamaan dengan sesi Agen A.
 
-| Kapan | Ketik (sesi Agen B) | Fungsi |
-| :--- | :--- | :--- |
-| **Pesan 1 (disarankan, mode plan)** | `Baca docs/v1.1/agent-prompt-v1.1.0-b.md beserta semua sumber kebenarannya, lalu susun rencana eksekusi Agen B per fase. Jangan mengubah apa pun.` | Rencana dicek sekali sebelum eksekusi. |
-| **Pesan 2 (inti)** | `Kerjakan MeracikWeb v1.1.0 sebagai Agen B sesuai brief docs/v1.1/agent-prompt-v1.1.0-b.md dari Fase 0 sampai Fase 4. Berhenti di Kondisi Berhenti dan setelah laporan selesai.` | Agen bekerja sampai tuntas. |
-| Setelah selesai | Owner menyalin **laporan selesai** Agen B ke sesi Agen A. | Agen A menggabungkan branch B. |
+| Kapan                               | Ketik (sesi Agen B)                                                                                                                                                              | Fungsi                                 |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------- |
+| **Pesan 1 (disarankan, mode plan)** | `Baca docs/v1.1/agent-prompt-v1.1.0-b.md beserta semua sumber kebenarannya, lalu susun rencana eksekusi Agen B per fase. Jangan mengubah apa pun.`                               | Rencana dicek sekali sebelum eksekusi. |
+| **Pesan 2 (inti)**                  | `Kerjakan MeracikWeb v1.1.0 sebagai Agen B sesuai brief docs/v1.1/agent-prompt-v1.1.0-b.md dari Fase 0 sampai Fase 4. Berhenti di Kondisi Berhenti dan setelah laporan selesai.` | Agen bekerja sampai tuntas.            |
+| Setelah selesai                     | Owner menyalin **laporan selesai** Agen B ke sesi Agen A.                                                                                                                        | Agen A menggabungkan branch B.         |
 
 ---
 
 Kamu adalah **Agen B** untuk **MeracikWeb `v1.1.0` — Arsip Katalog & Kebersihan Rebrand**. Bagianmu adalah perbaikan bawaan rebrand (§6 rancangan):
 
-| Temuan | Isi |
-| :--- | :--- |
-| `F-01` | Fallback gambar OG |
-| `F-02` | Judul login MeracikWeb lewat i18n |
-| `F-03` | Hapus jadwal cron basi di `vercel.json` |
+| Temuan            | Isi                                                                                              |
+| :---------------- | :----------------------------------------------------------------------------------------------- |
+| `F-01`            | Fallback gambar OG                                                                               |
+| `F-02`            | Judul login MeracikWeb lewat i18n                                                                |
+| `F-03`            | Hapus jadwal cron basi di `vercel.json`                                                          |
 | `F-07` (sebagian) | Ganti nama event `growfin:*`; key keranjang baru + shim migrasi; contoh di `CODING_STANDARDS.md` |
 
 Sasaranmu: semua **REB-01..06** tercakup uji otomatis, `pnpm ci` hijau, lalu satu laporan selesai yang bisa langsung diteruskan ke Agen A.
@@ -62,6 +62,7 @@ Konflik antara brief ini dan rancangan: ikuti rancangan dan catat di laporan. Te
 - Commit lokal dengan stage eksplisit di branch `feat/v1.1.0-rebrand`.
 
 **Tidak termasuk wewenang:**
+
 - push, PR, merge, tag;
 - menyunting file milik Agen A atau file lain di luar daftar di atas, termasuk `blueprint.md`, `versioning.md`, §11.A rancangan, `package.json`, dan `CHANGELOG.md`;
 - mengubah default bucket `growfin-media` (`src/lib/env.ts`, `src/lib/storage/s3.ts`, `src/features/catalog/storage-cleanup.ts`, D6);
@@ -87,27 +88,32 @@ Konflik antara brief ini dan rancangan: ikuti rancangan dan catat di laporan. Te
 Isi **§11.B** rancangan dengan ✅ dan bukti (commit, hasil uji `x/y`, tanggal absolut) setiap kali satu fase selesai. Jangan menyunting §11.A.
 
 ### Fase 0 — Preflight (G0)
+
 - `git fetch`; buat worktree (§1); `pnpm install --frozen-lockfile`.
 - `pnpm ci` baseline: catat jumlah uji lulus. Bila merah: **STOP** dan lapor.
 - Verifikasi ulang baris `F-01`, `F-02`, `F-03`, `F-07` di §1 rancangan terhadap kode terbaru. Jalankan `grep -rni growfin src` dan catat daftar file. Bila ada file ber-`growfin` di luar daftar milik B (selain default bucket), **STOP** dan lapor ke owner. Jangan menyunting file itu.
 - **Selesai bila:** tabel preflight tercatat di §11.B.
 
 ### Fase 1 — `F-01` dan `F-02`
+
 - Fallback OG dan uji REB-01 (tingkat unit: metadata menghasilkan URL ke aset yang ada).
 - Judul login i18n dan uji REB-02 (komponen: teks ID dan EN, tanpa kata "Growfin").
 - **Selesai bila:** uji lulus.
 
 ### Fase 2 — `F-03`
+
 - Bersihkan `vercel.json` (REB-03). Pastikan berkas tetap JSON valid.
 - **Selesai bila:** dicatat.
 
 ### Fase 3 — `F-07`
+
 - Ganti nama event di semua file milik B. Perbarui `catalog-filter-shell.spec.tsx` dan uji terkait (REB-06).
 - Key keranjang + shim + uji REB-04 (migrasi payload valid) dan REB-05 (payload rusak).
 - Perbarui contoh key di `CODING_STANDARDS.md`.
 - **Selesai bila:** uji lulus; `grep -rn "growfin:" src` kosong; `grep -rni growfin src` hanya menyisakan shim keranjang dan default bucket (D6).
 
 ### Fase 4 — Uji lengkap, smoke, laporan selesai
+
 - `pnpm ci` hijau. Catat jumlah uji vs baseline.
 - `pnpm dev` di worktree B: buka `/login` (ID dan EN), satu `Storefront` (`<slug>.localhost:3000`; buat `Tenant` uji lewat onboarding manual bila perlu); coba filter kategori, pencarian, dan tambah ke keranjang. Log server harus bersih.
 - Commit terakhir dengan stage eksplisit. Pastikan `git status` bersih.

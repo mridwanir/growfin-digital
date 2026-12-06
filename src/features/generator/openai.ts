@@ -1,7 +1,10 @@
 import type { GeneratedSeed, StorefrontSeedInput } from './schema'
 import type { TransactionIntent } from '@/db/schema/auth'
 
+import { z } from 'zod'
+
 import { env } from '@/lib/env'
+import { fetchWithResilience, HttpUpstreamError } from '@/lib/http/client'
 
 import { generatedSeedSchema, validateGeneratedSeedForIntent } from './schema'
 
@@ -9,76 +12,9 @@ import 'server-only'
 
 export const OPENAI_RESPONSES_API_URL = 'https://api.openai.com/v1/responses'
 
-export const OPENAI_STOREFRONT_SEED_JSON_SCHEMA: Record<string, unknown> = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['heroTitle', 'heroSubtitle', 'tagline', 'categories', 'products'],
-  properties: {
-    heroSubtitle: { type: 'string' },
-    heroTitle: { type: 'string' },
-    tagline: { type: 'string' },
-    categories: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['name', 'sortOrder'],
-        properties: {
-          name: { type: 'string' },
-          sortOrder: { type: 'integer' },
-        },
-      },
-    },
-    products: {
-      type: 'array',
-      items: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          name: { type: 'string' },
-          basePrice: { type: 'integer' },
-          categoryName: { type: 'string' },
-          description: { type: 'string' },
-          duration: { type: ['integer', 'null'] },
-          originalPrice: { type: ['integer', 'null'] },
-          variants: {
-            type: 'array',
-            items: {
-              type: 'object',
-              additionalProperties: false,
-              required: ['name', 'required', 'options'],
-              properties: {
-                name: { type: 'string' },
-                required: { type: 'boolean' },
-                options: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    additionalProperties: false,
-                    required: ['label', 'priceModifier'],
-                    properties: {
-                      label: { type: 'string' },
-                      priceModifier: { type: 'integer' },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-        required: [
-          'name',
-          'categoryName',
-          'description',
-          'basePrice',
-          'originalPrice',
-          'duration',
-          'variants',
-        ],
-      },
-    },
-  },
-}
+export const STOREFRONT_SEED_JSON_SCHEMA = z.toJSONSchema(generatedSeedSchema, {
+  target: 'draft-07',
+})
 
 const TRANSACTION_INTENT_GUIDANCE: Record<TransactionIntent, string> = {
   appointment_booking:
@@ -133,6 +69,9 @@ export function buildOpenAiSeedPrompt(input: StorefrontSeedInput): string {
 }
 
 interface OpenAiResponsesApiPayload {
+  incomplete_details?: {
+    reason?: string
+  }
   output?: Array<{
     type?: string
     content?: Array<{
@@ -142,13 +81,22 @@ interface OpenAiResponsesApiPayload {
     }>
   }>
   output_text?: string
+  status?: string
 }
 
 function extractResponseText(result: OpenAiResponsesApiPayload): string {
+  if (result.status === 'incomplete') {
+    const reason = result.incomplete_details?.reason
+    throw new Error(
+      reason
+        ? `OpenAI returned incomplete response (${reason})`
+        : 'OpenAI returned incomplete response',
+    )
+  }
+
   if (typeof result.output_text === 'string' && result.output_text.trim().length > 0) {
     return result.output_text
   }
-
   for (const outputItem of result.output ?? []) {
     for (const contentItem of outputItem.content ?? []) {
       if (contentItem.type === 'refusal' || contentItem.refusal) {
@@ -166,6 +114,7 @@ function extractResponseText(result: OpenAiResponsesApiPayload): string {
 }
 
 export interface GenerateStorefrontSeedOptions {
+  fetchFn?: typeof fetch
   timeoutMs?: number
 }
 
@@ -182,33 +131,47 @@ export async function generateStorefrontSeed(
   const timeoutMs = options?.timeoutMs ?? 12_000
   const prompt = buildOpenAiSeedPrompt(input)
 
-  const response = await fetch(OPENAI_RESPONSES_API_URL, {
-    method: 'POST',
-    signal: AbortSignal.timeout(timeoutMs),
-    body: JSON.stringify({
-      input: prompt,
-      model,
-      reasoning: { effort: 'low' },
-      text: {
-        format: {
-          name: 'storefront_seed',
-          type: 'json_schema',
-          schema: OPENAI_STOREFRONT_SEED_JSON_SCHEMA,
-          strict: true,
+  let response: Response
+  try {
+    response = await fetchWithResilience(
+      OPENAI_RESPONSES_API_URL,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          input: prompt,
+          model,
+          reasoning: { effort: 'low' },
+          text: {
+            format: {
+              name: 'storefront_seed',
+              type: 'json_schema',
+              schema: STOREFRONT_SEED_JSON_SCHEMA,
+              strict: true,
+            },
+          },
+        }),
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
         },
       },
-    }),
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-  })
-
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => '')
-    throw new Error(`OpenAI API error (${response.status}): ${errorBody}`)
+      {
+        fetchFn: options?.fetchFn,
+        maxRetries: 2,
+        perAttemptTimeoutMs: timeoutMs,
+        retryMethods: ['POST'],
+        totalTimeoutMs: Math.max(timeoutMs * 2 + 1_000, 25_000),
+      },
+    )
+  } catch (error) {
+    if (error instanceof HttpUpstreamError) {
+      const upstreamError = new Error(`OpenAI API error (${error.status}): ${error.bodyText}`, {
+        cause: error,
+      })
+      throw upstreamError
+    }
+    throw error
   }
-
   const result = (await response.json()) as OpenAiResponsesApiPayload
   const rawText = extractResponseText(result)
 

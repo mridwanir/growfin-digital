@@ -1,11 +1,14 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing'
+
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
 import { ProductsWorkspace } from './products-workspace'
@@ -13,7 +16,6 @@ import { ProductsWorkspace } from './products-workspace'
 import '@/styles/globals.css'
 
 const mockRouterPush = vi.fn()
-const mockRouterReplace = vi.fn()
 const mockRouterRefresh = vi.fn()
 
 vi.mock('next/navigation', () => ({
@@ -21,7 +23,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockRouterPush,
     refresh: mockRouterRefresh,
-    replace: mockRouterReplace,
   }),
 }))
 
@@ -32,14 +33,14 @@ vi.mock('../actions', () => ({
   updateStockAction: vi.fn(),
 }))
 
-function createProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function createProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: overrides.id ?? '11111111-1111-4111-8111-111111111111',
     name: overrides.name ?? 'Es Kopi Susu',
     basePrice: overrides.basePrice ?? 25000,
     categoryId: overrides.categoryId !== undefined ? overrides.categoryId : 'cat-1',
     categoryName: overrides.categoryName !== undefined ? overrides.categoryName : 'Kopi',
-    createdAt: overrides.createdAt ?? '2026-10-01T10:00:00.000Z',
+    createdAt: overrides.createdAt ?? new Date('2026-10-01T10:00:00.000Z'),
     description: overrides.description ?? null,
     duration: overrides.duration ?? null,
     imageGallery: overrides.imageGallery ?? [],
@@ -52,12 +53,12 @@ function createProduct(overrides: Partial<SerializedProduct> = {}): SerializedPr
     specifications: overrides.specifications ?? [],
     status: overrides.status ?? 'active',
     stock: overrides.stock !== undefined ? overrides.stock : 20,
-    updatedAt: overrides.updatedAt ?? '2026-10-01T10:00:00.000Z',
+    updatedAt: overrides.updatedAt ?? new Date('2026-10-01T10:00:00.000Z'),
     variants: overrides.variants ?? [],
   }
 }
 
-const SAMPLE_CATEGORIES: SerializedCategory[] = [
+const SAMPLE_CATEGORIES: CatalogCategory[] = [
   {
     id: 'cat-1',
     name: 'Kopi',
@@ -74,11 +75,17 @@ const SAMPLE_CATEGORIES: SerializedCategory[] = [
   },
 ]
 
+interface RenderWorkspaceNuqsOptions {
+  onUrlUpdate?: OnUrlUpdateFunction
+  searchParams?: string | Record<string, string> | URLSearchParams
+}
+
 function renderWorkspace(
   props: Partial<React.ComponentProps<typeof ProductsWorkspace>> = {},
   locale: 'en' | 'id' = 'en',
+  nuqsOptions: RenderWorkspaceNuqsOptions = {},
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return render(
     <NextIntlClientProvider
       locale={locale}
@@ -97,6 +104,13 @@ function renderWorkspace(
         />
       </div>
     </NextIntlClientProvider>,
+    {
+      wrapper: withNuqsTestingAdapter({
+        hasMemory: true,
+        searchParams: nuqsOptions.searchParams,
+        onUrlUpdate: nuqsOptions.onUrlUpdate,
+      }),
+    },
   )
 }
 
@@ -110,7 +124,7 @@ describe('ProductsWorkspace', () => {
 
   it('renders unfiltered KPI cards with locale-aware percentage formatting in id and en', async () => {
     // 29 active out of 36 total = 80.555...% -> 80,6% (id) vs 80.6% (en)
-    const products: SerializedProduct[] = Array.from({ length: 36 }, (_, idx) =>
+    const products: CatalogProduct[] = Array.from({ length: 36 }, (_, idx) =>
       createProduct({
         id: `prod-${idx + 1}`,
         name: `Product ${idx + 1}`,
@@ -125,10 +139,10 @@ describe('ProductsWorkspace', () => {
     const idRender = await renderWorkspace(
       {
         initialProducts: products,
-        initialSearchParams: { q: 'Product 1' },
         maxProducts: 100,
       },
       'id',
+      { searchParams: { q: 'Product 1' } },
     )
 
     // KPIs remain unfiltered despite ?q=Product 1
@@ -143,17 +157,16 @@ describe('ProductsWorkspace', () => {
     await renderWorkspace(
       {
         initialProducts: products,
-        initialSearchParams: { q: 'Product 1' },
         maxProducts: 100,
       },
       'en',
+      { searchParams: { q: 'Product 1' } },
     )
 
     await expect.element(page.getByText('80.6% of catalog')).toBeVisible()
     await expect.element(page.getByText('5 drafts · 2 archived')).toBeVisible()
     await expect.element(page.getByText('1 out of stock')).toBeVisible()
   })
-
   it('renders quota badge, enables Add product below cap, and disables with Upgrade plan link at cap', async () => {
     const oneProduct = [createProduct({ id: 'p-1', name: 'Kopi Tubruk', stock: null })]
 
@@ -183,8 +196,9 @@ describe('ProductsWorkspace', () => {
     await expect.element(upgradeLink).toHaveAttribute('href', '/dashboard/settings?tab=billing')
   })
 
-  it('supports URL search, Popover multi-facet filters with chips, Sort select, and 20-item pagination', async () => {
-    const products: SerializedProduct[] = [
+  it('supports shallow URL search with 300ms debounce, immediate clear flush, multi-select filters, sort, and page clamping', async () => {
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
+    const products: CatalogProduct[] = [
       ...Array.from({ length: 22 }, (_, idx) =>
         createProduct({
           id: `coffee-${idx + 1}`,
@@ -213,62 +227,129 @@ describe('ProductsWorkspace', () => {
       }),
     ]
 
-    await renderWorkspace({
-      initialProducts: products,
-      maxProducts: 50,
-    })
+    await renderWorkspace(
+      {
+        initialProducts: products,
+        maxProducts: 50,
+      },
+      'en',
+      {
+        searchParams: { page: '-4' },
+        onUrlUpdate,
+      },
+    )
 
-    // Page 1 shows 20 rows out of 23
+    // Negative page param clamps to page 1 showing 20 rows out of 23
+    await expect.element(page.getByRole('table')).toHaveAttribute('data-slot', 'table')
+    for (const columnHeader of page.getByRole('columnheader').all()) {
+      await expect.element(columnHeader).toHaveAttribute('scope', 'col')
+    }
+    await expect.element(page.getByRole('navigation', { name: 'Product pagination' })).toBeVisible()
     await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
+    await expect.element(page.getByText('Page 1 of 2')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await expect.element(page.getByRole('link', { name: 'Coffee 01' })).toBeVisible()
     await expect
       .element(page.getByRole('link', { name: 'Butter Croissant' }))
       .not.toBeInTheDocument()
 
-    // Pagination Next -> Page 2
+    // Pagination Next -> Page 2 via shallow replace
     await page.getByRole('button', { name: 'Next' }).click()
     await expect.element(page.getByText('Showing 21-23 of 23')).toBeVisible()
+    await expect.element(page.getByText('Page 2 of 2')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Next' })).toBeDisabled()
     await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
     await expect.element(page.getByText('-30%')).toBeVisible()
-    expect(mockRouterReplace).toHaveBeenLastCalledWith('/dashboard/products?page=2', {
-      scroll: false,
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          options: expect.objectContaining({ history: 'replace', shallow: true }),
+          queryString: '?page=2',
+        }),
+      )
     })
 
-    // Open Filters popover, select Draft + Uncategorized + Out of stock, apply (resets page=1)
+    // Open Filters popover, select Active + Draft + Uncategorized + Out of stock, apply (resets page=1 and clears default)
     await page.getByRole('button', { name: /Filters/ }).click()
     await expect.element(page.getByRole('checkbox', { name: 'Low stock' })).toBeVisible()
     await expect.element(page.getByRole('checkbox', { name: 'Out of stock' })).toBeVisible()
     await expect.element(page.getByRole('checkbox', { name: 'Untracked' })).not.toBeInTheDocument()
+    await page.getByRole('checkbox', { name: /Active/ }).click()
     await page.getByRole('checkbox', { name: /Draft/ }).click()
     await page.getByRole('checkbox', { name: 'Uncategorized' }).click()
     await page.getByRole('checkbox', { name: 'Out of stock' }).click()
     await page.getByRole('button', { name: 'Apply filters' }).click()
-    await expect.element(page.getByRole('button', { name: 'Filters (3)' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Filters (4)' })).toBeVisible()
+    await expect.element(page.getByText('Status: Active')).toBeVisible()
     await expect.element(page.getByText('Status: Draft')).toBeVisible()
     await expect.element(page.getByText('Category: Uncategorized')).toBeVisible()
     await expect.element(page.getByText('Stock: Out of stock')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
     await expect.element(page.getByText('Showing 1-1 of 1')).toBeVisible()
+    await vi.waitFor(() => {
+      const lastEvent = onUrlUpdate.mock.calls.at(-1)?.[0]
+      expect(lastEvent?.options).toMatchObject({ history: 'replace', shallow: true })
+      expect(lastEvent?.searchParams.get('status')).toBe('active,draft')
+      expect(lastEvent?.searchParams.get('category')).toBe('uncategorized')
+      expect(lastEvent?.searchParams.get('stock')).toBe('out')
+      expect(lastEvent?.searchParams.has('page')).toBe(false)
+    })
 
-    // Clear all filters
+    // Clear all filters omits defaults from URL (clearOnDefault)
     await page.getByRole('button', { name: 'Clear all' }).click()
     await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '',
+        }),
+      )
+    })
 
-    // Search resets to page 1 and shows removable chip
+    // Search updates UI immediately and debounces URL update by 300ms
     const searchInput = page.getByRole('searchbox')
-    await searchInput.fill('PAS-001')
-    await expect.element(page.getByText('Search: PAS-001')).toBeVisible()
-    await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
+    await searchInput.click()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      onUrlUpdate.mockClear()
+      await userEvent.keyboard('PAS-001')
+      await expect.element(page.getByText('Search: PAS-001')).toBeVisible()
+      await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
+      await vi.advanceTimersByTimeAsync(299)
+      expect(onUrlUpdate).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(60)
+      expect(onUrlUpdate).toHaveBeenCalledTimes(1)
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          options: expect.objectContaining({ history: 'replace', shallow: true }),
+          queryString: '?q=PAS-001',
+        }),
+      )
 
-    // Removing search chip restores list
-    await page.getByRole('button', { name: 'Remove filter Search: PAS-001' }).click()
+      // Clearing search flushes URL immediately without waiting 300ms debounce
+      onUrlUpdate.mockClear()
+      await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}{Backspace}')
+      await vi.advanceTimersByTimeAsync(60)
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '',
+        }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
     await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
 
     // Sort Select
     await page.getByRole('combobox', { name: 'Sort' }).click()
     await page.getByRole('option', { name: 'Price: High to low' }).click()
-    expect(mockRouterReplace).toHaveBeenLastCalledWith('/dashboard/products?sort=price_desc', {
-      scroll: false,
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          options: expect.objectContaining({ history: 'replace', shallow: true }),
+          queryString: '?sort=price_desc',
+        }),
+      )
     })
   })
 
@@ -278,17 +359,19 @@ describe('ProductsWorkspace', () => {
     await expect.element(page.getByRole('link', { name: 'Add product' }).nth(1)).toBeVisible()
     await emptyRender.unmount()
 
-    await renderWorkspace({
-      initialProducts: [createProduct({ id: 'p-1', name: 'Matcha Latte' })],
-      initialSearchParams: { q: 'NonExistent' },
-      maxProducts: 20,
-    })
+    await renderWorkspace(
+      {
+        initialProducts: [createProduct({ id: 'p-1', name: 'Matcha Latte' })],
+        maxProducts: 20,
+      },
+      'en',
+      { searchParams: { q: 'NonExistent' } },
+    )
 
     await expect.element(page.getByText('No products match "NonExistent"')).toBeVisible()
     await page.getByRole('button', { name: 'Clear search & filters' }).click()
     await expect.element(page.getByRole('link', { name: 'Matcha Latte' })).toBeVisible()
   })
-
   it('navigates on row click, isolates checkbox selection, and exposes accessible row Actions menu', async () => {
     const product = createProduct({
       id: 'prod-123',
@@ -306,7 +389,8 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('checkbox', { name: 'Select Kopi Aren' }).click()
     expect(mockRouterPush).not.toHaveBeenCalled()
     await expect.element(page.getByText('1 selected')).toBeVisible()
-
+    const selectedRow = page.getByRole('row', { name: /Kopi Aren/ })
+    await expect.element(selectedRow).toHaveAttribute('data-state', 'selected')
     // Actions menu button has accessible label and does not trigger row navigation
     await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
     expect(mockRouterPush).not.toHaveBeenCalled()
@@ -321,25 +405,26 @@ describe('ProductsWorkspace', () => {
 
     await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect.element(page.getByText('Delete "Kopi Aren"?')).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
-
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
     // Clicking non-interactive cell navigates to edit
     await page.getByText('8 in stock').click()
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products/prod-123/edit')
   })
-
   it('preserves untracked stock URL filter chip even though popover omits Untracked checkbox', async () => {
-    await renderWorkspace({
-      initialSearchParams: { stock: 'untracked' },
-      maxProducts: 20,
-      initialProducts: [
-        createProduct({ id: 'p-1', name: 'Untracked Item', stock: null }),
-        createProduct({ id: 'p-2', name: 'Tracked Item', stock: 10 }),
-      ],
-    })
+    await renderWorkspace(
+      {
+        maxProducts: 20,
+        initialProducts: [
+          createProduct({ id: 'p-1', name: 'Untracked Item', stock: null }),
+          createProduct({ id: 'p-2', name: 'Tracked Item', stock: 10 }),
+        ],
+      },
+      'en',
+      { searchParams: { stock: 'untracked' } },
+    )
 
     await expect.element(page.getByText('Stock: Untracked')).toBeVisible()
     await expect.element(page.getByRole('link', { name: 'Untracked Item' })).toBeVisible()
@@ -383,8 +468,8 @@ describe('ProductsWorkspace', () => {
   it('opens DeleteProductsDialog from BulkActionsBar and row Actions menu with warning copy', async () => {
     const mockDeleteSingle = vi.mocked(deleteProductAction)
     const mockBulkDelete = vi.mocked(bulkDeleteProductsAction)
-    mockDeleteSingle.mockResolvedValue({ data: { success: true }, success: true })
-    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 }, success: true })
+    mockDeleteSingle.mockResolvedValue({ data: { success: true } })
+    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 } })
 
     const productA = createProduct({
       id: '11111111-1111-4111-8111-111111111111',
@@ -403,7 +488,7 @@ describe('ProductsWorkspace', () => {
     // Row Actions -> Delete opens single DeleteProductsDialog
     await page.getByRole('button', { name: 'Actions for Kopi Tubruk' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect.element(page.getByText('Delete "Kopi Tubruk"?')).toBeVisible()
     await expect
       .element(
@@ -415,7 +500,9 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('button', { name: 'Delete product' }).click()
 
     await vi.waitFor(() => {
-      expect(mockDeleteSingle).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111')
+      expect(mockDeleteSingle).toHaveBeenCalledWith({
+        productId: '11111111-1111-4111-8111-111111111111',
+      })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
 
@@ -424,7 +511,7 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('checkbox', { name: 'Select Teh Tarik' }).click()
     await page.getByRole('button', { name: 'Delete' }).click()
 
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect
       .element(
         page.getByText(
@@ -435,10 +522,12 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('button', { name: 'Delete 2 products' }).click()
 
     await vi.waitFor(() => {
-      expect(mockBulkDelete).toHaveBeenCalledWith([
-        '11111111-1111-4111-8111-111111111111',
-        '22222222-2222-4222-8222-222222222222',
-      ])
+      expect(mockBulkDelete).toHaveBeenCalledWith({
+        productIds: [
+          '11111111-1111-4111-8111-111111111111',
+          '22222222-2222-4222-8222-222222222222',
+        ],
+      })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(2)
     await expect.element(page.getByText('2 selected')).not.toBeInTheDocument()

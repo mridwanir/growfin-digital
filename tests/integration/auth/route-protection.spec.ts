@@ -1,13 +1,19 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { inArray } from 'drizzle-orm'
-import { redirect } from 'next/navigation'
+import { NextIntlClientProvider } from 'next-intl'
+import { notFound, redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import OnboardingPage from '@/app/(auth)/onboarding/page'
+import OnboardingPreviewPage from '@/app/(auth)/onboarding/preview/page'
+import OnboardingPublishPage from '@/app/(auth)/onboarding/publish/page'
+import RegisterPage from '@/app/(auth)/register/page'
 import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
 import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
 import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
@@ -33,17 +39,10 @@ import {
   updateTenantSettingsAction,
 } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
-import {
-  createCustomerSession,
-  createMerchantSession,
-  createUnauthenticatedSession,
-} from '../../fixtures/session-fixture'
+import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
-
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-}))
 
 vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'id'),
@@ -52,6 +51,9 @@ vi.mock('next-intl/server', () => ({
 
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => ''),
+  notFound: vi.fn(() => {
+    throw new Error('NEXT_NOT_FOUND')
+  }),
   permanentRedirect: vi.fn((url: string) => {
     throw new Error(`NEXT_PERMANENT_REDIRECT:${url}`)
   }),
@@ -76,40 +78,37 @@ describe('Route Protection & Authorization Seam', () => {
   describe('server Actions Authorization Seam', () => {
     describe('unauthenticated requests (null session)', () => {
       beforeEach(() => {
-        vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
       })
 
       it('rejects updateTenantSettingsAction with Unauthorized error', async () => {
         const result = await updateTenantSettingsAction({ address: 'Jl. Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects createProductCategoryAction with Unauthorized error', async () => {
         const result = await createProductCategoryAction({ name: 'Kategori Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductCategoryAction with Unauthorized error', async () => {
-        const result = await updateProductCategoryAction(mockCategoryId, {
+        const result = await updateProductCategoryAction({
           name: 'Kategori Baru',
+          categoryId: mockCategoryId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductCategoryAction with Unauthorized error', async () => {
-        const result = await deleteProductCategoryAction(mockCategoryId)
+        const result = await deleteProductCategoryAction({ categoryId: mockCategoryId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
@@ -119,33 +118,31 @@ describe('Route Protection & Authorization Seam', () => {
           basePrice: 10000,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductAction with Unauthorized error', async () => {
-        const result = await updateProductAction(mockProductId, {
+        const result = await updateProductAction({
           name: 'Produk Edit',
+          productId: mockProductId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductAction with Unauthorized error', async () => {
-        const result = await deleteProductAction(mockProductId)
+        const result = await deleteProductAction({ productId: mockProductId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
     })
 
     describe('requests with missing session user or user id', () => {
       beforeEach(() => {
-        vi.spyOn(auth, 'getSession').mockResolvedValue(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValue(
           createMerchantSession({
             name: 'Missing User',
             email: 'missing@example.com',
@@ -158,34 +155,31 @@ describe('Route Protection & Authorization Seam', () => {
       it('rejects updateTenantSettingsAction when user id is empty', async () => {
         const result = await updateTenantSettingsAction({ address: 'Jl. Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects createProductCategoryAction when user id is empty', async () => {
         const result = await createProductCategoryAction({ name: 'Kategori Test' })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductCategoryAction when user id is empty', async () => {
-        const result = await updateProductCategoryAction(mockCategoryId, {
+        const result = await updateProductCategoryAction({
           name: 'Kategori Baru',
+          categoryId: mockCategoryId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductCategoryAction when user id is empty', async () => {
-        const result = await deleteProductCategoryAction(mockCategoryId)
+        const result = await deleteProductCategoryAction({ categoryId: mockCategoryId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
@@ -195,48 +189,24 @@ describe('Route Protection & Authorization Seam', () => {
           basePrice: 10000,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects updateProductAction when user id is empty', async () => {
-        const result = await updateProductAction(mockProductId, {
+        const result = await updateProductAction({
           name: 'Produk Edit',
+          productId: mockProductId,
         })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
 
       it('rejects deleteProductAction when user id is empty', async () => {
-        const result = await deleteProductAction(mockProductId)
+        const result = await deleteProductAction({ productId: mockProductId })
         expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
-        })
-      })
-    })
-
-    describe('requests with customer session without user id', () => {
-      beforeEach(() => {
-        vi.spyOn(auth, 'getSession').mockResolvedValue(
-          createCustomerSession({
-            name: 'Customer User',
-            email: 'customer@example.com',
-            userId: '',
-          }),
-        )
-      })
-
-      it('rejects updateTenantSettingsAction when user id is empty', async () => {
-        const result = await updateTenantSettingsAction({
-          name: 'Toko Baru',
-        })
-        expect(result).toEqual({
-          error: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-          success: false,
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
       })
     })
@@ -245,7 +215,7 @@ describe('Route Protection & Authorization Seam', () => {
   describe('remaining Protected Route Handlers', () => {
     describe('POST /api/storage/upload', () => {
       it('returns 401 Unauthorized for unauthenticated requests', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         const req = new NextRequest('http://localhost:3000/api/storage/upload', {
           method: 'POST',
@@ -258,7 +228,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('returns 401 Unauthorized when session user is missing', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ user: null }))
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ user: null }),
+        )
         const req = new NextRequest('http://localhost:3000/api/storage/upload', {
           method: 'POST',
         })
@@ -272,7 +244,7 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('POST /api/storage/delete', () => {
       it('returns 401 Unauthorized for unauthenticated requests', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         const req = new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: 'test.jpg' }),
@@ -287,7 +259,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('returns 401 Unauthorized when session user is missing', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ user: null }))
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ user: null }),
+        )
         const req = new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: 'test.jpg' }),
           headers: { 'Content-Type': 'application/json' },
@@ -397,7 +371,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects unauthenticated caller to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         DashboardLayout({
@@ -408,7 +382,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects caller with missing session user id to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: '',
         }),
@@ -423,7 +397,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects caller accessing unowned or zero tenant to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: otherUserId,
         }),
@@ -438,8 +412,9 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('renders layout shell wrapping children for authorized merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
+          activeOrganizationId: ownerFixture.tenantId,
           userId: ownerUserId,
         }),
       )
@@ -459,7 +434,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('protects /dashboard/editor with DashboardGuard and renders full viewport without sidebar chrome', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         DashboardGuard({
@@ -468,9 +443,19 @@ describe('Route Protection & Authorization Seam', () => {
       ).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
 
-      vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ userId: ownerUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ userId: ownerUserId }))
+      vi.spyOn(auth.api, 'getSession')
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: ownerFixture.tenantId,
+            userId: ownerUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: ownerFixture.tenantId,
+            userId: ownerUserId,
+          }),
+        )
 
       const guarded = await DashboardGuard({
         children: await StorefrontEditorPage(),
@@ -542,14 +527,14 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects unauthenticated caller to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
     })
 
     it('redirects caller with missing session user id to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: '',
         }),
@@ -560,8 +545,9 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('renders store overview without redirecting to slug for single-tenant merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
           userId: singleTenantUserId,
         }),
       )
@@ -570,7 +556,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(singleTenantFixture.slug)
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -578,7 +564,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('renders active store overview for multi-tenant merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: multiTenantFixtureA.tenantId,
           userId: multiTenantUserId,
@@ -589,7 +575,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(multiTenantFixtureA.slug)
       expect(html).toContain('href="/dashboard/products"')
       expect(html).toContain('href="/dashboard/settings"')
@@ -597,7 +583,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects zero-tenant merchant to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: zeroTenantUserId,
         }),
@@ -605,6 +591,46 @@ describe('Route Protection & Authorization Seam', () => {
 
       await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
       expect(redirect).toHaveBeenCalledWith('/onboarding')
+    })
+
+    it('redirects signed-in Tenant owners visiting /onboarding or /register straight to /dashboard even when activeOrganizationId is null', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: singleTenantUserId,
+        }),
+      )
+
+      await expect(
+        OnboardingPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: singleTenantUserId,
+        }),
+      )
+
+      await expect(
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it('redirects zero-tenant signed-in user visiting /register?plan=scale to /onboarding?plan=scale', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: zeroTenantUserId,
+        }),
+      )
+
+      await expect(
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'scale' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/onboarding?plan=scale')
+      expect(redirect).toHaveBeenCalledWith('/onboarding?plan=scale')
     })
   })
 
@@ -708,14 +734,14 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('tenant overview page (/dashboard)', () => {
       it('redirects unauthenticated caller to /login', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/login')
         expect(redirect).toHaveBeenCalledWith('/login')
       })
 
       it('redirects caller with no store to /onboarding', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             userId: unownedUserId,
           }),
@@ -726,8 +752,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('renders tenant overview with analytics metrics and quick store links', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
           }),
         )
@@ -736,7 +763,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain(singleTenantFixture.tenant.name)
         expect(html).toContain(singleTenantFixture.slug)
         expect(html).toContain('Bandung')
@@ -750,14 +777,14 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('tenant settings page (/dashboard/settings)', () => {
       it('redirects unauthenticated caller to /login', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         await expect(TenantSettingsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
         expect(redirect).toHaveBeenCalledWith('/login')
       })
 
       it('redirects caller with no store to /onboarding', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             userId: unownedUserId,
           }),
@@ -768,8 +795,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('loads settings for active tenant', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
           }),
         )
@@ -778,7 +806,7 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
         expect(html).toContain('Bandung')
         expect(html).toContain('+62')
@@ -789,14 +817,14 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('tenant products page (/dashboard/products)', () => {
       it('redirects unauthenticated caller to /login', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         await expect(TenantProductsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
         expect(redirect).toHaveBeenCalledWith('/login')
       })
 
       it('redirects caller with no store to /onboarding', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             userId: unownedUserId,
           }),
@@ -807,8 +835,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('loads categories and products for active tenant', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
           }),
         )
@@ -817,13 +846,362 @@ describe('Route Protection & Authorization Seam', () => {
         expect(element).toBeDefined()
         expect(redirect).not.toHaveBeenCalled()
 
-        const html = renderToStaticMarkup(element)
+        const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
         expect(html).toContain('Produk')
         expect(html).toContain('Total Produk')
         expect(html).toContain('Kopi Susu Spesial')
         expect(html).toContain('Kopi Susu Gula Aren Enak')
         expect(html).not.toContain('?tenant=')
       })
+    })
+  })
+
+  describe('onboarding draft preview route (/onboarding/preview) seam', () => {
+    const draftOwnerId = crypto.randomUUID()
+    const paidOwnerId = crypto.randomUUID()
+    const nonDraftOwnerId = crypto.randomUUID()
+    const zeroTenantPreviewUserId = crypto.randomUUID()
+    let draftFixture: TestTenantFixture
+    let paidFixture: TestTenantFixture
+    let nonDraftFixture: TestTenantFixture
+
+    beforeAll(async () => {
+      const now = Date.now()
+      await db
+        .insert(user)
+        .values([
+          {
+            id: draftOwnerId,
+            name: 'Draft Owner',
+            email: `draft-preview-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: paidOwnerId,
+            name: 'Paid Owner',
+            email: `paid-preview-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: nonDraftOwnerId,
+            name: 'Non-Draft Owner',
+            email: `nondraft-preview-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: zeroTenantPreviewUserId,
+            name: 'Zero Tenant Preview User',
+            email: `zero-preview-${now}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
+
+      draftFixture = await createTestTenant({
+        name: 'Kopi Draft Preview',
+        packageTier: null,
+        slug: `kopi-draft-preview-${now}`,
+        status: 'draft',
+        userId: draftOwnerId,
+      })
+
+      paidFixture = await createTestTenant({
+        name: 'Kopi Paid Tenant',
+        packageTier: 'growth',
+        slug: `kopi-paid-preview-${now}`,
+        status: 'published',
+        userId: paidOwnerId,
+      })
+
+      nonDraftFixture = await createTestTenant({
+        name: 'Kopi Non Draft',
+        packageTier: null,
+        slug: `kopi-nondraft-preview-${now}`,
+        status: 'published',
+        userId: nonDraftOwnerId,
+      })
+    })
+
+    afterAll(async () => {
+      await draftFixture?.cleanup()
+      await paidFixture?.cleanup()
+      await nonDraftFixture?.cleanup()
+      await db
+        .delete(user)
+        .where(
+          inArray(user.id, [draftOwnerId, paidOwnerId, nonDraftOwnerId, zeroTenantPreviewUserId]),
+        )
+    })
+
+    it('redirects unauthenticated visitors on /onboarding/preview to /login', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+
+      await expect(OnboardingPreviewPage({})).rejects.toThrow('NEXT_REDIRECT:/login')
+      expect(redirect).toHaveBeenCalledWith('/login')
+    })
+
+    it('redirects zero-tenant merchants on /onboarding/preview to /onboarding', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: zeroTenantPreviewUserId,
+        }),
+      )
+
+      await expect(OnboardingPreviewPage({})).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+      expect(redirect).toHaveBeenCalledWith('/onboarding')
+    })
+
+    it('redirects already-paid and non-draft tenants on /onboarding/preview to /dashboard', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: paidFixture.tenantId,
+          userId: paidOwnerId,
+        }),
+      )
+
+      await expect(OnboardingPreviewPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: nonDraftFixture.tenantId,
+          userId: nonDraftOwnerId,
+        }),
+      )
+
+      await expect(OnboardingPreviewPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it('renders full-width DraftPreviewStep for draft owner with sandboxed /preview/[slug] iframe and sanitized ?plan= forwarding', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: draftFixture.tenantId,
+          userId: draftOwnerId,
+        }),
+      )
+
+      const element = await OnboardingPreviewPage({
+        searchParams: Promise.resolve({ plan: 'growth' }),
+      })
+      expect(redirect).not.toHaveBeenCalled()
+      expect(notFound).not.toHaveBeenCalled()
+
+      const previewProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: element,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
+      const html = renderToStaticMarkup(React.createElement(NextIntlClientProvider, previewProps))
+
+      expect(html).toContain(`src="/preview/${draftFixture.slug}"`)
+      expect(html).toContain('sandbox="allow-scripts allow-same-origin allow-forms"')
+      expect(html).toContain('href="/dashboard"')
+      expect(html).toContain('href="/dashboard/editor"')
+      expect(html).toContain('href="/onboarding/publish?plan=growth"')
+      expect(html).toContain(draftFixture.slug)
+      expect(html).not.toContain('shell.showcase')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: draftFixture.tenantId,
+          userId: draftOwnerId,
+        }),
+      )
+
+      const invalidPlanElement = await OnboardingPreviewPage({
+        searchParams: Promise.resolve({ plan: 'enterprise' }),
+      })
+      const invalidPlanProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: invalidPlanElement,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
+      const invalidPlanHtml = renderToStaticMarkup(
+        React.createElement(NextIntlClientProvider, invalidPlanProps),
+      )
+      expect(invalidPlanHtml).toContain('href="/onboarding/publish"')
+      expect(invalidPlanHtml).not.toContain('?plan=enterprise')
+    })
+  })
+
+  describe('onboarding publish route (/onboarding/publish) seam', () => {
+    const draftOwnerId = crypto.randomUUID()
+    const paidOwnerId = crypto.randomUUID()
+    const expiredOwnerId = crypto.randomUUID()
+    const zeroTenantPublishUserId = crypto.randomUUID()
+    let draftFixture: TestTenantFixture
+    let paidFixture: TestTenantFixture
+    let expiredFixture: TestTenantFixture
+
+    beforeAll(async () => {
+      const now = Date.now()
+      await db
+        .insert(user)
+        .values([
+          {
+            id: draftOwnerId,
+            name: 'Draft Publish Owner',
+            email: `draft-publish-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: paidOwnerId,
+            name: 'Paid Publish Owner',
+            email: `paid-publish-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: expiredOwnerId,
+            name: 'Expired Publish Owner',
+            email: `expired-publish-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: zeroTenantPublishUserId,
+            name: 'Zero Tenant Publish User',
+            email: `zero-publish-${now}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
+
+      draftFixture = await createTestTenant({
+        name: 'Kopi Draft Publish',
+        packageTier: null,
+        slug: `kopi-draft-publish-${now}`,
+        status: 'draft',
+        userId: draftOwnerId,
+      })
+
+      paidFixture = await createTestTenant({
+        name: 'Kopi Paid Publish',
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        slug: `kopi-paid-publish-${now}`,
+        status: 'published',
+        userId: paidOwnerId,
+      })
+
+      expiredFixture = await createTestTenant({
+        name: 'Kopi Expired Publish',
+        packageTier: 'starter',
+        siteActiveUntil: new Date(now - 86_400_000),
+        slug: `kopi-expired-publish-${now}`,
+        status: 'published',
+        userId: expiredOwnerId,
+      })
+    })
+
+    afterAll(async () => {
+      await draftFixture?.cleanup()
+      await paidFixture?.cleanup()
+      await expiredFixture?.cleanup()
+      await db
+        .delete(user)
+        .where(
+          inArray(user.id, [draftOwnerId, paidOwnerId, expiredOwnerId, zeroTenantPublishUserId]),
+        )
+    })
+
+    it('redirects unauthenticated visitors on /onboarding/publish to /login', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/login')
+      expect(redirect).toHaveBeenCalledWith('/login')
+    })
+
+    it('redirects zero-tenant merchants on /onboarding/publish to /onboarding', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: zeroTenantPublishUserId,
+        }),
+      )
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+      expect(redirect).toHaveBeenCalledWith('/onboarding')
+    })
+
+    it('redirects already-paid active and expired published tenants on /onboarding/publish to /dashboard', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: paidFixture.tenantId,
+          userId: paidOwnerId,
+        }),
+      )
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: expiredFixture.tenantId,
+          userId: expiredOwnerId,
+        }),
+      )
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it('renders ChoosePlanStep for draft tenants with sanitized ?plan= forwarding', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: draftFixture.tenantId,
+          userId: draftOwnerId,
+        }),
+      )
+
+      const draftElement = await OnboardingPublishPage({
+        searchParams: Promise.resolve({ plan: 'growth' }),
+      })
+      expect(redirect).not.toHaveBeenCalled()
+      expect(notFound).not.toHaveBeenCalled()
+
+      const draftProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: draftElement,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
+      const draftHtml = renderToStaticMarkup(
+        React.createElement(NextIntlClientProvider, draftProps),
+      )
+
+      expect(draftHtml).toContain('href="/onboarding/preview"')
+      expect(draftHtml).toContain('href="/dashboard"')
+      expect(draftHtml).toContain(draftFixture.slug)
+      expect(draftHtml).toContain('Dipilih · Growth')
+      expect(draftHtml).toContain('Growth · Rp')
+      expect(draftHtml).not.toContain('shell.showcase')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: draftFixture.tenantId,
+          userId: draftOwnerId,
+        }),
+      )
+
+      const invalidPlanElement = await OnboardingPublishPage({
+        searchParams: Promise.resolve({ plan: 'enterprise' }),
+      })
+      const invalidPlanProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: invalidPlanElement,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
+      const invalidPlanHtml = renderToStaticMarkup(
+        React.createElement(NextIntlClientProvider, invalidPlanProps),
+      )
+
+      expect(invalidPlanHtml).toContain(draftFixture.slug)
+      expect(invalidPlanHtml).toContain('Dipilih · Scale')
+      expect(invalidPlanHtml).toContain('Scale · Rp')
     })
   })
 })

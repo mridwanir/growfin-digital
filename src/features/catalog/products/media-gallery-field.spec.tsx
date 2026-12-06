@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { MediaGalleryField } from './media-gallery-field'
 
@@ -47,7 +47,7 @@ async function renderGallery(
   props: React.ComponentProps<typeof ControlledGalleryHarness> = {},
   locale: 'id' | 'en' = 'en',
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return await render(
     <NextIntlClientProvider
       locale={locale}
@@ -310,5 +310,90 @@ describe('MediaGalleryField', () => {
     await expect
       .element(triggerButton)
       .toHaveAttribute('aria-describedby', `${alertId} product-media-error`)
+  })
+
+  it('reorders photos with ArrowLeft/ArrowRight buttons separated by gap-3, updates primary imageStorageKey, and announces moves', async () => {
+    const onChangeSpy = vi.fn()
+    await renderGallery({
+      initialValue: {
+        imageGallery: ['https://cdn.example.com/p2.jpg', 'https://cdn.example.com/p3.jpg'],
+        imageStorageKey: 'uploads/t1/products/p1.jpg',
+        imageUrl: 'https://cdn.example.com/p1.jpg',
+      },
+      onChangeSpy,
+    })
+
+    const moveFirstEarlier = page.getByRole('button', { name: 'Move photo 1 earlier' })
+    const moveFirstLater = page.getByRole('button', { name: 'Move photo 1 later' })
+    const moveThirdLater = page.getByRole('button', { name: 'Move photo 3 later' })
+
+    await expect.element(moveFirstEarlier).toBeDisabled()
+    await expect.element(moveFirstLater).toBeEnabled()
+    await expect.element(moveThirdLater).toBeDisabled()
+
+    const earlierRect = (await moveFirstEarlier.element()).getBoundingClientRect()
+    const laterRect = (await moveFirstLater.element()).getBoundingClientRect()
+    expect(laterRect.left - earlierRect.right).toBeGreaterThanOrEqual(12)
+
+    // Move photo 1 (primary) later -> photo 2 becomes primary
+    await moveFirstLater.click()
+    expect(onChangeSpy).toHaveBeenLastCalledWith({
+      imageGallery: ['https://cdn.example.com/p1.jpg', 'https://cdn.example.com/p3.jpg'],
+      imageStorageKey: null,
+      imageUrl: 'https://cdn.example.com/p2.jpg',
+    })
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved photo 1 to position 2 of 3')
+
+    // Move photo 2 (now p1.jpg) back earlier -> restores primary key
+    await page.getByRole('button', { name: 'Move photo 2 earlier' }).click()
+    expect(onChangeSpy).toHaveBeenLastCalledWith({
+      imageGallery: ['https://cdn.example.com/p2.jpg', 'https://cdn.example.com/p3.jpg'],
+      imageStorageKey: 'uploads/t1/products/p1.jpg',
+      imageUrl: 'https://cdn.example.com/p1.jpg',
+    })
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved photo 2 to position 1 of 3')
+  })
+
+  it('retains keyboard focus across non-boundary and boundary photo moves and supports id locale', async () => {
+    await renderGallery({
+      initialValue: {
+        imageGallery: ['https://cdn.example.com/p2.jpg', 'https://cdn.example.com/p3.jpg'],
+        imageStorageKey: 'uploads/t1/products/p1.jpg',
+        imageUrl: 'https://cdn.example.com/p1.jpg',
+      },
+    })
+
+    // Moving photo 3 earlier to index 1 (non-boundary) keeps focus on Move photo 2 earlier
+    const moveThirdEarlier = page.getByRole('button', { name: 'Move photo 3 earlier' })
+    await moveThirdEarlier.click()
+    await expect.element(page.getByRole('button', { name: 'Move photo 2 earlier' })).toHaveFocus()
+
+    // Continuing with Enter moves photo 2 (p3) to index 0 (first boundary) and hands focus to Move photo 1 later
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('button', { name: 'Move photo 1 later' })).toHaveFocus()
+
+    // Moving photo 2 later to index 2 (last boundary) hands focus to Move photo 3 earlier
+    const moveSecondLater = page.getByRole('button', { name: 'Move photo 2 later' })
+    await moveSecondLater.click()
+    await expect.element(page.getByRole('button', { name: 'Move photo 3 earlier' })).toHaveFocus()
+
+    await renderGallery(
+      {
+        initialValue: {
+          imageGallery: ['https://cdn.example.com/p2.jpg'],
+          imageStorageKey: null,
+          imageUrl: 'https://cdn.example.com/p1.jpg',
+        },
+      },
+      'id',
+    )
+    await expect.element(page.getByRole('button', { name: 'Geser foto 1 ke depan' })).toBeDisabled()
+    await expect
+      .element(page.getByRole('button', { name: 'Geser foto 1 ke belakang' }))
+      .toBeEnabled()
   })
 })

@@ -1,9 +1,11 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { eq, inArray } from 'drizzle-orm'
+import { NextIntlClientProvider } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
+import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,10 +37,6 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-}))
-
 vi.mock('next/navigation', () => ({
   usePathname: vi.fn(() => '/dashboard/products/categories'),
   notFound: vi.fn(() => {
@@ -61,6 +59,12 @@ vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'en'),
   setRequestLocale: vi.fn(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  timeZone: string
+}>
 
 describe('/dashboard/products/categories route & persistence integration', () => {
   const activeFixtures: TestTenantFixture[] = []
@@ -87,7 +91,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
   })
 
   it('redirects unauthenticated caller to /login', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     await expect(ProductCategoriesPage()).rejects.toThrow('NEXT_REDIRECT:/login')
     expect(redirect).toHaveBeenCalledWith('/login')
@@ -103,7 +107,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       emailVerified: true,
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         userId: zeroTenantUserId,
       }),
@@ -153,7 +157,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       status: 'active',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,
@@ -163,7 +167,9 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const element = await ProductCategoriesPage()
     expect(redirect).not.toHaveBeenCalled()
 
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
     expect(html).toContain('Categories')
     expect(html).toContain('Categories: 2 / 5')
     expect(html).toContain('Whole Bean Coffee')
@@ -180,14 +186,20 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       { name: 'Merchandise', organizationId: fixture.tenantId, slug: 'merchandise', sortOrder: 4 },
     ])
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,
       }),
     )
 
-    const cappedHtml = renderToStaticMarkup(await ProductCategoriesPage())
+    const cappedHtml = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        await ProductCategoriesPage(),
+      ),
+    )
     expect(cappedHtml).toContain('Categories: 5 / 5')
     expect(cappedHtml).toContain('Upgrade plan')
     expect(cappedHtml).toContain('href="/dashboard/settings?tab=billing"')
@@ -237,17 +249,19 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       })
       .returning()
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,
       }),
     )
 
-    const reorderResult = await reorderProductCategoriesAction([catB.id, catA.id])
-    expect(reorderResult.success).toBe(true)
-    if (!reorderResult.success) {
-      throw new Error(reorderResult.error)
+    const reorderResult = await reorderProductCategoriesAction({
+      orderedIds: [catB.id, catA.id],
+    })
+    expect(reorderResult.data).toBeDefined()
+    if (reorderResult.data === undefined) {
+      throw new Error(reorderResult.serverError ?? 'Expected category reorder to succeed')
     }
     expect(reorderResult.data.map(item => item.id)).toEqual([catB.id, catA.id])
     expect(reorderResult.data.map(item => item.sortOrder)).toEqual([0, 1])
@@ -255,9 +269,8 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fetchedAfterReorder = await getTenantCategories(fixture.tenantId, userId)
     expect(fetchedAfterReorder?.map(item => item.id)).toEqual([catB.id, catA.id])
 
-    const deleteResult = await deleteProductCategoryAction(catA.id)
-    expect(deleteResult).toEqual({ data: { success: true }, success: true })
-
+    const deleteResult = await deleteProductCategoryAction({ categoryId: catA.id })
+    expect(deleteResult).toEqual({ data: { success: true } })
     const [productAfterDelete] = await db
       .select()
       .from(products)
@@ -265,9 +278,75 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     expect(productAfterDelete).toBeDefined()
     expect(productAfterDelete.categoryId).toBeNull()
 
-    const pageHtml = renderToStaticMarkup(await ProductCategoriesPage())
+    const pageHtml = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        await ProductCategoriesPage(),
+      ),
+    )
     expect(pageHtml).toContain('Categories: 1 / 5')
     expect(pageHtml).toContain('Tea')
     expect(pageHtml).not.toContain('Espresso')
+  })
+
+  it('renders paid-tier Move-to-top/bottom controls and persists multi-item reorder across route reload', async () => {
+    const userId = crypto.randomUUID()
+    createdUserIds.push(userId)
+
+    const fixture = await createTestTenant({
+      name: 'Paid Roastery',
+      defaultLocale: 'en',
+      packageTier: 'growth',
+      status: 'published',
+      userId,
+    })
+    activeFixtures.push(fixture)
+
+    const [cat1, cat2, cat3] = await db
+      .insert(categories)
+      .values([
+        { name: 'Beans', organizationId: fixture.tenantId, slug: 'beans', sortOrder: 0 },
+        { name: 'Drinks', organizationId: fixture.tenantId, slug: 'drinks', sortOrder: 1 },
+        { name: 'Snacks', organizationId: fixture.tenantId, slug: 'snacks', sortOrder: 2 },
+      ])
+      .returning()
+
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({
+        activeOrganizationId: fixture.tenantId,
+        userId,
+      }),
+    )
+
+    const initialHtml = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        await ProductCategoriesPage(),
+      ),
+    )
+    expect(initialHtml).toContain('Categories: 3 / 20')
+    expect(initialHtml).toContain('More reorder actions for Snacks')
+    expect(initialHtml).not.toContain('draggable="true"')
+
+    const reorderResult = await reorderProductCategoriesAction({
+      orderedIds: [cat3.id, cat1.id, cat2.id],
+    })
+    expect(reorderResult.data?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual([
+      { id: cat3.id, sortOrder: 0 },
+      { id: cat1.id, sortOrder: 1 },
+      { id: cat2.id, sortOrder: 2 },
+    ])
+
+    const reloadedHtml = renderToStaticMarkup(
+      React.createElement(
+        IntlProvider,
+        { locale: 'en', timeZone: 'Asia/Jakarta' },
+        await ProductCategoriesPage(),
+      ),
+    )
+    expect(reloadedHtml.indexOf('Snacks')).toBeLessThan(reloadedHtml.indexOf('Beans'))
+    expect(reloadedHtml.indexOf('Beans')).toBeLessThan(reloadedHtml.indexOf('Drinks'))
   })
 })

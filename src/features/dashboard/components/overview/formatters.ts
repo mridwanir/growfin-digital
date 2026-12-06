@@ -1,8 +1,12 @@
+import type { TrafficChannelLabels } from '../labels'
 import type { AnalyticsRange, TrafficSourceItem } from '@/features/analytics'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 export interface ActivityDateFormatter {
-  dateTime: (value: Date, options?: { day?: 'numeric'; month?: 'short' }) => string
+  dateTime: (
+    value: Date,
+    options?: { day?: 'numeric'; month?: 'short'; timeZone?: string },
+  ) => string
 }
 
 const ISO_DAY_BUCKET_REGEX = /^\d{4}-\d{2}-\d{2}$/
@@ -18,9 +22,9 @@ export function formatActivityBucketLabel(
   }
 
   if (ISO_DAY_BUCKET_REGEX.test(bucketKey)) {
-    const parsed = new Date(`${bucketKey}T00:00:00+07:00`)
+    const parsed = new Date(`${bucketKey}T12:00:00Z`)
     if (!Number.isNaN(parsed.getTime())) {
-      return formatter.dateTime(parsed, { day: 'numeric', month: 'short' })
+      return formatter.dateTime(parsed, { day: 'numeric', month: 'short', timeZone: 'UTC' })
     }
   }
 
@@ -29,27 +33,21 @@ export function formatActivityBucketLabel(
 
 export function resolveTrafficChannelLabel(
   item: Pick<TrafficSourceItem, 'channelKey' | 'isCanonicalGroup' | 'label'>,
-  t: LocaleTranslator<'dashboard'>,
+  translatorOrLabels: LocaleTranslator<'dashboard'> | TrafficChannelLabels,
 ): string {
   if (!item.isCanonicalGroup) {
     return item.label
   }
 
   switch (item.channelKey) {
-    case 'direct': {
-      return t('overview.traffic.channels.direct')
-    }
-    case 'organic': {
-      return t('overview.traffic.channels.organic')
-    }
-    case 'social': {
-      return t('overview.traffic.channels.social')
-    }
-    case 'utm': {
-      return t('overview.traffic.channels.utm')
-    }
+    case 'direct':
+    case 'organic':
+    case 'social':
+    case 'utm':
     case 'whatsapp': {
-      return t('overview.traffic.channels.whatsapp')
+      return typeof translatorOrLabels === 'function'
+        ? translatorOrLabels(`overview.traffic.channels.${item.channelKey}`)
+        : translatorOrLabels[item.channelKey]
     }
     default: {
       return item.label

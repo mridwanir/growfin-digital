@@ -1,11 +1,11 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { bulkUpdateProductsAction, updateStockAction } from '../actions'
 import { BulkActionsBar } from './bulk-actions-bar'
@@ -36,14 +36,14 @@ const PRODUCT_ID_1 = '11111111-1111-4111-8111-111111111111'
 const PRODUCT_ID_2 = '22222222-2222-4222-8222-222222222222'
 const CATEGORY_ID_1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 
-function makeProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function makeProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: PRODUCT_ID_1,
     name: 'Aceh Gayo Beans',
     basePrice: 35000,
     categoryId: CATEGORY_ID_1,
     categoryName: 'Whole Bean',
-    createdAt: '2026-11-01T10:00:00.000Z',
+    createdAt: new Date('2026-11-01T10:00:00.000Z'),
     description: 'Single origin beans',
     duration: null,
     imageGallery: [],
@@ -56,7 +56,7 @@ function makeProduct(overrides: Partial<SerializedProduct> = {}): SerializedProd
     specifications: [],
     status: 'active',
     stock: 142,
-    updatedAt: '2026-11-01T10:00:00.000Z',
+    updatedAt: new Date('2026-11-01T10:00:00.000Z'),
     variants: [
       {
         id: 'var-1',
@@ -73,7 +73,7 @@ function makeProduct(overrides: Partial<SerializedProduct> = {}): SerializedProd
   }
 }
 
-const SAMPLE_CATEGORIES: SerializedCategory[] = [
+const SAMPLE_CATEGORIES: CatalogCategory[] = [
   {
     id: CATEGORY_ID_1,
     name: 'Whole Bean',
@@ -85,7 +85,7 @@ const SAMPLE_CATEGORIES: SerializedCategory[] = [
 
 function renderWithIntl(ui: React.ReactNode, locale: 'en' | 'id' = 'en') {
   return render(
-    <NextIntlClientProvider locale={locale} messages={getMessagesForLocale(locale)}>
+    <NextIntlClientProvider locale={locale} messages={getTestMessagesForLocale(locale)}>
       {ui}
     </NextIntlClientProvider>,
   )
@@ -102,7 +102,7 @@ describe('BulkActionsBar', () => {
 
   it('renders when products are selected and applies Set status and Set category (including Uncategorized)', async () => {
     const mockBulkUpdate = vi.mocked(bulkUpdateProductsAction)
-    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 2 }, success: true })
+    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 2 } })
 
     const onClearSelection = vi.fn()
     const onOpenUpdateStock = vi.fn()
@@ -162,7 +162,7 @@ describe('BulkActionsBar', () => {
 
   it('displays an alert error and preserves selection when bulk update fails', async () => {
     const mockBulkUpdate = vi.mocked(bulkUpdateProductsAction)
-    mockBulkUpdate.mockResolvedValue({ error: 'Database unavailable', success: false })
+    mockBulkUpdate.mockResolvedValue({ serverError: 'Database unavailable' })
     const onClearSelection = vi.fn()
 
     renderWithIntl(
@@ -184,7 +184,7 @@ describe('BulkActionsBar', () => {
 
   it('assigns a specific category and supports Clear selection button', async () => {
     const mockBulkUpdate = vi.mocked(bulkUpdateProductsAction)
-    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 1 }, success: true })
+    mockBulkUpdate.mockResolvedValue({ data: { updatedCount: 1 } })
     const onClearSelection = vi.fn()
 
     renderWithIntl(
@@ -224,7 +224,7 @@ describe('UpdateStockDialog', () => {
 
   it('shows live before/after preview for Set exact, Add stock, and Subtract clamped at zero', async () => {
     const mockUpdateStock = vi.mocked(updateStockAction)
-    mockUpdateStock.mockResolvedValue({ data: { updatedCount: 1 }, success: true })
+    mockUpdateStock.mockResolvedValue({ data: { updatedCount: 1 } })
     const onOpenChange = vi.fn()
     const onUpdated = vi.fn()
 
@@ -299,7 +299,7 @@ describe('UpdateStockDialog', () => {
 
   it('displays server alert on failure and renders Indonesian locale copy', async () => {
     const mockUpdateStock = vi.mocked(updateStockAction)
-    mockUpdateStock.mockResolvedValue({ error: 'Gagal memperbarui stok produk', success: false })
+    mockUpdateStock.mockResolvedValue({ serverError: 'Gagal memperbarui stok produk' })
     const onOpenChange = vi.fn()
 
     renderWithIntl(
@@ -326,6 +326,7 @@ describe('ExportCatalogDialog', () => {
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
     await cleanup()
   })
 
@@ -368,11 +369,14 @@ describe('ExportCatalogDialog', () => {
     await page.getByLabelText('Inventory & variants').click()
     await page.getByLabelText('Category & status').click()
 
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T20:00:00.000Z'))
+
     await page.getByRole('button', { name: 'Download CSV' }).click()
 
     expect(onExportDownload).toHaveBeenCalledTimes(1)
     const [csvContent, filename] = onExportDownload.mock.calls[0] as [string, string]
-    expect(filename).toMatch(/^meracikweb-catalog-\d{4}-\d{2}-\d{2}\.csv$/)
+    expect(filename).toBe('meracikweb-catalog-2026-12-02.csv')
     expect(csvContent.startsWith('\uFEFF')).toBe(true)
 
     const lines = csvContent.slice(1).split('\r\n')

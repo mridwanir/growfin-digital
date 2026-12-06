@@ -1,6 +1,5 @@
 import type { TransactionIntent } from '@/db/schema/auth'
-
-import idStorefront from '@/lib/i18n/messages/id/storefront.json'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 export interface StorefrontHeaderNavLabels {
   closed: string
@@ -76,6 +75,7 @@ export interface StorefrontOperatingHoursLabels {
   openNow: string
   phoneLabel: string
   timezoneLabel: string
+  timezoneLabels?: Record<IndonesianTimeZone, string>
   weekdays: readonly [string, string, string, string, string, string, string]
   weeklyScheduleTitle: string
 }
@@ -271,17 +271,7 @@ export interface StorefrontChromeLabels {
   whatsappButton: StorefrontWhatsAppButtonLabels
   whatsappIntents: StorefrontWhatsAppIntentsLabels
 }
-
-export function formatChromeTemplate(
-  template: string,
-  values: Record<string, string | number>,
-): string {
-  return template.replace(/\{(\w+)\}/g, (_, key: string) =>
-    key in values ? String(values[key]) : `{${key}}`,
-  )
-}
-
-export interface StorefrontCatalogMessages {
+export interface StorefrontChromeMessages {
   readonly cart: StorefrontCartLabels
   readonly catalog: StorefrontCatalogLabels
   readonly customization: StorefrontCustomizationLabels
@@ -295,7 +285,8 @@ export interface StorefrontCatalogMessages {
   readonly intake: StorefrontIntakeLabels
   readonly intents: StorefrontIntentsLabels
   readonly mobileCartBar: StorefrontMobileCartBarLabels
-  readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'weekdays'> & {
+  readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'timezoneLabels' | 'weekdays'> & {
+    readonly timezoneLabels: Record<IndonesianTimeZone, string>
     readonly weekdays: {
       readonly friday: string
       readonly monday: string
@@ -316,7 +307,7 @@ export interface StorefrontCatalogMessages {
 }
 
 export function mapStorefrontMessagesToChromeLabels(
-  storefront: StorefrontCatalogMessages,
+  storefront: StorefrontChromeMessages,
 ): StorefrontChromeLabels {
   return {
     catalog: { ...storefront.catalog },
@@ -350,6 +341,7 @@ export function mapStorefrontMessagesToChromeLabels(
     },
     operatingHours: {
       ...storefront.operatingHours,
+      timezoneLabels: { ...storefront.operatingHours.timezoneLabels },
       weekdays: [
         storefront.operatingHours.weekdays.monday,
         storefront.operatingHours.weekdays.tuesday,
@@ -371,37 +363,6 @@ export function mapStorefrontMessagesToChromeLabels(
     },
   }
 }
-
-export const DEFAULT_CHROME_LABELS: StorefrontChromeLabels =
-  mapStorefrontMessagesToChromeLabels(idStorefront)
-export const DEFAULT_HEADER_NAV_LABELS: StorefrontHeaderNavLabels = DEFAULT_CHROME_LABELS.headerNav
-export const DEFAULT_STORY_LABELS: StorefrontStoryLabels = DEFAULT_CHROME_LABELS.story
-export const DEFAULT_WHATSAPP_BUTTON_LABELS: StorefrontWhatsAppButtonLabels =
-  DEFAULT_CHROME_LABELS.whatsappButton
-export const DEFAULT_HERO_LABELS: StorefrontHeroLabels = DEFAULT_CHROME_LABELS.hero
-export const DEFAULT_CATALOG_LABELS: StorefrontCatalogLabels = DEFAULT_CHROME_LABELS.catalog
-export const DEFAULT_GALLERY_LABELS: StorefrontGalleryLabels = DEFAULT_CHROME_LABELS.gallery
-export const DEFAULT_REVIEWS_LABELS: StorefrontReviewsLabels = DEFAULT_CHROME_LABELS.reviews
-export const DEFAULT_OPERATING_HOURS_LABELS: StorefrontOperatingHoursLabels =
-  DEFAULT_CHROME_LABELS.operatingHours
-export const DEFAULT_FOOTER_LABELS: StorefrontFooterLabels = DEFAULT_CHROME_LABELS.footer
-export const DEFAULT_WATERMARK_LABELS: StorefrontWatermarkLabels = DEFAULT_CHROME_LABELS.watermark
-export const DEFAULT_EXPIRED_LABELS: StorefrontExpiredLabels = DEFAULT_CHROME_LABELS.expired
-export const DEFAULT_CART_LABELS: StorefrontCartLabels = DEFAULT_CHROME_LABELS.cart
-export const DEFAULT_CUSTOMIZATION_LABELS: StorefrontCustomizationLabels =
-  DEFAULT_CHROME_LABELS.customization
-export const DEFAULT_MOBILE_CART_BAR_LABELS: StorefrontMobileCartBarLabels =
-  DEFAULT_CHROME_LABELS.mobileCartBar
-export const DEFAULT_FLOATING_SAFETY_TRIGGER_LABELS: StorefrontFloatingSafetyTriggerLabels =
-  DEFAULT_CHROME_LABELS.floatingSafetyTrigger
-export const DEFAULT_VALIDATION_LABELS: StorefrontValidationLabels =
-  DEFAULT_CHROME_LABELS.validation
-export const DEFAULT_WHATSAPP_LABELS: StorefrontWhatsAppLabels = DEFAULT_CHROME_LABELS.whatsapp
-export const DEFAULT_INTAKE_LABELS: StorefrontIntakeLabels = DEFAULT_CHROME_LABELS.intake
-export const DEFAULT_INTENTS_LABELS: StorefrontIntentsLabels = DEFAULT_CHROME_LABELS.intents
-export const DEFAULT_WHATSAPP_INTENTS_LABELS: StorefrontWhatsAppIntentsLabels =
-  DEFAULT_CHROME_LABELS.whatsappIntents
-
 export type StorefrontIntentChromeLabels = Pick<
   StorefrontChromeLabels,
   | 'cart'
@@ -415,7 +376,7 @@ export type StorefrontIntentChromeLabels = Pick<
 >
 
 export function pickStorefrontIntentChrome(
-  chrome: StorefrontChromeLabels,
+  chrome: StorefrontChromeLabels | StorefrontIntentChromeLabels,
 ): StorefrontIntentChromeLabels {
   return {
     cart: chrome.cart,
@@ -426,81 +387,5 @@ export function pickStorefrontIntentChrome(
     validation: chrome.validation,
     whatsapp: chrome.whatsapp,
     whatsappIntents: chrome.whatsappIntents,
-  }
-}
-
-export function mergeStorefrontChromeLabels(
-  chrome?: Partial<StorefrontChromeLabels>,
-  baseChrome: StorefrontChromeLabels = DEFAULT_CHROME_LABELS,
-): StorefrontChromeLabels {
-  if (!chrome) {
-    return baseChrome
-  }
-
-  return {
-    ...baseChrome,
-    ...chrome,
-    catalog: { ...baseChrome.catalog, ...chrome.catalog },
-    customization: { ...baseChrome.customization, ...chrome.customization },
-    expired: { ...baseChrome.expired, ...chrome.expired },
-    featuredCategories: { ...baseChrome.featuredCategories, ...chrome.featuredCategories },
-    floatingSafetyTrigger: { ...baseChrome.floatingSafetyTrigger, ...chrome.floatingSafetyTrigger },
-    gallery: { ...baseChrome.gallery, ...chrome.gallery },
-    headerNav: { ...baseChrome.headerNav, ...chrome.headerNav },
-    hero: { ...baseChrome.hero, ...chrome.hero },
-    intake: { ...baseChrome.intake, ...chrome.intake },
-    mobileCartBar: { ...baseChrome.mobileCartBar, ...chrome.mobileCartBar },
-    reviews: { ...baseChrome.reviews, ...chrome.reviews },
-    story: { ...baseChrome.story, ...chrome.story },
-    validation: { ...baseChrome.validation, ...chrome.validation },
-    watermark: { ...baseChrome.watermark, ...chrome.watermark },
-    whatsappButton: { ...baseChrome.whatsappButton, ...chrome.whatsappButton },
-    cart: {
-      ...baseChrome.cart,
-      ...chrome.cart,
-      modes: { ...baseChrome.cart.modes, ...chrome.cart?.modes },
-    },
-    footer: {
-      ...baseChrome.footer,
-      ...chrome.footer,
-      navigation: { ...baseChrome.footer.navigation, ...chrome.footer?.navigation },
-    },
-    intents: {
-      appointment_booking: {
-        ...baseChrome.intents.appointment_booking,
-        ...chrome.intents?.appointment_booking,
-      },
-      direct_order: {
-        ...baseChrome.intents.direct_order,
-        ...chrome.intents?.direct_order,
-      },
-      inquiry_quote: {
-        ...baseChrome.intents.inquiry_quote,
-        ...chrome.intents?.inquiry_quote,
-      },
-      reservation: {
-        ...baseChrome.intents.reservation,
-        ...chrome.intents?.reservation,
-      },
-    },
-    whatsapp: {
-      ...baseChrome.whatsapp,
-      ...chrome.whatsapp,
-      modes: { ...baseChrome.whatsapp.modes, ...chrome.whatsapp?.modes },
-    },
-    whatsappIntents: {
-      appointment_booking: {
-        ...baseChrome.whatsappIntents.appointment_booking,
-        ...chrome.whatsappIntents?.appointment_booking,
-      },
-      inquiry_quote: {
-        ...baseChrome.whatsappIntents.inquiry_quote,
-        ...chrome.whatsappIntents?.inquiry_quote,
-      },
-      reservation: {
-        ...baseChrome.whatsappIntents.reservation,
-        ...chrome.whatsappIntents?.reservation,
-      },
-    },
   }
 }

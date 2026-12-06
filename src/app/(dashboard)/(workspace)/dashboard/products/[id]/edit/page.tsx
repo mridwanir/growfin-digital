@@ -40,13 +40,26 @@ export default async function EditProductPage({ params }: EditProductPageProps) 
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
       messages={{
-        catalog: messages.catalog,
-        common: messages.common,
+        catalog: {
+          breadcrumbLabel: messages.catalog.breadcrumbLabel,
+          deleteDialog: messages.catalog.deleteDialog,
+          discardDialog: messages.catalog.discardDialog,
+          errors: messages.catalog.errors,
+          form: messages.catalog.form,
+          mediaGallery: messages.catalog.mediaGallery,
+          product: messages.catalog.product,
+          validation: messages.catalog.validation,
+          variantsBuilder: messages.catalog.variantsBuilder,
+        },
+        common: {
+          actions: messages.common.actions,
+          validation: messages.common.validation,
+        },
       }}
     >
       <ProductForm
+        key={product.id}
         categories={categories ?? []}
         initialProduct={product}
         mode="edit"

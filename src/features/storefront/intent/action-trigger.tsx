@@ -4,7 +4,6 @@
 import type { MouseEvent } from 'react'
 
 import type { ProductWithVariants } from '../catalog'
-import type { SerializedProduct } from '../types'
 
 import { cn } from 'cn'
 import { PlusIcon, SlidersHorizontalIcon } from 'lucide-react'
@@ -13,7 +12,6 @@ import { trackEvent } from '@/features/analytics'
 
 import { useOptionalCartActions } from '../cart'
 import { hasProductCustomizations } from '../catalog/helpers'
-import { DEFAULT_CATALOG_LABELS } from '../i18n'
 import { useOptionalStorefrontIntent } from './context'
 
 export interface StorefrontIntentActionTriggerProps {
@@ -22,9 +20,9 @@ export interface StorefrontIntentActionTriggerProps {
   customizeLabel?: string
   fallbackAddLabel?: string
   fallbackCustomizeLabel?: string
-  onAddToCart?: (product: SerializedProduct | ProductWithVariants) => void
-  onSelect?: (product: SerializedProduct | ProductWithVariants) => void
-  product: SerializedProduct | ProductWithVariants
+  onAddToCart?: (product: ProductWithVariants) => void
+  onSelect?: (product: ProductWithVariants) => void
+  product: ProductWithVariants
   tenantSlug?: string
 }
 
@@ -47,15 +45,18 @@ export function StorefrontIntentActionTrigger({
     (intent
       ? intent.adapter.getActionLabel({ chrome: intent.chrome, isCustomizable: false })
       : undefined) ??
-    fallbackAddLabel ??
-    DEFAULT_CATALOG_LABELS.add
+    fallbackAddLabel
   const resolvedCustomizeLabel =
     customizeLabel ??
     (intent
       ? intent.adapter.getActionLabel({ chrome: intent.chrome, isCustomizable: true })
       : undefined) ??
-    fallbackCustomizeLabel ??
-    DEFAULT_CATALOG_LABELS.chooseOptions
+    fallbackCustomizeLabel
+  if (!resolvedAddLabel || !resolvedCustomizeLabel) {
+    throw new Error(
+      'StorefrontIntent.ActionTrigger requires StorefrontIntent.Root or explicit addLabel/customizeLabel props',
+    )
+  }
   const actionText = isCustomizable ? resolvedCustomizeLabel : resolvedAddLabel
   const resolvedTenantSlug = tenantSlug ?? intent?.tenant.slug
 
@@ -77,8 +78,6 @@ export function StorefrontIntentActionTrigger({
         onSelect(product)
       } else if (intent) {
         intent.setCustomizingProduct(product)
-      } else if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('growfin:select-product', { detail: product }))
       }
       return
     }
@@ -102,8 +101,6 @@ export function StorefrontIntentActionTrigger({
         productId: product.id,
         quantity: 1,
       })
-    } else if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('growfin:add-to-cart', { detail: product }))
     }
   }
 

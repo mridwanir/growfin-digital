@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   reactStrictMode: true,
+  serverExternalPackages: ['react-email', '@react-email/render'],
 
   experimental: {
     globalNotFound: true,

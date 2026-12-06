@@ -1,16 +1,19 @@
 'use client'
 
+import type { Options } from 'nuqs'
+
 import type { NormalizedCatalogFilterState } from '../filters'
 import type {
+  CatalogCategory,
   CatalogFilterState,
   CatalogProductSort,
   CatalogStockFilter,
-  SerializedCategory,
 } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
 
 import { ListFilterIcon, SearchIcon, XIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
+import { debounce } from 'nuqs'
 import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -32,13 +35,15 @@ import { CATALOG_SORT_OPTIONS } from '../schemas'
 
 const POPOVER_STOCK_FILTERS: readonly CatalogStockFilter[] = ['low', 'out']
 export interface ToolbarFiltersProps {
-  categories: SerializedCategory[]
+  categories: CatalogCategory[]
   filterState: NormalizedCatalogFilterState
   onClearAll: () => void
-  onFilterChange: (patch: Partial<CatalogFilterState>) => void
+  onFilterChange: (
+    patch: Partial<CatalogFilterState>,
+    options?: Pick<Options, 'limitUrlUpdates'>,
+  ) => void
   statusCounts: Record<ProductStatus, number>
 }
-
 function toggleArrayValue<T extends string>(items: T[], value: T, checked: boolean): T[] {
   if (checked) {
     return items.includes(value) ? items : [...items, value]
@@ -168,7 +173,12 @@ export function ToolbarFilters({
             placeholder={t('table.searchPlaceholder')}
             type="search"
             value={filterState.q}
-            onChange={e => onFilterChange({ q: e.target.value })}
+            onChange={e =>
+              onFilterChange(
+                { q: e.target.value },
+                { limitUrlUpdates: e.target.value === '' ? undefined : debounce(300) },
+              )
+            }
           />
         </div>
 
@@ -176,7 +186,7 @@ export function ToolbarFilters({
           <Popover open={popoverOpen} onOpenChange={handlePopoverOpenChange}>
             <PopoverTrigger
               render={
-                <Button size="md" type="button" variant="outline">
+                <Button size="default" type="button" variant="outline">
                   <ListFilterIcon aria-hidden="true" data-icon="inline-start" />
                   {activeFacetCount > 0
                     ? t('filters.buttonWithCount', { count: formatter.number(activeFacetCount) })
@@ -301,7 +311,7 @@ export function ToolbarFilters({
                   <Button size="sm" type="button" variant="ghost" onClick={handleResetDraft}>
                     {t('filters.reset')}
                   </Button>
-                  <Button size="sm" type="button" variant="primary" onClick={handleApplyFilters}>
+                  <Button size="sm" type="button" variant="default" onClick={handleApplyFilters}>
                     {t('filters.apply')}
                   </Button>
                 </div>

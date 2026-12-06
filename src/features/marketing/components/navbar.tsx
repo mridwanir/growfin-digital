@@ -10,9 +10,8 @@ import NextLink from 'next/link'
 import { useState } from 'react'
 
 import { MeracikWordmark } from '@/components/brand'
-import { buttonVariants } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
-import { LocaleSwitcher } from '@/components/ui/locale-switcher'
+import { LocaleSwitcher } from '@/components/shared/locale-switcher'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Sheet,
   SheetBody,
@@ -139,8 +138,8 @@ export function Navbar({
                 {labels.login}
               </NextLink>
               <NextLink
-                className={buttonVariants({ size: 'lg', variant: 'primary' })}
-                href="/register"
+                className={buttonVariants({ size: 'lg', variant: 'default' })}
+                href="/onboarding"
               >
                 {labels.register}
               </NextLink>
@@ -151,11 +150,11 @@ export function Navbar({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:hidden">
           {mobileHeaderActionSlot ?? (
             <NextLink
-              href="/register"
+              href="/onboarding"
               className={buttonVariants({
                 className: 'px-2.5 text-xs sm:px-3 sm:text-ui',
                 size: 'sm',
-                variant: 'primary',
+                variant: 'default',
               })}
             >
               {labels.register}
@@ -163,7 +162,14 @@ export function Navbar({
           )}
           <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger
-              render={<IconButton aria-label={labels.openMenu} size="lg" tone="outline" />}
+              render={
+                <Button
+                  aria-label={labels.openMenu}
+                  className="rounded-full"
+                  size="icon-lg"
+                  variant="outline"
+                />
+              }
             >
               <MenuIcon />
             </SheetTrigger>
@@ -214,12 +220,12 @@ export function Navbar({
                       {labels.login}
                     </NextLink>
                     <NextLink
-                      href="/register"
+                      href="/onboarding"
                       onClick={() => setMobileMenuOpen(false)}
                       className={buttonVariants({
                         className: 'w-full',
                         size: 'lg',
-                        variant: 'primary',
+                        variant: 'default',
                       })}
                     >
                       {labels.register}

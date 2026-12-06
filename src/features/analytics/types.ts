@@ -1,99 +1,33 @@
-import type { Acquisition, AnalyticsEventData } from '@/db/schema/analytics'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
+import type {
+  Acquisition,
+  AnalyticsEventData,
+  AnalyticsEventName,
+  TrackEventPayload,
+} from '@/lib/schemas/analytics'
 
-import { z } from 'zod'
+import { DEFAULT_TIME_ZONE, resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
+import {
+  acquisitionSchema,
+  ANALYTICS_EVENTS,
+  analyticsEventDataSchema,
+  analyticsTrackSchema,
+  cartAddEventDataSchema,
+  checkoutCompleteEventDataSchema,
+  productClickEventDataSchema,
+} from '@/lib/schemas/analytics'
 
-export type { Acquisition, AnalyticsEventData }
-
-export const ANALYTICS_EVENTS = [
-  'page_view',
-  'product_click',
-  'cart_add',
-  'checkout_start',
-  'checkout_complete',
-] as const
-
-export type AnalyticsEventName = (typeof ANALYTICS_EVENTS)[number]
+export {
+  acquisitionSchema,
+  ANALYTICS_EVENTS,
+  analyticsEventDataSchema,
+  analyticsTrackSchema,
+  cartAddEventDataSchema,
+  checkoutCompleteEventDataSchema,
+  productClickEventDataSchema,
+}
+export type { Acquisition, AnalyticsEventData, AnalyticsEventName, TrackEventPayload }
 export type AnalyticsEvent = AnalyticsEventName
-
-const slugSchema = z.string().trim().min(1, 'Slug is required')
-
-const productClickMetadataSchema = z
-  .object({
-    categoryId: z.string().uuid().nullable(),
-    productId: z.string().uuid(),
-  })
-  .strict()
-
-const cartAddMetadataSchema = z
-  .object({
-    categoryId: z.string().uuid().nullable(),
-    productId: z.string().uuid(),
-    quantity: z.number().int().min(1).max(999),
-  })
-  .strict()
-
-const checkoutCompleteMetadataSchema = z
-  .object({
-    fulfillmentMode: z.enum(['DINE_IN', 'TAKEAWAY', 'PICKUP', 'DELIVERY']).optional(),
-    itemCount: z.number().int().min(1),
-    items: z
-      .array(
-        z
-          .object({
-            productId: z.string().uuid(),
-            quantity: z.number().int().min(1),
-          })
-          .strict(),
-      )
-      .max(100),
-    transactionIntent: z.enum([
-      'direct_order',
-      'appointment_booking',
-      'inquiry_quote',
-      'reservation',
-    ]),
-  })
-  .strict()
-
-export const analyticsTrackSchema = z.discriminatedUnion('event', [
-  z
-    .object({
-      event: z.literal('page_view'),
-      metadata: z.null().optional(),
-      slug: slugSchema,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('product_click'),
-      metadata: productClickMetadataSchema,
-      slug: slugSchema,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('cart_add'),
-      metadata: cartAddMetadataSchema,
-      slug: slugSchema,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('checkout_start'),
-      metadata: z.null().optional(),
-      slug: slugSchema,
-    })
-    .strict(),
-  z
-    .object({
-      event: z.literal('checkout_complete'),
-      metadata: checkoutCompleteMetadataSchema,
-      slug: slugSchema,
-    })
-    .strict(),
-])
-
-export type TrackEventPayload = z.infer<typeof analyticsTrackSchema>
 
 export const ANALYTICS_RANGES = ['today', '7d', '30d'] as const
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number]
@@ -192,14 +126,19 @@ export interface TenantAnalyticsMetrics {
   kpis: AnalyticsKpiSummary
   popularProducts: PopularProductItem[]
   range: AnalyticsRange
+  timeZone: IndonesianTimeZone
   trafficSources: TrafficSourcesSummary
 }
 
-export function createEmptyAnalyticsMetrics(range: AnalyticsRange = '30d'): TenantAnalyticsMetrics {
+export function createEmptyAnalyticsMetrics(
+  range: AnalyticsRange = '30d',
+  timeZone: IndonesianTimeZone | string | null = DEFAULT_TIME_ZONE,
+): TenantAnalyticsMetrics {
   return {
     activitySeries: [],
     popularProducts: [],
     range,
+    timeZone: resolveIndonesianTimeZone(timeZone),
     categoryInterest: {
       items: [],
       totalClicks: 0,

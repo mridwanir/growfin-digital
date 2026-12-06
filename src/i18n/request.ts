@@ -17,19 +17,19 @@ async function readRootLocale(): Promise<string | undefined> {
   }
 }
 
-export default getRequestConfig(async ({ locale: explicitLocale, requestLocale }) => {
-  let candidate: unknown = explicitLocale
-
-  if (!candidate) {
-    try {
-      candidate = await requestLocale
-    } catch {
-      candidate = undefined
-    }
-  }
+export default getRequestConfig(async params => {
+  let candidate: unknown = params.locale
 
   if (!candidate) {
     candidate = await readRootLocale()
+  }
+
+  if (!candidate) {
+    try {
+      candidate = await params.requestLocale
+    } catch {
+      candidate = undefined
+    }
   }
 
   const locale = hasLocale(routing.locales, candidate) ? candidate : routing.defaultLocale
@@ -37,5 +37,6 @@ export default getRequestConfig(async ({ locale: explicitLocale, requestLocale }
   return {
     locale,
     messages: getMessagesForLocale(locale),
+    timeZone: 'Asia/Jakarta',
   }
 })

@@ -13,12 +13,12 @@ import { MeracikWordmark } from './meracik-wordmark'
 import '@/styles/globals.css'
 
 describe('Brand WCAG 2.2 AA Contrast Compliance (Light Mode)', () => {
-  it('asserts Button variants primary, secondary, outline, ghost, inverse, link, danger, and spark pass WCAG AA contrast at rest and solid hover', async () => {
+  it('asserts Button variants default, secondary, outline, ghost, inverse, link, destructive, and spark pass WCAG AA contrast at rest and solid hover', async () => {
     render(
       <div className="bg-page text-body flex flex-col gap-6 p-8" data-testid="light-container">
         <div className="flex flex-wrap gap-3">
-          <Button data-testid="btn-primary" variant="primary">
-            Primary
+          <Button data-testid="btn-default" variant="default">
+            Default
           </Button>
           <Button data-testid="btn-secondary" variant="secondary">
             Secondary
@@ -35,8 +35,8 @@ describe('Brand WCAG 2.2 AA Contrast Compliance (Light Mode)', () => {
           <Button data-testid="btn-link" variant="link">
             Link
           </Button>
-          <Button data-testid="btn-danger" variant="danger">
-            Danger
+          <Button data-testid="btn-destructive" variant="destructive">
+            Destructive
           </Button>
           <Button data-testid="btn-spark" variant="spark">
             Spark
@@ -62,7 +62,7 @@ describe('Brand WCAG 2.2 AA Contrast Compliance (Light Mode)', () => {
     const containerBg = window.getComputedStyle(container.element()).backgroundColor
     const cardBg = window.getComputedStyle(cardContainer.element()).backgroundColor
 
-    const solidVariants = ['primary', 'danger', 'spark', 'inverse'] as const
+    const solidVariants = ['default', 'destructive', 'spark', 'inverse'] as const
     for (const variant of solidVariants) {
       const btn = page.getByTestId(`btn-${variant}`)
       await expect.element(btn).toBeVisible()

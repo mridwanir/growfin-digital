@@ -14,8 +14,8 @@ import type {
   TransactionIntakePayload,
 } from '../utils/whatsapp-client'
 import type { TransactionIntent } from '@/db/schema/auth'
+import type { AppLocale } from '@/lib/i18n/locales'
 
-import { DEFAULT_INTENTS_LABELS } from '../i18n'
 import {
   buildOrderSummaryWithLabels,
   parseTransactionIntakeWithLabels,
@@ -31,10 +31,11 @@ export interface TransactionIntentAnalyticsMetadata {
 export interface TransactionIntentSubmitPayload {
   cartItems: CartLineItem[]
   intake: unknown
+  locale?: AppLocale
   tenant: TenantContactInfo
-  validationLabels?: Partial<StorefrontValidationLabels>
-  whatsappIntents?: Partial<StorefrontWhatsAppIntentsLabels>
-  whatsappLabels?: Partial<StorefrontWhatsAppLabels>
+  validationLabels: StorefrontValidationLabels
+  whatsappIntents: StorefrontWhatsAppIntentsLabels
+  whatsappLabels: StorefrontWhatsAppLabels
 }
 
 export interface TransactionIntentSubmitSuccess {
@@ -57,15 +58,15 @@ export type TransactionIntentSubmitResult =
 export interface TransactionIntentAdapter {
   readonly intent: TransactionIntent
   getActionLabel: (options: {
-    chrome?: Pick<StorefrontChromeLabels, 'intents'>
+    chrome: Pick<StorefrontChromeLabels, 'intents'>
     isCustomizable: boolean
   }) => string
-  getSheetCopy: (chrome?: Pick<StorefrontChromeLabels, 'intents'>) => StorefrontIntentCopy
-  getTrayLabel: (chrome?: Pick<StorefrontChromeLabels, 'intents'>) => string
+  getSheetCopy: (chrome: Pick<StorefrontChromeLabels, 'intents'>) => StorefrontIntentCopy
+  getTrayLabel: (chrome: Pick<StorefrontChromeLabels, 'intents'>) => string
   submit: (payload: TransactionIntentSubmitPayload) => TransactionIntentSubmitResult
   validate: (
     input: unknown,
-    validationLabels?: Partial<StorefrontValidationLabels>,
+    validationLabels: StorefrontValidationLabels,
   ) => ParsedTransactionIntakeResult
 }
 
@@ -74,16 +75,16 @@ function createWhatsAppIntentAdapter(intent: TransactionIntent): TransactionInte
     intent,
 
     getActionLabel({ chrome, isCustomizable }) {
-      const copy = chrome?.intents?.[intent] ?? DEFAULT_INTENTS_LABELS[intent]
+      const copy = chrome.intents[intent]
       return isCustomizable ? copy.customizeActionLabel : copy.actionLabel
     },
 
     getSheetCopy(chrome) {
-      return chrome?.intents?.[intent] ?? DEFAULT_INTENTS_LABELS[intent]
+      return chrome.intents[intent]
     },
 
     getTrayLabel(chrome) {
-      return (chrome?.intents?.[intent] ?? DEFAULT_INTENTS_LABELS[intent]).trayLabel
+      return chrome.intents[intent].trayLabel
     },
     validate(input, validationLabels) {
       return parseTransactionIntakeWithLabels(intent, input, validationLabels)
@@ -109,6 +110,7 @@ function createWhatsAppIntentAdapter(intent: TransactionIntent): TransactionInte
       const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: payload.cartItems,
         intake: parseResult.data,
+        locale: payload.locale,
         messages: payload.whatsappLabels,
         tenant: payload.tenant,
         transactionIntent: intent,

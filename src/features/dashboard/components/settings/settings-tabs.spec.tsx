@@ -1,28 +1,20 @@
+import type { OnUrlUpdateFunction } from 'nuqs/adapters/testing'
+
 import type { TenantSettings } from '../../types'
 import type { TenantSettingsData } from '../settings-client'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render } from 'vitest-browser-react'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { updateTenantSettingsAction } from '../../actions'
 import { SettingsClient } from '../settings-client'
 
 import '@/styles/globals.css'
-
-const mockRouterReplace = vi.fn()
-
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/dashboard/settings',
-  useRouter: () => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
-    replace: mockRouterReplace,
-  }),
-}))
 
 vi.mock('../../actions', () => ({
   updateTenantSettingsAction: vi.fn(),
@@ -48,13 +40,13 @@ function createMockTenant(overrides: Partial<TenantSettingsData> = {}): TenantSe
     operatingHours: {
       isOpen: true,
       schedules: [
-        { close: '21:00', closed: false, day: 'monday', open: '08:00' },
-        { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
-        { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
-        { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
-        { close: '22:00', closed: false, day: 'friday', open: '08:00' },
-        { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
-        { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+        { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
+        { close: '21:00', day: 'tuesday', isClosed: false, open: '08:00' },
+        { close: '21:00', day: 'wednesday', isClosed: false, open: '08:00' },
+        { close: '21:00', day: 'thursday', isClosed: false, open: '08:00' },
+        { close: '22:00', day: 'friday', isClosed: false, open: '08:00' },
+        { close: '22:00', day: 'saturday', isClosed: false, open: '09:00' },
+        { close: '18:00', day: 'sunday', isClosed: true, open: '09:00' },
       ],
     },
     ...overrides,
@@ -75,7 +67,7 @@ function createMockTenantSettings(
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     customDomain: tenant.customDomain ?? null,
     defaultLocale: tenant.defaultLocale ?? 'id',
-    domainActiveUntil: tenant.domainActiveUntil ? new Date(tenant.domainActiveUntil) : null,
+    domainActiveUntil: tenant.domainActiveUntil ?? null,
     googleMapsUrl: null,
     googlePlaceId: null,
     googlePlaceTypes: null,
@@ -84,21 +76,27 @@ function createMockTenantSettings(
     operatingHours: tenant.operatingHours ?? {},
     packageTier: tenant.packageTier ?? null,
     phone: tenant.phone,
-    siteActiveUntil: tenant.siteActiveUntil ? new Date(tenant.siteActiveUntil) : null,
+    siteActiveUntil: tenant.siteActiveUntil ?? null,
     slug: tenant.slug,
     status: tenant.status ?? 'draft',
+    timeZone: tenant.timeZone ?? 'Asia/Jakarta',
     transactionIntent: tenant.transactionIntent ?? 'direct_order',
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
   }
 }
 
+interface RenderSettingsNuqsOptions {
+  onUrlUpdate?: OnUrlUpdateFunction
+  searchParams?: string | Record<string, string> | URLSearchParams
+}
+
 function renderSettings(
   tenant: TenantSettingsData = createMockTenant(),
   locale: 'id' | 'en' = 'en',
-  initialTab: 'general' | 'hours' | 'billing' | 'domain' = 'general',
+  nuqsOptions: RenderSettingsNuqsOptions = {},
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return render(
     <NextIntlClientProvider
       locale={locale}
@@ -112,13 +110,19 @@ function renderSettings(
       <div className="bg-page p-6">
         <SettingsClient
           baseDomain="meracikweb.id"
-          initialTab={initialTab}
           initialTenant={tenant}
           tenantId={tenant.id}
           tenantSlug={tenant.slug}
         />
       </div>
     </NextIntlClientProvider>,
+    {
+      wrapper: withNuqsTestingAdapter({
+        hasMemory: true,
+        searchParams: nuqsOptions.searchParams,
+        onUrlUpdate: nuqsOptions.onUrlUpdate,
+      }),
+    },
   )
 }
 
@@ -127,17 +131,20 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     vi.clearAllMocks()
   })
 
+  afterEach(async () => {
+    await cleanup()
+  })
+
   it('renders General tab by default with read-only storefront URL, status badge, Storefront language, +62 sanitization, and omits legacy social-links card', async () => {
     const tenant = createMockTenant()
     vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
-      success: true,
       data: createMockTenantSettings(tenant, {
         defaultLocale: 'en',
         phone: '6281999888777',
       }),
     })
 
-    renderSettings(tenant, 'en', 'general')
+    await renderSettings(tenant, 'en')
 
     await expect
       .element(page.getByRole('tab', { name: 'General' }))
@@ -169,6 +176,9 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     await page.getByText('English (en)').click()
     await expect.element(page.getByRole('radio', { name: /English \(en\)/i })).toBeChecked()
 
+    await page.getByRole('combobox', { name: /Timezone/i }).click()
+    await page.getByRole('option', { name: /WITA — Central Indonesia/i }).click()
+
     await page.getByRole('button', { name: 'Save' }).click()
 
     await vi.waitFor(() => {
@@ -181,6 +191,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
           city: 'Jakarta Selatan',
           defaultLocale: 'en',
           phone: '6281999888777',
+          timeZone: 'Asia/Makassar',
           transactionIntent: 'direct_order',
         }),
       )
@@ -188,7 +199,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   })
 
   it('shows inline validation error for non-mobile Indonesian phone numbers and blocks submit', async () => {
-    renderSettings(createMockTenant(), 'en', 'general')
+    await renderSettings(createMockTenant(), 'en')
 
     const phoneInput = page.getByLabelText('Phone number')
     await phoneInput.fill('0215551234')
@@ -201,7 +212,6 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   it('switches to Operating Hours tab via URL sync, toggles Temporarily closed without overwriting Monday-Sunday schedules', async () => {
     const tenant = createMockTenant()
     vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
-      success: true,
       data: createMockTenantSettings(tenant, {
         operatingHours: {
           ...tenant.operatingHours,
@@ -210,15 +220,22 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
       }),
     })
 
-    renderSettings(tenant, 'en', 'general')
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
+    await renderSettings(tenant, 'en', { onUrlUpdate })
 
     await page.getByRole('tab', { name: 'Operating Hours' }).click()
 
-    expect(mockRouterReplace).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/dashboard\/settings\?.*tab=hours/),
-      { scroll: false },
-    )
-
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '?tab=hours',
+          options: expect.objectContaining({
+            history: 'replace',
+            shallow: true,
+          }),
+        }),
+      )
+    })
     // Verify all 7 days are visible
     for (const dayName of [
       'Monday',
@@ -252,13 +269,13 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
         operatingHours: {
           isOpen: false,
           schedules: [
-            { close: '20:30', closed: false, day: 'monday', open: '08:00' },
-            { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
-            { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
-            { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
-            { close: '22:00', closed: false, day: 'friday', open: '08:00' },
-            { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
-            { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+            { close: '20:30', day: 'monday', isClosed: false, open: '08:00' },
+            { close: '21:00', day: 'tuesday', isClosed: false, open: '08:00' },
+            { close: '21:00', day: 'wednesday', isClosed: false, open: '08:00' },
+            { close: '21:00', day: 'thursday', isClosed: false, open: '08:00' },
+            { close: '22:00', day: 'friday', isClosed: false, open: '08:00' },
+            { close: '22:00', day: 'saturday', isClosed: false, open: '09:00' },
+            { close: '18:00', day: 'sunday', isClosed: true, open: '09:00' },
           ],
         },
       })
@@ -268,14 +285,13 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   it('supports grouped Business Type / Category selection including Other', async () => {
     const tenant = createMockTenant()
     vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
-      success: true,
       data: createMockTenantSettings(tenant, {
         businessType: null,
         category: 'Other',
       }),
     })
 
-    renderSettings(tenant, 'en', 'general')
+    await renderSettings(tenant, 'en')
 
     const categoryTrigger = page.getByRole('combobox', { name: /Business Type & Category/i })
     await categoryTrigger.click()
@@ -299,61 +315,82 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   })
 
   it('updates active tab cleanly with userEvent keyboard navigation', async () => {
-    renderSettings(createMockTenant(), 'en', 'general')
+    await renderSettings(createMockTenant(), 'en')
     const generalTab = page.getByRole('tab', { name: 'General' })
     await generalTab.click()
     await userEvent.keyboard('{ArrowRight}')
     await expect.element(page.getByRole('tab', { name: 'Operating Hours' })).toHaveFocus()
   })
 
-  it('re-syncs activeTab when initialTab prop updates from URL navigation', async () => {
+  it('activates tab from URL searchParams and clears ?tab= when returning to general default', async () => {
     const tenant = createMockTenant()
-    const messages = getMessagesForLocale('en')
-    const buildTree = (tab: 'general' | 'hours' | 'billing' | 'domain') => (
-      <NextIntlClientProvider
-        locale="en"
-        timeZone="Asia/Jakarta"
-        messages={{
-          billing: messages.billing,
-          common: messages.common,
-          dashboard: messages.dashboard,
-        }}
-      >
-        <div className="bg-page p-6">
-          <SettingsClient
-            baseDomain="meracikweb.id"
-            initialTab={tab}
-            initialTenant={tenant}
-            tenantId={tenant.id}
-            tenantSlug={tenant.slug}
-          />
-        </div>
-      </NextIntlClientProvider>
-    )
+    const onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
 
-    const result = await render(buildTree('general'))
+    await renderSettings(tenant, 'en', {
+      searchParams: { tab: 'billing' },
+      onUrlUpdate,
+    })
+
+    await expect
+      .element(page.getByRole('tab', { name: 'Plan & Billing' }))
+      .toHaveAttribute('aria-selected', 'true')
+
+    await page.getByRole('tab', { name: 'General' }).click()
+
     await expect
       .element(page.getByRole('tab', { name: 'General' }))
       .toHaveAttribute('aria-selected', 'true')
 
-    await result.rerender(buildTree('billing'))
-    await expect
-      .element(page.getByRole('tab', { name: 'Plan & Billing' }))
-      .toHaveAttribute('aria-selected', 'true')
+    await vi.waitFor(() => {
+      expect(onUrlUpdate).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          queryString: '',
+          options: expect.objectContaining({
+            history: 'replace',
+            shallow: true,
+          }),
+        }),
+      )
+    })
   })
 
   it('displays Expired status badge on General tab when siteActiveUntil is in the past', async () => {
-    renderSettings(
+    await renderSettings(
       createMockTenant({
         packageTier: 'starter',
-        siteActiveUntil: '2025-01-15T10:00:00.000Z',
+        siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),
       'en',
-      'general',
     )
 
     await expect.element(page.getByText('Expired', { exact: true })).toBeVisible()
     expect(page.getByText('Live', { exact: true }).query()).toBeNull()
+  })
+
+  it('surfaces SafeActionResult validationErrors and serverError on General and Operating Hours tabs', async () => {
+    vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          name: ['Business name is invalid'],
+        },
+      },
+    })
+
+    await renderSettings(createMockTenant(), 'en')
+
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect.element(page.getByText('Business name is invalid').first()).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Operating Hours' }).click()
+    vi.mocked(updateTenantSettingsAction).mockResolvedValueOnce({
+      serverError: 'Tenant not found or forbidden',
+    })
+
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect.element(page.getByText('Tenant not found or forbidden')).toBeVisible()
   })
 })

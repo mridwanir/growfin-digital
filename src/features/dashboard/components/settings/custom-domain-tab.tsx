@@ -3,6 +3,7 @@
 import type { TenantSettingsData } from '../settings-client'
 import type { SubscriptionTier, TenantEntitlements } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import {
   AlertCircle,
@@ -23,13 +24,21 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input, InputGroup, InputPrefix } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+
+import { serializeSettingsTabHref } from '../../search-params'
 
 const DOMAIN_HOSTNAME_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/
 
@@ -69,17 +78,14 @@ function validateRequestedDomain(
 }
 
 function formatDomainActiveUntil(
-  value: Date | string | null | undefined,
+  value: Date | null | undefined,
   locale: AppLocale,
+  timeZone?: IndonesianTimeZone | null,
 ): string | null {
-  if (!value) {
+  if (!value || Number.isNaN(value.getTime())) {
     return null
   }
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return null
-  }
-  return createLocaleFormatter(locale).dateTime(date, {
+  return createLocaleFormatter(locale, timeZone).dateTime(value, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -131,8 +137,8 @@ function LockedCustomDomainCard({
       </CardHeader>
       <CardContent className="flex flex-col items-start gap-4">
         <Link
-          className={buttonVariants({ size: 'md', variant: 'primary' })}
-          href="/dashboard/settings?tab=billing"
+          className={buttonVariants({ size: 'default', variant: 'default' })}
+          href={serializeSettingsTabHref('billing')}
           onClick={event => {
             if (onUpgradeToBilling) {
               event.preventDefault()
@@ -247,8 +253,10 @@ function UnconnectedCustomDomainCard({
             {t('settings.customDomain.domainInputLabel')}
           </FieldLabel>
           <InputGroup>
-            <InputPrefix>https://</InputPrefix>
-            <Input
+            <InputGroupAddon align="inline-start">
+              <InputGroupText>https://</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
               aria-invalid={Boolean(validationMessage)}
               autoCapitalize="none"
               autoComplete="off"
@@ -287,7 +295,7 @@ function UnconnectedCustomDomainCard({
         <div className="flex flex-wrap items-center gap-3">
           {whatsappRequestUrl ? (
             <a
-              className={buttonVariants({ size: 'md', variant: 'primary' })}
+              className={buttonVariants({ size: 'default', variant: 'default' })}
               href={whatsappRequestUrl}
               rel="noopener noreferrer"
               target="_blank"
@@ -297,7 +305,7 @@ function UnconnectedCustomDomainCard({
               <ExternalLink className="size-4" />
             </a>
           ) : (
-            <Button type="button" variant="primary" onClick={() => setHasAttemptedSubmit(true)}>
+            <Button type="button" variant="default" onClick={() => setHasAttemptedSubmit(true)}>
               <MessageCircle className="size-4" />
               <span>{t('settings.customDomain.requestWhatsappCta')}</span>
             </Button>
@@ -322,7 +330,11 @@ function ConnectedCustomDomainCard({
   tenant: TenantSettingsData
 }) {
   const t = useTranslations('dashboard')
-  const formattedExpiryDate = formatDomainActiveUntil(tenant.domainActiveUntil, activeLocale)
+  const formattedExpiryDate = formatDomainActiveUntil(
+    tenant.domainActiveUntil,
+    activeLocale,
+    tenant.timeZone,
+  )
   const renewalWhatsappUrl = isDomainExpired
     ? buildSupportWhatsAppUrl(
         t('settings.customDomain.renewWhatsappMessage', {
@@ -352,7 +364,7 @@ function ConnectedCustomDomainCard({
               })}
             </span>
             <a
-              className={buttonVariants({ variant: 'danger' })}
+              className={buttonVariants({ variant: 'destructive' })}
               href={renewalWhatsappUrl}
               rel="noopener noreferrer"
               target="_blank"

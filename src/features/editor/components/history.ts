@@ -2,16 +2,25 @@ import type { StorefrontTheme } from '@/db/schema/storefront'
 import type { StorefrontBlock } from '@/features/storefront'
 
 export const MAX_EDITOR_HISTORY_STEPS = 50
+export const EDITOR_HISTORY_COALESCE_WINDOW_MS = 500
 
 export interface EditorSnapshot {
-  sections: StorefrontBlock[]
+  blocks: StorefrontBlock[]
   theme: StorefrontTheme
 }
 
 export interface EditorHistoryState {
+  activeCoalesceKey: string | null
   future: EditorSnapshot[]
+  lastCoalescedAt: number | null
   past: EditorSnapshot[]
   present: EditorSnapshot
+}
+
+export interface PushHistoryOptions {
+  coalesceKey?: string
+  coalesceWindowMs?: number
+  now?: number
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -45,13 +54,53 @@ function isDeepEqual(a: unknown, b: unknown): boolean {
 
 export function createHistory(initial: EditorSnapshot): EditorHistoryState {
   return {
+    activeCoalesceKey: null,
     future: [],
+    lastCoalescedAt: null,
     past: [],
     present: initial,
   }
 }
 
-export function pushHistory(state: EditorHistoryState, next: EditorSnapshot): EditorHistoryState {
+export function breakHistoryCoalescing(state: EditorHistoryState): EditorHistoryState {
+  if (state.activeCoalesceKey === null && state.lastCoalescedAt === null) {
+    return state
+  }
+  return {
+    ...state,
+    activeCoalesceKey: null,
+    lastCoalescedAt: null,
+  }
+}
+
+export function pushHistory(
+  state: EditorHistoryState,
+  next: EditorSnapshot,
+  options?: PushHistoryOptions,
+): EditorHistoryState {
+  const coalesceKey = options?.coalesceKey
+  let nextCoalescedAt: number | null = null
+  if (coalesceKey) {
+    const now = options.now ?? Date.now()
+    const windowMs = options.coalesceWindowMs ?? EDITOR_HISTORY_COALESCE_WINDOW_MS
+    const isWithinCoalesceWindow =
+      state.activeCoalesceKey === coalesceKey &&
+      state.lastCoalescedAt !== null &&
+      now - state.lastCoalescedAt < windowMs
+
+    if (isWithinCoalesceWindow) {
+      return {
+        activeCoalesceKey: coalesceKey,
+        future: [],
+        lastCoalescedAt: now,
+        past: state.past,
+        present: next,
+      }
+    }
+
+    nextCoalescedAt = now
+  }
+
   if (isDeepEqual(state.present, next)) {
     return state
   }
@@ -63,7 +112,9 @@ export function pushHistory(state: EditorHistoryState, next: EditorSnapshot): Ed
       : nextPast
 
   return {
+    activeCoalesceKey: coalesceKey ?? null,
     future: [],
+    lastCoalescedAt: nextCoalescedAt,
     past: cappedPast,
     present: next,
   }
@@ -86,7 +137,9 @@ export function undoHistory(state: EditorHistoryState): EditorHistoryState {
       : nextFuture
 
   return {
+    activeCoalesceKey: null,
     future: cappedFuture,
+    lastCoalescedAt: null,
     past: state.past.slice(0, -1),
     present: previous,
   }
@@ -109,7 +162,9 @@ export function redoHistory(state: EditorHistoryState): EditorHistoryState {
       : nextPast
 
   return {
+    activeCoalesceKey: null,
     future: restFuture,
+    lastCoalescedAt: null,
     past: cappedPast,
     present: next,
   }

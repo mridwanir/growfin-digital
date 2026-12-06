@@ -1,99 +1,188 @@
-import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { z } from 'zod'
 
 import { isIndonesianMobileNumber } from '@/features/storefront'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { buildGooglePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import { createTypeError } from '@/lib/schemas/errors'
+import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
+import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
+import { buildIndonesianTimeZoneSchema } from '@/lib/schemas/timezone'
 
-export const BUSINESS_TYPE_VALUES = [
-  'fnb',
-  'beauty_wellness',
-  'services',
-  'hospitality',
-  'retail',
-] as const satisfies readonly BusinessType[]
+export function buildCreateStoreOnboardingSchema(
+  tAuth: LocaleTranslator<'auth'>,
+  tCommon: LocaleTranslator<'common'>,
+) {
+  const nameRequired = tAuth('onboarding.validation.nameRequired')
+  const categoryRequired = tAuth('onboarding.validation.categoryRequired')
+  const slugRequired = tAuth('onboarding.validation.slugRequired')
+  const phoneRequired = tAuth('onboarding.validation.phoneRequired')
+  const invalidStringError = createTypeError(tCommon, 'string')
+  const invalidValueError = (issue: { input?: unknown }) =>
+    issue.input === undefined ? tCommon('validation.required') : tCommon('validation.invalidValue')
 
-export const TRANSACTION_INTENT_VALUES = [
-  'direct_order',
-  'appointment_booking',
-  'inquiry_quote',
-  'reservation',
-] as const satisfies readonly TransactionIntent[]
+  return z.object({
+    name: z
+      .string({ error: createTypeError(tCommon, 'string', nameRequired) })
+      .trim()
+      .min(1, nameRequired)
+      .max(100, tAuth('onboarding.validation.nameMax')),
+    businessType: z.enum(BUSINESS_TYPES, { error: invalidValueError }).nullable().optional(),
+    googlePlaceTypes: buildGooglePlaceTypesSchema(tCommon).nullable().optional(),
+    locale: z.enum(SUPPORTED_LOCALES, { error: invalidValueError }).optional(),
+    operatingHours: buildOperatingHoursSchema(tCommon).nullable().optional(),
+    timeZone: buildIndonesianTimeZoneSchema(tCommon).optional(),
+    transactionIntent: z.enum(TRANSACTION_INTENTS, { error: invalidValueError }).optional(),
+    address: z
+      .string({ error: invalidStringError })
+      .trim()
+      .max(500, tCommon('validation.maxLength', { maximum: '500' }))
+      .nullable()
+      .optional(),
+    category: z
+      .string({ error: createTypeError(tCommon, 'string', categoryRequired) })
+      .trim()
+      .min(1, categoryRequired),
+    city: z
+      .string({ error: invalidStringError })
+      .trim()
+      .max(100, tCommon('validation.maxLength', { maximum: '100' }))
+      .nullable()
+      .optional(),
+    googleMapsUrl: z
+      .string({ error: invalidStringError })
+      .trim()
+      .refine(value => value === '' || z.url().safeParse(value).success, {
+        error: tAuth('onboarding.validation.googleMapsUrlInvalid'),
+      })
+      .nullable()
+      .optional(),
+    googlePlaceId: z
+      .string({ error: invalidStringError })
+      .trim()
+      .max(255, tCommon('validation.maxLength', { maximum: '255' }))
+      .nullable()
+      .optional(),
+    phone: z
+      .string({ error: createTypeError(tCommon, 'string', phoneRequired) })
+      .trim()
+      .min(1, phoneRequired)
+      .max(32, tAuth('onboarding.validation.phoneMax'))
+      .superRefine((value, ctx) => {
+        if (value.length > 0 && !isIndonesianMobileNumber(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: tAuth('onboarding.validation.phoneInvalid'),
+          })
+        }
+      }),
+    slug: z
+      .string({ error: createTypeError(tCommon, 'string', slugRequired) })
+      .trim()
+      .min(1, slugRequired)
+      .max(50, tAuth('onboarding.validation.slugMax'))
+      .regex(TENANT_SLUG_REGEX, tAuth('onboarding.validation.slugInvalid')),
+  })
+}
 
-export const googlePlaceTypesSchema = z.object({
-  primaryType: z.string().trim().min(1).optional(),
-  types: z.array(z.string().trim().min(1)),
-})
+export type CreateStoreOnboardingInput = z.infer<
+  ReturnType<typeof buildCreateStoreOnboardingSchema>
+>
 
-export const dailyScheduleSchema = z.object({
-  close: z.string().trim(),
-  closed: z.boolean().optional(),
-  day: z.string().trim().min(1).optional(),
-  isOpen: z.boolean().optional(),
-  open: z.string().trim(),
-})
+export function buildLoginSchema(tCommon: LocaleTranslator<'common'>) {
+  const requiredMessage = tCommon('validation.required')
 
-export const operatingHoursSchema = z.object({
-  closeTime: z.string().trim().optional(),
-  friday: dailyScheduleSchema.optional(),
-  isOpen: z.boolean().optional(),
-  monday: dailyScheduleSchema.optional(),
-  openTime: z.string().trim().optional(),
-  raw: z.string().trim().optional(),
-  saturday: dailyScheduleSchema.optional(),
-  schedules: z.array(dailyScheduleSchema).optional(),
-  sunday: dailyScheduleSchema.optional(),
-  thursday: dailyScheduleSchema.optional(),
-  tuesday: dailyScheduleSchema.optional(),
-  wednesday: dailyScheduleSchema.optional(),
-})
+  return z.object({
+    email: z
+      .string({ error: createTypeError(tCommon, 'string', requiredMessage) })
+      .trim()
+      .min(1, requiredMessage)
+      .pipe(z.email(tCommon('validation.invalidEmail'))),
+    password: z
+      .string({ error: createTypeError(tCommon, 'string', requiredMessage) })
+      .min(1, requiredMessage),
+  })
+}
 
-export const createStoreOnboardingSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  address: z.string().trim().max(500).nullable().optional(),
-  businessType: z.enum(BUSINESS_TYPE_VALUES).nullable().optional(),
-  category: z.string().trim().min(1),
-  city: z.string().trim().max(100).nullable().optional(),
-  googlePlaceId: z.string().trim().max(255).nullable().optional(),
-  googlePlaceTypes: googlePlaceTypesSchema.nullable().optional(),
-  locale: z.enum(SUPPORTED_LOCALES).optional(),
-  operatingHours: operatingHoursSchema.nullable().optional(),
-  slug: z.string().trim().min(1).max(50).regex(TENANT_SLUG_REGEX),
-  transactionIntent: z.enum(TRANSACTION_INTENT_VALUES).optional(),
-  googleMapsUrl: z
-    .string()
-    .trim()
-    .refine(value => value === '' || z.url().safeParse(value).success, {
-      params: { i18nKey: 'onboarding.validation.googleMapsUrlInvalid' },
-    })
-    .nullable()
-    .optional(),
-  phone: z
-    .string()
-    .trim()
-    .min(1)
-    .max(32)
-    .superRefine((value, ctx) => {
-      if (value.length > 0 && !isIndonesianMobileNumber(value)) {
-        ctx.addIssue({
-          code: 'custom',
-          params: { i18nKey: 'onboarding.validation.phoneInvalid' },
-        })
-      }
-    }),
-})
+export interface LoginInput {
+  email: string
+  password: string
+}
 
-export const ONBOARDING_FIELD_MESSAGES: Record<string, string> = {
-  name: 'onboarding.validation.nameRequired',
-  category: 'onboarding.validation.categoryRequired',
-  'name.too_big': 'onboarding.validation.nameMax',
-  'name.too_small': 'onboarding.validation.nameRequired',
-  phone: 'onboarding.validation.phoneRequired',
-  'phone.too_big': 'onboarding.validation.phoneMax',
-  'phone.too_small': 'onboarding.validation.phoneRequired',
-  slug: 'onboarding.validation.slugRequired',
-  'slug.invalid_format': 'onboarding.validation.slugInvalid',
-  'slug.too_big': 'onboarding.validation.slugMax',
-  'slug.too_small': 'onboarding.validation.slugRequired',
+export function buildPasswordResetSchema(tAuth: LocaleTranslator<'auth'>) {
+  const invalidEmailMessage = tAuth('login.resetInvalidEmail')
+
+  return z.object({
+    email: z.string({ error: invalidEmailMessage }).trim().pipe(z.email(invalidEmailMessage)),
+  })
+}
+
+export interface PasswordResetInput {
+  email: string
+}
+
+export function buildRegisterSchema(tAuth: LocaleTranslator<'auth'>) {
+  const emailInvalidMessage = tAuth('register.errors.emailInvalid')
+  const passwordMinMessage = tAuth('register.errors.passwordMin')
+  const consentRequiredMessage = tAuth('register.consentRequired')
+
+  return z.object({
+    email: z.string({ error: emailInvalidMessage }).trim().pipe(z.email(emailInvalidMessage)),
+    password: z.string({ error: passwordMinMessage }).min(8, passwordMinMessage),
+    consentAccepted: z
+      .boolean({ error: consentRequiredMessage })
+      .refine(value => value === true, { error: consentRequiredMessage }),
+  })
+}
+
+export interface RegisterInput {
+  consentAccepted: boolean
+  email: string
+  password: string
+}
+
+const MAPS_PLACE_ID_REGEX = /^(?:ChIJ|GhIJ)[\w-]{5,}$/
+
+function isValidMapsLookupInput(value: string): boolean {
+  if (MAPS_PLACE_ID_REGEX.test(value)) {
+    return true
+  }
+
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      url.hostname.includes('.') &&
+      url.username === '' &&
+      url.password === '' &&
+      url.port === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+export function buildMapsLookupSchema(tAuth: LocaleTranslator<'auth'>) {
+  const invalidInputMessage = tAuth('onboarding.step1.errors.INVALID_INPUT')
+
+  return z.object({
+    mapsInput: z
+      .string({ error: invalidInputMessage })
+      .trim()
+      .min(1, invalidInputMessage)
+      .superRefine((value, ctx) => {
+        if (value.length > 0 && !isValidMapsLookupInput(value)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: invalidInputMessage,
+          })
+        }
+      }),
+  })
+}
+
+export interface MapsLookupInput {
+  mapsInput: string
 }

@@ -1,10 +1,12 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 import type * as DropdownMenuModule from '@/components/ui/dropdown-menu'
 
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { NextIntlClientProvider, useMessages } from 'next-intl'
 import { getLocale } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 import crypto from 'node:crypto'
+import { NuqsTestingAdapter, withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,10 +23,16 @@ import StorefrontEditorPage from '@/app/(dashboard)/dashboard/editor/page'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { user } from '@/db/schema/auth'
+import { session as sessionTable, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
-import { DashboardOverview, DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
-import { DashboardGuard, getDashboardOverviewData } from '@/features/dashboard/server'
+import { resolveActiveTenantContext } from '@/features/auth/server'
+import { DashboardSidebar, NavMain, TenantSwitcher } from '@/features/dashboard'
+import { createTestDashboardSidebarLabels } from '@/features/dashboard/__fixtures__/labels'
+import {
+  DashboardGuard,
+  DashboardOverview,
+  getDashboardOverviewData,
+} from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import { env } from '@/lib/env'
 
@@ -64,14 +72,17 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-}))
-
 vi.mock('next-intl/server', () => ({
   getLocale: vi.fn(async () => 'id'),
   setRequestLocale: vi.fn(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  messages?: null
+  timeZone: string
+}>
 
 vi.mock('@/components/ui/dropdown-menu', async importOriginal => {
   const actual = await importOriginal<typeof DropdownMenuModule>()
@@ -131,6 +142,7 @@ describe('Dashboard Navigation Integration Seam', () => {
     singleTenantFixture = await createTestTenant({
       name: 'Kopi Toko Djawa',
       address: 'Jl. Riau No. 45',
+      businessType: 'fnb',
       category: 'Food & Beverage',
       city: 'Bandung',
       customDomain: 'kopitokodjawa.com',
@@ -139,14 +151,6 @@ describe('Dashboard Navigation Integration Seam', () => {
       slug: `kopi-toko-djawa-${seed}`,
       status: 'published',
       userId: singleUserId,
-      brandingContent: {
-        socialLinks: {
-          instagram: {
-            active: true,
-            url: 'https://instagram.com/kopitokodjawa',
-          },
-        },
-      },
     })
 
     const [singleCategory] = await db
@@ -276,7 +280,7 @@ describe('Dashboard Navigation Integration Seam', () => {
 
   describe('unauthenticated caller access protection across all dashboard routes', () => {
     it('redirects unauthenticated caller from DashboardLayout to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         DashboardLayout({
@@ -287,35 +291,35 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('redirects unauthenticated caller from /dashboard to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
     })
 
     it('redirects unauthenticated caller from /dashboard/editor to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(StorefrontEditorPage()).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
     })
 
     it('redirects unauthenticated caller from /dashboard/products to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(TenantProductsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
     })
 
     it('redirects unauthenticated caller from /dashboard/settings to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(TenantSettingsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
     })
 
     it('redirects session with empty userId to /login across dashboard views', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           userId: '',
         }),
@@ -335,7 +339,7 @@ describe('Dashboard Navigation Integration Seam', () => {
 
   describe('zero-tenant merchant redirection to /onboarding', () => {
     it('redirects zero-tenant caller from DashboardLayout to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: zeroUserId }),
       )
 
@@ -348,7 +352,7 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('redirects zero-tenant caller from /dashboard to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: zeroUserId }),
       )
 
@@ -357,7 +361,7 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('redirects zero-tenant caller from /dashboard/editor to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: zeroUserId }),
       )
 
@@ -366,7 +370,7 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('redirects zero-tenant caller from /dashboard/products to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: zeroUserId }),
       )
 
@@ -375,7 +379,7 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('redirects zero-tenant caller from /dashboard/settings to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: zeroUserId }),
       )
 
@@ -386,15 +390,19 @@ describe('Dashboard Navigation Integration Seam', () => {
 
   describe('flat session-scoped routes and active store context resolution', () => {
     it('renders single-tenant overview page at /dashboard with ?range=30d default, greeting, badges, behavioral KPIs, and customDomain Open Storefront link', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ name: 'Single Store Merchant', userId: singleUserId }),
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          name: 'Single Store Merchant',
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       const element = await DashboardPage()
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain('Halo, Single Store Merchant!')
       expect(html).toContain('Beranda')
       expect(html).toContain('Ringkasan')
@@ -433,10 +441,20 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).not.toContain('/dashboard/settings?tab=billing')
     })
 
-    it('supports ?range= searchParams and returns strictly JSON-serializable overview DTOs without Date instances', async () => {
-      vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+    it('supports ?range= searchParams and returns overview tenant projections with Date | null fields and omitted timestamps', async () => {
+      vi.spyOn(auth.api, 'getSession')
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const overviewDto = await getDashboardOverviewData('7d')
       expect(overviewDto.range).toBe('7d')
@@ -451,14 +469,40 @@ describe('Dashboard Navigation Integration Seam', () => {
       const element = await DashboardPage({
         searchParams: Promise.resolve({ range: 'today' }),
       })
-      const html = renderToStaticMarkup(element)
+      const TodayAdapter = withNuqsTestingAdapter({ searchParams: { range: 'today' } })
+      const html = renderToStaticMarkup(React.createElement(TodayAdapter, null, element))
       expect(html).toContain('Hari ini')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
+      )
+      const fallbackElement = await DashboardPage({
+        searchParams: Promise.resolve({ range: 'invalid' }),
+      })
+      const InvalidAdapter = withNuqsTestingAdapter({ searchParams: { range: 'invalid' } })
+      const fallbackHtml = renderToStaticMarkup(
+        React.createElement(InvalidAdapter, null, fallbackElement),
+      )
+      expect(fallbackHtml).toContain('30 hari terakhir')
     })
 
     it('renders storefront editor at flat route /dashboard/editor for active store', async () => {
-      vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ userId: singleUserId }))
+      vi.spyOn(auth.api, 'getSession')
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const element = await DashboardGuard({
         children: await StorefrontEditorPage(),
@@ -466,22 +510,33 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(
+        React.createElement(IntlProvider, { locale: 'id', timeZone: 'Asia/Jakarta' }, element),
+      )
       expect(html).toContain(singleTenantFixture.slug)
       expect(html).toContain('h-dvh')
       expect(html).not.toContain('data-slot="sidebar"')
     })
 
     it('renders catalog page at flat route /dashboard/products for active store', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       const element = await TenantProductsPage()
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'id', timeZone: 'Asia/Jakarta' },
+          React.createElement(NuqsTestingAdapter, null, element),
+        ),
+      )
       expect(html).toContain('Produk')
       expect(html).toContain('Total Produk')
       expect(html).toContain('Minuman Kopi')
@@ -491,15 +546,24 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
 
     it('renders settings page at flat route /dashboard/settings for active store', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       const element = await TenantSettingsPage()
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'id', timeZone: 'Asia/Jakarta' },
+          React.createElement(NuqsTestingAdapter, null, element),
+        ),
+      )
       expect(html).toContain(`Pengaturan Bisnis: ${singleTenantFixture.tenant.name}`)
       expect(html).toContain('Jl. Riau No. 45')
       expect(html).toContain('Bandung')
@@ -509,9 +573,9 @@ describe('Dashboard Navigation Integration Seam', () => {
     })
   })
 
-  describe('active store context resolution via session activeOrganizationId and cookie', () => {
-    it('resolves active store from session.activeOrganizationId', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+  describe('active tenant context resolution fail-closed behavior', () => {
+    it('resolves active store from session.activeOrganizationId without writing cookies', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: multiTenantFixture2.tenantId,
           userId: multiUserId,
@@ -521,8 +585,9 @@ describe('Dashboard Navigation Integration Seam', () => {
       const element = await DashboardPage()
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
+      expect(mockCookieStore.set).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(React.createElement(NuqsTestingAdapter, null, element))
       expect(html).toContain(multiTenantFixture2.tenant.name)
       expect(html).toContain(multiTenantFixture2.slug)
       expect(html).toContain('Surabaya')
@@ -533,56 +598,85 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(html).not.toContain(multiTenantFixture1.tenant.name)
     })
 
-    it('resolves active store from cookie better-auth.active_organization_id when session activeOrganizationId is null', async () => {
+    it('fails closed without cookie or session mutations when session activeOrganizationId is null even if cookie is set', async () => {
       mockCookieStore.get.mockImplementation((name: string) => {
-        if (name === 'better-auth.active_organization_id') {
+        if (
+          name === 'better-auth.active_organization_id' ||
+          name === '__Secure-better-auth.active_organization_id'
+        ) {
           return { name, value: multiTenantFixture1.tenantId }
         }
         return undefined
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({
-          activeOrganizationId: null,
-          userId: multiUserId,
-        }),
-      )
+      const sessionFixture = createMerchantSession({
+        activeOrganizationId: null,
+        userId: multiUserId,
+      })
+      await db.insert(sessionTable).values({
+        id: sessionFixture.session.id,
+        activeOrganizationId: null,
+        expiresAt: sessionFixture.session.expiresAt,
+        token: sessionFixture.session.token,
+        userId: multiUserId,
+      })
 
-      const element = await DashboardPage()
-      expect(element).toBeDefined()
-      expect(redirect).not.toHaveBeenCalled()
+      try {
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionFixture)
+        const result = await resolveActiveTenantContext()
+        expect(result).toEqual({ status: 'no_tenant' })
+        expect(mockCookieStore.get).not.toHaveBeenCalled()
+        expect(mockCookieStore.set).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
-      expect(html).toContain(multiTenantFixture1.tenant.name)
-      expect(html).toContain('https://batiksemar.id')
-      expect(html).toContain('Surakarta')
-      expect(html).not.toContain(multiTenantFixture2.tenant.name)
+        const [persistedSession] = await db
+          .select()
+          .from(sessionTable)
+          .where(eq(sessionTable.id, sessionFixture.session.id))
+        expect(persistedSession?.activeOrganizationId).toBeNull()
+
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionFixture)
+        await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+        expect(redirect).toHaveBeenCalledWith('/onboarding')
+      } finally {
+        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.session.id))
+      }
     })
 
-    it('falls back to merchant first store when neither session nor cookie specifies active store', async () => {
-      mockCookieStore.get.mockReturnValue(undefined)
+    it('fails closed when session activeOrganizationId is not owned by the authenticated user', async () => {
+      const sessionFixture = createMerchantSession({
+        activeOrganizationId: singleTenantFixture.tenantId,
+        userId: multiUserId,
+      })
+      await db.insert(sessionTable).values({
+        id: sessionFixture.session.id,
+        activeOrganizationId: singleTenantFixture.tenantId,
+        expiresAt: sessionFixture.session.expiresAt,
+        token: sessionFixture.session.token,
+        userId: multiUserId,
+      })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({
-          activeOrganizationId: null,
-          userId: multiUserId,
-        }),
-      )
+      try {
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionFixture)
+        const result = await resolveActiveTenantContext()
+        expect(result).toEqual({ status: 'no_tenant' })
+        expect(mockCookieStore.set).not.toHaveBeenCalled()
 
-      const element = await DashboardPage()
-      expect(element).toBeDefined()
-      expect(redirect).not.toHaveBeenCalled()
+        const [persistedSession] = await db
+          .select()
+          .from(sessionTable)
+          .where(eq(sessionTable.id, sessionFixture.session.id))
+        expect(persistedSession?.activeOrganizationId).toBe(singleTenantFixture.tenantId)
 
-      const html = renderToStaticMarkup(element)
-      // multiTenantFixture2 was created after multiTenantFixture1, but getMerchantTenants orders by desc(createdAt)
-      // So either multiTenantFixture2 or multiTenantFixture1 is first, let's verify one of the merchant's stores is rendered
-      const containsStore1 = html.includes(multiTenantFixture1.tenant.name)
-      const containsStore2 = html.includes(multiTenantFixture2.tenant.name)
-      expect(containsStore1 || containsStore2).toBe(true)
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionFixture)
+        await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+        expect(redirect).toHaveBeenCalledWith('/onboarding')
+      } finally {
+        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.session.id))
+      }
     })
 
     it('isolates product catalog data between different active stores of the same merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: multiTenantFixture1.tenantId,
           userId: multiUserId,
@@ -593,7 +687,13 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(element).toBeDefined()
       expect(redirect).not.toHaveBeenCalled()
 
-      const html = renderToStaticMarkup(element)
+      const html = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          { locale: 'id', timeZone: 'Asia/Jakarta' },
+          React.createElement(NuqsTestingAdapter, null, element),
+        ),
+      )
       expect(html).toContain('Produk')
       expect(html).toContain('Total Produk')
       expect(html).toContain('Batik Pria')
@@ -604,8 +704,11 @@ describe('Dashboard Navigation Integration Seam', () => {
 
   describe('dashboard sidebar and layout shell integration', () => {
     it('renders layout shell with persistent sidebar, store header, skip link, and view content', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ userId: singleUserId }),
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
       )
 
       currentPathname = '/dashboard'
@@ -659,7 +762,10 @@ describe('Dashboard Navigation Integration Seam', () => {
         React.createElement(
           SidebarProvider,
           null,
-          React.createElement(NavMain, { currentLocale: 'id' }),
+          React.createElement(NavMain, {
+            helpHref: '/help',
+            labels: createTestDashboardSidebarLabels('id').navMain,
+          }),
         ),
       )
 
@@ -682,7 +788,10 @@ describe('Dashboard Navigation Integration Seam', () => {
         React.createElement(
           SidebarProvider,
           null,
-          React.createElement(NavMain, { currentLocale: 'en' }),
+          React.createElement(NavMain, {
+            helpHref: '/en/help',
+            labels: createTestDashboardSidebarLabels('en').navMain,
+          }),
         ),
       )
       expect(enHtml).toContain('WORKSPACE')
@@ -699,6 +808,7 @@ describe('Dashboard Navigation Integration Seam', () => {
           null,
           React.createElement(TenantSwitcher, {
             currentTenant: multiTenantFixture1.tenant,
+            labels: createTestDashboardSidebarLabels('id').tenantSwitcher,
           }),
         ),
       )
@@ -718,6 +828,7 @@ describe('Dashboard Navigation Integration Seam', () => {
           null,
           React.createElement(DashboardSidebar, {
             currentTenant: multiTenantFixture1.tenant,
+            labels: createTestDashboardSidebarLabels('id'),
             user: {
               name: 'Test Merchant',
               email: 'merchant@growfin.test',
@@ -735,15 +846,19 @@ describe('Dashboard Navigation Integration Seam', () => {
   describe('dashboard overview preview fallback link', () => {
     it('links draft storefronts to /preview/[slug] instead of retired /demo/[slug]', () => {
       const markup = renderToStaticMarkup(
-        React.createElement(DashboardOverview, {
-          baseDomain: 'meracikweb.id',
-          tenant: {
-            id: 'tenant-draft-1',
-            name: 'Kopi Senja',
-            slug: 'kopi-senja',
-            status: 'draft',
-          },
-        }),
+        React.createElement(
+          NuqsTestingAdapter,
+          null,
+          React.createElement(DashboardOverview, {
+            baseDomain: 'meracikweb.id',
+            tenant: {
+              id: 'tenant-draft-1',
+              name: 'Kopi Senja',
+              slug: 'kopi-senja',
+              status: 'draft',
+            },
+          }),
+        ),
       )
 
       expect(markup).toContain('href="/preview/kopi-senja"')
@@ -752,15 +867,19 @@ describe('Dashboard Navigation Integration Seam', () => {
 
     it('links published storefronts to https://[slug].[baseDomain]', () => {
       const markup = renderToStaticMarkup(
-        React.createElement(DashboardOverview, {
-          baseDomain: 'meracikweb.id',
-          tenant: {
-            id: 'tenant-live-1',
-            name: 'Kopi Senja',
-            slug: 'kopi-senja',
-            status: 'published',
-          },
-        }),
+        React.createElement(
+          NuqsTestingAdapter,
+          null,
+          React.createElement(DashboardOverview, {
+            baseDomain: 'meracikweb.id',
+            tenant: {
+              id: 'tenant-live-1',
+              name: 'Kopi Senja',
+              slug: 'kopi-senja',
+              status: 'published',
+            },
+          }),
+        ),
       )
 
       expect(markup).toContain('href="https://kopi-senja.meracikweb.id"')
@@ -768,17 +887,21 @@ describe('Dashboard Navigation Integration Seam', () => {
 
     it('renders WhatsApp readiness warning alert linking to /dashboard/settings?tab=general when phone is missing or invalid', () => {
       const markup = renderToStaticMarkup(
-        React.createElement(DashboardOverview, {
-          baseDomain: 'meracikweb.id',
-          locale: 'en',
-          tenant: {
-            id: 'tenant-missing-wa',
-            name: 'Kopi Senja',
-            phone: null,
-            slug: 'kopi-senja',
-            status: 'published',
-          },
-        }),
+        React.createElement(
+          NuqsTestingAdapter,
+          null,
+          React.createElement(DashboardOverview, {
+            baseDomain: 'meracikweb.id',
+            locale: 'en',
+            tenant: {
+              id: 'tenant-missing-wa',
+              name: 'Kopi Senja',
+              phone: null,
+              slug: 'kopi-senja',
+              status: 'published',
+            },
+          }),
+        ),
       )
 
       expect(markup).toContain('WhatsApp mobile number missing or invalid')
@@ -837,9 +960,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       mockCookieStore.get.mockImplementation((name: string) =>
         name === 'NEXT_LOCALE' ? { name, value: 'en' } : undefined,
       )
-      vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+      vi.spyOn(auth.api, 'getSession')
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const enLayoutHtml = renderToStaticMarkup(
         await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
@@ -847,7 +982,9 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(enLayoutHtml).toContain('WORKSPACE')
       expect(enLayoutHtml).toContain('Skip to main content')
 
-      const enOverviewHtml = renderToStaticMarkup(await DashboardPage())
+      const enOverviewHtml = renderToStaticMarkup(
+        React.createElement(NuqsTestingAdapter, null, await DashboardPage()),
+      )
       expect(enOverviewHtml).toContain('Hello, Sari!')
       expect(enOverviewHtml).toContain('Storefront Views')
 
@@ -859,9 +996,21 @@ describe('Dashboard Navigation Integration Seam', () => {
       mockCookieStore.get.mockImplementation((name: string) =>
         name === 'NEXT_LOCALE' ? { name, value: 'id' } : undefined,
       )
-      vi.spyOn(auth, 'getSession')
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
-        .mockResolvedValueOnce(createMerchantSession({ name: 'Sari', userId: singleUserId }))
+      vi.spyOn(auth.api, 'getSession')
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
+        .mockResolvedValueOnce(
+          createMerchantSession({
+            name: 'Sari',
+            activeOrganizationId: singleTenantFixture.tenantId,
+            userId: singleUserId,
+          }),
+        )
 
       const idLayoutHtml = renderToStaticMarkup(
         await DashboardLayout({ children: React.createElement('div', null, 'Child') }),
@@ -869,13 +1018,43 @@ describe('Dashboard Navigation Integration Seam', () => {
       expect(idLayoutHtml).toContain('RUANG KERJA')
       expect(idLayoutHtml).toContain('Langsung ke konten utama')
 
-      const idOverviewHtml = renderToStaticMarkup(await DashboardPage())
+      const idOverviewHtml = renderToStaticMarkup(
+        React.createElement(NuqsTestingAdapter, null, await DashboardPage()),
+      )
       expect(idOverviewHtml).toContain('Halo, Sari!')
       expect(idOverviewHtml).toContain('Tayangan Etalase')
 
       const idOrdersHtml = renderToStaticMarkup(await OrdersPage())
       expect(idOrdersHtml).toContain('Fitur ini akan segera hadir')
       expect(idOrdersHtml).toContain('Kembali ke Ringkasan')
+    })
+
+    it('omits NextIntlClientProvider on (workspace)/layout.tsx and dashboard/page.tsx so messages={null} stays unserialized', async () => {
+      function WorkspaceMessagesProbe() {
+        useMessages()
+        return React.createElement('span', null, 'messages-present')
+      }
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          name: 'Sari',
+          activeOrganizationId: singleTenantFixture.tenantId,
+          userId: singleUserId,
+        }),
+      )
+
+      const layoutElement = await DashboardLayout({
+        children: React.createElement(WorkspaceMessagesProbe),
+      })
+      expect(() =>
+        renderToStaticMarkup(
+          React.createElement(
+            IntlProvider,
+            { locale: 'en', messages: null, timeZone: 'Asia/Jakarta' },
+            layoutElement,
+          ),
+        ),
+      ).toThrow('No messages found')
     })
   })
 })

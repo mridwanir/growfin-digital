@@ -1,73 +1,88 @@
 'use client'
 
-import type { RefObject } from 'react'
-
-import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
-import type {
-  MeracikPreviewUpdatePayload,
-  SerializedCategory,
-  StorefrontBlock,
-  StorefrontBlockType,
-  StorefrontRegion,
-} from '@/features/storefront'
-import type { AppLocale } from '@/lib/i18n/locales'
+import type { EditorStore, EditorStoreState, SaveStatus, ViewportMode } from './store'
+import type { StorefrontBlock } from '@/features/storefront'
 
 import { createContext, use } from 'react'
+import { useStore } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 
-export type ViewportMode = 'desktop' | 'mobile'
-export type SaveStatus = 'idle' | 'saved' | 'saving' | 'error'
+export type { SaveStatus, ViewportMode }
 
-export interface StorefrontEditorContextValue {
-  addBlock: (region: StorefrontRegion, type: StorefrontBlockType) => void
-  activeViewport: ViewportMode
-  canRedo: boolean
-  canUndo: boolean
-  categories: SerializedCategory[]
-  deleteBlock: (blockId: string) => void
-  discardDraft: () => Promise<void>
-  discardError: string | null
-  dispatchPreviewUpdate: (payload?: MeracikPreviewUpdatePayload) => void
-  dispatchPreviewSelectBlock: (blockId?: string | null) => void
-  draft: StorefrontConfig
-  hasDraftChanges: boolean
-  iframeRef: RefObject<HTMLIFrameElement | null>
-  isDiscarding: boolean
-  isPending: boolean
-  isPublishing: boolean
-  locale: AppLocale
-  moveSection: (sectionId: string, direction: 'up' | 'down') => void
-  publishDraft: () => Promise<void>
-  publishError: string | null
-  publishNotification: string | null
-  redo: () => void
-  reorderSections: (newSections: Array<StorefrontBlock | StorefrontSection>) => void
-  saveStatus: SaveStatus
-  selectedBlockId: string | null
-  sections: StorefrontBlock[]
-  selectedSectionId: string | null
-  setActiveViewport: (viewport: ViewportMode) => void
-  setPublishNotification: (notification: string | null) => void
-  setSelectedBlockId: (id: string | null) => void
-  setSaveStatus: (status: SaveStatus) => void
-  setSelectedSectionId: (id: string | null) => void
-  tenant: Tenant
-  theme: StorefrontTheme
-  toggleSectionVisibility: (sectionId: string, isVisible?: boolean) => void
-  undo: () => void
-  updateSectionContent: <T extends Record<string, unknown> = Record<string, unknown>>(
-    sectionId: string,
-    content: Partial<T> | ((prev: T) => T),
-  ) => void
-  updateTheme: (theme: Partial<StorefrontTheme>) => void
+export const StorefrontEditorStoreContext = createContext<EditorStore | null>(null)
+
+export function useEditorStoreApi(): EditorStore {
+  const store = use(StorefrontEditorStoreContext)
+  if (!store) {
+    throw new Error('useEditorStoreApi must be used within a StorefrontEditor.Root')
+  }
+  return store
 }
 
-export const StorefrontEditorContext = createContext<StorefrontEditorContextValue | null>(null)
+export function useEditorStore<T>(selector: (state: EditorStoreState) => T): T {
+  const store = useEditorStoreApi()
+  return useStore(store, selector)
+}
 
-export function useStorefrontEditor(): StorefrontEditorContextValue {
-  const context = use(StorefrontEditorContext)
-  if (!context) {
-    throw new Error('useStorefrontEditor must be used within a StorefrontEditor.Root')
-  }
-  return context
+export function useEditorActions() {
+  return useEditorStore(
+    useShallow(state => ({
+      addBlock: state.addBlock,
+      deleteBlock: state.deleteBlock,
+      discardDraft: state.discardDraft,
+      dispatchPreviewSelectBlock: state.dispatchPreviewSelectBlock,
+      dispatchPreviewUpdate: state.dispatchPreviewUpdate,
+      moveBlock: state.moveBlock,
+      publishDraft: state.publishDraft,
+      redo: state.redo,
+      reorderBlocks: state.reorderBlocks,
+      setActiveViewport: state.setActiveViewport,
+      setPreviewIframe: state.setPreviewIframe,
+      setSaveStatus: state.setSaveStatus,
+      setSelectedBlockId: state.setSelectedBlockId,
+      toggleBlockVisibility: state.toggleBlockVisibility,
+      undo: state.undo,
+      updateBlockContent: state.updateBlockContent,
+      updateTheme: state.updateTheme,
+    })),
+  )
+}
+
+export function useSelectedBlock(): StorefrontBlock | undefined {
+  return useEditorStore(state =>
+    state.selectedBlockId
+      ? state.blocks.find(block => block.id === state.selectedBlockId)
+      : undefined,
+  )
+}
+
+export function useEditorViewport() {
+  return useEditorStore(
+    useShallow(state => ({
+      activeViewport: state.activeViewport,
+      setActiveViewport: state.setActiveViewport,
+    })),
+  )
+}
+
+export function useEditorSaveStatus() {
+  return useEditorStore(
+    useShallow(state => ({
+      discardError: state.discardError,
+      hasDraftChanges: state.tenant.status === 'draft' || state.hasUnpublishedEdits,
+      isDiscarding: state.isDiscarding,
+      isPublishing: state.isPublishing,
+      publishError: state.publishError,
+      saveStatus: state.saveStatus,
+    })),
+  )
+}
+
+export function useEditorHistoryStatus() {
+  return useEditorStore(
+    useShallow(state => ({
+      canRedo: state.history.future.length > 0,
+      canUndo: state.history.past.length > 0,
+    })),
+  )
 }

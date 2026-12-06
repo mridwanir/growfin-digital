@@ -1,4 +1,4 @@
-import type { MockSessionResult } from '../../fixtures/session-fixture'
+import type { AuthSession } from '@/lib/auth/server'
 
 import { renderToReadableStream } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,13 +53,6 @@ vi.mock('next/navigation', () => ({
     refresh: vi.fn(),
     replace: vi.fn(),
   })),
-}))
-
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
 }))
 
 vi.mock('next-intl/server', async () => {
@@ -117,7 +110,7 @@ describe('/help and /en/help RSC integration', () => {
   })
 
   it('renders unauthenticated /help and /en/help with Log in, Get started, 5 guides, 4 FAQs, and support links', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
     mockRootLocale.mockResolvedValue('id')
     const idStream = await renderToReadableStream(
@@ -131,6 +124,14 @@ describe('/help and /en/help RSC integration', () => {
     expect(idHtml).toContain('lang="id"')
     expect(idHtml).toContain('id="google-maps"')
     expect(idHtml).toContain('id="editor"')
+    expect(idHtml).toContain('scroll-mt-24')
+    expect(idHtml).toContain('href="/onboarding"')
+    expect(idHtml).toContain('href="/dashboard/products"')
+    expect(idHtml).toContain('href="/dashboard/editor"')
+    expect(idHtml).toContain('href="/dashboard/settings?tab=general"')
+    expect(idHtml).toContain('href="/dashboard/settings?tab=billing"')
+    expect(idHtml).toContain('href="/terms"')
+    expect(idHtml).toContain('href="/privacy"')
     expect(idHtml).toContain(escapeHtmlText(idMarketing.help.guides.googleMaps.title))
     expect(idHtml).toContain(escapeHtmlText(idMarketing.help.guides.products.title))
     expect(idHtml).toContain(escapeHtmlText(idMarketing.help.guides.editor.title))
@@ -141,7 +142,7 @@ describe('/help and /en/help RSC integration', () => {
     expect(idHtml).toContain('https://wa.me/6289630352370')
     expect(idHtml).toContain('mailto:support@meracikweb.id')
     expect(idHtml).toContain('href="/login"')
-    expect(idHtml).toContain('href="/register"')
+    expect(idHtml).not.toContain('href="/register"')
     expect(idHtml).toContain(idMarketing.navbar.login)
     expect(idHtml).toContain(idMarketing.navbar.register)
     expect(idHtml).not.toContain(idMarketing.help.backToDashboard)
@@ -158,17 +159,21 @@ describe('/help and /en/help RSC integration', () => {
     expect(enHtml).toContain('lang="en"')
     expect(enHtml).toContain('id="google-maps"')
     expect(enHtml).toContain('id="editor"')
+    expect(enHtml).toContain('href="/en/terms"')
+    expect(enHtml).toContain('href="/en/privacy"')
     expect(enHtml).toContain(escapeHtmlText(enMarketing.help.guides.billing.title))
     expect(enHtml).toContain(escapeHtmlText(enMarketing.help.faqs.customDomain.question))
     expect(enHtml).toContain('href="/login"')
-    expect(enHtml).toContain('href="/register"')
+    expect(enHtml).toContain('href="/onboarding"')
+    expect(enHtml).not.toContain('href="/register"')
     expect(enHtml).toContain(enMarketing.navbar.login)
     expect(enHtml).toContain(enMarketing.navbar.register)
     expect(enHtml).not.toContain(enMarketing.help.backToDashboard)
+    expect(mockSetRequestLocale).not.toHaveBeenCalled()
   })
 
   it('renders authenticated /help and /en/help with Back to Dashboard linking to /dashboard', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(createMerchantSession())
 
     mockRootLocale.mockResolvedValue('id')
     const idStream = await renderToReadableStream(
@@ -197,8 +202,8 @@ describe('/help and /en/help RSC integration', () => {
 
   it('keeps the outer shell non-blocking while getSession is pending inside Suspense', async () => {
     const { promise: deferredSession, resolve: resolveSession } =
-      Promise.withResolvers<MockSessionResult>()
-    vi.spyOn(auth, 'getSession').mockReturnValue(deferredSession)
+      Promise.withResolvers<AuthSession | null>()
+    vi.spyOn(auth.api, 'getSession').mockReturnValue(deferredSession)
 
     mockRootLocale.mockResolvedValue('en')
     const pageElement = await HelpPage()
@@ -226,6 +231,8 @@ describe('/help and /en/help RSC integration', () => {
     expect(shellHtml).toContain('id="editor"')
     expect(shellHtml).toContain(enMarketing.navbar.login)
     expect(shellHtml).toContain(enMarketing.navbar.register)
+    expect(shellHtml).toContain('href="/onboarding"')
+    expect(shellHtml).not.toContain('href="/register"')
     expect(shellHtml).not.toContain(enMarketing.help.backToDashboard)
 
     resolveSession(createMerchantSession())

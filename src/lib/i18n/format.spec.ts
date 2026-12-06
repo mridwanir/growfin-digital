@@ -81,4 +81,32 @@ describe('createLocaleFormatter', () => {
     expect(idTime).toMatch(/00[.:]30/)
     expect(enTime).toMatch(/00[.:]30/)
   })
+
+  it('formats dates and times in Asia/Makassar (WITA) and Asia/Jayapura (WIT) when timeZone is passed', () => {
+    // 2026-03-15T15:30:00Z:
+    // - Asia/Jakarta  (UTC+7): 2026-03-15 22:30
+    // - Asia/Makassar (UTC+8): 2026-03-15 23:30
+    // - Asia/Jayapura (UTC+9): 2026-03-16 00:30
+    const utcInstant = new Date('2026-03-15T15:30:00.000Z')
+
+    const witaTime = createLocaleFormatter('en', 'Asia/Makassar').dateTime(utcInstant, {
+      day: 'numeric',
+      hour: '2-digit',
+      hour12: false,
+      minute: '2-digit',
+      month: 'short',
+    })
+    const witTime = createLocaleFormatter('en', 'Asia/Jayapura').dateTime(utcInstant, {
+      day: 'numeric',
+      hour: '2-digit',
+      hour12: false,
+      minute: '2-digit',
+      month: 'short',
+    })
+
+    expect(witaTime).toContain('Mar 15')
+    expect(witaTime).toMatch(/23[.:]30/)
+    expect(witTime).toContain('Mar 16')
+    expect(witTime).toMatch(/00[.:]30/)
+  })
 })

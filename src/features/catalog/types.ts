@@ -1,4 +1,14 @@
 import type {
+  BulkUpdateOperationInput,
+  BulkUpdateProductsInput,
+  CreateProductCategoryInput,
+  CreateProductInput,
+  UpdateProductCategoryInput,
+  UpdateProductFieldsInput,
+  UpdateProductInput,
+  UpdateStockInput,
+} from './schemas'
+import type {
   Category,
   Product,
   ProductStatus,
@@ -6,10 +16,6 @@ import type {
   SpecificationItem,
   VariantOption,
 } from '@/db/schema/catalog'
-
-export type ActionResult<T> =
-  | { data: T; success: true }
-  | { error: string; fieldErrors?: Record<string, string[]>; success: false }
 
 export type CatalogProductSort =
   | 'default'
@@ -46,95 +52,38 @@ export interface ProductVariantInput {
 
 export type SpecificationInput = SpecificationItem
 
-export interface CreateProductInput {
-  basePrice: number
-  categoryId?: string | null
-  description?: string | null
-  duration?: number | null
-  imageGallery?: string[]
-  imageStorageKey?: string | null
-  imageUrl?: string | null
-  lowStockThreshold?: number | null
-  name: string
-  originalPrice?: number | null
-  sku?: string | null
-  sortOrder?: number
-  specifications?: SpecificationInput[]
-  status?: ProductStatus
-  stock?: number | null
-  variants?: ProductVariantInput[]
+export type {
+  BulkUpdateProductsInput,
+  CreateProductInput,
+  UpdateProductFieldsInput,
+  UpdateProductInput,
+  UpdateStockInput,
 }
 
-export interface UpdateProductInput {
-  basePrice?: number
-  categoryId?: string | null
-  description?: string | null
-  duration?: number | null
-  imageGallery?: string[]
-  imageStorageKey?: string | null
-  imageUrl?: string | null
-  lowStockThreshold?: number | null
-  name?: string
-  originalPrice?: number | null
-  sku?: string | null
-  sortOrder?: number
-  specifications?: SpecificationInput[]
-  status?: ProductStatus
-  stock?: number | null
-  variants?: ProductVariantInput[]
-}
+export type CreateCategoryInput = CreateProductCategoryInput
 
-export interface CreateCategoryInput {
-  name: string
-  slug?: string
-  sortOrder?: number
-}
+export type UpdateCategoryInput = UpdateProductCategoryInput
 
-export interface UpdateCategoryInput {
-  name?: string
-  slug?: string
-  sortOrder?: number
-}
-
-export type BulkUpdateProductsOperation =
-  | { type: 'status'; status: ProductStatus }
-  | { type: 'category'; categoryId: string | null }
-  | { type: 'stock'; mode: StockAdjustmentMode; quantity: number }
-
-export interface BulkUpdateProductsInput {
-  operation: BulkUpdateProductsOperation
-  productIds: string[]
-}
-
-export interface UpdateStockInput {
-  mode: StockAdjustmentMode
-  productIds: string[]
-  quantity: number
-}
+export type BulkUpdateProductsOperation = BulkUpdateOperationInput
 
 export interface CatalogCounts {
   categoryCount: number
   productCount: number
 }
 
-export type SerializedVariantOption = VariantOption
+export type CatalogVariantOption = VariantOption
 
-export type SerializedProductVariant = ProductVariant & {
-  options: SerializedVariantOption[]
+export type CatalogProductVariant = ProductVariant & {
+  options: CatalogVariantOption[]
 }
 
-export type SerializedProduct = Omit<
-  Product,
-  'createdAt' | 'imageGallery' | 'organizationId' | 'specifications' | 'updatedAt'
-> & {
+export type CatalogProduct = Omit<Product, 'imageGallery' | 'organizationId' | 'specifications'> & {
   categoryName: string | null
-  createdAt: string // ISO 8601
   imageGallery: string[]
   specifications: SpecificationItem[]
-  updatedAt: string // ISO 8601
-  variants: SerializedProductVariant[]
+  variants: CatalogProductVariant[]
 }
 
-export type SerializedCategory = Omit<Category, 'organizationId'> & {
+export type CatalogCategory = Omit<Category, 'organizationId'> & {
   productCount: number
 }

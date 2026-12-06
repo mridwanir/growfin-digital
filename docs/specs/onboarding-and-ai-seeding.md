@@ -1,17 +1,17 @@
 # Google Maps onboarding flow and AI storefront seeding specification
 
-> Status: Accepted specification (Wayfinder ticket #56, reconciled under #66; companions `ADR-0001`, `ADR-0007`, `ADR-0008`, `ADR-0014`, `docs/specs/i18n-and-localization.md`, and `docs/research/google-maps-import.md`)
+> Status: Accepted specification (Wayfinder ticket #56, reconciled under #66, updated by `ADR-0021`; companions `ADR-0001`, `ADR-0007`, `ADR-0008`, `ADR-0011`, `ADR-0013`, `ADR-0014`, `ADR-0020`, `ADR-0021`, `docs/specs/i18n-and-localization.md`, and `docs/research/google-maps-import.md`)
 
-This specification defines the merchant registration flow, Google Maps URL resolution and Places API (New) lookup pipeline, Step 2 onboarding fields, `Business Type` and `Transaction Intent` data model, and OpenAI starter seeding contract connecting FigCraft `Auth & Onboarding` with `src/features/auth/`, `src/features/generator/`, `src/app/(auth)/`, `src/app/api/`, and `src/db/schema/`.
+This specification defines the business-first onboarding flow, Google Maps URL resolution and Places API (New) lookup pipeline, `Business Details` fields, `Business Type` and `Transaction Intent` data model, OpenAI starter seeding contract, post-auth `Draft Preview`, and `Choose Plan & Pay` launch gate connecting FigCraft `Auth & Onboarding` with `src/features/auth/`, `src/features/generator/`, `src/features/billing/`, `src/app/(auth)/`, `src/app/api/`, and `src/db/schema/`.
 
 ## Overview and scope
 
-Version 1 unifies account sign-up, Google Maps import, manual business setup, and OpenAI storefront seeding into one owned `Tenant` launch pipeline.
+Version 1 places `Business Setup` ahead of account registration, followed by owner-authenticated `Draft Preview` and `Choose Plan & Pay` activation into one owned `Published Storefront` pipeline.
 
-- **Auth and onboarding screens**: `MeracikWeb - Register · Create Account` and `MeracikWeb - Onboarding` screens 1 through 5 in `docs/design/meracikweb-platform.figcraft`, implemented in `src/app/(auth)/` (with its dedicated root layout `src/app/(auth)/layout.tsx`) and `src/features/auth/`. All `Platform UI` text renders in Indonesian (`id`, default) and English (`en`) from `src/lib/i18n/messages/{id,en}/auth.json` and `common.json` via `next-intl`.
-- **Maps lookup and slug APIs**: Authenticated endpoints under `src/app/api/onboarding/` backed by server-only URL parsing, SSRF-safe redirect expansion, and Google Places API (New) helpers in `src/features/generator/`.
-- **AI starter seeding**: Clean replacement of Google Gemini (`src/features/generator/gemini.ts` and `GEMINI_API_KEY`) with OpenAI's Responses API (`src/features/generator/openai.ts`, `OPENAI_API_KEY`, and `OPENAI_MODEL`), invoked inline during `createStoreOnboardingAction` with graceful failure fallback and an authenticated retry seam at `POST /api/generate`.
-- **Storefront compatibility**: Persists `Roast Craft` default `Theme` configuration and omits `Storefront Chrome` default section headings from `storefront_configs` per `ADR-0014`, so public `Storefront` blocks resolve headings dynamically from `organization.defaultLocale` (`'id' | 'en'`). Rebuilt block schemas stay owned by ticket #57.
+- **Auth and onboarding screens**: `MeracikWeb - Onboarding` business setup, `Register · Create Account`, `Log In`, `Draft Preview`, `Choose Plan & Pay`, and `Published Storefront` confirmation frames in `MeracikWeb Platform`, implemented in `src/app/(auth)/` (with its dedicated root layout `src/app/(auth)/layout.tsx`) and `src/features/auth/`. Auth and business setup steps use FigCraft's 50/50 split layout on `>= lg` (right `#0D65E9` blue side panel hidden on `< lg` mobile behind a compact brand header), while `Draft Preview`, `Choose Plan & Pay`, and launch confirmation render full width. All `Platform UI` text renders in Indonesian (`id`, default) and English (`en`) from `src/lib/i18n/messages/{id,en}/{auth,billing,common}.json` via `next-intl`.
+- **Maps lookup and slug APIs**: Public IP-rate-limited endpoints under `src/app/api/onboarding/` (`maxDuration = 30` on `resolve-maps-link`) backed by server-only URL parsing, first-party `resolveMapsUrls` resolution, Upstash Redis caching/sliding-window IP rate limiting, and Google Places API (New) helpers in `src/features/generator/`.
+- **AI starter seeding**: OpenAI's Responses API (`src/features/generator/openai.ts`, `OPENAI_API_KEY`, and `OPENAI_MODEL`), invoked strictly post-auth during `createStoreOnboardingAction` with graceful failure fallback and an authenticated retry seam at `POST /api/generate`.
+- **Storefront compatibility**: Persists `Roast Craft` default `Theme` configuration and omits `Storefront Chrome` default section headings from `storefront_configs` per `ADR-0014`, so public `Storefront` blocks resolve headings dynamically from `organization.defaultLocale` (`'id' | 'en'`).
 
 ---
 
@@ -19,43 +19,41 @@ Version 1 unifies account sign-up, Google Maps import, manual business setup, an
 
 ### Route entry and step boundaries
 
-| Route or state | Condition                                                             | Behavior                                                                                                                        |
-| :------------- | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
-| `/register`    | Unauthenticated visitor                                               | Renders account registration (`Register · Create Account`).                                                                     |
-| `/register`    | Authenticated user with zero `Tenant` records                         | Redirects to `/onboarding`.                                                                                                     |
-| `/register`    | Authenticated user with at least one `Tenant`                         | Redirects to `/dashboard`.                                                                                                      |
-| `/onboarding`  | Unauthenticated visitor                                               | Renders the shared account registration screen, then advances directly into post-auth `Tenant` setup without losing flow state. |
-| `/onboarding`  | Authenticated user (email or Google OAuth) with zero `Tenant` records | Enters `Step 1 of 2` (`Import Business (Google Maps)`).                                                                         |
-| `/onboarding`  | Authenticated user with at least one `Tenant`                         | Redirects to `/dashboard`.                                                                                                      |
+| Route or state | Condition                                                             | Behavior                                                                                                                                       |
+| :------------- | :-------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/onboarding`  | Unauthenticated visitor                                               | Starts at `Business Setup` (`Step 1` Maps/Manual -> `Step 2` Business Details), saves draft in `sessionStorage`, then advances to `Auth`.      |
+| `/onboarding`  | Authenticated user (email or Google OAuth) with zero `Tenant` records | Starts at `Business Setup` (`Step 1` -> `Step 2`), skips `Auth` on submit, runs OpenAI seeding + creates `Tenant`, and enters `Draft Preview`. |
+| `/onboarding`  | Authenticated user with at least one `Tenant`                         | Redirects immediately to `/dashboard`.                                                                                                         |
+| `/onboarding`  | Auth step `Log in` into an account that already owns a `Tenant`       | Blocks creating a second `Tenant` (`ADR-0007` single-tenant rule) and prompts the user to open `/dashboard` or register with a new email.      |
+| `/onboarding`  | Post-auth after `createStoreOnboardingAction` succeeds                | Enters full-width `Draft Preview` (`/preview/[tenantSlug]`) -> `Choose Plan & Pay` (Midtrans Snap) -> `Published Storefront` confirmation.     |
+| `/register`    | Unauthenticated visitor (direct visit or `/login` link)               | Renders account registration (`Register · Create Account`); post-signup redirects to `/onboarding` (`Business Setup`).                         |
+| `/register`    | Authenticated user with zero `Tenant` records                         | Redirects to `/onboarding`.                                                                                                                    |
+| `/register`    | Authenticated user with at least one `Tenant`                         | Redirects to `/dashboard`.                                                                                                                     |
 
-### Localization and Zod validation in `(auth)`
+### Localization, split shell, and Zod validation in `(auth)`
 
-1. **Dedicated root layout**: `src/app/(auth)/layout.tsx` sets `export const instant = false`, reads the `NEXT_LOCALE` cookie (defaulting to `'id'`), sets `<html lang={platformLocale}>`, and wraps `/register`, `/login`, and `/onboarding` in a scoped `<NextIntlClientProvider>` using `src/lib/i18n/messages/{id,en}/auth.json` and `common.json`.
-2. **Language switcher**: The `(auth)` header includes the `ID | EN` switcher that updates `NEXT_LOCALE` (`path=/; max-age=31536000; SameSite=Lax`) and calls `router.refresh()`.
-3. **Contextual Zod v4 errors**: Because `next/root-params` does not run inside Server Actions, `createStoreOnboardingAction` resolves the merchant's active `NEXT_LOCALE` cookie (or explicit `locale` argument) and passes a contextual error map from `src/lib/i18n/zod-error-map.ts` (`use-intl/core`) into `createStoreOnboardingSchema.safeParse()`. Client-side forms pass the active `useLocale()` error map into the same shared schema.
+1. **Dedicated root layout**: `src/app/(auth)/layout.tsx` sets `export const instant = false`, reads the `NEXT_LOCALE` cookie (defaulting to `'id'`), sets `<html lang={platformLocale}>`, and wraps `/register`, `/login`, and `/onboarding` in a scoped `<NextIntlClientProvider>` using `src/lib/i18n/messages/{id,en}/{auth,billing,common}.json`.
+2. **Split layout and `ID | EN` switcher**: Auth and business setup views render FigCraft's 50/50 split on `>= lg` (left borderless form column with top `Back`, step badge, `ID | EN` switcher, and `Support · Terms · Privacy` footer; right `#0D65E9` blue side panel with updated version 1 copy). On `< lg` mobile screens, the blue panel is hidden and a compact MeracikWeb mark sits beside `ID | EN` in the top bar. Updating `NEXT_LOCALE` (`path=/; max-age=31536000; SameSite=Lax`) calls `router.refresh()`. `Draft Preview`, `Choose Plan & Pay`, and `Published Storefront` confirmation render full width outside the split shell.
+3. **Contextual Zod v4 errors**: `createStoreOnboardingAction` validates via localized `buildCreateStoreOnboardingSchema(tAuth, tCommon)` inside `next-safe-action`'s async `.inputSchema()` factory using the active `NEXT_LOCALE` cookie, while client-side forms pass `useTranslations('auth')` and `useTranslations('common')` into the same shared schema factory.
 
-### Account registration screen (`Register · Create Account`)
+### `Business Setup` (pre-auth steps 1 and 2 inside `/onboarding`)
 
-Align `Platform UI` registration fields directly with FigCraft:
+1. **`Step 1` (`Import Business (Google Maps)`)**:
+   - Presents the `Google Maps link` input and `Import from Google Maps` primary button alongside an `or` divider and `Enter business details manually`.
+   - Calls `POST /api/onboarding/resolve-maps-link` (IP-rate-limited) with inline loading state; renders up to 3 candidate cards on multi-match or coordinate URLs, or advances to `Step 2` with `Google Places Verified Card`.
+2. **`Step 2` (`Business Details` or `Confirm Google Maps Details`)**:
+   - Collects `Business name`, `Storefront web address` (`.meracikweb.id`), `Business type` (`BusinessTypeCombobox`), `Transaction Intent`, `Phone number` (`+62`), and compact optional `Address` and `City`.
+   - Infers `Tenant Timezone` silently from `Address` and `City` (`Asia/Jakarta` fallback) and imports `Operating hours` silently from Google Maps when available without showing a `Time zone` selector or inline 7-day schedule editor.
+   - When unauthenticated, clicking `Continue to preview` validates the payload, saves the draft (plus any `?plan=` hint) into `sessionStorage`, and transitions to the `Auth` step. When already authenticated with zero `Tenant` records, submitting skips `Auth` and runs `createStoreOnboardingAction` directly.
+
+### Account registration and auth gate (`Register · Create Account` / `Log In`)
 
 1. **Email registration fields**: Collect `Email address` and `Password` (minimum 8 characters), plus a required `Terms` (`/terms`) and `Privacy Policy` (`/privacy`) consent checkbox (`docs/specs/marketing-and-public-pages.md`).
 2. **No `Full name` input**: Drop the `Full name` input from email registration. Derive the initial `user.name` column from the email local-part until the user edits their profile, while Google OAuth sign-ups populate `user.name` from the Google profile.
-3. **Google SSO**: `Continue with Google` authenticates via Better Auth (`callbackURL: '/onboarding'`). First-time Google OAuth merchants without a `Tenant` land directly on post-auth `Step 1 of 2`.
-
-### Two-step `Tenant` setup inside `/onboarding`
-
-Scope the `Step 1 of 2` and `Step 2 of 2` header badges exclusively to the two post-auth `Tenant` setup screens:
-
-1. **`Step 1 of 2` (`Set up your business`)**:
-   - Presents the `Google Maps link` input and `Import from Google Maps` primary button.
-   - Presents an `or` divider and the `Enter business details manually` secondary button.
-   - Clicking `Import from Google Maps` sends `POST /api/onboarding/resolve-maps-link` synchronously with an inline loading state on the button.
-   - On single exact place resolution, transitions to `Step 2 of 2` in `Confirm Google Maps Details` mode with pre-filled fields and the `Google Places Verified Card`.
-   - On multi-candidate search or coordinate URLs, displays up to 3 candidate cards inline for selection before advancing to `Step 2 of 2`.
-   - Clicking `Enter business details manually` advances to `Step 2 of 2` in `Business Details (Manual)` mode with blank fields.
-2. **`Step 2 of 2` (`Tell us about your business` or `Confirm your business details`)**:
-   - `Back` in the top bar and `Change` inside `Google Places Verified Card` return the merchant to `Step 1 of 2` without discarding edits unnecessarily (clearing imported Google Place metadata if they choose manual entry instead).
-   - Submitting `Create storefront` or `Confirm & launch storefront` displays a `"Creating your storefront and starter catalog..."` loading state while `createStoreOnboardingAction` executes and then redirects to `/dashboard`.
+3. **Google SSO and draft continuity**: `Continue with Google` authenticates via Better Auth (`callbackURL: '/onboarding'`). Both email signup and Google OAuth return to `/onboarding`, read the saved `Business Setup` payload from `sessionStorage`, and immediately invoke `createStoreOnboardingAction` (re-validating slug uniqueness; if another merchant claimed the slug mid-signup, keep the user authenticated, restore `Step 2`, and focus the `slug` field with an inline error).
+4. **Post-auth launch (`Draft Preview` -> `Choose Plan & Pay` -> `Published Storefront`)**:
+   - **`Draft Preview`**: Full-width wrapper around owner-authenticated `/preview/[tenantSlug]` with desktop/mobile viewport toggles, `"Customize in Editor"` (`/dashboard/editor`), `"Skip to Dashboard"` (`/dashboard`), and primary `"Choose plan & publish"`.
+   - **`Choose Plan & Pay`**: Full-width 4-tier grid (`Starter`, `Growth`, `Scale`, `Enterprise`) pre-highlighting any `?plan=` hint from landing pricing, running Midtrans Snap checkout (`POST /api/checkout` + `POST /api/checkout/verify`), and displaying the `Published Storefront` confirmation (`https://<slug>.meracikweb.id` + `"Open Dashboard"`) upon settlement.
 
 ---
 
@@ -63,18 +61,21 @@ Scope the `Step 1 of 2` and `Step 2 of 2` header badges exclusively to the two p
 
 ### Endpoint and client contract
 
-Expose an authenticated route handler at `POST /api/onboarding/resolve-maps-link` (covered by an authenticated session check returning `401` JSON when unauthenticated, per-user rate limiting, and per-session response caching keyed by normalized input URL and resolved `googlePlaceId` so repeated clicks do not trigger duplicate Google API billing).
+Expose a public pre-auth route handler at `POST /api/onboarding/resolve-maps-link` (covered by Upstash IP sliding-window rate limiting and response caching keyed by normalized input URL and resolved `googlePlaceId` so repeated clicks do not trigger duplicate Google API billing). Keep `GET /api/onboarding/slug-availability` similarly IP-rate-limited for pre-auth `Business Setup`.
 
 ```
 User URL / Place ID
   │
   ├─► parseGoogleMapsInput() ──► explicit ChIJ/GhIJ Place ID? ──(yes)──► Place Details (New) Enterprise
   │
-  └─(no)──► expandMapsUrlSafely() (SSRF-safe manual redirects, 3s/hop, 8s total)
+  ├─► generic /maps/search/ or coordinate URL ──► Text Search (Pro: up to 3 candidates) ──► user picks 1 ──► Place Details (New) Enterprise
+  │
+  └─(no)──► resolvePlaceIdViaMapsTools() (POST mapstools.googleapis.com/v1:resolveMapsUrls, $0)
               │
-              ├─► ResolveMapsUrls API ($0) or Text Search (places.id only, $0) ──► Place Details (New) Enterprise
+              ├─► resolved placeId ──► Place Details (New) Enterprise
               │
-              └─► generic /maps/search/ or coordinate URL ──► Text Search (Pro: up to 3 candidates) ──► user picks 1 ──► Place Details (New) Enterprise
+              └─► 403/5xx with placeName/searchQuery ──► Text Search (places.id only, $0) ──► Place Details (New) Enterprise
+                                                        (otherwise HTTP 502 / 404 manual entry fallback)
 ```
 
 ### Server-only modules in `src/features/generator/`
@@ -82,11 +83,10 @@ User URL / Place ID
 1. **`src/features/generator/maps-url.ts`**:
    - `parseGoogleMapsInput(rawInput: string)`: Validates `https://` URLs with WHATWG `new URL()` (rejecting credentials, custom ports, and non-HTTPS schemes) or raw `ChIJ`/`GhIJ` Place IDs.
    - Host allowlist: `maps.app.goo.gl`, `goo.gl` (path `/maps/...`), `g.page`, `maps.google.com`, `maps.google.co.id`, and `/maps` paths on `www.google.com`, `google.com`, `www.google.co.id`, and `google.co.id`.
-   - `extractPlaceHints(url: URL)`: Extracts explicit Place IDs (`query_place_id`, `destination_place_id`, `q=place_id:...`, `!1sChIJ...`), hex FTIDs (`!1s0x...:0x...`), decimal CIDs (`?cid=...`), path names (`/maps/place/<name>/...`), and coordinates (`!3d<lat>!4d<lng>` ahead of `@<lat>,<lng>`).
-   - `expandMapsUrlSafely(url: URL)`: Uses `redirect: 'manual'`, `MAX_REDIRECTS = 5`, `AbortSignal.timeout(3000)` per hop (8000ms total cap), `HEAD` with `GET` fallback on `405`, `credentials: 'omit'`, immediate `response.body?.cancel()`, hostname/path validation on every redirect `Location`, and a custom `undici` `Agent` lookup blocking all private, loopback, link-local, IMDS (`169.254.169.254`), ULA, IPv4-mapped IPv6, and NAT64 addresses.
+   - `extractPlaceHints(url: URL)`: Extracts explicit Place IDs (`query_place_id`, `destination_place_id`, `q=place_id:...`, `!1sChIJ...`), hex FTIDs (`!1s0x...:0x...` and `&ftid=0x...:0x...` query parameters), decimal CIDs (`?cid=...`), path names (`/maps/place/<name>/...`), and coordinates (`!3d<lat>!4d<lng>` ahead of `@<lat>,<lng>`).
 2. **`src/features/generator/places-client.ts`** (`'server-only'`):
-   - Uses `env.GOOGLE_MAPS_API_KEY` (server-only, restricted in Google Cloud Console to `places.googleapis.com` and `mapstools.googleapis.com`).
-   - Resolves Place IDs via direct extraction ($0), `POST https://mapstools.googleapis.com/v1:resolveMapsUrls` ($0), or `POST https://places.googleapis.com/v1/places:searchText` with `X-Goog-FieldMask: places.id` ($0).
+   - Uses `env.GOOGLE_MAPS_API_KEY` (server-only, restricted in Google Cloud Console to `places.googleapis.com` and `mapstools.googleapis.com`) through `@/lib/http/client` (`8,000` ms per attempt, `16,000` ms total, `maxRetries: 2`, parsing Google `{ error: { code, message, status } }` before canceling error bodies).
+   - Resolves Place IDs via direct extraction ($0), `POST https://mapstools.googleapis.com/v1:resolveMapsUrls` ($0, with single-item retry on gRPC `13` `INTERNAL` errors), or `POST https://places.googleapis.com/v1/places:searchText` with `X-Goog-FieldMask: places.id` ($0) when `resolveMapsUrls` fails with HTTP `403` or `5xx` and a `placeName`/`searchQuery` fallback query exists (returning `502` manual fallback when no fallback query exists).
 
 - Calls `GET https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=${activeLocale}&regionCode=ID` (where `activeLocale` is `'id' | 'en'` matching the merchant's active `Platform UI` locale and defaulting to `'id'`, while `regionCode=ID` stays fixed) with exact **Enterprise** `X-Goog-FieldMask`:
   `id,displayName,formattedAddress,addressComponents,primaryType,primaryTypeDisplayName,types,nationalPhoneNumber,internationalPhoneNumber,regularOpeningHours,googleMapsUri,businessStatus,movedPlaceId`
@@ -103,13 +103,13 @@ User URL / Place ID
 | Failure or edge condition                                                | Behavior                                                                                                                                                                                                      |
 | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Invalid or unsupported URL host                                          | Return HTTP `400` inline validation error asking for a valid Google Maps link; keep manual setup button active.                                                                                               |
-| Legacy `goo.gl/maps` returns `404` or interstitial                       | Retry once with `?si=1`; if still unresolved, show inline error prompting a fresh link or manual entry.                                                                                                       |
+| Short link or legacy `goo.gl/maps` fails or is unsupported               | Return `NOT_FOUND` (`404`) on `INVALID_ARGUMENT` or `UPSTREAM_ERROR` (`502`) when `resolveMapsUrls` fails without a `fallbackQuery`; keep manual setup active (`fallbackToManual: true`).                     |
 | Generic `/maps/search/` or coordinate-only URL                           | Run `Text Search (New)` (`places.id,places.displayName,places.formattedAddress`, Pro SKU) with `languageCode: activeLocale` and `regionCode: 'ID'` and return up to 3 candidate cards for merchant selection. |
 | `CLOSED_PERMANENTLY` with `movedPlaceId`                                 | Automatically follow `movedPlaceId` once via `Place Details (New)` and notify the merchant that the active listing was loaded.                                                                                |
 | `CLOSED_PERMANENTLY` without `movedPlaceId`, or `CLOSED_TEMPORARILY`     | Proceed to Step 2 with a non-blocking warning banner so the merchant can verify status before launching.                                                                                                      |
 | Place has only excluded non-merchant types (`unclassified_non_merchant`) | Pre-fill name, address, city, and hours if present, leave `Business Type` unselected, and prompt the merchant to pick a commercial category or `Other`.                                                       |
 | Google Maps lists a landline phone or omits phone                        | Leave the `+62` `Phone number` input empty; if a landline (such as `(021) 555-1234`) was returned, display it in an inline notice prompting for a mobile number (`8xx`).                                      |
-| Missing `regularOpeningHours`                                            | Leave `Operating hours` empty/editable in Step 2 without inventing hours.                                                                                                                                     |
+| Missing `regularOpeningHours`                                            | Persist `operatingHours: {}` without inventing hours; merchants configure weekly schedules later in `Dashboard -> Settings -> Operating Hours`.                                                               |
 | Google API `429`, `403`, `5xx`, or timeout                               | Log structured server error and show a non-fatal notice inviting manual setup so merchant registration is never blocked.                                                                                      |
 
 ---
@@ -120,21 +120,21 @@ Both `Business Details (Manual)` and `Confirm Google Maps Details` render the sa
 
 ### Verified card (`Confirm Google Maps Details` only)
 
-Display the verified business name, formatted street address, operational badge when relevant, and a `Change` link returning to `Step 1 of 2`. Remove `· 4.9 (412 reviews)` from FigCraft so no Atmosphere-tier rating or review count is implied.
+Display the verified business name, formatted street address, operational badge when relevant, and a `Change` link returning to `Step 1` (plus a compact notice if `Operating hours` were imported). Remove `· 4.9 (412 reviews)` from FigCraft so no Atmosphere-tier rating or review count is implied.
 
 ### Step 2 fields
 
-| Field                         | Required      | Pre-filled from Maps                                                              | Persistence target                                                                          | Rules and UI details                                                                                                                                                                                                                                                                                                                                             |
-| :---------------------------- | :------------ | :-------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Business name`               | Yes           | `displayName.text`                                                                | `organization.name`                                                                         | Trimmed, `1` to `100` chars. Updates slug automatically until merchant edits slug manually.                                                                                                                                                                                                                                                                      |
-| `Storefront web address`      | Yes           | `generateSlug(name)`                                                              | `organization.slug`                                                                         | Suffix `.meracikweb.id`. Regex `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`, max `50` chars. Authenticated live check via `GET /api/onboarding/slug-availability?slug=...` returns `{ available: boolean }`, and both that endpoint and `createStoreOnboardingAction` reject `RESERVED_SLUGS` from `src/lib/config/routing.ts` per `#63` alongside database uniqueness checks. |
-| `Business Type` combobox      | Yes           | Deterministic Place type match (`null` if `unclassified_non_merchant`)            | `organization.businessType` + `organization.category`                                       | Searchable popover with 6 filter chips (`All`, `Food & Beverage`, `Beauty & Wellness`, `Services`, `Hospitality`, `Retail`), 5 grouped preset sections, plus one ungrouped `Other` option at the bottom. Runtime labels localize via `messages/{id,en}/auth.json` while persisted slugs stay canonical.                                                          |
-| `Transaction Intent` selector | Yes           | Auto-selected by preset sub-category (`direct_order` for `Other`)                 | `organization.transactionIntent`                                                            | 2x2 `SelectableCard` radio group (`Direct order`, `Appointment & booking`, `Inquiry & custom quote`, `Room or table reservations`). Localized helper text reads `"Auto-selected for <sub-category> — you can switch anytime."` (or its Indonesian equivalent) until overridden.                                                                                  |
-| `Phone number`                | Yes           | Mobile `nationalPhoneNumber` stripped of `0`/`+62` (blank if landline or missing) | `organization.phone`                                                                        | Canonical UI label is **`Phone number`**. Static `+62` prefix; input accepts Indonesian mobile numbers (`8...`, stripping pasted leading `0`, `+62`, or `62`) and persists normalized `628...` (`9` to `15` total digits starting with `628`).                                                                                                                   |
-| `Address`                     | No            | `formattedAddress`                                                                | `organization.address`                                                                      | Visible standard optional input directly in Step 2 so merchants review and confirm imported Google Maps addresses under Google ToS (§3.2.3).                                                                                                                                                                                                                     |
-| `City`                        | No            | Extracted from `addressComponents`                                                | `organization.city`                                                                         | Visible standard optional input (`varchar(100)`).                                                                                                                                                                                                                                                                                                                |
-| `Operating hours`             | No            | Parsed `regularOpeningHours`                                                      | `organization.operatingHours`                                                               | Visible lightweight weekly schedule summary/editor directly in Step 2 (pre-filled when Google Places provides hours, editable here and in Dashboard `Settings`).                                                                                                                                                                                                 |
-| Hidden verified references    | When imported | `id`, `googleMapsUri`, `{ primaryType, types }`                                   | `organization.googlePlaceId`, `organization.googleMapsUrl`, `organization.googlePlaceTypes` | Passed through validated Step 2 payload only when imported from verified lookup; cleared if merchant switches to manual entry.                                                                                                                                                                                                                                   |
+| Field                                  | Required      | Pre-filled from Maps                                                              | Persistence target                                                                          | Rules and UI details                                                                                                                                                                                                                                                                                                                |
+| :------------------------------------- | :------------ | :-------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Business name`                        | Yes           | `displayName.text`                                                                | `organization.name`                                                                         | Trimmed, `1` to `100` chars. Updates slug automatically until merchant edits slug manually.                                                                                                                                                                                                                                         |
+| `Storefront web address`               | Yes           | `generateSlug(name)`                                                              | `organization.slug`                                                                         | Suffix `.meracikweb.id`. Regex `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`, max `50` chars. Checked live via IP-rate-limited `GET /api/onboarding/slug-availability?slug=...`, rejecting `RESERVED_SLUGS` (`src/lib/config/routing.ts`) and taken slugs both pre-auth and post-auth inside `createStoreOnboardingAction`.                        |
+| `Business Type` combobox               | Yes           | Deterministic Place type match (`null` if `unclassified_non_merchant`)            | `organization.businessType` + `organization.category`                                       | Searchable grouped popover (`BusinessTypeCombobox`) across 5 `Business Type` sections plus a separator and ungrouped `Other` at the bottom (no horizontal filter pills). Runtime labels localize via `messages/{id,en}/auth.json` while persisted slugs stay canonical.                                                             |
+| `Transaction Intent` selector          | Yes           | Auto-selected by preset sub-category (`direct_order` for `Other`)                 | `organization.transactionIntent`                                                            | 2x2 `SelectableCard` radio group on desktop and single-column stack on mobile (`Direct order`, `Appointment & booking`, `Inquiry & custom quote`, `Room or table reservations`). Selection updates automatically when picking a preset sub-category while staying freely switchable without rendering extra helper copy underneath. |
+| `Phone number`                         | Yes           | Mobile `nationalPhoneNumber` stripped of `0`/`+62` (blank if landline or missing) | `organization.phone`                                                                        | Canonical UI label is **`Phone number`**. Static `+62` prefix; accepts Indonesian mobile numbers (`8...`, stripping pasted leading `0`, `+62`, or `62`) and persists normalized `628...` (`9` to `15` total digits starting with `628`).                                                                                            |
+| `Address`                              | No            | `formattedAddress`                                                                | `organization.address`                                                                      | Compact optional input in Step 2 (paired beside `City`) so merchants review and confirm imported Google Maps addresses under Google ToS (§3.2.3).                                                                                                                                                                                   |
+| `City`                                 | No            | Extracted from `addressComponents`                                                | `organization.city`                                                                         | Compact optional input (`varchar(100)`) paired beside `Address`; feeds AI neighborhood copy and silent `Tenant Timezone` detection.                                                                                                                                                                                                 |
+| Silent `Time zone` & `Operating hours` | No            | Auto-inferred timezone (`ADR-0020`); parsed `regularOpeningHours`                 | `organization.timeZone`, `organization.operatingHours`                                      | Omitted from onboarding form inputs to keep Step 2 compact; `timeZone` infers silently from `Address` and `City` (`Asia/Jakarta` default), imported Google Maps hours persist silently (with a non-blocking imported-hours notice), and both remain editable in `Dashboard -> Settings`.                                            |
+| Hidden verified references             | When imported | `id`, `googleMapsUri`, `{ primaryType, types }`                                   | `organization.googlePlaceId`, `organization.googleMapsUrl`, `organization.googlePlaceTypes` | Passed through validated Step 2 payload only when imported from verified lookup; cleared if merchant switches to manual entry.                                                                                                                                                                                                      |
 
 ### Storefront WhatsApp safety guard
 
@@ -160,35 +160,35 @@ Retire `STORE_CATEGORIES` (`src/features/auth/constants.ts`), `Archetype`, and `
 
 ### Curated `Category Combobox` taxonomy across five `Business Type` groups
 
-Match Google Table A and the five FigCraft filter tabs 1:1 (superseding `docs/research/google-place-types.md` on splitting `Services` and `Hospitality`):
+Match Google Table A and the five `Business Type` groups 1:1 (superseding `docs/research/google-place-types.md` on splitting `Services` and `Hospitality`):
 
-| `businessType` slug | Filter tab and group heading | Curated sub-category presets               | Default `transactionIntent` | Schema.org `@type`            |
-| :------------------ | :--------------------------- | :----------------------------------------- | :-------------------------- | :---------------------------- |
-| `'fnb'`             | `Food & Beverage`            | `Coffee Shop & Roastery`                   | `'direct_order'`            | `CafeOrCoffeeShop`            |
-| `'fnb'`             | `Food & Beverage`            | `Bakery, Pastry & Dessert`                 | `'direct_order'`            | `Bakery`                      |
-| `'fnb'`             | `Food & Beverage`            | `Fast Food & Takeaway`                     | `'direct_order'`            | `FastFoodRestaurant`          |
-| `'fnb'`             | `Food & Beverage`            | `Full-Service Restaurant`                  | `'direct_order'`            | `Restaurant`                  |
-| `'fnb'`             | `Food & Beverage`            | `Fine Dining & Buffet`                     | `'reservation'`             | `Restaurant`                  |
-| `'fnb'`             | `Food & Beverage`            | `Bar, Lounge & Winery`                     | `'direct_order'`            | `BarOrPub`                    |
-| `'fnb'`             | `Food & Beverage`            | `Catering & Meal Prep`                     | `'inquiry_quote'`           | `FoodEstablishment`           |
-| `'beauty_wellness'` | `Beauty & Wellness`          | `Hair Salon & Barbershop`                  | `'appointment_booking'`     | `HairSalon`                   |
-| `'beauty_wellness'` | `Beauty & Wellness`          | `Beauty Salon & Skincare`                  | `'appointment_booking'`     | `BeautySalon`                 |
-| `'beauty_wellness'` | `Beauty & Wellness`          | `Spa, Massage & Wellness`                  | `'appointment_booking'`     | `DaySpa`                      |
-| `'beauty_wellness'` | `Beauty & Wellness`          | `Clinic & Healthcare`                      | `'appointment_booking'`     | `MedicalClinic`               |
-| `'beauty_wellness'` | `Beauty & Wellness`          | `Fitness, Gym & Yoga Studio`               | `'appointment_booking'`     | `ExerciseGym`                 |
-| `'services'`        | `Services`                   | `Custom Interior & Renovation`             | `'inquiry_quote'`           | `HomeAndConstructionBusiness` |
-| `'services'`        | `Services`                   | `Professional, B2B & Agency`               | `'inquiry_quote'`           | `ProfessionalService`         |
-| `'services'`        | `Services`                   | `Automotive & Equipment Services`          | `'appointment_booking'`     | `AutoRepair`                  |
-| `'services'`        | `Services`                   | `Laundry, Pet & Childcare`                 | `'direct_order'`            | `LocalBusiness`               |
-| `'hospitality'`     | `Hospitality`                | `Boutique Hotel & Villa`                   | `'reservation'`             | `LodgingBusiness`             |
-| `'hospitality'`     | `Hospitality`                | `Event, Wedding & Entertainment Venue`     | `'reservation'`             | `EventVenue`                  |
-| `'retail'`          | `Retail`                     | `Fashion, Beauty & Lifestyle Retail`       | `'direct_order'`            | `Store`                       |
-| `'retail'`          | `Retail`                     | `Grocery, Pharmacy & Daily Needs`          | `'direct_order'`            | `Store`                       |
-| `'retail'`          | `Retail`                     | `Electronics, Home & Hobby Retail`         | `'direct_order'`            | `Store`                       |
-| `'retail'`          | `Retail`                     | `Wholesale, Vehicles & Building Materials` | `'inquiry_quote'`           | `Store`                       |
-| `null`              | _(ungrouped at bottom)_      | `Other`                                    | `'direct_order'`            | `LocalBusiness`               |
+| `businessType` slug | Group heading           | Curated sub-category presets               | Default `transactionIntent` | Schema.org `@type`            |
+| :------------------ | :---------------------- | :----------------------------------------- | :-------------------------- | :---------------------------- |
+| `'fnb'`             | `Food & Beverage`       | `Coffee Shop & Roastery`                   | `'direct_order'`            | `CafeOrCoffeeShop`            |
+| `'fnb'`             | `Food & Beverage`       | `Bakery, Pastry & Dessert`                 | `'direct_order'`            | `Bakery`                      |
+| `'fnb'`             | `Food & Beverage`       | `Fast Food & Takeaway`                     | `'direct_order'`            | `FastFoodRestaurant`          |
+| `'fnb'`             | `Food & Beverage`       | `Full-Service Restaurant`                  | `'direct_order'`            | `Restaurant`                  |
+| `'fnb'`             | `Food & Beverage`       | `Fine Dining & Buffet`                     | `'reservation'`             | `Restaurant`                  |
+| `'fnb'`             | `Food & Beverage`       | `Bar, Lounge & Winery`                     | `'direct_order'`            | `BarOrPub`                    |
+| `'fnb'`             | `Food & Beverage`       | `Catering & Meal Prep`                     | `'inquiry_quote'`           | `FoodEstablishment`           |
+| `'beauty_wellness'` | `Beauty & Wellness`     | `Hair Salon & Barbershop`                  | `'appointment_booking'`     | `HairSalon`                   |
+| `'beauty_wellness'` | `Beauty & Wellness`     | `Beauty Salon & Skincare`                  | `'appointment_booking'`     | `BeautySalon`                 |
+| `'beauty_wellness'` | `Beauty & Wellness`     | `Spa, Massage & Wellness`                  | `'appointment_booking'`     | `DaySpa`                      |
+| `'beauty_wellness'` | `Beauty & Wellness`     | `Clinic & Healthcare`                      | `'appointment_booking'`     | `MedicalClinic`               |
+| `'beauty_wellness'` | `Beauty & Wellness`     | `Fitness, Gym & Yoga Studio`               | `'appointment_booking'`     | `ExerciseGym`                 |
+| `'services'`        | `Services`              | `Custom Interior & Renovation`             | `'inquiry_quote'`           | `HomeAndConstructionBusiness` |
+| `'services'`        | `Services`              | `Professional, B2B & Agency`               | `'inquiry_quote'`           | `ProfessionalService`         |
+| `'services'`        | `Services`              | `Automotive & Equipment Services`          | `'appointment_booking'`     | `AutoRepair`                  |
+| `'services'`        | `Services`              | `Laundry, Pet & Childcare`                 | `'direct_order'`            | `LocalBusiness`               |
+| `'hospitality'`     | `Hospitality`           | `Boutique Hotel & Villa`                   | `'reservation'`             | `LodgingBusiness`             |
+| `'hospitality'`     | `Hospitality`           | `Event, Wedding & Entertainment Venue`     | `'reservation'`             | `EventVenue`                  |
+| `'retail'`          | `Retail`                | `Fashion, Beauty & Lifestyle Retail`       | `'direct_order'`            | `Store`                       |
+| `'retail'`          | `Retail`                | `Grocery, Pharmacy & Daily Needs`          | `'direct_order'`            | `Store`                       |
+| `'retail'`          | `Retail`                | `Electronics, Home & Hobby Retail`         | `'direct_order'`            | `Store`                       |
+| `'retail'`          | `Retail`                | `Wholesale, Vehicles & Building Materials` | `'inquiry_quote'`           | `Store`                       |
+| `null`              | _(ungrouped at bottom)_ | `Other`                                    | `'direct_order'`            | `LocalBusiness`               |
 
-Note: Filtering by any of the 5 group pills hides the ungrouped `Other` item; selecting `All` or typing `"other"` in the search bar reveals it at the bottom of the list.
+Note: Ungrouped `Other` sits below a divider at the bottom of the grouped list and stays searchable by typing `"other"`.
 
 ---
 
@@ -200,8 +200,8 @@ Execute a clean cutover from Google Gemini to OpenAI:
 
 - **Remove**: `src/features/generator/gemini.ts` and `GEMINI_API_KEY` from `src/lib/env.ts`, `.env.example`, and `.env.test`.
 - **Add**: `OPENAI_API_KEY` (required server env in `src/lib/env.ts`) and `OPENAI_MODEL` (optional server env defaulting to `'gpt-6.2-sol'`).
-- **Transport**: Call `POST https://api.openai.com/v1/responses` using server-side `fetch` (or official `openai` SDK) with a `12,000` millisecond `AbortSignal.timeout`, `reasoning: { effort: 'low' }` (omitting unsupported parameters such as `temperature` and `top_p`), and `text.format` configured as `{ type: 'json_schema', name: 'storefront_seed', strict: true, schema }`.
-- **Strict schema generation**: OpenAI Structured Outputs enforces the exact JSON structure parsed afterward by Zod (`generatedSeedSchema`). Note: `strict: true` requires every object property in `properties` to appear in `required` (use `type: ['string', 'null']` or `type: ['integer', 'null']` for nullable fields).
+- **Transport**: Call `POST https://api.openai.com/v1/responses` through `@/lib/http/client` (`12,000` ms per-attempt timeout, `25,000` ms total budget, `maxRetries: 2`, `retryMethods: ['POST']`), rejecting `result.status === 'incomplete'` before `JSON.parse()`, passing `reasoning: { effort: 'low' }` (omitting unsupported parameters such as `temperature` and `top_p`), and configuring `text.format` as `{ type: 'json_schema', name: 'storefront_seed', strict: true, schema }`.
+- **Strict schema generation**: Derive `STOREFRONT_SEED_JSON_SCHEMA` from `generatedSeedSchema` via `z.toJSONSchema(generatedSeedSchema, { target: 'draft-07' })`, which emits `"additionalProperties": false`, full `required` arrays, and `anyOf` unions (`{ anyOf: [{ type: 'integer', ... }, { type: 'null' }] }`) for nullable fields (`originalPrice`, `duration`), followed by post-parse `generatedSeedSchema.parse()` and `validateGeneratedSeedForIntent()` for `.superRefine()` checks.
 
 ### Prompt and `Transaction Intent` seeding rules (`contentLanguage: 'id' | 'en'`)
 
@@ -231,7 +231,7 @@ Inside `createStoreOnboardingAction` (`Flow A`):
    - Insert matching `draft` and `published` rows in `storefront_configs` using `Roast Craft` flagship `Theme` defaults (`#57` block contract) and AI-generated hero copy (`heroTitle`, `heroSubtitle`, `tagline`), while **omitting `Storefront Chrome` default section headings** (`Catalog`, `Reviews`, `Gallery`, `Operating Hours`) per `ADR-0014` and **omitting any reviews**.
    - If `generateStorefrontSeed()` succeeded, insert the generated `categories`, `products`, `productVariants`, and `variantOptions`.
    - If `generateStorefrontSeed()` failed or timed out, commit the `organization`, `member`, and default `storefront_configs` without throwing, set a transient retry flag (or detect zero products in `/dashboard`) so `/dashboard` shows a localized non-blocking `"Generate starter catalog"` retry banner.
-4. **Activate session**: Update `session.activeOrganizationId`, set the `better-auth.active_organization_id` HTTP-only cookie, revalidate `/dashboard`, and redirect to `/dashboard`, where the merchant edits products, previews in `Storefront Editor`, and activates a `Subscription Tier` via Midtrans to publish `<slug>.meracikweb.id`.
+4. **Activate session and launch `Draft Preview`**: Update `session.activeOrganizationId`, set the `better-auth.active_organization_id` HTTP-only cookie, revalidate `/dashboard` and `/preview/${createdOrg.slug}`, and transition to the full-width **`Draft Preview`** step inside `/onboarding` (`redirectUrl: '/onboarding/preview'` or client step state), where the merchant inspects their draft storefront, optionally edits in `Storefront Editor`, or completes **`Choose Plan & Pay`** via Midtrans to publish `<slug>.meracikweb.id`.
 
 ### Authenticated `POST /api/generate` and `src/proxy.ts` contract
 
@@ -245,25 +245,23 @@ Retire the unauthenticated orphan-creating behavior of `POST /api/generate`:
 
 ## FigCraft and implementation reconciliation checklist
 
-### FigCraft updates (`docs/design/meracikweb-platform.figcraft`)
+### FigCraft updates (`MeracikWeb Platform`, Page 3 `Auth & Onboarding`)
 
 FigCraft canvases stay in English for version 1 (`#64`), while runtime `Platform UI` renders bilingual Indonesian (`id`, default) and English (`en`) copy.
 
-1. **`Auth & Onboarding` copy and token alignment**:
-   - Replace `.meracikweb.com` with `.meracikweb.id` and `Store web address` with `Storefront web address` (`Onboarding · 2`, `3`, `4`, `5`).
-   - Replace `Business category` with `Business type` and rename CTA `Confirm & launch store` to `Confirm & launch storefront`.
-   - Replace `WhatsApp number` with `Phone number` across `Onboarding · 2`, `3`, `4`, `5` while keeping the static `+62` country prefix (`812-3456-7890`).
-   - Remove `"· 4.9 (412 reviews)"` from `Google Places Verified Card` (`id: 4804`) on `Onboarding · 5`.
-   - Remove `"daily payouts"` from `Platform/AuthShowcase` (`id: 2641`).
-2. **`Category Combobox` (`Onboarding · 3`)**:
-   - Align the 5 category filter pills to `Food & Beverage`, `Beauty & Wellness`, `Services`, `Hospitality`, and `Retail` alongside `All`.
-   - Split the `SERVICES & HOSPITALITY` group heading into separate `SERVICES` and `HOSPITALITY` sections and add one ungrouped `Other` item at the bottom.
-3. **Visible location and hours inputs (`Onboarding · 2` and `Onboarding · 5`)**:
-   - Add standard optional `Address`, `City`, and `Operating hours` inputs directly inside `Business Form Stack` so Step 2 visually reflects merchant review and editing of Google Maps details.
+1. **Flow ordering and split shell (`50/50` on desktop, blue panel hidden on `< lg` mobile)**:
+   - Order frames along the 5-step launch flow (`Step 1 of 5 · Business setup` for Maps/candidates -> `Step 2 of 5 · Business details` for Details/Combobox/Intent/Maps Confirm -> `Step 3 of 5 · Save & preview` for `Register` / `Log In` -> `Step 4 of 5` on `Draft Preview` -> `Step 5 of 5 · Choose plan & pay` -> `Published`), plus mobile (`390px`) responsive frames (`2/5` on `Mobile · Business Details` and `Mobile · Draft Preview`) showing the hidden blue panel (`Platform/AuthShowcase`) with a compact MeracikWeb mark and `ID | EN` switcher.
+   - Add the `ID | EN` locale switcher inside the left top bar alongside `Back` and the step indicator across `Register`, `Log In`, and `Business Setup` frames, as well as the `Draft Preview` and `Choose Plan & Pay` launch bars.
+   - Remove `"daily payouts"` and `"manage orders"` claims from `Platform/AuthShowcase` (`2024`).
+2. **Copy, token, and field alignment (`GLOSSARY.md` + `ADR-0021`)**:
+   - Replace `.meracikweb.com` with `.meracikweb.id`, `Store web address` with `Storefront web address`, `Business category` with `Business type`, `WhatsApp number` with `Phone number` (`+62`), and `"store"` copy with `"storefront"`.
+   - Remove `"· 4.9 (412 reviews)"` from `Google Places Verified Card` (`4804`) on `Onboarding · 5`, and omit `"Auto Select Helper"` text below `Transaction Intent`.
+   - Update `BusinessTypeCombobox` (`Onboarding · 3`) to match the codebase searchable grouped list across 5 separate groups (`Food & Beverage`, `Beauty & Wellness`, `Services`, `Hospitality`, `Retail`) plus ungrouped `Other` at the bottom, removing the outdated horizontal filter pills.
+   - Add a compact optional two-column **`Address`** and **`City`** row in `Business Details` (`Onboarding · 2` and `Onboarding · 5`) while omitting `Time zone` and the inline 7-day `Operating hours` table.
+3. **Post-auth launch frames**:
+   - Add full-width `Draft Preview` using the flagship `Roast Craft` palette (`#110D0A`, `#C6936B`, `#FBF8F3`) on desktop and mobile (`390px`), `Choose Plan & Pay` (4-tier Midtrans Snap checkout), and `Published Storefront` confirmation frames.
 
 ### Implementation scope boundaries
 
-- **New modules**: `src/app/(auth)/layout.tsx`, `src/lib/i18n/messages/{id,en}/auth.json`, `src/lib/i18n/zod-error-map.ts`, `src/features/generator/maps-url.ts`, `src/features/generator/places-client.ts`, `src/features/generator/places-mapper.ts`, `src/features/generator/place-types.ts`, `src/features/generator/openai.ts`, `src/app/api/onboarding/resolve-maps-link/route.ts`, `src/app/api/onboarding/slug-availability/route.ts`.
-- **Modified modules**: `src/db/schema/auth.ts`, `src/lib/env.ts`, `.env.example`, `.env.test`, `src/proxy.ts`, `src/app/(auth)/register/page.tsx`, `src/app/(auth)/onboarding/page.tsx`, `src/features/auth/components/onboarding-wizard.tsx`, `src/features/auth/actions.ts`, `src/features/auth/server.ts`, `src/features/generator/generator.ts`, `src/features/generator/persistence.ts`, `src/features/generator/schema.ts`, `src/app/api/generate/route.ts`, `src/features/storefront/utils/whatsapp.ts`, `src/features/storefront/utils/seo.ts`.
-- **Deleted modules**: `src/features/generator/gemini.ts`, `src/features/auth/constants.ts`, `src/features/storefront/utils/archetype.ts`.
-- **Tests to update**: `src/features/auth/components/onboarding-wizard.spec.tsx`, `src/features/generator/generator.spec.ts`, `src/features/storefront/utils/whatsapp.spec.ts`, `src/features/storefront/utils/seo.spec.ts`, `tests/integration/generator/generate.spec.ts`, `tests/integration/storefront/proxy.spec.ts`.
+- **New / updated modules**: `src/app/(auth)/layout.tsx` (passing `auth`, `billing`, `common` slices and 50/50 split shell), `src/app/(auth)/onboarding/page.tsx`, `src/app/(auth)/register/page.tsx`, `src/features/auth/components/{onboarding-wizard.tsx,onboarding-step-one.tsx,onboarding-step-two.tsx,register-form.tsx,login-form.tsx}`, `src/features/auth/actions.ts` (single-tenant check + post-auth Draft Preview target), `src/app/api/onboarding/{resolve-maps-link,slug-availability}/route.ts` (IP rate-limiting via `src/lib/rate-limit.ts`), `src/features/billing/` (shared 4-tier checkout grid), `src/features/editor/components/toolbar.tsx` (unpaid `Publish` -> `Choose Plan & Pay` gate), and `src/features/marketing/components/` (routing CTAs to `/onboarding` and `/onboarding?plan=...`).
+- **Tests to update**: `src/features/auth/components/{onboarding-wizard.spec.tsx,register-form.spec.tsx,login-form.spec.tsx}`, `src/features/editor/components/canvas-toolbar.spec.tsx`, `src/features/marketing/components/marketing.spec.tsx`, `tests/integration/onboarding/slug-availability.spec.ts`, `tests/integration/generator/onboarding-lookup.spec.ts`, and `tests/integration/auth/{route-protection,onboarding-e2e}.spec.ts`.

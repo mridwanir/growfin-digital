@@ -1,3 +1,5 @@
+import type { SpecificationItem } from '@/lib/schemas/catalog'
+
 import { sql } from 'drizzle-orm'
 import {
   bigint,
@@ -17,10 +19,7 @@ import { organization } from './auth'
 export const PRODUCT_STATUSES = ['active', 'draft', 'archived'] as const
 export type ProductStatus = (typeof PRODUCT_STATUSES)[number]
 
-export interface SpecificationItem {
-  label: string
-  value: string
-}
+export type { SpecificationItem }
 
 // ---------------------------------------------------------------------------
 // Categories Table

@@ -1,14 +1,17 @@
 'use client'
 
-import type { NormalizedCatalogFilterState } from '../filters'
-import type { CatalogFilterState, SerializedCategory, SerializedProduct } from '../types'
+import type { Options } from 'nuqs'
+
+import type { CatalogCategory, CatalogFilterState, CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { ChevronRightIcon, DownloadIcon, FolderTreeIcon, PackageIcon, PlusIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useQueryStates } from 'nuqs'
+import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -21,12 +24,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 
-import {
-  buildCatalogSearchParams,
-  filterAndSortCatalogProducts,
-  parseCatalogSearchParams,
-} from '../filters'
+import { catalogSearchParams, filterAndSortCatalogProducts } from '../filters'
 import { computeCatalogKpis } from '../kpis'
 import { BulkActionsBar } from './bulk-actions-bar'
 import { DeleteProductsDialog } from './delete-products-dialog'
@@ -37,93 +37,62 @@ import { ToolbarFilters } from './toolbar-filters'
 import { UpdateStockDialog } from './update-stock-dialog'
 
 export interface ProductsWorkspaceProps {
-  initialCategories: SerializedCategory[]
-  initialProducts: SerializedProduct[]
-  initialSearchParams?: Record<string, string | string[] | undefined>
+  initialCategories: CatalogCategory[]
+  initialProducts: CatalogProduct[]
   maxProducts: number
+  timeZone?: IndonesianTimeZone | null
 }
 
 export function ProductsWorkspace({
   initialCategories,
   initialProducts,
-  initialSearchParams,
   maxProducts,
+  timeZone,
 }: ProductsWorkspaceProps) {
   const t = useTranslations('catalog')
   const formatter = useFormatter()
-  const pathname = usePathname() || '/dashboard/products'
   const router = useRouter()
 
-  const [products, setProducts] = useState<SerializedProduct[]>(initialProducts)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
-  const [filterState, setFilterState] = useState<NormalizedCatalogFilterState>(() =>
-    parseCatalogSearchParams(initialSearchParams ?? {}),
-  )
-  const [stockDialogProducts, setStockDialogProducts] = useState<SerializedProduct[]>([])
+  const [filterState, setFilterState] = useQueryStates(catalogSearchParams, {
+    clearOnDefault: true,
+    history: 'replace',
+    shallow: true,
+  })
+  const [stockDialogProducts, setStockDialogProducts] = useState<CatalogProduct[]>([])
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
-  const [deleteDialogProducts, setDeleteDialogProducts] = useState<SerializedProduct[]>([])
+  const [deleteDialogProducts, setDeleteDialogProducts] = useState<CatalogProduct[]>([])
 
-  const initialParamsKey = buildCatalogSearchParams(
-    parseCatalogSearchParams(initialSearchParams ?? {}),
-  ).toString()
+  const products = initialProducts
 
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- sync refreshed server products snapshot
-    setProducts(initialProducts)
-  }, [initialProducts])
-
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- sync URL-driven initialSearchParams prop
-    setFilterState(parseCatalogSearchParams(new URLSearchParams(initialParamsKey)))
-  }, [initialParamsKey])
-
-  useEffect(() => {
-    const handlePopState = () => {
-      setFilterState(parseCatalogSearchParams(new URLSearchParams(window.location.search)))
-    }
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
-
-  const syncUrl = (nextState: NormalizedCatalogFilterState) => {
-    const params = buildCatalogSearchParams(nextState)
-    const queryString = params.toString()
-    const targetUrl = queryString.length > 0 ? `${pathname}?${queryString}` : pathname
-    router.replace(targetUrl, { scroll: false })
-  }
-
-  const handleFilterChange = (patch: Partial<CatalogFilterState>) => {
-    const nextState: NormalizedCatalogFilterState = {
-      ...filterState,
-      ...patch,
-      page: patch.page !== undefined ? Math.max(1, patch.page) : 1,
-    }
-    setFilterState(nextState)
-    syncUrl(nextState)
+  const handleFilterChange = (
+    patch: Partial<CatalogFilterState>,
+    options?: Pick<Options, 'limitUrlUpdates'>,
+  ) => {
+    void setFilterState(
+      {
+        ...patch,
+        page: patch.page !== undefined ? Math.max(1, patch.page) : 1,
+      },
+      options,
+    )
   }
 
   const handleClearAll = () => {
-    const resetState: NormalizedCatalogFilterState = {
+    void setFilterState({
       category: [],
       page: 1,
       q: '',
-      sort: filterState.sort,
       status: [],
       stock: [],
-    }
-    setFilterState(resetState)
-    syncUrl(resetState)
+    })
   }
 
   const handlePageChange = (nextPage: number) => {
-    const nextState: NormalizedCatalogFilterState = {
-      ...filterState,
+    void setFilterState({
       page: Math.max(1, nextPage),
-    }
-    setFilterState(nextState)
-    syncUrl(nextState)
+    })
   }
-
   const kpis = computeCatalogKpis(products, initialCategories)
   const { currentPage, filteredProducts, pagedProducts, totalFiltered, totalPages } =
     filterAndSortCatalogProducts(products, filterState)
@@ -169,11 +138,11 @@ export function ProductsWorkspace({
     setIsExportDialogOpen(true)
   }
 
-  const handleOpenUpdateStock = (targetProducts: SerializedProduct[]) => {
+  const handleOpenUpdateStock = (targetProducts: CatalogProduct[]) => {
     setStockDialogProducts(targetProducts)
   }
 
-  const handleOpenDelete = (targetProducts: SerializedProduct[]) => {
+  const handleOpenDelete = (targetProducts: CatalogProduct[]) => {
     setDeleteDialogProducts(targetProducts)
   }
 
@@ -214,7 +183,7 @@ export function ProductsWorkspace({
               <span>{t('workspace.productLimitReached')}</span>
               <Link
                 className="text-accent-text hover:text-accent-text-active focus-visible:outline-focus underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-                href="/dashboard/settings?tab=billing"
+                href={buildDashboardSettingsHref('billing')}
               >
                 {t('actions.upgradePlan')}
               </Link>
@@ -224,26 +193,26 @@ export function ProductsWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            className={buttonVariants({ size: 'md', variant: 'outline' })}
+            className={buttonVariants({ size: 'default', variant: 'outline' })}
             href="/dashboard/products/categories"
           >
             <FolderTreeIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.manageCategories')}
           </Link>
 
-          <Button size="md" type="button" variant="outline" onClick={handleOpenExport}>
+          <Button size="default" type="button" variant="outline" onClick={handleOpenExport}>
             <DownloadIcon aria-hidden="true" data-icon="inline-start" />
             {t('actions.exportCatalog')}
           </Button>
 
           {isAtProductCap ? (
-            <Button disabled size="md" type="button" variant="primary">
+            <Button disabled size="default" type="button" variant="default">
               <PlusIcon aria-hidden="true" data-icon="inline-start" />
               {t('actions.addProduct')}
             </Button>
           ) : (
             <Link
-              className={buttonVariants({ size: 'md', variant: 'primary' })}
+              className={buttonVariants({ size: 'default', variant: 'default' })}
               href="/dashboard/products/new"
             >
               <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -286,14 +255,14 @@ export function ProductsWorkspace({
             <EmptyContent>
               {isAtProductCap ? (
                 <Link
-                  className={buttonVariants({ size: 'md', variant: 'primary' })}
-                  href="/dashboard/settings?tab=billing"
+                  className={buttonVariants({ size: 'default', variant: 'default' })}
+                  href={buildDashboardSettingsHref('billing')}
                 >
                   {t('actions.upgradePlan')}
                 </Link>
               ) : (
                 <Link
-                  className={buttonVariants({ size: 'md', variant: 'primary' })}
+                  className={buttonVariants({ size: 'default', variant: 'default' })}
                   href="/dashboard/products/new"
                 >
                   <PlusIcon aria-hidden="true" data-icon="inline-start" />
@@ -318,7 +287,7 @@ export function ProductsWorkspace({
               <EmptyDescription>{t('table.noMatchDescription')}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button size="md" type="button" variant="outline" onClick={handleClearAll}>
+              <Button size="default" type="button" variant="outline" onClick={handleClearAll}>
                 {t('actions.clearSearchAndFilters')}
               </Button>
             </EmptyContent>
@@ -354,6 +323,7 @@ export function ProductsWorkspace({
         filteredProducts={filteredProducts}
         open={isExportDialogOpen}
         products={products}
+        timeZone={timeZone}
         onOpenChange={setIsExportDialogOpen}
       />
 

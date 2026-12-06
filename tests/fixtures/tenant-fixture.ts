@@ -1,40 +1,33 @@
 import type {
   BusinessType,
   GooglePlaceTypesPayload,
+  IndonesianTimeZone,
   OperatingHours,
   SubscriptionTier,
   Tenant,
   TenantStatus,
   TransactionIntent,
 } from '@/db/schema/auth'
-import type {
-  BrandingContent,
-  StorefrontBlock,
-  StorefrontConfig,
-  StorefrontSection,
-  StorefrontTheme,
-  ThemeConfig,
-} from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig, StorefrontTheme } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
-import { member, organization, user } from '@/db/schema/auth'
+import { invitation, member, organization, user } from '@/db/schema/auth'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
-import { DEFAULT_STOREFRONT_SECTIONS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
+import { DEFAULT_STOREFRONT_BLOCKS, DEFAULT_STOREFRONT_THEME } from '@/features/storefront'
 
 export const DEFAULT_TEST_THEME: StorefrontTheme = DEFAULT_STOREFRONT_THEME
-export const DEFAULT_TEST_SECTIONS: StorefrontSection[] = DEFAULT_STOREFRONT_SECTIONS
+export const DEFAULT_TEST_BLOCKS: StorefrontBlock[] = DEFAULT_STOREFRONT_BLOCKS
 
 export interface CreateTestTenantOptions {
   id?: string
   name?: string
   address?: string | null
-  brandingContent?: BrandingContent
   businessType?: BusinessType | null
   category?: string
   city?: string | null
@@ -52,14 +45,14 @@ export interface CreateTestTenantOptions {
   siteActiveUntil?: Date | null
   slug?: string
   status?: TenantStatus
-  themeConfig?: ThemeConfig
+  timeZone?: IndonesianTimeZone
   transactionIntent?: TransactionIntent
   userId?: string | null
   // Storefront config overrides
   theme?: StorefrontTheme
-  sections?: Array<StorefrontBlock | StorefrontSection>
+  blocks?: StorefrontBlock[]
   draftTheme?: StorefrontTheme
-  draftSections?: Array<StorefrontBlock | StorefrontSection>
+  draftBlocks?: StorefrontBlock[]
 }
 
 export interface TestTenantFixture {
@@ -70,6 +63,38 @@ export interface TestTenantFixture {
   organizationId: string
   publishedConfig: StorefrontConfig
   draftConfig: StorefrontConfig
+}
+export async function cleanupTenantRecords(tenantId: string): Promise<void> {
+  // Delete in reverse foreign-key dependency order
+  await db.delete(storefrontConfigs).where(eq(storefrontConfigs.organizationId, tenantId))
+  await db.delete(analyticsEvents).where(eq(analyticsEvents.organizationId, tenantId))
+  await db.delete(subscriptionPayments).where(eq(subscriptionPayments.organizationId, tenantId))
+
+  const tenantProducts = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.organizationId, tenantId))
+  const productIds = tenantProducts.map(product => product.id)
+
+  if (productIds.length > 0) {
+    const variants = await db
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .where(inArray(productVariants.productId, productIds))
+    const variantIds = variants.map(variant => variant.id)
+
+    if (variantIds.length > 0) {
+      await db.delete(variantOptions).where(inArray(variantOptions.variantId, variantIds))
+      await db.delete(productVariants).where(inArray(productVariants.id, variantIds))
+    }
+
+    await db.delete(products).where(inArray(products.id, productIds))
+  }
+
+  await db.delete(categories).where(eq(categories.organizationId, tenantId))
+  await db.delete(invitation).where(eq(invitation.organizationId, tenantId))
+  await db.delete(member).where(eq(member.organizationId, tenantId))
+  await db.delete(organization).where(eq(organization.id, tenantId))
 }
 
 export async function createTestTenant(
@@ -99,6 +124,7 @@ export async function createTestTenant(
       siteActiveUntil: options.siteActiveUntil ?? null,
       slug,
       status: options.status ?? 'published',
+      timeZone: options.timeZone ?? 'Asia/Jakarta',
       transactionIntent: options.transactionIntent ?? 'direct_order',
     })
     .returning()
@@ -129,14 +155,14 @@ export async function createTestTenant(
     .insert(storefrontConfigs)
     .values([
       {
+        blocks: options.blocks ?? DEFAULT_TEST_BLOCKS,
         organizationId: tenant.id,
-        sections: options.sections ?? DEFAULT_TEST_SECTIONS,
         status: 'published',
         theme: options.theme ?? DEFAULT_TEST_THEME,
       },
       {
+        blocks: options.draftBlocks ?? options.blocks ?? DEFAULT_TEST_BLOCKS,
         organizationId: tenant.id,
-        sections: options.draftSections ?? options.sections ?? DEFAULT_TEST_SECTIONS,
         status: 'draft',
         theme: options.draftTheme ?? options.theme ?? DEFAULT_TEST_THEME,
       },
@@ -146,42 +172,13 @@ export async function createTestTenant(
   const publishedConfig = insertedConfigs.find(c => c.status === 'published')!
   const draftConfig = insertedConfigs.find(c => c.status === 'draft')!
 
-  const cleanup = async () => {
-    // Delete in reverse foreign-key dependency order
-    await db.delete(storefrontConfigs).where(eq(storefrontConfigs.organizationId, tenant.id))
-    await db.delete(analyticsEvents).where(eq(analyticsEvents.organizationId, tenant.id))
-    await db.delete(subscriptionPayments).where(eq(subscriptionPayments.organizationId, tenant.id))
-
-    const tenantProducts = await db
-      .select({ id: products.id })
-      .from(products)
-      .where(eq(products.organizationId, tenant.id))
-
-    for (const p of tenantProducts) {
-      const variants = await db
-        .select({ id: productVariants.id })
-        .from(productVariants)
-        .where(eq(productVariants.productId, p.id))
-
-      for (const v of variants) {
-        await db.delete(variantOptions).where(eq(variantOptions.variantId, v.id))
-      }
-      await db.delete(productVariants).where(eq(productVariants.productId, p.id))
-    }
-
-    await db.delete(products).where(eq(products.organizationId, tenant.id))
-    await db.delete(categories).where(eq(categories.organizationId, tenant.id))
-    await db.delete(member).where(eq(member.organizationId, tenant.id))
-    await db.delete(organization).where(eq(organization.id, tenant.id))
-  }
-
   return {
-    cleanup,
     draftConfig,
     organizationId: tenant.id,
     publishedConfig,
     slug,
     tenant,
     tenantId: tenant.id,
+    cleanup: () => cleanupTenantRecords(tenant.id),
   }
 }

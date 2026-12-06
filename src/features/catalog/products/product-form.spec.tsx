@@ -1,11 +1,12 @@
-import type { SerializedCategory, SerializedProduct } from '../types'
+import type { CatalogCategory, CatalogProduct } from '../types'
 
 import { NextIntlClientProvider } from 'next-intl'
+import { Activity, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { createProductAction, deleteProductAction, updateProductAction } from '../actions'
 import { ProductForm } from './product-form'
@@ -31,7 +32,7 @@ vi.mock('../actions', () => ({
   updateProductAction: vi.fn(),
 }))
 
-const mockCategories: SerializedCategory[] = [
+const mockCategories: CatalogCategory[] = [
   {
     id: '11111111-1111-4111-8111-111111111111',
     name: 'Espresso Based',
@@ -48,14 +49,14 @@ const mockCategories: SerializedCategory[] = [
   },
 ]
 
-function createMockProduct(overrides: Partial<SerializedProduct> = {}): SerializedProduct {
+function createMockProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
   return {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     name: 'Kopi Susu Gula Aren',
     basePrice: 25000,
     categoryId: '11111111-1111-4111-8111-111111111111',
     categoryName: 'Espresso Based',
-    createdAt: '2026-01-01T00:00:00.000Z',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
     description: 'Signature palm sugar latte',
     duration: null,
     imageGallery: ['https://example.com/gallery-1.jpg'],
@@ -68,7 +69,7 @@ function createMockProduct(overrides: Partial<SerializedProduct> = {}): Serializ
     specifications: [{ label: 'Volume', value: '250ml' }],
     status: 'active',
     stock: 20,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     variants: [
       {
         id: 'vvvvvvvv-vvvv-4vvv-8vvv-vvvvvvvvvvvv',
@@ -94,7 +95,7 @@ async function renderForm(
   props: Partial<React.ComponentProps<typeof ProductForm>> = {},
   locale: 'id' | 'en' = 'en',
 ) {
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
   return await render(
     <NextIntlClientProvider
       locale={locale}
@@ -148,7 +149,6 @@ describe('ProductForm', () => {
   it('submits Save draft with status=draft and Publish product with status=active', async () => {
     vi.mocked(createProductAction).mockResolvedValue({
       data: createMockProduct({ status: 'draft' }),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -169,10 +169,11 @@ describe('ProductForm', () => {
 
   it('displays accessible validation summary role=alert, aria-describedby field errors, and server SKU fieldErrors', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
-      error: 'SKU is already used by another product',
-      success: false,
-      fieldErrors: {
-        sku: ['SKU is already used by another product'],
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          sku: ['SKU is already used by another product'],
+        },
       },
     })
 
@@ -230,7 +231,6 @@ describe('ProductForm', () => {
   it('pairs stock and lowStockThreshold=15 on Track inventory switch toggle and clears both to null when disabled', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct({ lowStockThreshold: null, stock: null }),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -276,7 +276,6 @@ describe('ProductForm', () => {
   it('adds and removes specification rows and submits them cleanly', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -353,11 +352,9 @@ describe('ProductForm', () => {
     const existing = createMockProduct()
     vi.mocked(updateProductAction).mockResolvedValueOnce({
       data: { ...existing, name: 'Kopi Susu Spesial' },
-      success: true,
     })
     vi.mocked(deleteProductAction).mockResolvedValueOnce({
       data: { success: true },
-      success: true,
     })
 
     await renderForm({ initialProduct: existing, mode: 'edit' })
@@ -366,12 +363,12 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     expect(updateProductAction).toHaveBeenCalledWith(
-      existing.id,
       expect.objectContaining({
         name: 'Kopi Susu Spesial',
         imageGallery: existing.imageGallery,
         imageStorageKey: existing.imageStorageKey,
         imageUrl: existing.imageUrl,
+        productId: existing.id,
       }),
     )
     await expect.element(page.getByText('Product changes saved.')).toBeVisible()
@@ -382,10 +379,10 @@ describe('ProductForm', () => {
       .element(page.getByRole('heading', { name: 'Delete "Kopi Susu Spesial"?' }))
       .toBeVisible()
 
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: 'Delete product' }).click()
 
-    expect(deleteProductAction).toHaveBeenCalledWith(existing.id)
+    expect(deleteProductAction).toHaveBeenCalledWith({ productId: existing.id })
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
     expect(mockRouterRefresh).toHaveBeenCalled()
   })
@@ -403,7 +400,6 @@ describe('ProductForm', () => {
   it('submits selected category alongside integrated media and variants', async () => {
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
-      success: true,
     })
 
     await renderForm({ mode: 'create' })
@@ -470,7 +466,6 @@ describe('ProductForm', () => {
 
     vi.mocked(createProductAction).mockResolvedValueOnce({
       data: createMockProduct(),
-      success: true,
     })
 
     try {
@@ -528,7 +523,6 @@ describe('ProductForm', () => {
     const existing = createMockProduct()
     vi.mocked(updateProductAction).mockResolvedValueOnce({
       data: { ...existing, variants: [] },
-      success: true,
     })
 
     await renderForm({ initialProduct: existing, mode: 'edit' })
@@ -538,7 +532,7 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     await expect
-      .element(page.getByRole('alert').filter({ hasText: 'Fix 1 field before saving' }))
+      .element(page.getByRole('alert').filter({ hasText: 'Fix 2 fields before saving' }))
       .toBeVisible()
     await expect.element(page.getByText('Variant name is required').first()).toBeVisible()
     await expect.element(page.getByText('Option label is required').first()).toBeVisible()
@@ -564,12 +558,187 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     expect(updateProductAction).toHaveBeenCalledWith(
-      existing.id,
       expect.objectContaining({
         imageGallery: [],
         imageStorageKey: existing.imageStorageKey,
         imageUrl: existing.imageUrl,
+        productId: existing.id,
         variants: [],
+      }),
+    )
+  })
+
+  it('validates localized Indonesian fields and nested variant errors and renders server nested variant fieldErrors', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      validationErrors: {
+        formErrors: [],
+        fieldErrors: {
+          'variants.0.name': ['Nama varian wajib diisi'],
+          'variants.0.options.0.label': ['Label opsi varian wajib diisi'],
+        },
+      },
+    })
+
+    const idView = await renderForm({ mode: 'create' }, 'id')
+
+    await page.getByRole('button', { name: 'Publikasikan produk' }).click()
+    await expect
+      .element(page.getByRole('alert').filter({ hasText: 'Perbaiki 2 kolom sebelum menyimpan' }))
+      .toBeVisible()
+    await expect.element(page.getByText('Nama produk wajib diisi').first()).toBeVisible()
+    await expect
+      .element(page.getByText('Harga dasar harus berupa bilangan bulat lebih dari 0').first())
+      .toBeVisible()
+
+    await page.getByLabelText(/Nama produk/i).fill('Kopi Tubruk')
+    await page.getByLabelText(/Harga dasar/i).fill('18000')
+    await page.getByRole('button', { name: 'Tambah varian' }).click()
+    await page.getByRole('button', { name: 'Publikasikan produk' }).click()
+
+    await expect.element(page.getByText('Nama varian wajib diisi').first()).toBeVisible()
+    await expect.element(page.getByText('Label opsi varian wajib diisi').first()).toBeVisible()
+    expect(createProductAction).not.toHaveBeenCalled()
+
+    // Valid client variant inputs still surface server nested variant fieldErrors cleanly
+    await page.getByLabelText('Nama varian').fill('Ukuran')
+    await page.getByLabelText('Opsi').nth(0).fill('Regular')
+    await page.getByRole('button', { name: 'Publikasikan produk' }).click()
+
+    await expect.element(page.getByText('Nama varian wajib diisi').first()).toBeVisible()
+    await expect.element(page.getByText('Label opsi varian wajib diisi').first()).toBeVisible()
+    await idView.unmount()
+  })
+
+  it('resets create form before router.push and clears edit success banner on Activity hide/unmount', async () => {
+    vi.mocked(createProductAction).mockResolvedValueOnce({
+      data: createMockProduct(),
+    })
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      data: createMockProduct({ name: 'Updated Kopi' }),
+    })
+
+    const messages = getTestMessagesForLocale('en')
+
+    function ActivityHarness({
+      initialProduct,
+      mode,
+    }: {
+      initialProduct?: CatalogProduct
+      mode: 'create' | 'edit'
+    }) {
+      const [visible, setVisible] = useState(true)
+      return (
+        <NextIntlClientProvider
+          locale="en"
+          messages={{ catalog: messages.catalog, common: messages.common }}
+          timeZone="Asia/Jakarta"
+        >
+          <button type="button" onClick={() => setVisible(prev => !prev)}>
+            Toggle activity
+          </button>
+          <Activity mode={visible ? 'visible' : 'hidden'}>
+            <ProductForm
+              categories={mockCategories}
+              initialProduct={initialProduct}
+              mode={mode}
+              tenantTransactionIntent="direct_order"
+            />
+          </Activity>
+        </NextIntlClientProvider>
+      )
+    }
+
+    const createView = await render(<ActivityHarness mode="create" />)
+    await page.getByLabelText(/Product name/i).fill('Activity Latte')
+    await page.getByLabelText(/Base price/i).fill('30000')
+    await page.getByRole('button', { name: 'Publish product' }).click()
+
+    expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByLabelText(/Product name/i)).toHaveValue('')
+    await createView.unmount()
+
+    await render(<ActivityHarness initialProduct={createMockProduct()} mode="edit" />)
+    await page.getByLabelText(/Product name/i).fill('Updated Kopi')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect.element(page.getByText('Product changes saved.')).toBeVisible()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByText('Product changes saved.')).not.toBeInTheDocument()
+
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      serverError: 'Database temporarily unavailable',
+    })
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect.element(page.getByText('Database temporarily unavailable')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await page.getByRole('button', { name: 'Toggle activity' }).click()
+    await expect.element(page.getByText('Database temporarily unavailable')).not.toBeInTheDocument()
+  })
+
+  it('submits updated variant option sortOrder in edit mode when only option order changes', async () => {
+    const existing = createMockProduct({
+      variants: [
+        {
+          id: 'var-size',
+          name: 'Size',
+          productId: 'prod-1',
+          required: true,
+          options: [
+            {
+              id: 'opt-small',
+              label: 'Small',
+              priceModifier: 0,
+              sortOrder: 0,
+              variantId: 'var-size',
+            },
+            {
+              id: 'opt-large',
+              label: 'Large',
+              priceModifier: 5000,
+              sortOrder: 1,
+              variantId: 'var-size',
+            },
+          ],
+        },
+      ],
+    })
+
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      data: {
+        ...existing,
+        variants: [
+          {
+            ...existing.variants[0],
+            options: [
+              { ...existing.variants[0].options[1], sortOrder: 0 },
+              { ...existing.variants[0].options[0], sortOrder: 1 },
+            ],
+          },
+        ],
+      },
+    })
+
+    await renderForm({ initialProduct: existing, mode: 'edit' })
+
+    await page.getByRole('button', { name: 'Move option 2 up from Size' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    expect(updateProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        productId: existing.id,
+        variants: [
+          {
+            name: 'Size',
+            required: true,
+            options: [
+              { label: 'Large', priceModifier: 5000, sortOrder: 0 },
+              { label: 'Small', priceModifier: 0, sortOrder: 1 },
+            ],
+          },
+        ],
       }),
     )
   })

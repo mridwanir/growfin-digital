@@ -4,9 +4,9 @@
 import type { ViewportMode } from './context'
 
 import { cn } from 'cn'
+import { useTranslations } from 'next-intl'
 
-import { useStorefrontEditor } from './context'
-import { useEditorTranslator } from './editor-i18n'
+import { useEditorActions, useEditorStore, useEditorViewport } from './context'
 
 interface ViewportConfiguration {
   containerClass: string
@@ -29,15 +29,10 @@ export interface StorefrontEditorCanvasProps {
 }
 
 export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProps) {
-  const {
-    activeViewport,
-    dispatchPreviewSelectBlock,
-    dispatchPreviewUpdate,
-    iframeRef,
-    locale,
-    tenant,
-  } = useStorefrontEditor()
-  const t = useEditorTranslator(locale)
+  const { activeViewport } = useEditorViewport()
+  const tenantSlug = useEditorStore(state => state.tenant.slug)
+  const { dispatchPreviewSelectBlock, dispatchPreviewUpdate, setPreviewIframe } = useEditorActions()
+  const t = useTranslations('editor')
   const currentViewport = VIEWPORT_CONFIG[activeViewport]
 
   return (
@@ -58,16 +53,16 @@ export function StorefrontEditorCanvas({ className }: StorefrontEditorCanvasProp
         )}
       >
         <div className="border-separator bg-sunken text-secondary flex h-7 shrink-0 items-center justify-between border-b px-3 text-[11px] select-none">
-          <span className="truncate font-mono">/preview/{tenant.slug}</span>
+          <span className="truncate font-mono">/preview/{tenantSlug}</span>
           <span className="font-medium" data-testid="canvas-viewport-label">
             {t(currentViewport.labelKey)}
           </span>
         </div>
         <iframe
-          ref={iframeRef}
+          ref={setPreviewIframe}
           className="bg-card size-full border-0"
           sandbox="allow-scripts allow-same-origin allow-forms"
-          src={`/preview/${tenant.slug}`}
+          src={`/preview/${tenantSlug}`}
           title="Storefront Preview"
           onLoad={() => {
             dispatchPreviewUpdate()

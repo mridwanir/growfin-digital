@@ -3,15 +3,18 @@ import type { NextRequest } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
 import { NextResponse } from 'next/server'
 
-import { getSession, isOrganizationSlugTaken } from '@/features/auth/server'
+import { isTenantSlugTaken } from '@/features/auth/server'
 import { slugAvailabilityQuerySchema } from '@/features/generator'
 import { isReservedSlug } from '@/lib/config/routing'
+import { getTrustedClientIp } from '@/lib/http/client-ip'
+import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession(request.headers)
-    if (!session.data?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { rateLimitIp } = getTrustedClientIp(request.headers)
+    const rateLimit = await checkRateLimit('slugAvailability', rateLimitIp)
+    if (!rateLimit.success) {
+      return createRateLimitResponse(rateLimit)
     }
 
     const rawSlug = request.nextUrl.searchParams.get('slug') ?? ''
@@ -35,7 +38,7 @@ export async function GET(request: NextRequest) {
       })
     }
 
-    const isTaken = await isOrganizationSlugTaken(slug)
+    const isTaken = await isTenantSlugTaken(slug)
 
     return NextResponse.json({
       available: !isTaken,

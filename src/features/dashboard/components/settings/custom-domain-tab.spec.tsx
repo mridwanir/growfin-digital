@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { CustomDomainTab } from './custom-domain-tab'
 
@@ -42,7 +42,7 @@ function renderDomainTab(
   } = {},
 ) {
   const locale = options.locale ?? 'en'
-  const messages = getMessagesForLocale(locale)
+  const messages = getTestMessagesForLocale(locale)
 
   return render(
     <NextIntlClientProvider
@@ -175,7 +175,7 @@ describe('CustomDomainTab', () => {
   })
 
   it('displays read-only customDomain, cname.meracikweb.id guidance, and active Asia/Jakarta renewal date without expired alert', async () => {
-    const futureUtcInstant = '2027-03-15T17:30:00.000Z'
+    const futureUtcInstant = new Date('2027-03-15T17:30:00.000Z')
 
     const enRender = await renderDomainTab(
       createMockTenant({
@@ -216,7 +216,7 @@ describe('CustomDomainTab', () => {
   })
 
   it('renders expired renewal warning and WhatsApp renewal link when isDomainExpired is true', async () => {
-    const pastUtcInstant = '2025-01-10T10:00:00.000Z'
+    const pastUtcInstant = new Date('2025-01-10T10:00:00.000Z')
 
     const enRender = await renderDomainTab(
       createMockTenant({

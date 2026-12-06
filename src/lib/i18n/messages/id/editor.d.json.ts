@@ -2,6 +2,18 @@
 // See: https://next-intl.dev/docs/workflows/typescript#messages-arguments
 
 declare const messages: {
+  errors: {
+    discardDraftFailed: 'Gagal membuang perubahan draf etalase'
+    draftNotFound: 'Konfigurasi draf tidak ditemukan'
+    invalidInput: 'Data konfigurasi etalase tidak valid'
+    publishDraftFailed: 'Gagal mempublikasikan draf etalase'
+    publishRequiresSubscription: 'Aktifkan paket langganan untuk mempublikasikan etalase Anda'
+    publishedConfigNotFound: 'Tidak ada konfigurasi yang dipublikasikan untuk dipulihkan'
+    saveBeforePublishFailed: 'Gagal menyimpan draf sebelum mempublikasikan'
+    saveDraftFailed: 'Gagal menyimpan draf etalase'
+    tenantNotFound: 'Bisnis tidak ditemukan atau akses ditolak'
+    unauthorized: 'Sesi Anda telah berakhir. Silakan masuk kembali.'
+  }
   inspector: {
     addGalleryImage: 'Tambah gambar'
     addNavLink: 'Tambah tautan'
@@ -35,6 +47,9 @@ declare const messages: {
     linkLabel: 'Label'
     logoUrl: 'URL Logo'
     maxItemsLabel: 'Maksimal Kategori'
+    moveItemDown: 'Geser item {index} ke bawah'
+    moveItemStatus: 'Item {list} {from} dipindahkan ke posisi {to} dari {total}'
+    moveItemUp: 'Geser item {index} ke atas'
     navigationLinksLabel: 'Tautan Navigasi'
     noCategoriesHint: 'Belum ada kategori produk. Tambahkan di Katalog.'
     openTime: 'Buka'
@@ -99,6 +114,7 @@ declare const messages: {
     emptyRegion: 'Belum ada blok di wilayah ini'
     moveBlockDown: 'Geser {section} ke bawah'
     moveBlockUp: 'Geser {section} ke atas'
+    moveBlockStatus: '{section} dipindahkan ke posisi {to} dari {total} di {region}'
     moveDown: 'Geser ke bawah'
     moveUp: 'Geser ke atas'
     regions: {

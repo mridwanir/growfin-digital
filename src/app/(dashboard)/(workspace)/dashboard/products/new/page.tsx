@@ -26,12 +26,35 @@ export default async function NewProductPage() {
   return (
     <NextIntlClientProvider
       locale={platformLocale}
-      timeZone="Asia/Jakarta"
-      messages={{
-        billing: messages.billing,
-        catalog: messages.catalog,
-        common: messages.common,
-      }}
+      messages={
+        isAtProductCap
+          ? {
+              billing: {
+                tierBadges: messages.billing.tierBadges,
+              },
+              catalog: {
+                capacityGate: messages.catalog.capacityGate,
+                errors: messages.catalog.errors,
+              },
+            }
+          : {
+              catalog: {
+                breadcrumbLabel: messages.catalog.breadcrumbLabel,
+                deleteDialog: messages.catalog.deleteDialog,
+                discardDialog: messages.catalog.discardDialog,
+                errors: messages.catalog.errors,
+                form: messages.catalog.form,
+                mediaGallery: messages.catalog.mediaGallery,
+                product: messages.catalog.product,
+                validation: messages.catalog.validation,
+                variantsBuilder: messages.catalog.variantsBuilder,
+              },
+              common: {
+                actions: messages.common.actions,
+                validation: messages.common.validation,
+              },
+            }
+      }
     >
       {isAtProductCap ? (
         <ProductCapacityGate

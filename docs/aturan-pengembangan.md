@@ -3,18 +3,18 @@
 > Aturan wajib bagi setiap developer (manusia maupun AI agent) yang melanjutkan proyek MeracikWeb.
 > Rincian kebijakan ada di [versioning.md](versioning.md). Standar teknis kode ada di [`CODING_STANDARDS.md`](../CODING_STANDARDS.md) dan [`TESTING_STANDARDS.md`](TESTING_STANDARDS.md). Bila ada perbedaan, yang berlaku adalah `versioning.md` dan keputusan owner.
 
-| Atribut | Keterangan |
-| :--- | :--- |
-| Dibuat | 6 Desember 2026 |
-| Status | **DISETUJUI** owner, 6 Desember 2026. R2: verifikasi *local-first*. |
-| Berlaku untuk | Semua perubahan kode, skema database, konfigurasi deploy, dan dokumentasi |
+| Atribut           | Keterangan                                                                                     |
+| :---------------- | :--------------------------------------------------------------------------------------------- |
+| Dibuat            | 6 Desember 2026                                                                                |
+| Status            | **DISETUJUI** owner, 6 Desember 2026. R2: verifikasi _local-first_.                            |
+| Berlaku untuk     | Semua perubahan kode, skema database, konfigurasi deploy, dan dokumentasi                      |
 | Pemilik keputusan | Pemilik proyek (owner). Tidak ada aturan di sini yang boleh dilonggarkan tanpa persetujuannya. |
 
 ---
 
 ## 1. Dokumentasi dan pencatatan progres
 
-1. **Catat setiap progres yang berhasil.** Setiap fase yang selesai ditandai ✅ di bagian *Status implementasi* rancangan rilis (`docs/v<MAJOR>.<MINOR>/vX.Y.Z-design.md`), dan di peta sub-versi blueprint keluarga (`docs/v<MAJOR>.<MINOR>/blueprint.md`) bila status rilis berubah.
+1. **Catat setiap progres yang berhasil.** Setiap fase yang selesai ditandai ✅ di bagian _Status implementasi_ rancangan rilis (`docs/v<MAJOR>.<MINOR>/vX.Y.Z-design.md`), dan di peta sub-versi blueprint keluarga (`docs/v<MAJOR>.<MINOR>/blueprint.md`) bila status rilis berubah.
 2. **Progres disertai bukti, bukan sekadar centang.** Minimal:
    - hash commit;
    - hasil `pnpm ci` (jumlah uji lulus, misalnya `412/412`);
@@ -44,7 +44,7 @@
 2. **Owner menyetujui rancangan sebelum implementasi.** Catatan review owner mengikat dan dicatat di tabel keputusan rancangan.
 3. **Satu rilis, satu sasaran dominan** ([versioning.md §2.3](versioning.md#23-disiplin-scope)). Perbaikan di luar scope dicatat sebagai temuan, tidak diselipkan, kecuali tercantum sebagai "perbaikan bawaan" di rancangan.
 4. **Keputusan owner untuk menunda sesuatu dihormati.** Hal yang ditunda dicatat sebagai `deferred`, bukan dikerjakan diam-diam.
-5. **Pertentangan dengan ADR disebut eksplisit.** Bila rancangan bertentangan dengan ADR yang berstatus *Accepted*, tulis ADR mana yang digantikan dan alasannya (`docs/agents/domain.md`).
+5. **Pertentangan dengan ADR disebut eksplisit.** Bila rancangan bertentangan dengan ADR yang berstatus _Accepted_, tulis ADR mana yang digantikan dan alasannya (`docs/agents/domain.md`).
 6. **Titik yang wajib menunggu OK owner:**
    - push branch / membuka PR;
    - merge ke `main`;
@@ -86,7 +86,7 @@
 3. **Server otoritatif untuk uang dan batas.** Nominal dari `calculateCheckoutAmount()`, batas dari `resolveTenantEntitlements()`. Jangan pernah percaya nilai dari klien.
 4. **Kepemilikan `Tenant` dicek di setiap entry point** (`requireActiveTenantContext()` / `requireActiveTenantApiContext()`).
 5. **Semua teks UI lewat next-intl** (`src/lib/i18n/messages/{id,en}/`) dan semua warna lewat token design system. Tidak ada string Indonesia/Inggris hard-coded atau hex mentah di komponen.
-6. **Degradasi yang jujur.** Kegagalan AI, Places, atau email tidak membatalkan alur utama bila rancangan menyatakan *fallback*, dan kegagalan tidak dilaporkan sebagai sukses.
+6. **Degradasi yang jujur.** Kegagalan AI, Places, atau email tidak membatalkan alur utama bila rancangan menyatakan _fallback_, dan kegagalan tidak dilaporkan sebagai sukses.
 
 ## 6. Prosedur mengubah skema database
 
@@ -95,8 +95,8 @@
 3. **Migrasi wajib aditif dan kompatibel mundur:**
    - kolom baru `NULL`-able atau ber-default;
    - tidak ada `DROP`/`RENAME` dalam rilis yang sama dengan kode yang masih memakainya.
-   Kode lama harus tetap berjalan di atas skema baru, karena deploy dan migrasi tidak atomik.
-4. **SQL rollback ditulis di rancangan** (bagian *Data*), lalu diuji di PGlite.
+     Kode lama harus tetap berjalan di atas skema baru, karena deploy dan migrasi tidak atomik.
+4. **SQL rollback ditulis di rancangan** (bagian _Data_), lalu diuji di PGlite.
 5. **Migrasi berjalan otomatis.**
    - `pnpm dev` menerapkan migrasi ke database lokal `.temp/db`.
    - `pnpm build` = `db:migrate` + `next build`, jadi setiap deploy Vercel menjalankan migrasi pada database env itu.
@@ -110,10 +110,10 @@
    - unit (`.spec.ts`) di samping kode;
    - integrasi (PGlite) di `tests/integration/<fitur>/`;
    - komponen browser (`.spec.tsx`).
-   Layanan eksternal (OpenAI, Places, Midtrans, Resend, S3) di-mock dengan MSW atau adapter. Uji tidak pernah memanggil layanan asli.
+     Layanan eksternal (OpenAI, Places, Midtrans, Resend, S3) di-mock dengan MSW atau adapter. Uji tidak pernah memanggil layanan asli.
 2. **Perubahan pada logika yang sudah berjalan wajib lulus uji paritas.** Hasil lama dan hasil baru harus identik pada data valid, sebelum skenario baru dianggap sah.
 3. **`pnpm ci` wajib hijau** sebelum push. Jalankan juga `pnpm fmt` dan `pnpm lint` untuk file yang diubah.
-4. **Sesi uji owner di lokal (*local-first*, R2-3).**
+4. **Sesi uji owner di lokal (_local-first_, R2-3).**
    - Owner menjalankan `pnpm dev` dari branch rilis sesuai [menjalankan-lokal.md](menjalankan-lokal.md).
    - Agen mengirim **satu** pesan berisi perintah siap salin, langkah berurutan, data uji rekaan persis, dan hasil yang diharapkan.
    - Hasilnya diverifikasi agen lewat query **read-only** ke database lokal owner, log server, dan respons. Bukan dari klaim di chat.

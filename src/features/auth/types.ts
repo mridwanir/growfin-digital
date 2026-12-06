@@ -1,5 +1,5 @@
 import type { organization, StoreStatus, SubscriptionTier } from '@/db/schema/auth'
-import type { SessionPayload } from '@/lib/auth/server'
+import type { AuthSession } from '@/lib/auth/server'
 
 export type Tenant = typeof organization.$inferSelect
 export type NewTenant = typeof organization.$inferInsert
@@ -23,7 +23,7 @@ export interface MerchantTenantSummary {
 
 export interface ActiveTenantContext {
   currentTenant: Tenant
-  session: SessionPayload
+  session: AuthSession
   tenants: MerchantTenantSummary[]
 }
 

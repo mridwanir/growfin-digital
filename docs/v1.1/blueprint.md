@@ -1,16 +1,16 @@
 # 🟡 MeracikWeb `v1.1` — Restorasi Blueprint di Atas Arsitektur `v1`
 
 > **Implementation blueprint keluarga `v1.1.x`** (`docs/v1.1/blueprint.md`)
-> *Baseline pendahulu: `v1.0` (commit `e98476f`, tag `v1.0.0` dibuat bersama penutupan `v1.1.0`)*
-> *Keputusan arsitektur: [ADR-0015](../adr/0015-blueprint-lifecycle-restoration-on-v1-architecture.md)*
+> _Baseline pendahulu: `v1.0` (commit `e98476f`, tag `v1.0.0` dibuat bersama penutupan `v1.1.0`)_
+> _Keputusan arsitektur: [ADR-0022](../adr/0022-blueprint-lifecycle-restoration-on-v1-architecture.md)_
 
-| Atribut | Keterangan |
-| :--- | :--- |
-| Status keluarga | **`NEXT`**: `v1.1.0` punya [rancangan](v1.1.0-design.md) **DISETUJUI** dan dua brief paralel: [Agen A](agent-prompt-v1.1.0-a.md) (arsip katalog, integrator) dan [Agen B](agent-prompt-v1.1.0-b.md) (rebrand). Rilis berikutnya dirancang setelah `v1.1.0` di-tag. |
-| Acuan resmi | Arah produk dan urutan rilis: [versioning.md §6.1](../versioning.md#61--v11--restorasi-blueprint). SOP: [aturan-pengembangan.md](../aturan-pengembangan.md). Menjalankan lokal: [menjalankan-lokal.md](../menjalankan-lokal.md). Perilaku produk: Blueprint Growfin v2.0/v2.1 dan commit `0ef9edd`. |
-| Tanggal penyusunan | 6 Desember 2026. R2 pada hari yang sama: tanpa codename, urutan rilis demi journey lokal, verifikasi *local-first*. Menggantikan rencana berbahasa Inggris `docs/specs/blueprint-restoration-plan.md` (dihapus). |
-| Pemilik keputusan | Pemilik proyek (owner) |
-| Urutan kerja | `v1.1.0` → `v1.1.1` → `v1.1.2` (**tonggak journey lokal**) → `v1.1.3` → `v1.1.4` → `v1.1.5` → `v1.1.6`. Pekerjaan paralel hanya dengan OK owner dan bila file yang disentuh tidak beririsan (§5). |
+| Atribut            | Keterangan                                                                                                                                                                                                                                                                                          |
+| :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status keluarga    | **`NEXT`**: `v1.1.0` punya [rancangan](v1.1.0-design.md) **DISETUJUI** dan dua brief paralel: [Agen A](agent-prompt-v1.1.0-a.md) (arsip katalog, integrator) dan [Agen B](agent-prompt-v1.1.0-b.md) (rebrand). Rilis berikutnya dirancang setelah `v1.1.0` di-tag.                                  |
+| Acuan resmi        | Arah produk dan urutan rilis: [versioning.md §6.1](../versioning.md#61--v11--restorasi-blueprint). SOP: [aturan-pengembangan.md](../aturan-pengembangan.md). Menjalankan lokal: [menjalankan-lokal.md](../menjalankan-lokal.md). Perilaku produk: Blueprint Growfin v2.0/v2.1 dan commit `0ef9edd`. |
+| Tanggal penyusunan | 6 Desember 2026. R2 pada hari yang sama: tanpa codename, urutan rilis demi journey lokal, verifikasi _local-first_. Menggantikan rencana berbahasa Inggris `docs/specs/blueprint-restoration-plan.md` (dihapus).                                                                                    |
+| Pemilik keputusan  | Pemilik proyek (owner)                                                                                                                                                                                                                                                                              |
+| Urutan kerja       | `v1.1.0` → `v1.1.1` → `v1.1.2` (**tonggak journey lokal**) → `v1.1.3` → `v1.1.4` → `v1.1.5` → `v1.1.6`. Pekerjaan paralel hanya dengan OK owner dan bila file yang disentuh tidak beririsan (§5).                                                                                                   |
 
 ---
 
@@ -47,29 +47,30 @@ Kemewahan visual (tema, warna AI, checkout kontekstual, media) ditangani keluarg
 Dibandingkan tiga kondisi: Blueprint v2.0/v2.1, commit `0ef9edd` (sebelum rebranding), dan `main` `e98476f` (`v1.0`).
 
 **Arti label (perubahan dari `0ef9edd` ke `v1.0`):**
+
 - 🟢 **Membaik**: `v1.0` lebih baik dari `0ef9edd`.
 - 🔴 **Regresi**: dulu ada, sekarang hilang atau melemah.
 - 🟡 **Campuran**: ada yang membaik, ada yang melemah.
 - ⚪ **Netral**: tidak berubah berarti, atau berubah sesuai keputusan owner.
 
-| Aspek | Blueprint | `0ef9edd` | `v1.0` | Penilaian |
-| :--- | :--- | :--- | :--- | :---: |
-| Database & auth | Supabase | Supabase, service-role key melewati RLS | PostgreSQL + Drizzle, Better Auth | 🟢 |
-| Keamanan billing | — | Nominal dari klien, `gross_amount` tidak dicek, lifetime diberi 1 tahun | Nominal dihitung server + diverifikasi | 🟢 |
-| i18n, CI, analitik | — | `localStorage` lang, `bun test` tanpa CI, `visitor_id` permanen | next-intl, CI, hash harian + UTM | 🟢 |
-| LLM | Gemini | OpenAI (+ fallback Gemini) | OpenAI, JSON schema ketat | ⚪ (A7) |
-| Generate tanpa akun | Ya | ✅ + Turnstile + rate limit | ❌ wajib daftar | 🔴 |
-| Klaim, FOMO 3→7 hari, cron pengingat | Ya | ✅ | ❌ (kolom dihapus ADR-0006) | 🔴 |
-| `locked` + `LockedScreen` | Ya | ✅ dievaluasi saat baca | ❌ status ada di tipe saja | 🔴 |
-| Paket 3 | Rp 2.490.000 per tahun | ✅ sesuai | Scale Rp 2.460.000 seumur hidup | 🔴 |
-| Isolasi draft katalog | Ya | ✅ (katalog di JSON draft) | ❌ edit produk langsung live | 🔴 |
-| Tanpa hapus permanen | Ya | ✅ untuk website | Produk dan kategori dihapus permanen | 🔴 |
-| Multi-bisnis | Ya | ✅ | ❌ dibatasi satu `Tenant` | 🔴 |
-| Tema & warna AI | 13 tema + `themeColor` | 20 tema + `themeColor` | 1 tema, tanpa warna AI | 🔴 (`v1.2`) |
-| Checkout `PRE_ORDER` / `HOME_SERVICE` | Ya | ✅ | ❌ | 🔴 (`v1.2`) |
-| Impor Maps | Text search + fuzzy | Unfurl + `searchText` + ulasan ≥ 4 | Link → Place ID, aman SSRF, tanpa ulasan | 🟡 |
-| Gambar awal | Aset lokal + Unsplash | ✅ | ❌; fallback OG rusak | 🔴 |
-| Editor | Formulir + preview | Drawer di halaman demo | Editor 3 region, undo/redo, autosave | 🟢 |
+| Aspek                                 | Blueprint              | `0ef9edd`                                                               | `v1.0`                                   |  Penilaian  |
+| :------------------------------------ | :--------------------- | :---------------------------------------------------------------------- | :--------------------------------------- | :---------: |
+| Database & auth                       | Supabase               | Supabase, service-role key melewati RLS                                 | PostgreSQL + Drizzle, Better Auth        |     🟢      |
+| Keamanan billing                      | —                      | Nominal dari klien, `gross_amount` tidak dicek, lifetime diberi 1 tahun | Nominal dihitung server + diverifikasi   |     🟢      |
+| i18n, CI, analitik                    | —                      | `localStorage` lang, `bun test` tanpa CI, `visitor_id` permanen         | next-intl, CI, hash harian + UTM         |     🟢      |
+| LLM                                   | Gemini                 | OpenAI (+ fallback Gemini)                                              | OpenAI, JSON schema ketat                |   ⚪ (A7)   |
+| Generate tanpa akun                   | Ya                     | ✅ + Turnstile + rate limit                                             | ❌ wajib daftar                          |     🔴      |
+| Klaim, FOMO 3→7 hari, cron pengingat  | Ya                     | ✅                                                                      | ❌ (kolom dihapus ADR-0006)              |     🔴      |
+| `locked` + `LockedScreen`             | Ya                     | ✅ dievaluasi saat baca                                                 | ❌ status ada di tipe saja               |     🔴      |
+| Paket 3                               | Rp 2.490.000 per tahun | ✅ sesuai                                                               | Scale Rp 2.460.000 seumur hidup          |     🔴      |
+| Isolasi draft katalog                 | Ya                     | ✅ (katalog di JSON draft)                                              | ❌ edit produk langsung live             |     🔴      |
+| Tanpa hapus permanen                  | Ya                     | ✅ untuk website                                                        | Produk dan kategori dihapus permanen     |     🔴      |
+| Multi-bisnis                          | Ya                     | ✅                                                                      | ❌ dibatasi satu `Tenant`                |     🔴      |
+| Tema & warna AI                       | 13 tema + `themeColor` | 20 tema + `themeColor`                                                  | 1 tema, tanpa warna AI                   | 🔴 (`v1.2`) |
+| Checkout `PRE_ORDER` / `HOME_SERVICE` | Ya                     | ✅                                                                      | ❌                                       | 🔴 (`v1.2`) |
+| Impor Maps                            | Text search + fuzzy    | Unfurl + `searchText` + ulasan ≥ 4                                      | Link → Place ID, aman SSRF, tanpa ulasan |     🟡      |
+| Gambar awal                           | Aset lokal + Unsplash  | ✅                                                                      | ❌; fallback OG rusak                    |     🔴      |
+| Editor                                | Formulir + preview     | Drawer di halaman demo                                                  | Editor 3 region, undo/redo, autosave     |     🟢      |
 
 **Kesimpulan:** fondasi `v1.0` dipertahankan, lalu perilaku blueprint yang hilang diporting ke atasnya.
 
@@ -79,27 +80,27 @@ Dibandingkan tiga kondisi: Blueprint v2.0/v2.1, commit `0ef9edd` (sebelum rebran
 
 ### 3.1 Status
 
-| Status | Owner `member` | `status` | `fomoExpiresAt` | `packageTier` | Siapa yang melihat draft | `Storefront` publik |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Unclaimed** | tidak ada | `draft` | dibuat + 3 hari | `null` | Siapa pun yang punya link `/demo/[slug]` (`KD-06`) | 404 |
-| **Claimed draft** | ada | `draft` | klaim + 7 hari | `null` | Owner (`/demo/[slug]`, `/dashboard/editor`) | 404 |
-| **Locked (preview habis)** | ada / tidak | `locked` | sudah lewat | `null` | Owner: `LockedScreen` + thumbnail dashboard. Pengunjung demo unclaimed: layar klaim/kunci | 404 |
-| **Published** | ada | `published` | `null` | terisi | Owner | Live |
-| **Locked (paket habis)** | ada | `locked` | `null` | terisi | Owner: `LockedScreen` perpanjangan | `ExpiredSiteScreen` (sudah ada) |
+| Status                     | Owner `member` | `status`    | `fomoExpiresAt` | `packageTier` | Siapa yang melihat draft                                                                  | `Storefront` publik             |
+| :------------------------- | :------------- | :---------- | :-------------- | :------------ | :---------------------------------------------------------------------------------------- | :------------------------------ |
+| **Unclaimed**              | tidak ada      | `draft`     | dibuat + 3 hari | `null`        | Siapa pun yang punya link `/demo/[slug]` (`KD-06`)                                        | 404                             |
+| **Claimed draft**          | ada            | `draft`     | klaim + 7 hari  | `null`        | Owner (`/demo/[slug]`, `/dashboard/editor`)                                               | 404                             |
+| **Locked (preview habis)** | ada / tidak    | `locked`    | sudah lewat     | `null`        | Owner: `LockedScreen` + thumbnail dashboard. Pengunjung demo unclaimed: layar klaim/kunci | 404                             |
+| **Published**              | ada            | `published` | `null`          | terisi        | Owner                                                                                     | Live                            |
+| **Locked (paket habis)**   | ada            | `locked`    | `null`          | terisi        | Owner: `LockedScreen` perpanjangan                                                        | `ExpiredSiteScreen` (sudah ada) |
 
 ### 3.2 Transisi
 
-| Dari | Peristiwa | Ke | Pelaku / seam |
-| :--- | :--- | :--- | :--- |
-| — | Generate tanpa akun | Unclaimed | `POST /api/generate` (`v1.1.1`) |
-| — | Onboarding daftar-dulu | Claimed draft (`fomoExpiresAt` = sekarang + 7 hari) | `createStoreOnboardingAction` (`v1.1.1`) |
-| Unclaimed | Klaim oleh akun tanpa `Tenant` | Claimed draft | `claimTenantAction` (`v1.1.1`) |
-| Unclaimed | Klaim oleh akun yang sudah punya `Tenant` | Ditolak dengan pesan (R2-2), sampai `v1.1.5` | `claimTenantAction` |
-| Unclaimed / Claimed draft | `fomoExpiresAt <= now` | Locked | Kebijakan saat baca + cron harian (`v1.1.2`) |
-| Locked (unclaimed) | Klaim | Claimed draft (jendela +7 hari, `status` → `draft`) | `claimTenantAction`, sama seperti `0ef9edd` (`v1.1.2`) |
-| Claimed draft / Locked | Aktivasi berbayar | Published (`fomoExpiresAt` dikosongkan; snapshot katalog dibekukan mulai `v1.1.4`) | `activateSubscriptionPayment` (`v1.1.2`) |
-| Published (tahunan) | `siteActiveUntil <= now` | Locked, atau tier cadangan (`KD-02`) | Kebijakan saat baca + cron (`v1.1.3`) |
-| Locked (paket habis) | Perpanjangan dibayar | Published | `activateSubscriptionPayment` (`v1.1.3`) |
+| Dari                      | Peristiwa                                 | Ke                                                                                 | Pelaku / seam                                          |
+| :------------------------ | :---------------------------------------- | :--------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| —                         | Generate tanpa akun                       | Unclaimed                                                                          | `POST /api/generate` (`v1.1.1`)                        |
+| —                         | Onboarding daftar-dulu                    | Claimed draft (`fomoExpiresAt` = sekarang + 7 hari)                                | `createStoreOnboardingAction` (`v1.1.1`)               |
+| Unclaimed                 | Klaim oleh akun tanpa `Tenant`            | Claimed draft                                                                      | `claimTenantAction` (`v1.1.1`)                         |
+| Unclaimed                 | Klaim oleh akun yang sudah punya `Tenant` | Ditolak dengan pesan (R2-2), sampai `v1.1.5`                                       | `claimTenantAction`                                    |
+| Unclaimed / Claimed draft | `fomoExpiresAt <= now`                    | Locked                                                                             | Kebijakan saat baca + cron harian (`v1.1.2`)           |
+| Locked (unclaimed)        | Klaim                                     | Claimed draft (jendela +7 hari, `status` → `draft`)                                | `claimTenantAction`, sama seperti `0ef9edd` (`v1.1.2`) |
+| Claimed draft / Locked    | Aktivasi berbayar                         | Published (`fomoExpiresAt` dikosongkan; snapshot katalog dibekukan mulai `v1.1.4`) | `activateSubscriptionPayment` (`v1.1.2`)               |
+| Published (tahunan)       | `siteActiveUntil <= now`                  | Locked, atau tier cadangan (`KD-02`)                                               | Kebijakan saat baca + cron (`v1.1.3`)                  |
+| Locked (paket habis)      | Perpanjangan dibayar                      | Published                                                                          | `activateSubscriptionPayment` (`v1.1.3`)               |
 
 Evaluasi saat baca bersifat otoritatif. Cron hanya menyimpan kesimpulan kebijakan, sehingga draft yang sudah kedaluwarsa tidak pernah tampil bisa diedit di sela waktu sebelum cron berjalan.
 
@@ -109,28 +110,28 @@ Evaluasi saat baca bersifat otoritatif. Cron hanya menyimpan kesimpulan kebijaka
 
 Setiap perubahan dikirim di sub-versi pemiliknya sebagai migrasi Drizzle aditif (§6 [aturan-pengembangan.md](../aturan-pengembangan.md#6-prosedur-mengubah-skema-database)).
 
-| Tabel / tipe | Perubahan | Sub-versi |
-| :--- | :--- | :--- |
-| `categories` | `archivedAt timestamptz null` | `v1.1.0` |
-| `organization` | `fomoExpiresAt timestamptz null`, `contactEmail text null` | `v1.1.1` |
-| Tabel baru `generation_attempts` | `id`, `deviceHash`, `ipHash`, `createdAt` (hash bergaram harian) | `v1.1.1` |
-| `organization` | `fomoReminderSentAt`, `lockedAt timestamptz null`, `lockReason text null` (`'preview_expired' \| 'plan_expired'`), indeks `(status, fomoExpiresAt)` | `v1.1.2` |
-| `subscription_payments.paymentKind` | Tambah `'tier_renewal'`; indeks `organization(status, siteActiveUntil)` | `v1.1.3` |
-| `storefront_configs` | `catalog jsonb null` (Published Catalog Snapshot, hanya berarti di baris `published`) dan `publishedAt timestamptz null` | `v1.1.4` |
+| Tabel / tipe                        | Perubahan                                                                                                                                           | Sub-versi |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- | :-------- |
+| `categories`                        | `archivedAt timestamptz null`                                                                                                                       | `v1.1.0`  |
+| `organization`                      | `fomoExpiresAt timestamptz null`, `contactEmail text null`                                                                                          | `v1.1.1`  |
+| Tabel baru `generation_attempts`    | `id`, `deviceHash`, `ipHash`, `createdAt` (hash bergaram harian)                                                                                    | `v1.1.1`  |
+| `organization`                      | `fomoReminderSentAt`, `lockedAt timestamptz null`, `lockReason text null` (`'preview_expired' \| 'plan_expired'`), indeks `(status, fomoExpiresAt)` | `v1.1.2`  |
+| `subscription_payments.paymentKind` | Tambah `'tier_renewal'`; indeks `organization(status, siteActiveUntil)`                                                                             | `v1.1.3`  |
+| `storefront_configs`                | `catalog jsonb null` (Published Catalog Snapshot, hanya berarti di baris `published`) dan `publishedAt timestamptz null`                            | `v1.1.4`  |
 
 ---
 
 ## 5. Peta progresi sub-versi (`v1.1.0`–`v1.1.6`)
 
-| Sub-versi | Fokus | Status | Dependensi / catatan |
-| :--- | :--- | :---: | :--- |
-| **`v1.1.0`** | **Arsip Katalog & Kebersihan Rebrand** | **`NEXT`**: [rancangan](v1.1.0-design.md) DISETUJUI, brief [A](agent-prompt-v1.1.0-a.md) + [B](agent-prompt-v1.1.0-b.md) (dua agen paralel) | Prasyarat `v1.1.4` (URL gambar di snapshot harus tetap hidup). |
-| `v1.1.1` | Generate Tanpa Akun & Klaim *(journey fase 1–3)* | `PLANNED` | Membalik ADR-0013 §5 (`/demo`). Perbaikan bawaan `F-10` (transport email `console`). |
-| `v1.1.2` | Preview Window, Lock & Cron Siklus Hidup *(journey fase 4)* — **tonggak journey lokal** | `PLANNED` | Butuh `v1.1.1`. Lock `plan_expired` belum termasuk. |
-| `v1.1.3` | Harga Blueprint, Perpanjangan Tahunan & Kunci Paket Habis | `PLANNED` | Butuh `v1.1.2` (memperluas kebijakan lock dan cron). |
-| `v1.1.4` | Snapshot Katalog Terpublikasi | `PLANNED` | Butuh `v1.1.0` dan `v1.1.3` (aktivasi dan perpanjangan wajib membekukan snapshot). Menutup `F-06`. |
-| `v1.1.5` | Multi-Bisnis per Akun | `PLANNED` | Butuh `v1.1.1`. Mencabut pembatasan klaim R2-2. |
-| `v1.1.6` | Paritas Impor Google Maps & Gambar Awal | `PLANNED` | Berpasangan dengan form landing `v1.1.1`. |
+| Sub-versi    | Fokus                                                                                   |                                                                   Status                                                                    | Dependensi / catatan                                                                               |
+| :----------- | :-------------------------------------------------------------------------------------- | :-----------------------------------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------- |
+| **`v1.1.0`** | **Arsip Katalog & Kebersihan Rebrand**                                                  | **`NEXT`**: [rancangan](v1.1.0-design.md) DISETUJUI, brief [A](agent-prompt-v1.1.0-a.md) + [B](agent-prompt-v1.1.0-b.md) (dua agen paralel) | Prasyarat `v1.1.4` (URL gambar di snapshot harus tetap hidup).                                     |
+| `v1.1.1`     | Generate Tanpa Akun & Klaim _(journey fase 1–3)_                                        |                                                                  `PLANNED`                                                                  | Membalik ADR-0013 §5 (`/demo`). Perbaikan bawaan `F-10` (transport email `console`).               |
+| `v1.1.2`     | Preview Window, Lock & Cron Siklus Hidup _(journey fase 4)_ — **tonggak journey lokal** |                                                                  `PLANNED`                                                                  | Butuh `v1.1.1`. Lock `plan_expired` belum termasuk.                                                |
+| `v1.1.3`     | Harga Blueprint, Perpanjangan Tahunan & Kunci Paket Habis                               |                                                                  `PLANNED`                                                                  | Butuh `v1.1.2` (memperluas kebijakan lock dan cron).                                               |
+| `v1.1.4`     | Snapshot Katalog Terpublikasi                                                           |                                                                  `PLANNED`                                                                  | Butuh `v1.1.0` dan `v1.1.3` (aktivasi dan perpanjangan wajib membekukan snapshot). Menutup `F-06`. |
+| `v1.1.5`     | Multi-Bisnis per Akun                                                                   |                                                                  `PLANNED`                                                                  | Butuh `v1.1.1`. Mencabut pembatasan klaim R2-2.                                                    |
+| `v1.1.6`     | Paritas Impor Google Maps & Gambar Awal                                                 |                                                                  `PLANNED`                                                                  | Berpasangan dengan form landing `v1.1.1`.                                                          |
 
 ---
 
@@ -141,6 +142,7 @@ Rincian ini adalah bahan baku rancangan. Setiap rilis tetap harus punya `vX.Y.Z-
 ### 6.1 `v1.1.0` — Arsip Katalog & Kebersihan Rebrand
 
 Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
+
 - **Arsip produk:** "Hapus" diganti "Arsipkan" + "Pulihkan", tunggal maupun massal.
 - **Arsip kategori:** kolom `categories.archivedAt`, tampilan "Diarsipkan", dan pulihkan.
 - **Gambar:** tidak dihapus saat diarsipkan.
@@ -153,13 +155,13 @@ Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
   - Blueprint §1, §4 Jalur 1, §5 fase 1–3, §8 "Dual Input Mode".
   - Rujukan `0ef9edd`:
 
-    | File `0ef9edd` | Perilaku yang diporting |
-    | :--- | :--- |
-    | `frontend/app/api/generate/route.ts` | Turnstile; dedupe via URL Maps atau telepon + nama; mode Maps/manual; fuzzy `needsConfirmation`; `fomo_expires_at` +3 hari; email "website siap" via `after()` |
-    | `frontend/app/api/demo/claim/route.ts` | Klaim bersyarat hanya bila belum diklaim; +7 hari |
-    | `frontend/components/main-landing/onboarding-modal.tsx` | Form landing dua tab |
-    | `frontend/app/demo/[slug]/page.tsx` | Demo publik, guard owner setelah klaim |
-    | `frontend/components/demo/CountdownTimer.tsx` | Hitung mundur Preview Window |
+    | File `0ef9edd`                                          | Perilaku yang diporting                                                                                                                                        |
+    | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `frontend/app/api/generate/route.ts`                    | Turnstile; dedupe via URL Maps atau telepon + nama; mode Maps/manual; fuzzy `needsConfirmation`; `fomo_expires_at` +3 hari; email "website siap" via `after()` |
+    | `frontend/app/api/demo/claim/route.ts`                  | Klaim bersyarat hanya bila belum diklaim; +7 hari                                                                                                              |
+    | `frontend/components/main-landing/onboarding-modal.tsx` | Form landing dua tab                                                                                                                                           |
+    | `frontend/app/demo/[slug]/page.tsx`                     | Demo publik, guard owner setelah klaim                                                                                                                         |
+    | `frontend/components/demo/CountdownTimer.tsx`           | Hitung mundur Preview Window                                                                                                                                   |
 
 - **Lokasi:**
   - `src/app/api/generate/route.ts` (menjadi endpoint publik)
@@ -193,7 +195,7 @@ Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
   5. **`claimTenantAction`:**
      - autentikasi pengguna dan verifikasi receipt;
      - dalam satu transaksi: `SELECT … FOR UPDATE` baris `organization`; tolak bila sudah punya owner; **tolak bila akun sudah memiliki `Tenant` lain (R2-2)**, dengan pesan dan saran memakai email lain atau menunggu fitur multi-bisnis; sisipkan `member` owner; `fomoExpiresAt = now + 7 hari`;
-     - hapus cookie, set *active organization*, kembalikan `ActionResult`;
+     - hapus cookie, set _active organization_, kembalikan `ActionResult`;
      - setelah daftar/login dengan receipt tertunda, klaim berjalan otomatis lalu masuk `/dashboard`.
   6. **`/onboarding` daftar-dulu tetap ada.**
      - `Tenant` yang dibuat di sana diberi `fomoExpiresAt = now + 7 hari`.
@@ -203,7 +205,7 @@ Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
      - harian 3 per perangkat dan 20 per IP per 24 jam;
      - disimpan di `generation_attempts` dalam bentuk hash bergaram harian (pola `src/features/analytics/visitor-hash.ts`);
      - IP diambil dari header yang dipercaya platform, bukan hop pertama `x-forwarded-for`;
-     - *fail closed* bila Turnstile gagal; *fail open* hanya bila store rate limit error setelah Turnstile lulus;
+     - _fail closed_ bila Turnstile gagal; _fail open_ hanya bila store rate limit error setelah Turnstile lulus;
      - di lokal, batas bisa dilonggarkan lewat env khusus non-produksi supaya uji berulang tidak terblokir.
   8. **Landing:** CTA utama "Daftar" diganti form generate dua tab ("Bisnis ada di Google Maps" / "Belum ada di Maps"), dengan tautan sekunder "Sudah punya akun".
   9. **Perbaikan bawaan `F-10`:**
@@ -227,14 +229,14 @@ Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
   - Blueprint §3, §5 fase 4.
   - Rujukan `0ef9edd`:
 
-    | File `0ef9edd` | Perilaku yang diporting |
-    | :--- | :--- |
-    | `frontend/app/demo/[slug]/page.tsx` ~L86–108 | Aturan kunci saat baca |
-    | `frontend/components/demo/LockedScreen.tsx` | Varian `fomo_expired`; CTA klaim atau checkout |
-    | `frontend/app/api/demo/claim/route.ts` | Klaim membuka kunci ke `draft` |
+    | File `0ef9edd`                                 | Perilaku yang diporting                                                                 |
+    | :--------------------------------------------- | :-------------------------------------------------------------------------------------- |
+    | `frontend/app/demo/[slug]/page.tsx` ~L86–108   | Aturan kunci saat baca                                                                  |
+    | `frontend/components/demo/LockedScreen.tsx`    | Varian `fomo_expired`; CTA klaim atau checkout                                          |
+    | `frontend/app/api/demo/claim/route.ts`         | Klaim membuka kunci ke `draft`                                                          |
     | `frontend/app/api/cron/fomo-reminder/route.ts` | Bearer `CRON_SECRET`; pengingat 24 jam sebelum habis; tandai terkirim hanya bila sukses |
-    | `vercel.json` (`0 9 * * *`) | Jadwal harian |
-    | `frontend/lib/email.ts` | Email pengingat |
+    | `vercel.json` (`0 9 * * *`)                    | Jadwal harian                                                                           |
+    | `frontend/lib/email.ts`                        | Email pengingat                                                                         |
 
 - **Lokasi:**
   - `src/features/billing/policy.ts`: tambah `isPreviewExpired`; `isLocked` benar bila `status = 'locked'` atau preview habis.
@@ -246,11 +248,11 @@ Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
      - simpan, publish, dan discard editor;
      - buat, ubah, dan arsip katalog;
      - settings, kecuali billing.
-     `/dashboard/editor` dan `/demo/[slug]` menampilkan `LockedScreen`.
+       `/dashboard/editor` dan `/demo/[slug]` menampilkan `LockedScreen`.
   2. **Varian `LockedScreen`:**
      - `preview_expired` + unclaimed → "Klaim website ini";
      - `preview_expired` + claimed → "Aktifkan sekarang" (checkout paket yang ada).
-     Semua memakai token design system dan next-intl.
+       Semua memakai token design system dan next-intl.
   3. **Klaim `Tenant` terkunci yang belum diklaim** membuka kunci ke `draft` dan memberi +7 hari, mengikuti perilaku `0ef9edd`.
   4. **Cron `GET /api/cron/lifecycle`** (Bearer `CRON_SECRET`, dibandingkan constant-time), harian dan idempoten:
      - (a) pengingat Preview Window untuk `draft` yang habis dalam 24 jam dan `fomoReminderSentAt is null`, dikirim ke email owner atau `contactEmail`; `fomoReminderSentAt` diisi hanya bila kirim sukses;
@@ -347,7 +349,7 @@ Lihat [v1.1.0-design.md](v1.1.0-design.md). Ringkasan:
   - Sekarang: `getMerchantTenants()` di `src/features/auth/server.ts` dan switcher statis (ADR-0007 §4).
 - **Lokasi:** `src/features/auth/server.ts`, `src/features/dashboard/components/sidebar/`, `DashboardGuard`, `/onboarding` ("Tambah usaha lain"), `claimTenantAction`.
 - **Kebutuhan:**
-  1. Switcher `Tenant` live yang mengganti *active organization* Better Auth. Semua query dashboard tetap membaca `Tenant` aktif saja.
+  1. Switcher `Tenant` live yang mengganti _active organization_ Better Auth. Semua query dashboard tetap membaca `Tenant` aktif saja.
   2. Ringkasan "Usaha saya": kartu dengan badge status, hitung mundur Preview Window atau masa paket, dan thumbnail.
   3. Membuat atau mengklaim `Tenant` tambahan diperbolehkan. **Cabut pembatasan klaim R2-2.** Hak dan billing per `Tenant`.
   4. Uji otorisasi lintas `Tenant` untuk setiap action.
@@ -387,61 +389,61 @@ Lihat [versioning.md §7](../versioning.md#7-keputusan-owner) (A1–A11, R2-1–
 
 Semua disetujui owner 6 Desember 2026 sesuai usulan (A10), kecuali yang direvisi R2.
 
-| Id | Pertanyaan | Hasil | Berlaku di |
-| :--- | :--- | :--- | :--- |
-| `KD-01` | Nama paket | Nama blueprint (Template Instan / Pro Basic / Pro Advanced / Enterprise) di `Platform UI`; key kanonik `starter/growth/scale/enterprise` tetap; `GLOSSARY.md` diperbarui. | `v1.1.3` |
-| `KD-02` | Paket tahunan habis | Kunci, **kecuali** merchant pernah membayar paket seumur hidup: turun ke paket itu dan situs tetap hidup. | `v1.1.3` |
-| `KD-03` | Harga upgrade seumur hidup → tahunan | Harga penuh; paket seumur hidup jadi cadangan (`KD-02`). | `v1.1.3` |
-| `KD-04` | Media | Tetap S3 (`src/lib/storage/`), batas 1 MB, kompresi WebP di browser, sajian `next/image`. | `v1.2.2` |
-| `KD-05` | Multi-bisnis per akun | Ya. **Direvisi R2-2:** dikerjakan di `v1.1.5`, setelah journey; sementara itu klaim oleh akun yang sudah punya `Tenant` ditolak dengan pesan. | `v1.1.5` |
-| `KD-06` | Visibilitas `/demo/[slug]` belum diklaim | Siapa pun dengan link (`noindex`). Setelah diklaim hanya owner; selain itu dialihkan ke situs publik atau 404. | `v1.1.1` |
-| `KD-07` | Email saat generate tanpa akun | Wajib, dengan checkbox persetujuan. | `v1.1.1`, `v1.1.2` |
-| `KD-08` | `Fulfillment Mode` | Tambah `PRE_ORDER` dan `HOME_SERVICE`; buang `fbType`. | `v1.2.1` |
-| `KD-09` | Input Maps | Link tetap; pencarian nama + fuzzy ditambah sebagai alternatif. | `v1.1.6` |
-| `KD-10` | Ulasan dan rating Google asli | Ya: maks 3 ulasan rating ≥ 4, plus `rating` dan `userRatingCount`. | `v1.1.6` |
+| Id      | Pertanyaan                               | Hasil                                                                                                                                                                     | Berlaku di         |
+| :------ | :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------- |
+| `KD-01` | Nama paket                               | Nama blueprint (Template Instan / Pro Basic / Pro Advanced / Enterprise) di `Platform UI`; key kanonik `starter/growth/scale/enterprise` tetap; `GLOSSARY.md` diperbarui. | `v1.1.3`           |
+| `KD-02` | Paket tahunan habis                      | Kunci, **kecuali** merchant pernah membayar paket seumur hidup: turun ke paket itu dan situs tetap hidup.                                                                 | `v1.1.3`           |
+| `KD-03` | Harga upgrade seumur hidup → tahunan     | Harga penuh; paket seumur hidup jadi cadangan (`KD-02`).                                                                                                                  | `v1.1.3`           |
+| `KD-04` | Media                                    | Tetap S3 (`src/lib/storage/`), batas 1 MB, kompresi WebP di browser, sajian `next/image`.                                                                                 | `v1.2.2`           |
+| `KD-05` | Multi-bisnis per akun                    | Ya. **Direvisi R2-2:** dikerjakan di `v1.1.5`, setelah journey; sementara itu klaim oleh akun yang sudah punya `Tenant` ditolak dengan pesan.                             | `v1.1.5`           |
+| `KD-06` | Visibilitas `/demo/[slug]` belum diklaim | Siapa pun dengan link (`noindex`). Setelah diklaim hanya owner; selain itu dialihkan ke situs publik atau 404.                                                            | `v1.1.1`           |
+| `KD-07` | Email saat generate tanpa akun           | Wajib, dengan checkbox persetujuan.                                                                                                                                       | `v1.1.1`, `v1.1.2` |
+| `KD-08` | `Fulfillment Mode`                       | Tambah `PRE_ORDER` dan `HOME_SERVICE`; buang `fbType`.                                                                                                                    | `v1.2.1`           |
+| `KD-09` | Input Maps                               | Link tetap; pencarian nama + fuzzy ditambah sebagai alternatif.                                                                                                           | `v1.1.6`           |
+| `KD-10` | Ulasan dan rating Google asli            | Ya: maks 3 ulasan rating ≥ 4, plus `rating` dan `userRatingCount`.                                                                                                        | `v1.1.6`           |
 
 ---
 
 ## 8. Cacat lama yang dilarang diporting
 
-| Perilaku `0ef9edd` | Masalah | Cara `v1` yang benar |
-| :--- | :--- | :--- |
-| `/api/demo/claim` menerima `slug` dan `user_id` dari body, lalu update dengan service-role key | Siapa pun bisa mengklaim website orang lain atas nama akun lain | Sesi + Claim Receipt bertanda tangan + transaksi bersyarat (`v1.1.1`) |
-| `checkRateLimit` memuat semua baris 24 jam lalu membandingkan IP dan device ID mentah di `metadata` | Full scan, PII di JSON merchant, hop pertama `x-forwarded-for` bisa dipalsukan | Hash di `generation_attempts`, IP dari header platform (`v1.1.1`) |
-| Flag cron `fomo_reminder_sent` ditulis ke `metadata` | Mencampur state sistem ke konten merchant (Aturan Emas #2) | Kolom `fomoReminderSentAt` (`v1.1.2`) |
-| `/api/checkout` percaya `slug`/`amount` klien; `gross_amount` tidak dicek; paket seumur hidup diberi 1 tahun | Sudah diperbaiki ADR-0011 | Pertahankan modul billing sekarang, hanya diperluas (`v1.1.3`) |
-| Upload Cloudinary unsigned dari klien | Siapa pun bisa mengunggah ke akun | Upload lewat server atau signed (`v1.2.2`) |
-| `LockedScreen`, `ExpiredSiteScreen`, dan email dengan hex mentah + string Indonesia hard-coded | Melanggar design system dan i18n | Token + next-intl (`v1.1.2`) |
-| `metadata` hasil generate menyimpan `userEmail`, `deviceId`, `clientIp` | PII di konten `Storefront` | Kolom `contactEmail`; tabel attempts ber-hash |
-| Reserved path `/demo`, `/checkout`, dan default `growfin.my.id` di proxy | Digantikan routing ADR-0013 | Hanya `/demo` dikembalikan lewat `src/lib/config/routing.ts` |
-| Fallback ke `GEMINI_API_KEY` | Penyedia dihentikan (A7) | OpenAI saja |
+| Perilaku `0ef9edd`                                                                                           | Masalah                                                                        | Cara `v1` yang benar                                                  |
+| :----------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- | :-------------------------------------------------------------------- |
+| `/api/demo/claim` menerima `slug` dan `user_id` dari body, lalu update dengan service-role key               | Siapa pun bisa mengklaim website orang lain atas nama akun lain                | Sesi + Claim Receipt bertanda tangan + transaksi bersyarat (`v1.1.1`) |
+| `checkRateLimit` memuat semua baris 24 jam lalu membandingkan IP dan device ID mentah di `metadata`          | Full scan, PII di JSON merchant, hop pertama `x-forwarded-for` bisa dipalsukan | Hash di `generation_attempts`, IP dari header platform (`v1.1.1`)     |
+| Flag cron `fomo_reminder_sent` ditulis ke `metadata`                                                         | Mencampur state sistem ke konten merchant (Aturan Emas #2)                     | Kolom `fomoReminderSentAt` (`v1.1.2`)                                 |
+| `/api/checkout` percaya `slug`/`amount` klien; `gross_amount` tidak dicek; paket seumur hidup diberi 1 tahun | Sudah diperbaiki ADR-0011                                                      | Pertahankan modul billing sekarang, hanya diperluas (`v1.1.3`)        |
+| Upload Cloudinary unsigned dari klien                                                                        | Siapa pun bisa mengunggah ke akun                                              | Upload lewat server atau signed (`v1.2.2`)                            |
+| `LockedScreen`, `ExpiredSiteScreen`, dan email dengan hex mentah + string Indonesia hard-coded               | Melanggar design system dan i18n                                               | Token + next-intl (`v1.1.2`)                                          |
+| `metadata` hasil generate menyimpan `userEmail`, `deviceId`, `clientIp`                                      | PII di konten `Storefront`                                                     | Kolom `contactEmail`; tabel attempts ber-hash                         |
+| Reserved path `/demo`, `/checkout`, dan default `growfin.my.id` di proxy                                     | Digantikan routing ADR-0013                                                    | Hanya `/demo` dikembalikan lewat `src/lib/config/routing.ts`          |
+| Fallback ke `GEMINI_API_KEY`                                                                                 | Penyedia dihentikan (A7)                                                       | OpenAI saja                                                           |
 
 ---
 
 ## 9. Indeks rujukan `0ef9edd`
 
-| Hal | Path `0ef9edd` |
-| :--- | :--- |
-| Blueprint saat itu | `blueprint.md` |
-| Generate, Turnstile, dedupe, Maps, AI, email | `frontend/app/api/generate/route.ts` |
-| Rate limit | `frontend/lib/rate-limit.ts` |
-| Klaim | `frontend/app/api/demo/claim/route.ts` |
-| Halaman demo dan aturan kunci | `frontend/app/demo/[slug]/page.tsx` |
-| Gating situs publik | `frontend/app/site/[slug]/page.tsx` |
-| Layar kunci dan kedaluwarsa | `frontend/components/demo/{LockedScreen,ExpiredSiteScreen,CountdownTimer}.tsx` |
-| Editor di halaman demo | `frontend/components/demo/editor/*.tsx` |
-| Simpan draft | `frontend/app/api/{demo,dashboard}/save/route.ts` |
-| Sanitasi tier | `frontend/lib/tier-sanitizer.ts`, `frontend/app/api/checkout/verify/payment-verification.ts` |
-| Harga dan batas | `frontend/lib/site-config.ts` |
-| Hitungan tanggal perpanjangan | `frontend/app/api/checkout/verify/route.ts`, `frontend/app/api/midtrans/notification/route.ts` |
-| Cron FOMO dan email | `frontend/app/api/cron/fomo-reminder/route.ts`, `frontend/lib/email.ts`, `vercel.json` |
-| Palet warna | `frontend/lib/color-utils.ts`, `frontend/components/demo/DynamicThemeProvider.tsx` |
-| Arketipe dan terminologi | `frontend/lib/template-resolver.ts`, `frontend/lib/themes.ts` |
-| Tema | `frontend/components/demo/{fnb,retail,grooming,service}/**` |
-| Mode checkout | `frontend/components/demo/fnb/universal/CheckoutModal.tsx`, `frontend/components/demo/retail/universal/RetailCartModal.tsx`, `frontend/components/demo/grooming/universal/GroomingBookingModal.tsx`, `frontend/components/demo/service/ServiceBookingModal.tsx` |
-| Media | `frontend/components/dashboard/CloudinaryUploader.tsx`, `frontend/supabase/functions/delete-cloudinary-image/index.ts` |
-| Dashboard multi-bisnis | `frontend/app/dashboard/page.tsx`, `frontend/components/dashboard/BusinessCard.tsx` |
-| Form generate landing | `frontend/components/main-landing/onboarding-modal.tsx` |
+| Hal                                          | Path `0ef9edd`                                                                                                                                                                                                                                                  |
+| :------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Blueprint saat itu                           | `blueprint.md`                                                                                                                                                                                                                                                  |
+| Generate, Turnstile, dedupe, Maps, AI, email | `frontend/app/api/generate/route.ts`                                                                                                                                                                                                                            |
+| Rate limit                                   | `frontend/lib/rate-limit.ts`                                                                                                                                                                                                                                    |
+| Klaim                                        | `frontend/app/api/demo/claim/route.ts`                                                                                                                                                                                                                          |
+| Halaman demo dan aturan kunci                | `frontend/app/demo/[slug]/page.tsx`                                                                                                                                                                                                                             |
+| Gating situs publik                          | `frontend/app/site/[slug]/page.tsx`                                                                                                                                                                                                                             |
+| Layar kunci dan kedaluwarsa                  | `frontend/components/demo/{LockedScreen,ExpiredSiteScreen,CountdownTimer}.tsx`                                                                                                                                                                                  |
+| Editor di halaman demo                       | `frontend/components/demo/editor/*.tsx`                                                                                                                                                                                                                         |
+| Simpan draft                                 | `frontend/app/api/{demo,dashboard}/save/route.ts`                                                                                                                                                                                                               |
+| Sanitasi tier                                | `frontend/lib/tier-sanitizer.ts`, `frontend/app/api/checkout/verify/payment-verification.ts`                                                                                                                                                                    |
+| Harga dan batas                              | `frontend/lib/site-config.ts`                                                                                                                                                                                                                                   |
+| Hitungan tanggal perpanjangan                | `frontend/app/api/checkout/verify/route.ts`, `frontend/app/api/midtrans/notification/route.ts`                                                                                                                                                                  |
+| Cron FOMO dan email                          | `frontend/app/api/cron/fomo-reminder/route.ts`, `frontend/lib/email.ts`, `vercel.json`                                                                                                                                                                          |
+| Palet warna                                  | `frontend/lib/color-utils.ts`, `frontend/components/demo/DynamicThemeProvider.tsx`                                                                                                                                                                              |
+| Arketipe dan terminologi                     | `frontend/lib/template-resolver.ts`, `frontend/lib/themes.ts`                                                                                                                                                                                                   |
+| Tema                                         | `frontend/components/demo/{fnb,retail,grooming,service}/**`                                                                                                                                                                                                     |
+| Mode checkout                                | `frontend/components/demo/fnb/universal/CheckoutModal.tsx`, `frontend/components/demo/retail/universal/RetailCartModal.tsx`, `frontend/components/demo/grooming/universal/GroomingBookingModal.tsx`, `frontend/components/demo/service/ServiceBookingModal.tsx` |
+| Media                                        | `frontend/components/dashboard/CloudinaryUploader.tsx`, `frontend/supabase/functions/delete-cloudinary-image/index.ts`                                                                                                                                          |
+| Dashboard multi-bisnis                       | `frontend/app/dashboard/page.tsx`, `frontend/components/dashboard/BusinessCard.tsx`                                                                                                                                                                             |
+| Form generate landing                        | `frontend/components/main-landing/onboarding-modal.tsx`                                                                                                                                                                                                         |
 
 ---
 
@@ -449,18 +451,18 @@ Semua disetujui owner 6 Desember 2026 sesuai usulan (A10), kecuali yang direvisi
 
 Temuan bernomor global (`F-xx`). Diagnosis 6 Desember 2026 pada `e98476f`:
 
-| Id | Severity | Temuan | Status / target |
-| :--- | :---: | :--- | :--- |
-| `F-01` | P2 | Fallback gambar OG `'/image/landing/growfin-logo-icon.png'` di `src/features/storefront/utils/seo.ts` ~L281 merujuk file yang tidak ada; preview link rusak untuk toko tanpa logo atau hero. | `open` → `v1.1.0` |
-| `F-02` | P3 | `src/features/auth/components/login-form.tsx` ~L129 menampilkan "Sign in to Growfin Digital" hard-coded, tanpa i18n. | `open` → `v1.1.0` |
-| `F-03` | P3 | `vercel.json` menjadwalkan cron `/api/cron/fomo-reminder` yang tidak ada (404 harian). `CRON_SECRET` wajib di `src/lib/env.ts` tapi tidak dipakai kode mana pun. | `open` → `v1.1.0` (hapus jadwal, R2-4); route baru di `v1.1.2` |
-| `F-04` | P1 | Produk dan kategori dihapus permanen (`deleteProductAction`, `bulkDeleteProductsAction`, `deleteProductCategoryAction`), melanggar A5. | `open` → `v1.1.0` |
-| `F-05` | P2 | Batas paket menghitung semua produk, termasuk `archived` (`getTenantCatalogCounts`, `src/features/catalog/queries.ts` ~L37). | `open` → `v1.1.0` (item arsip tidak dihitung, R2-4) |
-| `F-06` | P2 | `updateProductAction` langsung menghapus objek storage gambar yang diganti (~L842). Akan merusak snapshot terpublikasi. | `open` → `v1.1.4` |
-| `F-07` | P3 | Penamaan internal Growfin: event `growfin:*`, key keranjang `growfin_cart_`, default bucket `growfin-media`, contoh di `CODING_STANDARDS.md`. | `open` → `v1.1.0` (bucket ditunda, D6 rancangan) |
-| `F-08` | P1 (risiko) | `pnpm build` menjalankan `db:migrate`. Bila Vercel Preview memakai database produksi, push branch akan memigrasi produksi. | `deferred` (R2-3/R2-4): pengembangan *local-first*; owner memastikan `DATABASE_URL` Preview ≠ produksi sebelum push pertama (G4) |
-| `F-09` | P3 | Belum ada `README.md`, `CHANGELOG.md`, maupun git tag. | `open` → `CHANGELOG.md` dan tag di `v1.1.0`; README menyusul |
-| `F-10` | P2 | Tidak ada transport email untuk pengembangan. Tanpa kunci Resend asli, tautan verifikasi, reset, dan klaim tidak bisa dilihat di lokal. | `open` → `v1.1.1` (R2-5) |
+| Id     |  Severity   | Temuan                                                                                                                                                                                       | Status / target                                                                                                                  |
+| :----- | :---------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
+| `F-01` |     P2      | Fallback gambar OG `'/image/landing/growfin-logo-icon.png'` di `src/features/storefront/utils/seo.ts` ~L281 merujuk file yang tidak ada; preview link rusak untuk toko tanpa logo atau hero. | `open` → `v1.1.0`                                                                                                                |
+| `F-02` |     P3      | `src/features/auth/components/login-form.tsx` ~L129 menampilkan "Sign in to Growfin Digital" hard-coded, tanpa i18n.                                                                         | `open` → `v1.1.0`                                                                                                                |
+| `F-03` |     P3      | `vercel.json` menjadwalkan cron `/api/cron/fomo-reminder` yang tidak ada (404 harian). `CRON_SECRET` wajib di `src/lib/env.ts` tapi tidak dipakai kode mana pun.                             | `open` → `v1.1.0` (hapus jadwal, R2-4); route baru di `v1.1.2`                                                                   |
+| `F-04` |     P1      | Produk dan kategori dihapus permanen (`deleteProductAction`, `bulkDeleteProductsAction`, `deleteProductCategoryAction`), melanggar A5.                                                       | `open` → `v1.1.0`                                                                                                                |
+| `F-05` |     P2      | Batas paket menghitung semua produk, termasuk `archived` (`getTenantCatalogCounts`, `src/features/catalog/queries.ts` ~L37).                                                                 | `open` → `v1.1.0` (item arsip tidak dihitung, R2-4)                                                                              |
+| `F-06` |     P2      | `updateProductAction` langsung menghapus objek storage gambar yang diganti (~L842). Akan merusak snapshot terpublikasi.                                                                      | `open` → `v1.1.4`                                                                                                                |
+| `F-07` |     P3      | Penamaan internal Growfin: event `growfin:*`, key keranjang `growfin_cart_`, default bucket `growfin-media`, contoh di `CODING_STANDARDS.md`.                                                | `open` → `v1.1.0` (bucket ditunda, D6 rancangan)                                                                                 |
+| `F-08` | P1 (risiko) | `pnpm build` menjalankan `db:migrate`. Bila Vercel Preview memakai database produksi, push branch akan memigrasi produksi.                                                                   | `deferred` (R2-3/R2-4): pengembangan _local-first_; owner memastikan `DATABASE_URL` Preview ≠ produksi sebelum push pertama (G4) |
+| `F-09` |     P3      | Belum ada `README.md`, `CHANGELOG.md`, maupun git tag.                                                                                                                                       | `open` → `CHANGELOG.md` dan tag di `v1.1.0`; README menyusul                                                                     |
+| `F-10` |     P2      | Tidak ada transport email untuk pengembangan. Tanpa kunci Resend asli, tautan verifikasi, reset, dan klaim tidak bisa dilihat di lokal.                                                      | `open` → `v1.1.1` (R2-5)                                                                                                         |
 
 ---
 

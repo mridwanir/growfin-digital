@@ -4,16 +4,15 @@ import type { ReactNode } from 'react'
 
 import type { CartStore } from '../cart'
 import type { ProductWithVariants } from '../catalog'
-import type { StorefrontChromeLabels } from '../i18n'
-import type { SerializedProduct } from '../types'
+import type { StorefrontChromeLabels, StorefrontIntentChromeLabels } from '../i18n'
 import type { StorefrontIntentContextValue, StorefrontIntentTenant } from './context'
-import type { ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { StorefrontTheme } from '@/lib/schemas/storefront'
 
 import { useMemo, useState } from 'react'
 
 import { StorefrontCartProvider } from '../cart'
-import { mergeStorefrontChromeLabels } from '../i18n'
+import { pickStorefrontIntentChrome } from '../i18n'
 import { resolveFulfillmentModes } from '../utils/fulfillment'
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 import { getTransactionIntentAdapter } from './adapter'
@@ -21,11 +20,12 @@ import { StorefrontIntentContext } from './context'
 
 export interface StorefrontIntentRootProps {
   children?: ReactNode
-  chrome?: Partial<StorefrontChromeLabels>
+  chrome: StorefrontIntentChromeLabels | StorefrontChromeLabels
   hasVisibleHeaderNav?: boolean
   initialStore?: CartStore
   locale?: AppLocale
   tenant: StorefrontIntentTenant
+  theme?: StorefrontTheme | null
 }
 
 export function StorefrontIntentRoot({
@@ -35,11 +35,10 @@ export function StorefrontIntentRoot({
   initialStore,
   locale,
   tenant,
+  theme,
 }: StorefrontIntentRootProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false)
-  const [customizingProduct, setCustomizingProduct] = useState<
-    SerializedProduct | ProductWithVariants | null
-  >(null)
+  const [customizingProduct, setCustomizingProduct] = useState<ProductWithVariants | null>(null)
 
   const tenantId = tenant.id || 'default'
   const waNumber = resolveTenantWhatsAppNumber(tenant)
@@ -47,18 +46,14 @@ export function StorefrontIntentRoot({
   const resolvedLocale: AppLocale | undefined =
     locale ??
     (tenant.defaultLocale === 'en' ? 'en' : tenant.defaultLocale === 'id' ? 'id' : undefined)
-  const resolvedChrome = useMemo(() => mergeStorefrontChromeLabels(chrome), [chrome])
-  const themeConfig =
-    tenant && typeof tenant === 'object' && 'themeConfig' in tenant
-      ? (tenant.themeConfig as ThemeConfig | Record<string, unknown> | null | undefined)
-      : undefined
+  const resolvedChrome = useMemo(() => pickStorefrontIntentChrome(chrome), [chrome])
   const fulfillmentModes = useMemo(
     () =>
       resolveFulfillmentModes(
         { businessType: tenant.businessType, category: tenant.category },
-        themeConfig,
+        theme,
       ),
-    [tenant.businessType, tenant.category, themeConfig],
+    [tenant.businessType, tenant.category, theme],
   )
   const transactionIntent = tenant.transactionIntent ?? 'direct_order'
   const adapter = useMemo(() => getTransactionIntentAdapter(transactionIntent), [transactionIntent])

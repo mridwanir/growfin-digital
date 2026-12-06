@@ -1,21 +1,26 @@
 import type { CartLineItem } from '../cart/domain'
-import type { FulfillmentData, FulfillmentInput, WhatsAppOrderMessages } from './whatsapp'
+import type { FulfillmentData, FulfillmentInput, WhatsAppOrderMessages } from './whatsapp-client'
 
 import { describe, expect, it } from 'vitest'
 
+import { createTestStorefrontChromeLabels } from '../__fixtures__/chrome-labels'
 import {
-  buildOrderSummary,
+  buildAppointmentBookingIntakeSchema,
+  buildFulfillmentSchema,
+  buildInquiryQuoteIntakeSchema,
   buildOrderSummaryWithLabels,
-  createFulfillmentErrorMap,
-  FulfillmentSchema,
+  buildReservationIntakeSchema,
   INDONESIAN_MOBILE_REGEX,
   isIndonesianMobileNumber,
   normalizeWaNumber,
-  parseFulfillment,
-  parseTransactionIntake,
+  parseFulfillmentWithLabels,
+  parseTransactionIntakeWithLabels,
   resolveTenantWhatsAppNumber,
   stripIndonesianPhonePrefix,
-} from './whatsapp'
+} from './whatsapp-client'
+
+const idChrome = createTestStorefrontChromeLabels('id')
+const enChrome = createTestStorefrontChromeLabels('en')
 
 describe('WhatsApp Domain Engine', () => {
   describe('normalizeWaNumber', () => {
@@ -116,10 +121,12 @@ describe('WhatsApp Domain Engine', () => {
     })
   })
 
-  describe('fulfillmentSchema', () => {
+  describe('buildFulfillmentSchema & parseFulfillmentWithLabels', () => {
+    const idFulfillmentSchema = buildFulfillmentSchema(idChrome.validation)
+
     describe('dINE_IN mode', () => {
       it('validates valid DINE_IN input', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = idFulfillmentSchema.safeParse({
           customerName: 'Budi Santoso',
           mode: 'DINE_IN',
           tableNumber: '12A',
@@ -133,11 +140,14 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects empty or whitespace-only tableNumber', () => {
-        const result = parseFulfillment({
-          customerName: 'Budi Santoso',
-          mode: 'DINE_IN',
-          tableNumber: '   ',
-        })
+        const result = parseFulfillmentWithLabels(
+          {
+            customerName: 'Budi Santoso',
+            mode: 'DINE_IN',
+            tableNumber: '   ',
+          },
+          idChrome.validation,
+        )
         expect(result.success).toBe(false)
         if (result.success) {
           throw new Error('Expected failure')
@@ -147,11 +157,14 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing or empty customerName', () => {
-        const result = parseFulfillment({
-          customerName: '',
-          mode: 'DINE_IN',
-          tableNumber: '12',
-        })
+        const result = parseFulfillmentWithLabels(
+          {
+            customerName: '',
+            mode: 'DINE_IN',
+            tableNumber: '12',
+          },
+          idChrome.validation,
+        )
         expect(result.success).toBe(false)
         if (result.success) {
           throw new Error('Expected failure')
@@ -163,7 +176,7 @@ describe('WhatsApp Domain Engine', () => {
 
     describe('tAKEAWAY mode', () => {
       it('validates valid TAKEAWAY input', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = idFulfillmentSchema.safeParse({
           customerName: 'Siti Rahma',
           mode: 'TAKEAWAY',
         })
@@ -176,7 +189,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('validates TAKEAWAY input with optional pickupPreferences', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = idFulfillmentSchema.safeParse({
           customerName: 'Siti Rahma',
           mode: 'TAKEAWAY',
           pickupPreferences: 'Siap jam 13:00 WIB',
@@ -191,10 +204,13 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing or whitespace customerName', () => {
-        const result = parseFulfillment({
-          customerName: '   ',
-          mode: 'TAKEAWAY',
-        })
+        const result = parseFulfillmentWithLabels(
+          {
+            customerName: '   ',
+            mode: 'TAKEAWAY',
+          },
+          idChrome.validation,
+        )
         expect(result.success).toBe(false)
         if (result.success) {
           throw new Error('Expected failure')
@@ -206,7 +222,7 @@ describe('WhatsApp Domain Engine', () => {
 
     describe('pICKUP mode', () => {
       it('validates valid PICKUP input', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = idFulfillmentSchema.safeParse({
           customerName: 'Ahmad Faiz',
           mode: 'PICKUP',
         })
@@ -219,7 +235,7 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('validates PICKUP input with optional pickupPreferences', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = idFulfillmentSchema.safeParse({
           customerName: 'Ahmad Faiz',
           mode: 'PICKUP',
           pickupPreferences: 'Ambil di kasir lantai 2',
@@ -234,10 +250,13 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing customerName', () => {
-        const result = parseFulfillment({
-          customerName: '',
-          mode: 'PICKUP',
-        })
+        const result = parseFulfillmentWithLabels(
+          {
+            customerName: '',
+            mode: 'PICKUP',
+          },
+          idChrome.validation,
+        )
         expect(result.success).toBe(false)
         if (result.success) {
           throw new Error('Expected failure')
@@ -249,7 +268,7 @@ describe('WhatsApp Domain Engine', () => {
 
     describe('dELIVERY mode', () => {
       it('validates valid DELIVERY input with address >= 5 characters', () => {
-        const result = FulfillmentSchema.safeParse({
+        const result = idFulfillmentSchema.safeParse({
           address: 'Jl. Riau No. 45, Bandung',
           customerName: 'Dewi Lestari',
           mode: 'DELIVERY',
@@ -263,11 +282,14 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects address shorter than 5 characters', () => {
-        const result = parseFulfillment({
-          address: 'Jl.',
-          customerName: 'Dewi Lestari',
-          mode: 'DELIVERY',
-        })
+        const result = parseFulfillmentWithLabels(
+          {
+            address: 'Jl.',
+            customerName: 'Dewi Lestari',
+            mode: 'DELIVERY',
+          },
+          idChrome.validation,
+        )
         expect(result.success).toBe(false)
         if (result.success) {
           throw new Error('Expected failure')
@@ -277,11 +299,14 @@ describe('WhatsApp Domain Engine', () => {
       })
 
       it('rejects missing customerName in DELIVERY mode', () => {
-        const result = parseFulfillment({
-          address: 'Jl. Dipati Ukur No. 10',
-          customerName: '  ',
-          mode: 'DELIVERY',
-        })
+        const result = parseFulfillmentWithLabels(
+          {
+            address: 'Jl. Dipati Ukur No. 10',
+            customerName: '  ',
+            mode: 'DELIVERY',
+          },
+          idChrome.validation,
+        )
         expect(result.success).toBe(false)
         if (result.success) {
           throw new Error('Expected failure')
@@ -291,31 +316,35 @@ describe('WhatsApp Domain Engine', () => {
       })
     })
 
-    it('rejects DELIVERY with completely missing address', () => {
-      const result = FulfillmentSchema.safeParse({
+    it('rejects DELIVERY with completely missing address with localized message', () => {
+      const result = idFulfillmentSchema.safeParse({
         customerName: 'Dewi Lestari',
         mode: 'DELIVERY',
       })
       expect(result.success).toBe(false)
+      if (result.success) {
+        throw new Error('Expected failure')
+      }
+      expect(result.error.issues.map(i => i.message)).toContain(
+        'Alamat pengiriman lengkap wajib diisi',
+      )
     })
 
     it('rejects unrecognized fulfillment mode', () => {
-      const result = FulfillmentSchema.safeParse({
+      const result = idFulfillmentSchema.safeParse({
         customerName: 'Test Customer',
         mode: 'DRIVE_THRU',
       })
       expect(result.success).toBe(false)
     })
 
-    it('resolves English validation messages via createFulfillmentErrorMap and parseFulfillment', () => {
-      const dineInResult = FulfillmentSchema.safeParse(
-        {
-          customerName: '   ',
-          mode: 'DINE_IN',
-          tableNumber: ' ',
-        },
-        { error: createFulfillmentErrorMap('en') },
-      )
+    it('resolves English validation messages via buildFulfillmentSchema and parseFulfillmentWithLabels', () => {
+      const enFulfillmentSchema = buildFulfillmentSchema(enChrome.validation)
+      const dineInResult = enFulfillmentSchema.safeParse({
+        customerName: '   ',
+        mode: 'DINE_IN',
+        tableNumber: ' ',
+      })
       expect(dineInResult.success).toBe(false)
       if (dineInResult.success) {
         throw new Error('Expected failure')
@@ -324,13 +353,13 @@ describe('WhatsApp Domain Engine', () => {
       expect(dineInMessages).toContain('Customer name is required')
       expect(dineInMessages).toContain('Table number is required')
 
-      const deliveryResult = parseFulfillment(
+      const deliveryResult = parseFulfillmentWithLabels(
         {
           address: 'Jl.',
           customerName: 'Dewi',
           mode: 'DELIVERY',
         },
-        'en',
+        enChrome.validation,
       )
       expect(deliveryResult.success).toBe(false)
       if (deliveryResult.success) {
@@ -342,7 +371,7 @@ describe('WhatsApp Domain Engine', () => {
     })
   })
 
-  describe('buildOrderSummary', () => {
+  describe('buildOrderSummaryWithLabels', () => {
     const mockTenant = {
       name: 'Kopi Artisan Nusantara',
       phone: '081234567890',
@@ -383,34 +412,28 @@ describe('WhatsApp Domain Engine', () => {
         tableNumber: 'Meja 05',
       }
 
-      const { message, waUrl } = buildOrderSummary({
+      const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: mockCartItems,
         fulfillment,
+        locale: 'id',
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
-      // Verification of greeting
       expect(message).toContain('Halo Kopi Artisan Nusantara, saya ingin memesan:')
-
-      // Verification of items, quantity, variants, addons, notes, and subtotal
       expect(message).toContain('1. *Kopi Susu Aren* (x2)')
       expect(message).toContain('Ukuran: Large')
       expect(message).toContain('Suhu: Less Ice')
       expect(message).toContain('Extra Shot, Oat Milk')
       expect(message).toContain('Jangan terlalu manis')
       expect(message).toContain('Rp 54.000')
-
       expect(message).toContain('2. *Croissant Butter* (x1)')
       expect(message).toContain('Rp 18.000')
-
-      // Verification of total (54000 + 18000 = 72000)
       expect(message).toContain('Total: Rp 72.000')
-
-      // Verification of fulfillment details
       expect(message).toContain('Nama: Budi Hartono')
       expect(message).toContain('Meja 05')
 
-      // Verification of wa.me URL
       expect(waUrl.startsWith('https://wa.me/6281234567890?text=')).toBe(true)
       const decodedParam = decodeURIComponent(
         waUrl.replace('https://wa.me/6281234567890?text=', ''),
@@ -424,10 +447,12 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'TAKEAWAY',
       }
 
-      const { message, waUrl } = buildOrderSummary({
+      const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: [mockCartItems[0]],
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Nama: Siti Aminah')
@@ -442,10 +467,12 @@ describe('WhatsApp Domain Engine', () => {
         pickupPreferences: 'Bungkus terpisah ya',
       }
 
-      const { message } = buildOrderSummary({
+      const { message } = buildOrderSummaryWithLabels({
         cartItems: [mockCartItems[0]],
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Preferensi: Bungkus terpisah ya')
@@ -458,10 +485,12 @@ describe('WhatsApp Domain Engine', () => {
         pickupPreferences: 'Ambil sore jam 17:00',
       }
 
-      const { message } = buildOrderSummary({
+      const { message } = buildOrderSummaryWithLabels({
         cartItems: [mockCartItems[0]],
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Preferensi: Ambil sore jam 17:00')
@@ -473,10 +502,12 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'PICKUP',
       }
 
-      const { message, waUrl } = buildOrderSummary({
+      const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: [mockCartItems[0]],
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Nama: Ferry Salim')
@@ -491,10 +522,12 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'DELIVERY',
       }
 
-      const { message, waUrl } = buildOrderSummary({
+      const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: mockCartItems,
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Nama: Rina Nose')
@@ -509,9 +542,11 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'TAKEAWAY',
       }
 
-      const { waUrl } = buildOrderSummary({
+      const { waUrl } = buildOrderSummaryWithLabels({
         cartItems: [],
         fulfillment,
+        messages: idChrome.whatsapp,
+        whatsappIntents: idChrome.whatsappIntents,
         tenant: {
           name: 'Warung Bu Joko',
           phone: '0856-7890-1234',
@@ -527,10 +562,12 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'TAKEAWAY',
       }
 
-      const { message, waUrl } = buildOrderSummary({
+      const { message, waUrl } = buildOrderSummaryWithLabels({
         cartItems: [],
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Total: Rp 0')
@@ -543,9 +580,11 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'TAKEAWAY',
       }
 
-      const { waUrl } = buildOrderSummary({
+      const { waUrl } = buildOrderSummaryWithLabels({
         cartItems: [],
         fulfillment,
+        messages: idChrome.whatsapp,
+        whatsappIntents: idChrome.whatsappIntents,
         tenant: {
           name: 'Toko Offline',
         },
@@ -560,9 +599,11 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'TAKEAWAY',
       }
 
-      const { message } = buildOrderSummary({
+      const { message } = buildOrderSummaryWithLabels({
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
         cartItems: [
           {
             id: 'h1',
@@ -584,9 +625,11 @@ describe('WhatsApp Domain Engine', () => {
         mode: 'TAKEAWAY',
       }
 
-      const { message } = buildOrderSummary({
+      const { message } = buildOrderSummaryWithLabels({
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
         cartItems: [
           {
             id: 'h1',
@@ -601,50 +644,19 @@ describe('WhatsApp Domain Engine', () => {
       expect(message).toContain('Total: Rp 0')
     })
 
-    it('supports positional call buildOrderSummary(cartItems, fulfillment, tenant)', () => {
-      const fulfillment: FulfillmentInput = {
-        customerName: 'Budi Hartono',
-        mode: 'TAKEAWAY',
-      }
-
-      const { message, waUrl } = buildOrderSummary(mockCartItems, fulfillment, mockTenant)
-
-      expect(message).toContain('Halo Kopi Artisan Nusantara, saya ingin memesan:')
-      expect(message).toContain('*Kopi Susu Aren* (x2)')
-      expect(message).toContain('*Croissant Butter* (x1)')
-      expect(message).toContain('Total: Rp 72.000')
-      expect(message).toContain('Metode: Takeaway (Bungkus)')
-      expect(waUrl).toContain('https://wa.me/6281234567890?text=')
-    })
-
-    it('supports positional call with cart state object { items: CartLineItem[] }', () => {
-      const fulfillment: FulfillmentInput = {
-        customerName: 'Siti Rahma',
-        mode: 'PICKUP',
-      }
-
-      const { message, waUrl } = buildOrderSummary(
-        { items: mockCartItems },
-        fulfillment,
-        mockTenant,
-      )
-
-      expect(message).toContain('Total: Rp 72.000')
-      expect(message).toContain('Metode: Pickup (Ambil Sendiri)')
-      expect(waUrl).toContain('https://wa.me/6281234567890?text=')
-    })
-
-    it('supports single-object call with items alias { items, fulfillment, tenant }', () => {
+    it('supports items and intake aliases in buildOrderSummaryWithLabels', () => {
       const fulfillment: FulfillmentInput = {
         address: 'Jl. Merdeka No. 10',
         customerName: 'Agus Pratama',
         mode: 'DELIVERY',
       }
 
-      const { message, waUrl } = buildOrderSummary({
-        fulfillment,
+      const { message, waUrl } = buildOrderSummaryWithLabels({
+        intake: fulfillment,
         items: mockCartItems,
+        messages: idChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
 
       expect(message).toContain('Total: Rp 72.000')
@@ -665,11 +677,13 @@ describe('WhatsApp Domain Engine', () => {
         subtotal: 299000,
       }
 
-      const dineIn = buildOrderSummary({
+      const dineIn = buildOrderSummaryWithLabels({
         cartItems: [enItem],
         fulfillment: { customerName: 'Alice', mode: 'DINE_IN', tableNumber: 'A4' },
         locale: 'en',
+        messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
       })
       expect(dineIn.message).toContain('Hello Kopi Artisan Nusantara, I would like to order:')
       expect(dineIn.message).toContain('   Options: Size: Large')
@@ -682,10 +696,12 @@ describe('WhatsApp Domain Engine', () => {
       expect(dineIn.message).toContain('- Fulfillment: Dine In')
       expect(dineIn.message).toContain('- Table No.: A4')
 
-      const takeaway = buildOrderSummary({
+      const takeaway = buildOrderSummaryWithLabels({
         cartItems: [enItem],
         locale: 'en',
+        messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           customerName: 'Bob',
           mode: 'TAKEAWAY',
@@ -695,10 +711,12 @@ describe('WhatsApp Domain Engine', () => {
       expect(takeaway.message).toContain('- Fulfillment: Takeaway')
       expect(takeaway.message).toContain('- Preferences: No straw')
 
-      const pickup = buildOrderSummary({
+      const pickup = buildOrderSummaryWithLabels({
         cartItems: [enItem],
         locale: 'en',
+        messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           customerName: 'Charlie',
           mode: 'PICKUP',
@@ -708,10 +726,12 @@ describe('WhatsApp Domain Engine', () => {
       expect(pickup.message).toContain('- Fulfillment: Pickup')
       expect(pickup.message).toContain('- Preferences: At counter')
 
-      const delivery = buildOrderSummary({
+      const delivery = buildOrderSummaryWithLabels({
         cartItems: [enItem],
         locale: 'en',
+        messages: enChrome.whatsapp,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           address: 'Jl. Kemang Raya No. 12',
           customerName: 'Dana',
@@ -722,7 +742,7 @@ describe('WhatsApp Domain Engine', () => {
       expect(delivery.message).toContain('- Address: Jl. Kemang Raya No. 12')
     })
 
-    it('supports custom messages and formatPrice overrides', () => {
+    it('supports custom messages and formatPrice overrides via use-intl/core translator', () => {
       const customMessages: WhatsAppOrderMessages = {
         addonsLabel: 'Extras: {addons}',
         addressLabel: 'Ship to: {address}',
@@ -744,10 +764,12 @@ describe('WhatsApp Domain Engine', () => {
         },
       }
 
-      const { message } = buildOrderSummary({
+      const { message } = buildOrderSummaryWithLabels({
         cartItems: [mockCartItems[0]],
+        locale: 'en',
         messages: customMessages,
         tenant: mockTenant,
+        whatsappIntents: enChrome.whatsappIntents,
         fulfillment: {
           address: 'Jl. Jenderal Sudirman Kav 1',
           customerName: 'Eko',
@@ -768,7 +790,7 @@ describe('WhatsApp Domain Engine', () => {
       expect(message).toContain('Ship to: Jl. Jenderal Sudirman Kav 1')
     })
 
-    it('omits landline phone numbers from waUrl in buildOrderSummary and buildOrderSummaryWithLabels', () => {
+    it('omits landline phone numbers from waUrl in buildOrderSummaryWithLabels', () => {
       const fulfillment: FulfillmentInput = {
         customerName: 'Dewi',
         mode: 'TAKEAWAY',
@@ -780,17 +802,12 @@ describe('WhatsApp Domain Engine', () => {
         waNumber: '',
       }
 
-      const summary = buildOrderSummary({
-        cartItems: [],
-        fulfillment,
-        tenant: landlineTenant,
-      })
-      expect(summary.waUrl.startsWith('https://wa.me/?text=')).toBe(true)
-
       const summaryWithLabels = buildOrderSummaryWithLabels({
         cartItems: [],
         fulfillment,
+        messages: idChrome.whatsapp,
         tenant: landlineTenant,
+        whatsappIntents: idChrome.whatsappIntents,
       })
       expect(summaryWithLabels.waUrl.startsWith('https://wa.me/?text=')).toBe(true)
     })
@@ -798,29 +815,15 @@ describe('WhatsApp Domain Engine', () => {
 })
 
 describe('resolveTenantWhatsAppNumber', () => {
-  it('resolves normalized number from branding socialLinks.whatsapp.url', () => {
+  it('prefers normalized explicit waNumber over phone when both are present', () => {
     const tenant = {
       phone: '08999999999',
-      brandingContent: {
-        socialLinks: {
-          whatsapp: { url: '081234567890' },
-        },
-      },
+      waNumber: '+62 812-3456-7890',
     }
     expect(resolveTenantWhatsAppNumber(tenant)).toBe('6281234567890')
   })
 
-  it('resolves normalized number from branding.waNumber', () => {
-    const tenant = {
-      phone: '08999999999',
-      brandingContent: {
-        waNumber: '+62 812-3456-7890',
-      },
-    }
-    expect(resolveTenantWhatsAppNumber(tenant)).toBe('6281234567890')
-  })
-
-  it('falls back to tenant.phone when branding lacks WhatsApp info', () => {
+  it('falls back to tenant.phone when waNumber is absent or empty', () => {
     const tenant = {
       phone: '081234567890',
     }
@@ -838,22 +841,13 @@ describe('resolveTenantWhatsAppNumber', () => {
     expect(resolveTenantWhatsAppNumber({ phone: '62215551234' })).toBe('')
     expect(resolveTenantWhatsAppNumber({ waNumber: '0215551234' })).toBe('')
     expect(resolveTenantWhatsAppNumber({ phone: '0812345' })).toBe('')
-    expect(
-      resolveTenantWhatsAppNumber({
-        brandingContent: { socialLinks: { whatsapp: { url: '0215551234' } } },
-      }),
-    ).toBe('')
   })
 
-  it('skips landline candidates and resolves the next valid mobile candidate', () => {
+  it('skips landline waNumber and falls back to valid mobile phone', () => {
     expect(
       resolveTenantWhatsAppNumber({
         phone: '081234567890',
         waNumber: '0215551234',
-        brandingContent: {
-          socialLinks: { whatsapp: { url: '(022) 420-1234' } },
-          waNumber: '62215551234',
-        },
       }),
     ).toBe('6281234567890')
   })
@@ -876,18 +870,18 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     waNumber: '6281234567890',
   }
 
-  it('validates direct_order intake via parseTransactionIntake in id and en', () => {
-    const valid = parseTransactionIntake(
+  it('validates direct_order intake via parseTransactionIntakeWithLabels in id and en', () => {
+    const valid = parseTransactionIntakeWithLabels(
       'direct_order',
       { customerName: 'Rina', mode: 'DINE_IN', tableNumber: 'B2' },
-      'en',
+      enChrome.validation,
     )
     expect(valid.success).toBe(true)
 
-    const invalidId = parseTransactionIntake(
+    const invalidId = parseTransactionIntakeWithLabels(
       'direct_order',
       { customerName: '', mode: 'DINE_IN', tableNumber: '' },
-      'id',
+      idChrome.validation,
     )
     expect(invalidId.success).toBe(false)
     if (invalidId.success) throw new Error('Expected failure')
@@ -895,10 +889,10 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(idMsgs).toContain('Nama pemesan wajib diisi')
     expect(idMsgs).toContain('Nomor meja wajib diisi')
 
-    const invalidEn = parseTransactionIntake(
+    const invalidEn = parseTransactionIntakeWithLabels(
       'direct_order',
       { address: 'Jl.', customerName: '', mode: 'DELIVERY' },
-      'en',
+      enChrome.validation,
     )
     expect(invalidEn.success).toBe(false)
     if (invalidEn.success) throw new Error('Expected failure')
@@ -907,11 +901,18 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(enMsgs).toContain('Complete delivery address is required')
   })
 
-  it('validates appointment_booking intake and emits localized id/en Zod errors and WhatsApp summary', () => {
-    const invalidId = parseTransactionIntake(
+  it('validates appointment_booking intake via buildAppointmentBookingIntakeSchema and emits localized id/en Zod errors and WhatsApp summary', () => {
+    const directBookingCheck = buildAppointmentBookingIntakeSchema(enChrome.validation).safeParse({
+      customerName: '',
+      preferredDate: '',
+      preferredTime: '',
+    })
+    expect(directBookingCheck.success).toBe(false)
+
+    const invalidId = parseTransactionIntakeWithLabels(
       'appointment_booking',
       { customerName: ' ', preferredDate: '', preferredTime: '' },
-      'id',
+      idChrome.validation,
     )
     expect(invalidId.success).toBe(false)
     if (invalidId.success) throw new Error('Expected failure')
@@ -920,10 +921,10 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(idMsgs).toContain('Tanggal pilihan wajib diisi')
     expect(idMsgs).toContain('Waktu pilihan wajib diisi')
 
-    const invalidEn = parseTransactionIntake(
+    const invalidEn = parseTransactionIntakeWithLabels(
       'appointment_booking',
       { customerName: '', preferredDate: '', preferredTime: '' },
-      'en',
+      enChrome.validation,
     )
     expect(invalidEn.success).toBe(false)
     if (invalidEn.success) throw new Error('Expected failure')
@@ -931,7 +932,8 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(enMsgs).toContain('Customer name is required')
     expect(enMsgs).toContain('Preferred date is required')
     expect(enMsgs).toContain('Preferred time is required')
-    const validEn = parseTransactionIntake(
+
+    const validEn = parseTransactionIntakeWithLabels(
       'appointment_booking',
       {
         customerName: 'Maya',
@@ -939,16 +941,18 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
         preferredDate: '2026-12-15',
         preferredTime: '14:00',
       },
-      'en',
+      enChrome.validation,
     )
     expect(validEn.success).toBe(true)
     if (!validEn.success) throw new Error('Expected appointment_booking valid')
 
-    const enSummary = buildOrderSummary({
+    const enSummary = buildOrderSummaryWithLabels({
       cartItems: sampleItems,
       fulfillment: validEn.data,
       locale: 'en',
+      messages: enChrome.whatsapp,
       tenant,
+      whatsappIntents: enChrome.whatsappIntents,
     })
     expect(enSummary.message).toContain(
       'Hello Glow Studio Jakarta, I would like to book an appointment:',
@@ -961,10 +965,12 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(enSummary.message).toContain('- Notes: Sensitive skin')
     expect(enSummary.waUrl.startsWith('https://wa.me/6281234567890?text=')).toBe(true)
 
-    const idSummary = buildOrderSummary({
+    const idSummary = buildOrderSummaryWithLabels({
       cartItems: sampleItems,
       locale: 'id',
+      messages: idChrome.whatsapp,
       tenant,
+      whatsappIntents: idChrome.whatsappIntents,
       fulfillment: {
         customerName: 'Maya',
         intent: 'appointment_booking',
@@ -979,11 +985,17 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(idSummary.message).not.toContain('- Catatan:')
   })
 
-  it('validates inquiry_quote intake and emits localized id/en Zod errors and WhatsApp summary', () => {
-    const invalidId = parseTransactionIntake(
+  it('validates inquiry_quote intake via buildInquiryQuoteIntakeSchema and emits localized id/en Zod errors and WhatsApp summary', () => {
+    const directInquiryCheck = buildInquiryQuoteIntakeSchema(enChrome.validation).safeParse({
+      companyOrProject: '',
+      customerName: '',
+    })
+    expect(directInquiryCheck.success).toBe(false)
+
+    const invalidId = parseTransactionIntakeWithLabels(
       'inquiry_quote',
       { companyOrProject: '', customerName: '' },
-      'id',
+      idChrome.validation,
     )
     expect(invalidId.success).toBe(false)
     if (invalidId.success) throw new Error('Expected failure')
@@ -991,33 +1003,36 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(idMsgs).toContain('Nama pemesan wajib diisi')
     expect(idMsgs).toContain('Nama perusahaan atau proyek wajib diisi')
 
-    const invalidEn = parseTransactionIntake(
+    const invalidEn = parseTransactionIntakeWithLabels(
       'inquiry_quote',
       { companyOrProject: '   ', customerName: '' },
-      'en',
+      enChrome.validation,
     )
     expect(invalidEn.success).toBe(false)
     if (invalidEn.success) throw new Error('Expected failure')
     const enMsgs = invalidEn.error.issues.map(i => i.message)
     expect(enMsgs).toContain('Customer name is required')
     expect(enMsgs).toContain('Company or project name is required')
-    const validId = parseTransactionIntake(
+
+    const validId = parseTransactionIntakeWithLabels(
       'inquiry_quote',
       {
         companyOrProject: 'PT Maju Bersama',
         customerName: 'Bapak Hendra',
         notes: 'Butuh penawaran 50 unit',
       },
-      'id',
+      idChrome.validation,
     )
     expect(validId.success).toBe(true)
     if (!validId.success) throw new Error('Expected inquiry_quote valid')
 
-    const idSummary = buildOrderSummary({
+    const idSummary = buildOrderSummaryWithLabels({
       cartItems: sampleItems,
       fulfillment: validId.data,
       locale: 'id',
+      messages: idChrome.whatsapp,
       tenant,
+      whatsappIntents: idChrome.whatsappIntents,
     })
     expect(idSummary.message).toContain('Halo Glow Studio Jakarta, saya ingin meminta penawaran:')
     expect(idSummary.message).toContain('*Detail Permintaan Penawaran:*')
@@ -1025,10 +1040,12 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(idSummary.message).toContain('- Perusahaan / Proyek: PT Maju Bersama')
     expect(idSummary.message).toContain('- Catatan: Butuh penawaran 50 unit')
 
-    const enSummary = buildOrderSummary({
+    const enSummary = buildOrderSummaryWithLabels({
       cartItems: sampleItems,
       locale: 'en',
+      messages: enChrome.whatsapp,
       tenant,
+      whatsappIntents: enChrome.whatsappIntents,
       fulfillment: {
         companyOrProject: 'Acme Corp',
         customerName: 'Alice',
@@ -1042,11 +1059,22 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(enSummary.message).toContain('- Company / Project: Acme Corp')
   })
 
-  it('validates reservation intake (guestCount >= 1) and emits localized id/en Zod errors and WhatsApp summary', () => {
-    const invalidId = parseTransactionIntake(
+  it('validates reservation intake (guestCount >= 1) via buildReservationIntakeSchema and emits localized id/en Zod errors and WhatsApp summary', () => {
+    const directReservationCheck = buildReservationIntakeSchema(enChrome.validation).safeParse({
+      checkInOrDate: '',
+      customerName: '',
+      guestCount: 'not-a-number',
+    })
+    expect(directReservationCheck.success).toBe(false)
+    if (directReservationCheck.success) throw new Error('Expected failure')
+    expect(directReservationCheck.error.issues.map(i => i.message)).toContain(
+      'Guest count must be at least 1',
+    )
+
+    const invalidId = parseTransactionIntakeWithLabels(
       'reservation',
       { checkInOrDate: '', customerName: '', guestCount: 0 },
-      'id',
+      idChrome.validation,
     )
     expect(invalidId.success).toBe(false)
     if (invalidId.success) throw new Error('Expected failure')
@@ -1055,10 +1083,10 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(idMsgs).toContain('Tanggal reservasi atau check-in wajib diisi')
     expect(idMsgs).toContain('Jumlah tamu minimal 1 orang')
 
-    const invalidEn = parseTransactionIntake(
+    const invalidEn = parseTransactionIntakeWithLabels(
       'reservation',
       { checkInOrDate: '', customerName: '', guestCount: '0' },
-      'en',
+      enChrome.validation,
     )
     expect(invalidEn.success).toBe(false)
     if (invalidEn.success) throw new Error('Expected failure')
@@ -1066,7 +1094,8 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(enMsgs).toContain('Customer name is required')
     expect(enMsgs).toContain('Check-in or reservation date is required')
     expect(enMsgs).toContain('Guest count must be at least 1')
-    const validEn = parseTransactionIntake(
+
+    const validEn = parseTransactionIntakeWithLabels(
       'reservation',
       {
         checkInOrDate: '2026-12-20',
@@ -1074,16 +1103,18 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
         guestCount: '4',
         notes: 'Window table',
       },
-      'en',
+      enChrome.validation,
     )
     expect(validEn.success).toBe(true)
     if (!validEn.success) throw new Error('Expected reservation valid')
 
-    const enSummary = buildOrderSummary({
+    const enSummary = buildOrderSummaryWithLabels({
       cartItems: sampleItems,
       fulfillment: validEn.data,
       locale: 'en',
+      messages: enChrome.whatsapp,
       tenant,
+      whatsappIntents: enChrome.whatsappIntents,
     })
     expect(enSummary.message).toContain(
       'Hello Glow Studio Jakarta, I would like to make a reservation:',
@@ -1093,10 +1124,12 @@ describe('TransactionIntent Intake Validation & Multi-Intent Order Summary', () 
     expect(enSummary.message).toContain('- Guests: 4')
     expect(enSummary.message).toContain('- Notes: Window table')
 
-    const idSummary = buildOrderSummary({
+    const idSummary = buildOrderSummaryWithLabels({
       cartItems: sampleItems,
       locale: 'id',
+      messages: idChrome.whatsapp,
       tenant,
+      whatsappIntents: idChrome.whatsappIntents,
       fulfillment: {
         checkInOrDate: '2026-12-20',
         customerName: 'Daniel',

@@ -1,8 +1,10 @@
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
 import { inArray } from 'drizzle-orm'
+import { NextIntlClientProvider } from 'next-intl'
 import { notFound, redirect } from 'next/navigation'
 import crypto from 'node:crypto'
+import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -49,14 +51,16 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  revalidatePath: vi.fn(),
-}))
-
 vi.mock('next-intl/server', () => ({
   setRequestLocale: vi.fn(),
   getLocale: () => mockGetLocale(),
 }))
+
+const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+  children?: React.ReactNode
+  locale: 'en' | 'id'
+  timeZone: string
+}>
 
 describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/edit)', () => {
   const merchantUserId = crypto.randomUUID()
@@ -167,11 +171,11 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('redirects unauthenticated requests to /login and zero-tenant users to /onboarding', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     await expect(NewProductPage()).rejects.toThrow('NEXT_REDIRECT:/login')
     expect(redirect).toHaveBeenCalledWith('/login')
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: zeroTenantUserId }),
     )
     await expect(NewProductPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
@@ -179,7 +183,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders ProductForm on /dashboard/products/new when below maxProducts cap', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -187,7 +191,9 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     )
 
     const element = await NewProductPage()
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
     expect(html).toContain('Add product')
     expect(html).toContain('Basic information')
     expect(html).toContain('Uncategorized')
@@ -196,12 +202,14 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders capacity gate Card without ProductForm on /dashboard/products/new when at or above maxProducts', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: atCapTenant.tenantId, userId: merchantUserId }),
     )
 
     const element = await NewProductPage()
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
 
     expect(html).toContain('Product limit reached')
     expect(html).toContain('Your Draft plan supports up to 7 products.')
@@ -213,14 +221,16 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders ProductForm on /dashboard/products/[id]/edit for grandfathered product even when over cap', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: atCapTenant.tenantId, userId: merchantUserId }),
     )
 
     const element = await EditProductPage({
       params: Promise.resolve({ id: grandfatheredProductId }),
     })
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
 
     expect(html).toContain('Edit product')
     expect(html).toContain('Grandfathered Item 1')
@@ -230,7 +240,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders existing product details on /dashboard/products/[id]/edit when below cap', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -240,7 +250,9 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     const element = await EditProductPage({
       params: Promise.resolve({ id: belowCapProductId }),
     })
-    const html = renderToStaticMarkup(element)
+    const html = renderToStaticMarkup(
+      React.createElement(IntlProvider, { locale: 'en', timeZone: 'Asia/Jakarta' }, element),
+    )
 
     expect(html).toContain('V60 Ethiopia')
     expect(html).toContain('V60-ETH')
@@ -248,7 +260,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('calls notFound() on /dashboard/products/[id]/edit for invalid UUID, missing product, or another tenant product', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -259,7 +271,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     ).rejects.toThrow('NEXT_NOT_FOUND')
     expect(notFound).toHaveBeenCalledTimes(1)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -270,7 +282,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     ).rejects.toThrow('NEXT_NOT_FOUND')
     expect(notFound).toHaveBeenCalledTimes(2)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,

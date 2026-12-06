@@ -57,7 +57,7 @@
     "imageAlt": "3D view of the MeracikWeb storefront editor for customizing themes and products",
     "primaryCta": "Build and preview free",
     "secondaryCta": "View pricing",
-    "subhead": "Create your account first, then customize your storefront and import products from Google Maps in minutes."
+    "subhead": "Set up your business from Google Maps, explore your Draft Preview, and publish your storefront in minutes."
   },
   "footer": {
     "contactEmail": "Email",
@@ -74,7 +74,7 @@
       "login": "Log in",
       "pricing": "Pricing",
       "privacy": "Privacy policy",
-      "register": "Create account",
+      "register": "Get started",
       "terms": "Terms of service",
       "themes": "Themes",
       "whatsappSupport": "WhatsApp support"

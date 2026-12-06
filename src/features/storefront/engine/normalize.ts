@@ -4,14 +4,14 @@ import type {
   StorefrontBlockType,
   StorefrontRegion,
 } from '../types'
-import type { StorefrontSection } from '@/db/schema/storefront'
+import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { getThemeManifest } from '../theme/manifest'
 import {
+  buildStorefrontConfigSchema,
   LEGACY_SECTION_TYPES,
   STOREFRONT_BLOCK_TYPES,
   STOREFRONT_REGIONS,
-  StorefrontConfigSchema,
 } from './schema'
 
 type RawBlockRecord = Record<string, unknown>
@@ -113,6 +113,7 @@ function toPendingBlock(
   entry: RawBlockRecord,
   index: number,
   existingIds: Set<string>,
+  tCommon?: LocaleTranslator<'common'>,
 ): PendingBlock {
   const rawType = entry.type
   const resolvedType =
@@ -129,8 +130,8 @@ function toPendingBlock(
 
   if (!isValidRegion(resolvedRegion) || !MODERN_TYPE_SET.has(resolvedType)) {
     // Delegate to StorefrontConfigSchema so callers receive a structured ZodError
-    StorefrontConfigSchema.parse({
-      sections: [
+    buildStorefrontConfigSchema(tCommon).parse({
+      blocks: [
         {
           id: typeof entry.id === 'string' ? entry.id : '',
           type: resolvedType,
@@ -159,7 +160,8 @@ function toPendingBlock(
 }
 
 export function normalizeStorefrontBlocks(
-  rawBlocks: readonly (StorefrontBlock | StorefrontSection | RawBlockRecord)[] | null | undefined,
+  rawBlocks: readonly (StorefrontBlock | RawBlockRecord)[] | null | undefined,
+  tCommon?: LocaleTranslator<'common'>,
 ): StorefrontBlock[] {
   if (!Array.isArray(rawBlocks) || rawBlocks.length === 0) {
     return []
@@ -189,7 +191,7 @@ export function normalizeStorefrontBlocks(
   let hasHeaderNav = false
 
   entries.forEach((entry, index) => {
-    const pending = toPendingBlock(entry, index, existingIds)
+    const pending = toPendingBlock(entry, index, existingIds, tCommon)
     if (pending.type === 'header_nav') {
       hasHeaderNav = true
     }
@@ -234,25 +236,25 @@ export function normalizeStorefrontBlocks(
     })
   }
 
-  return StorefrontConfigSchema.parse({ sections: normalized }).sections as StorefrontBlock[]
+  return buildStorefrontConfigSchema(tCommon).parse({ blocks: normalized }).blocks
 }
 
-export function getRegionBlocks(
-  blocks: readonly StorefrontBlock[],
+export function getRegionBlocks<T extends Pick<StorefrontBlock, 'region' | 'sortOrder'>>(
+  blocks: readonly T[],
   region: StorefrontRegion,
-): StorefrontBlock[] {
+): T[] {
   return blocks.filter(block => block.region === region).sort((a, b) => a.sortOrder - b.sortOrder)
 }
 
 export function hasVisibleHeaderNav(
   config?: {
-    sections?: ReadonlyArray<StorefrontBlock | StorefrontSection> | null
+    blocks?: ReadonlyArray<StorefrontBlock> | null
     theme?: { layoutId?: string | null } | null
   } | null,
 ): boolean {
   const manifest = getThemeManifest(config?.theme?.layoutId)
-  const entries: ReadonlyArray<StorefrontBlock | StorefrontSection> =
-    config?.sections && config.sections.length > 0 ? config.sections : manifest.defaultBlocks
+  const entries: ReadonlyArray<StorefrontBlock> =
+    config?.blocks && config.blocks.length > 0 ? config.blocks : manifest.defaultBlocks
   return entries.some(
     entry =>
       entry.isVisible &&

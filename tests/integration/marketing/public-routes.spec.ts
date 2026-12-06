@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToReadableStream } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import MarketingLocaleLayout from '@/app/(marketing)/[locale]/layout'
@@ -54,13 +54,6 @@ vi.mock('next/navigation', () => ({
   })),
 }))
 
-vi.mock('next/cache', () => ({
-  cacheLife: vi.fn(),
-  cacheTag: vi.fn(),
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
-}))
-
 vi.mock('next-intl/server', async () => {
   // Dynamic import required inside hoisted vi.mock factory before module evaluation.
   const { createLocaleTranslator, getMessagesForLocale } = await import('@/lib/i18n/messages')
@@ -94,19 +87,22 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
   })
 
   describe('static marketing landing pages (/ and /en)', () => {
-    it('renders full 9-section landing page on / and /en without calling cookies() or headers()', async () => {
+    it('renders full 9-section landing page on / and /en without calling setRequestLocale(), cookies(), or headers()', async () => {
       mockRootLocale.mockResolvedValue('id')
-      const idHtml = renderToStaticMarkup(
+      const idStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await MarketingHomePage(),
         }),
       )
+      await idStream.allReady
+      const idHtml = await new Response(idStream).text()
 
       expect(idHtml).toContain('lang="id"')
       expect(idHtml).toContain('id="features"')
       expect(idHtml).toContain(idMarketing.merchantStrip.caption)
       expect(idHtml).toContain(escapeHtmlText(idMarketing.bento.cards.googleMaps.description))
       expect(idHtml).toContain('id="themes"')
+      expect(idHtml).toContain(escapeHtmlText(idMarketing.themes.headline))
       expect(idHtml).toContain('id="pricing"')
       expect(idHtml).toContain('id="faq"')
       expect(idHtml).toContain(escapeHtmlText(idMarketing.pricing.headline))
@@ -115,9 +111,15 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(idHtml).toContain(PLAN_DEFINITIONS.starter.priceDisplay)
       expect(idHtml).toContain(PLAN_DEFINITIONS.growth.priceDisplay)
       expect(idHtml).toContain(PLAN_DEFINITIONS.scale.priceDisplay)
-      expect(idHtml).toContain('href="/register?plan=starter"')
-      expect(idHtml).toContain('href="/register?plan=growth"')
-      expect(idHtml).toContain('href="/register?plan=scale"')
+      expect(idHtml).toContain('href="/login"')
+      expect(idHtml).toContain('href="/onboarding"')
+      expect(idHtml).toContain('href="/onboarding?plan=starter"')
+      expect(idHtml).toContain('href="/onboarding?plan=growth"')
+      expect(idHtml).toContain('href="/onboarding?plan=scale"')
+      expect(idHtml).toContain(
+        buildSupportWhatsAppUrl(idMarketing.pricing.enterpriseWhatsAppMessage),
+      )
+      expect(idHtml).not.toContain('href="/register')
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.headline))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.items['faq-1'].question))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.items['faq-5'].question))
@@ -138,18 +140,53 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(idFooterHtml).not.toContain('<div aria-hidden="true"')
 
       mockRootLocale.mockResolvedValue('en')
-      const enHtml = renderToStaticMarkup(
+      const enStream = await renderToReadableStream(
         await MarketingLocaleLayout({
           children: await MarketingHomePage(),
         }),
       )
+      await enStream.allReady
+      const enHtml = await new Response(enStream).text()
 
       expect(enHtml).toContain('lang="en"')
       expect(enHtml).toContain(enMarketing.merchantStrip.caption)
       expect(enHtml).toContain(escapeHtmlText(enMarketing.bento.cards.googleMaps.description))
+      expect(enHtml).toContain(escapeHtmlText(enMarketing.themes.headline))
+      expect(enHtml).toContain(escapeHtmlText(enMarketing.themes.subhead))
+      for (const theme of Object.values(enMarketing.themes.items)) {
+        expect(enHtml).toContain(escapeHtmlText(theme.title))
+        expect(enHtml).toContain(escapeHtmlText(theme.description))
+      }
+      expect(enHtml).toContain('data-marquee-viewport=""')
+      expect(enHtml).toContain('data-marquee-track=""')
+      expect(enHtml).toContain('tabindex="0"')
+      expect(enHtml).toContain('animate-marquee')
+      expect(enHtml).toContain('group-hover:paused')
+      expect(enHtml).toContain('group-focus-within:paused')
+      expect(enHtml).toContain('motion-reduce:animate-none')
+      expect(enHtml).toContain('motion-reduce:hidden')
+      expect(enHtml).toContain('aria-hidden="true"')
+      expect(enHtml).toContain('inert=""')
+      const themesSectionStart = enHtml.indexOf('id="themes"')
+      const pricingSectionStart = enHtml.indexOf('id="pricing"')
+      const enThemesHtml = enHtml.slice(themesSectionStart, pricingSectionStart)
+      expect(enThemesHtml).not.toContain('<button')
+      expect(enThemesHtml).not.toMatch(/Live|Soon|8 themes|Kopi Kenangan|Janji Jiwa|J\.CO|Erigo/)
+
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.headline))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.mostPopular))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.enterprisePrice))
+      expect(enHtml).toContain('1,000')
+      expect(enHtml).toContain(String(PLAN_DEFINITIONS.enterprise.capabilities.maxCategories))
+      expect(enHtml).toContain(
+        buildSupportWhatsAppUrl(enMarketing.pricing.enterpriseWhatsAppMessage),
+      )
+      expect(enHtml).toContain('href="/login"')
+      expect(enHtml).toContain('href="/onboarding"')
+      expect(enHtml).toContain('href="/onboarding?plan=starter"')
+      expect(enHtml).toContain('href="/onboarding?plan=growth"')
+      expect(enHtml).toContain('href="/onboarding?plan=scale"')
+      expect(enHtml).not.toContain('href="/register')
       expect(enHtml).toContain(escapeHtmlText(enMarketing.faq.headline))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.faq.items['faq-4'].question))
       expect(enHtml).toContain('curated themes')
@@ -158,8 +195,11 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(enHtml).toContain('href="/en/help#google-maps"')
       expect(enHtml).toContain('href="/en/terms"')
       expect(enHtml).toContain('href="/en/privacy"')
-      expect(enHtml).not.toMatch(/8 themes|free forever|start free/i)
+      expect(enHtml).not.toMatch(
+        /8 themes|free forever|start free|kopi kenangan|janji jiwa|fore coffee|sociolla/i,
+      )
 
+      expect(mockSetRequestLocale).not.toHaveBeenCalled()
       expect(mockCookies).not.toHaveBeenCalled()
       expect(mockHeaders).not.toHaveBeenCalled()
     })

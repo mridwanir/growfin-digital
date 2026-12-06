@@ -51,3 +51,7 @@ export function getLegalRoutesForLocale(locale: AppLocale): {
     termsHref: '/terms',
   }
 }
+
+export function getSupportRouteForLocale(locale: AppLocale): string {
+  return locale === 'en' ? '/en/help' : '/help'
+}

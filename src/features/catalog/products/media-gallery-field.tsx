@@ -2,7 +2,7 @@
 
 import type { ProductMediaState } from './product-form'
 
-import { AlertCircle, ImagePlus, Star, Trash2 } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ArrowRight, ImagePlus, Star, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState } from 'react'
 
@@ -10,7 +10,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Spinner } from '@/components/ui/spinner'
 import { uploadStorageAsset } from '@/lib/storage/client'
 
@@ -51,6 +50,8 @@ export function MediaGalleryField({
   const fileInputId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploadedKeysRef = useRef<Map<string, string>>(new Map())
+  const moveButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const pendingFocusRef = useRef<{ key: string; direction: 'earlier' | 'later' } | null>(null)
 
   const [isUploading, setIsUploading] = useState(false)
   const [isDragActive, setIsDragActive] = useState(false)
@@ -67,6 +68,13 @@ export function MediaGalleryField({
   const remainingSlots = Math.max(0, MAX_PRODUCT_PHOTOS - photos.length)
   const isLimitReached = remainingSlots === 0
   const isUploaderDisabled = disabled || isUploading || isLimitReached
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (!pending) return
+    pendingFocusRef.current = null
+    moveButtonRefs.current.get(`${pending.key}:${pending.direction}`)?.focus()
+  }, [photos])
 
   const buildNextMediaState = (
     nextPhotos: string[],
@@ -185,6 +193,45 @@ export function MediaGalleryField({
     setStatusMessage(tCatalog('mediaGallery.removePhotoAria', { index: String(index + 1) }))
   }
 
+  const handleMove = (index: number, direction: 'earlier' | 'later', itemKey: string) => {
+    if (disabled || isUploading) {
+      return
+    }
+    const targetIndex = direction === 'earlier' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= photos.length) {
+      return
+    }
+    if (value.imageUrl && value.imageStorageKey) {
+      uploadedKeysRef.current.set(value.imageUrl, value.imageStorageKey)
+    }
+    const nextPhotos = [...photos]
+    const [moved] = nextPhotos.splice(index, 1)
+    if (!moved) {
+      return
+    }
+    nextPhotos.splice(targetIndex, 0, moved)
+
+    if (targetIndex === 0) {
+      pendingFocusRef.current = { key: itemKey, direction: 'later' }
+    } else if (targetIndex === nextPhotos.length - 1) {
+      pendingFocusRef.current = { key: itemKey, direction: 'earlier' }
+    }
+
+    setErrorMessage(null)
+    onChange(
+      index > 0 && targetIndex > 0
+        ? buildNextMediaState(nextPhotos, value.imageStorageKey)
+        : buildNextMediaState(nextPhotos),
+    )
+    setStatusMessage(
+      tCatalog('mediaGallery.movedStatus', {
+        from: String(index + 1),
+        to: String(targetIndex + 1),
+        total: String(nextPhotos.length),
+      }),
+    )
+  }
+
   const altPrefix = productName?.trim() || tCatalog('mediaGallery.photoAltFallback')
   const serverFieldError = fieldErrors?.imageUrl?.[0] ?? fieldErrors?.imageGallery?.[0]
   const clientErrorId = `${fileInputId}-client-error`
@@ -297,10 +344,12 @@ export function MediaGalleryField({
               urlCounts.set(url, seenCount)
               const itemKey = seenCount === 1 ? url : `${url}#${seenCount}`
               const isPrimary = index === 0
+              const isFirst = index === 0
+              const isLast = index === photos.length - 1
               return (
                 <li
                   key={itemKey}
-                  className="border-subtle bg-card flex flex-col gap-2 rounded-md border p-2"
+                  className="border-subtle bg-card flex flex-col gap-3 rounded-md border p-2"
                 >
                   <div className="bg-sunken relative aspect-square w-full overflow-hidden rounded-sm">
                     {/* oxlint-disable-next-line next/no-img-element -- Dynamic merchant product image URLs */}
@@ -314,7 +363,7 @@ export function MediaGalleryField({
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
                     {isPrimary ? (
                       <Badge size="sm" tone="accent">
                         <Star aria-hidden="true" className="size-3" />
@@ -334,19 +383,68 @@ export function MediaGalleryField({
                         {tCatalog('mediaGallery.setPrimary')}
                       </Button>
                     )}
+                  </div>
 
-                    <IconButton
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <Button
+                        ref={el => {
+                          const refKey = `${itemKey}:earlier`
+                          if (el) {
+                            moveButtonRefs.current.set(refKey, el)
+                          } else {
+                            moveButtonRefs.current.delete(refKey)
+                          }
+                        }}
+                        className="text-secondary hover:text-primary"
+                        disabled={disabled || isUploading || isFirst}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                        onClick={() => handleMove(index, 'earlier', itemKey)}
+                        aria-label={tCatalog('mediaGallery.moveEarlierAria', {
+                          index: String(index + 1),
+                        })}
+                      >
+                        <ArrowLeft aria-hidden="true" />
+                      </Button>
+
+                      <Button
+                        ref={el => {
+                          const refKey = `${itemKey}:later`
+                          if (el) {
+                            moveButtonRefs.current.set(refKey, el)
+                          } else {
+                            moveButtonRefs.current.delete(refKey)
+                          }
+                        }}
+                        className="text-secondary hover:text-primary"
+                        disabled={disabled || isUploading || isLast}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                        onClick={() => handleMove(index, 'later', itemKey)}
+                        aria-label={tCatalog('mediaGallery.moveLaterAria', {
+                          index: String(index + 1),
+                        })}
+                      >
+                        <ArrowRight aria-hidden="true" />
+                      </Button>
+                    </div>
+
+                    <Button
+                      className="text-secondary hover:text-primary"
                       disabled={disabled || isUploading}
-                      size="sm"
-                      tone="subtle"
+                      size="icon-sm"
                       type="button"
+                      variant="ghost"
                       onClick={() => handleRemove(index)}
                       aria-label={tCatalog('mediaGallery.removePhotoAria', {
                         index: String(index + 1),
                       })}
                     >
                       <Trash2 aria-hidden="true" />
-                    </IconButton>
+                    </Button>
                   </div>
                 </li>
               )

@@ -1,44 +1,68 @@
 import type { SubscriptionTier } from '@/features/billing'
+import type { AppLocale } from '@/lib/i18n/locales'
 
 import { Check } from 'lucide-react'
+import { getTranslations } from 'next-intl/server'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
 import { PLAN_DEFINITIONS, SUBSCRIPTION_TIERS } from '@/features/billing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
+import { toIntlLocale } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 
-export interface PricingPlanBullets {
-  b1: string
-  b2: string
-  b3: string
-  b4: string
-  b5: string
-}
-
-export interface PricingPlanLabels {
-  bullets: PricingPlanBullets
-  cta: string
-  description: string
-}
-
-export interface PricingSectionLabels {
-  enterprisePrice: string
-  enterpriseWhatsAppMessage: string
-  headline: string
-  lifetimeSuffix: string
-  mostPopular: string
-  plans: Record<SubscriptionTier, PricingPlanLabels>
-  subhead: string
-}
-
 export interface PricingSectionProps {
-  labels: PricingSectionLabels
+  locale: AppLocale
 }
 
-const BULLET_KEYS = ['b1', 'b2', 'b3', 'b4', 'b5'] as const
+export async function PricingSection({ locale }: PricingSectionProps) {
+  const t = await getTranslations({ locale, namespace: 'marketing' })
+  const numberFormatter = new Intl.NumberFormat(toIntlLocale(locale))
 
-export function PricingSection({ labels }: PricingSectionProps) {
+  function planLimitArgs(tier: SubscriptionTier) {
+    const caps = PLAN_DEFINITIONS[tier].capabilities
+    return {
+      maxCategories: numberFormatter.format(caps.maxCategories),
+      maxProducts: numberFormatter.format(caps.maxProducts),
+    }
+  }
+
+  const planBulletsByTier: Record<SubscriptionTier, readonly string[]> = {
+    enterprise: [
+      t('pricing.plans.enterprise.bullets.b1', planLimitArgs('enterprise')),
+      t('pricing.plans.enterprise.bullets.b2'),
+      t('pricing.plans.enterprise.bullets.b3'),
+      t('pricing.plans.enterprise.bullets.b4'),
+      t('pricing.plans.enterprise.bullets.b5'),
+    ],
+    growth: [
+      t('pricing.plans.growth.bullets.b1'),
+      t('pricing.plans.growth.bullets.b2', planLimitArgs('growth')),
+      t('pricing.plans.growth.bullets.b3'),
+      t('pricing.plans.growth.bullets.b4'),
+      t('pricing.plans.growth.bullets.b5'),
+    ],
+    scale: [
+      t('pricing.plans.scale.bullets.b1'),
+      t('pricing.plans.scale.bullets.b2', planLimitArgs('scale')),
+      t('pricing.plans.scale.bullets.b3'),
+      t('pricing.plans.scale.bullets.b4'),
+      t('pricing.plans.scale.bullets.b5'),
+    ],
+    starter: [
+      t('pricing.plans.starter.bullets.b1'),
+      t('pricing.plans.starter.bullets.b2', planLimitArgs('starter')),
+      t('pricing.plans.starter.bullets.b3'),
+      t('pricing.plans.starter.bullets.b4'),
+      t('pricing.plans.starter.bullets.b5'),
+    ],
+  }
+
+  const enterpriseWhatsAppHref = buildSupportWhatsAppUrl(t('pricing.enterpriseWhatsAppMessage'))
+  const mostPopularLabel = t('pricing.mostPopular')
+  const lifetimeSuffixLabel = t('pricing.lifetimeSuffix')
+  const enterprisePriceLabel = t('pricing.enterprisePrice')
+
   return (
     <section
       aria-labelledby="pricing-heading"
@@ -51,18 +75,20 @@ export function PricingSection({ labels }: PricingSectionProps) {
             className="font-heading text-h2 lg:text-h1 text-primary font-bold text-balance"
             id="pricing-heading"
           >
-            {labels.headline}
+            {t('pricing.headline')}
           </h2>
-          <p className="text-body-l text-secondary max-w-[600px] text-pretty">{labels.subhead}</p>
+          <p className="text-body-l text-secondary max-w-[600px] text-pretty">
+            {t('pricing.subhead')}
+          </p>
         </div>
 
         <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           {SUBSCRIPTION_TIERS.map(tierId => {
             const plan = PLAN_DEFINITIONS[tierId]
-            const planLabels = labels.plans[tierId]
             const isFeatured = plan.featured
-            const resolvedBullets = BULLET_KEYS.map(key => planLabels.bullets[key])
-
+            const resolvedBullets = planBulletsByTier[tierId]
+            const planDescription = t(`pricing.plans.${tierId}.description`)
+            const planCta = t(`pricing.plans.${tierId}.cta`)
             return (
               <article
                 key={plan.id}
@@ -85,7 +111,7 @@ export function PricingSection({ labels }: PricingSectionProps) {
                     </h3>
                     {isFeatured ? (
                       <span className="bg-card text-accent-text text-caption inline-flex h-[26px] shrink-0 items-center rounded-full px-2.5 font-semibold whitespace-nowrap">
-                        {labels.mostPopular}
+                        {mostPopularLabel}
                       </span>
                     ) : null}
                   </div>
@@ -107,12 +133,12 @@ export function PricingSection({ labels }: PricingSectionProps) {
                             isFeatured ? 'text-ui text-accent-subtle' : 'text-ui text-secondary'
                           }
                         >
-                          {labels.lifetimeSuffix}
+                          {lifetimeSuffixLabel}
                         </span>
                       </>
                     ) : (
                       <span className="font-heading text-h2 text-primary font-bold">
-                        {labels.enterprisePrice}
+                        {enterprisePriceLabel}
                       </span>
                     )}
                   </div>
@@ -124,7 +150,7 @@ export function PricingSection({ labels }: PricingSectionProps) {
                         : 'text-ui text-secondary mt-3 text-pretty'
                     }
                   >
-                    {planLabels.description}
+                    {planDescription}
                   </p>
 
                   <hr
@@ -156,7 +182,7 @@ export function PricingSection({ labels }: PricingSectionProps) {
 
                 {plan.selfServeCheckout ? (
                   <NextLink
-                    href={`/register?plan=${plan.id}`}
+                    href={`/onboarding?plan=${plan.id}`}
                     className={
                       isFeatured
                         ? cn(
@@ -172,11 +198,11 @@ export function PricingSection({ labels }: PricingSectionProps) {
                           )
                     }
                   >
-                    {planLabels.cta}
+                    {planCta}
                   </NextLink>
                 ) : (
                   <a
-                    href={buildSupportWhatsAppUrl(labels.enterpriseWhatsAppMessage)}
+                    href={enterpriseWhatsAppHref}
                     rel="noopener noreferrer"
                     target="_blank"
                     className={cn(
@@ -187,7 +213,7 @@ export function PricingSection({ labels }: PricingSectionProps) {
                       }),
                     )}
                   >
-                    {planLabels.cta}
+                    {planCta}
                   </a>
                 )}
               </article>

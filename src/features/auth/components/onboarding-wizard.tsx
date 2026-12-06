@@ -1,5 +1,6 @@
 'use client'
 
+import type { OnboardingDraft } from '../onboarding-draft'
 import type { CreateStoreOnboardingInput } from '../schemas'
 import type { Step2SubmitOutcome } from './onboarding-step-two-form'
 import type {
@@ -8,11 +9,12 @@ import type {
   PlacesLookupWarning,
   VerifiedBusinessProfile,
 } from '@/features/generator'
+import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
@@ -21,7 +23,15 @@ import { getActionErrorMessage, toFormServerErrors } from '@/lib/safe-action-cli
 import { cn } from '@/lib/utils'
 
 import { createStoreOnboardingAction } from '../actions'
-import { generateSlug } from '../utils'
+import {
+  clearOnboardingDraft,
+  markOnboardingDraftPendingAutoSubmit,
+  persistSelectedPlan,
+  readOnboardingDraft,
+  readSelectedPlan,
+  writeOnboardingDraft,
+} from '../onboarding-draft'
+import { generateSlug, sanitizePlanHint } from '../utils'
 import { AuthSplitShell } from './auth-split-shell'
 import { OnboardingStepOne } from './onboarding-step-one'
 import { OnboardingStepTwo } from './onboarding-step-two'
@@ -30,6 +40,7 @@ import {
   normalizeStep2OperatingHours,
   useOnboardingStepTwoForm,
 } from './onboarding-step-two-form'
+import { RegisterAccountView } from './register-form'
 
 const KNOWN_LOOKUP_ERROR_CODES: Record<PlacesLookupErrorCode, true> = {
   INVALID_INPUT: true,
@@ -66,7 +77,9 @@ type ResolveMapsApiResponse =
   | ResolveMapsApiResolvedResponse
 
 export interface OnboardingWizardProps {
+  initialPlan?: string | null
   initialStep?: 1 | 2
+  isAuthenticated?: boolean
   userEmail?: string | null
   userName?: string | null
 }
@@ -148,19 +161,44 @@ function buildStep2Notices(params: {
 
   return notices
 }
+function toStep2FormValues(
+  payload: CreateStoreOnboardingInput,
+  fallbackLocale: AppLocale,
+): CreateStoreOnboardingInput {
+  return {
+    ...payload,
+    address: payload.address ?? '',
+    city: payload.city ?? '',
+    locale: payload.locale ?? fallbackLocale,
+    operatingHours: normalizeStep2OperatingHours(payload.operatingHours),
+    phone: stripIndonesianPhonePrefix(payload.phone),
+    timeZone:
+      payload.timeZone ??
+      resolveDefaultTimeZoneForLocation({
+        address: payload.address ?? null,
+        city: payload.city ?? null,
+      }),
+  }
+}
 
 export function OnboardingWizard({
+  initialPlan = null,
   initialStep = 1,
+  isAuthenticated = false,
   userEmail: _userEmail = null,
   userName: _userName = null,
 }: OnboardingWizardProps) {
   const router = useRouter()
   const t = useTranslations('auth')
+  const tCommon = useTranslations('common')
   const rawLocale = useLocale()
   const activeLocale = resolveSupportedLocale(rawLocale)
+  const sanitizedInitialPlan = sanitizePlanHint(initialPlan)
 
-  const [step, setStep] = useState<1 | 2>(initialStep)
+  const [step, setStep] = useState<1 | 2 | 3>(initialStep)
   const [entryMode, setEntryMode] = useState<EntryMode>(initialStep === 2 ? 'manual' : null)
+  const [isAuthenticatedState, setIsAuthenticatedState] = useState(isAuthenticated)
+  const effectiveIsAuthenticated = isAuthenticated || isAuthenticatedState
 
   // Step 1 State: Google Maps Lookup
   const [mapsInput, setMapsInput] = useState('')
@@ -174,6 +212,7 @@ export function OnboardingWizard({
   const [lookupWarnings, setLookupWarnings] = useState<PlacesLookupWarning[]>([])
   const [movedFromPlaceId, setMovedFromPlaceId] = useState<string | null>(null)
   const [landlineNotice, setLandlineNotice] = useState<string | null>(null)
+  const [restoredStep2Notices, setRestoredStep2Notices] = useState<string[]>([])
 
   // Step 2 Form Helpers & Error Banner
   const [step2DefaultValues, setStep2DefaultValues] = useState<CreateStoreOnboardingInput>(() =>
@@ -182,8 +221,14 @@ export function OnboardingWizard({
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false)
   const [isIntentManuallyEdited, setIsIntentManuallyEdited] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [isAutoSubmitting, setIsAutoSubmitting] = useState(false)
+  const [slugFocusRequest, setSlugFocusRequest] = useState(0)
+
   const lookupAbortControllerRef = useRef<AbortController | null>(null)
   const pendingRedirectUrlRef = useRef<string>('/dashboard')
+  const pendingDraftRef = useRef<OnboardingDraft | null>(null)
+  const hasAutoSubmittedRef = useRef(false)
+  const isMountedRef = useRef(true)
 
   useLayoutEffect(() => {
     return () => {
@@ -196,11 +241,30 @@ export function OnboardingWizard({
     }
   }, [])
 
+  useEffect(() => {
+    persistSelectedPlan(sanitizedInitialPlan)
+  }, [sanitizedInitialPlan])
+
   const clearGoogleProvenance = () => {
     setImportedProfile(null)
     setLookupWarnings([])
     setMovedFromPlaceId(null)
     setLandlineNotice(null)
+    setRestoredStep2Notices([])
+  }
+
+  const resetAfterTenantCreated = (targetUrl: string) => {
+    clearOnboardingDraft()
+    pendingDraftRef.current = null
+    clearGoogleProvenance()
+    setStep2DefaultValues(createDefaultStep2Values(activeLocale))
+    setCandidates([])
+    setLookupError(null)
+    setSubmitError(null)
+    setIsSlugManuallyEdited(false)
+    setIsIntentManuallyEdited(false)
+    setEntryMode(initialStep === 2 ? 'manual' : null)
+    router.push(targetUrl)
   }
 
   const handleSubmitPayload = async (
@@ -208,6 +272,37 @@ export function OnboardingWizard({
     mountedFields: ReadonlySet<string>,
   ): Promise<Step2SubmitOutcome> => {
     setSubmitError(null)
+
+    if (!effectiveIsAuthenticated) {
+      const planHint = sanitizedInitialPlan ?? readSelectedPlan()
+      const notices = buildStep2Notices({
+        entryMode,
+        landlineNotice,
+        lookupWarnings,
+        movedFromPlaceId,
+        t,
+      })
+      const draft: OnboardingDraft = {
+        entryMode,
+        importedProfile,
+        isIntentManuallyEdited,
+        isSlugManuallyEdited,
+        landlineNotice,
+        lookupWarnings,
+        movedFromPlaceId,
+        payload,
+        pendingAutoSubmit: true,
+        planHint,
+        step2Notices: notices,
+        version: 1,
+      }
+      persistSelectedPlan(planHint)
+      writeOnboardingDraft(draft)
+      pendingDraftRef.current = draft
+      hasAutoSubmittedRef.current = false
+      setStep2DefaultValues(toStep2FormValues(payload, activeLocale))
+      return { ok: true, preserveValues: true }
+    }
 
     try {
       const result = await createStoreOnboardingAction(payload)
@@ -253,18 +348,107 @@ export function OnboardingWizard({
     defaultValues: step2DefaultValues,
     onSubmitPayload: handleSubmitPayload,
     onSubmitSuccess: () => {
-      const targetUrl = pendingRedirectUrlRef.current
-      clearGoogleProvenance()
-      setStep2DefaultValues(createDefaultStep2Values(activeLocale))
-      setCandidates([])
-      setLookupError(null)
-      setSubmitError(null)
-      setIsSlugManuallyEdited(false)
-      setIsIntentManuallyEdited(false)
-      setEntryMode(initialStep === 2 ? 'manual' : null)
-      router.push(targetUrl)
+      if (!effectiveIsAuthenticated) {
+        setSubmitError(null)
+        setStep(3)
+        return
+      }
+      resetAfterTenantCreated(pendingRedirectUrlRef.current)
     },
   })
+
+  const runAutoSubmitFromDraft = async (draft: OnboardingDraft) => {
+    const hydratedFormValues = toStep2FormValues(draft.payload, activeLocale)
+    const effectivePlan = sanitizedInitialPlan ?? draft.planHint
+
+    persistSelectedPlan(effectivePlan)
+    markOnboardingDraftPendingAutoSubmit(false, t, tCommon)
+    if (pendingDraftRef.current) {
+      pendingDraftRef.current = { ...pendingDraftRef.current, pendingAutoSubmit: false }
+    }
+
+    setEntryMode(draft.entryMode)
+    setImportedProfile(draft.importedProfile)
+    setLookupWarnings(draft.lookupWarnings)
+    setMovedFromPlaceId(draft.movedFromPlaceId)
+    setLandlineNotice(draft.landlineNotice)
+    setRestoredStep2Notices(draft.step2Notices ?? [])
+    setIsSlugManuallyEdited(draft.isSlugManuallyEdited)
+    setIsIntentManuallyEdited(draft.isIntentManuallyEdited)
+    setStep2DefaultValues(hydratedFormValues)
+    step2Form.reset(hydratedFormValues)
+    setSubmitError(null)
+    setStep(2)
+    setIsAutoSubmitting(true)
+
+    try {
+      const result = await createStoreOnboardingAction(draft.payload)
+      if (!isMountedRef.current) {
+        return
+      }
+
+      if (result.validationErrors) {
+        const serverErrors = toFormServerErrors(result)
+        setIsAutoSubmitting(false)
+        step2Form.setErrorMap({ onServer: serverErrors })
+
+        if (serverErrors.fields.slug?.length) {
+          setSlugFocusRequest(count => count + 1)
+        } else if (serverErrors.form) {
+          setSubmitError(serverErrors.form)
+        } else {
+          setSubmitError(getActionErrorMessage(result, t('onboarding.errors.validationFailed')))
+        }
+        return
+      }
+
+      if (result.serverError || !result.data) {
+        setIsAutoSubmitting(false)
+        setSubmitError(getActionErrorMessage(result, t('onboarding.errors.unexpectedStep2')))
+        return
+      }
+
+      setIsAutoSubmitting(false)
+      step2Form.reset(createDefaultStep2Values(activeLocale))
+      resetAfterTenantCreated(result.data.redirectUrl || '/dashboard')
+    } catch {
+      if (!isMountedRef.current) {
+        return
+      }
+      setIsAutoSubmitting(false)
+      setSubmitError(t('onboarding.errors.unexpectedStep2'))
+    }
+  }
+
+  useEffect(() => {
+    isMountedRef.current = true
+    if (!effectiveIsAuthenticated || hasAutoSubmittedRef.current) {
+      return () => {
+        isMountedRef.current = false
+      }
+    }
+
+    const draft = readOnboardingDraft(t, tCommon)
+    if (!draft || !draft.pendingAutoSubmit) {
+      return () => {
+        isMountedRef.current = false
+      }
+    }
+
+    hasAutoSubmittedRef.current = true
+    void runAutoSubmitFromDraft(draft)
+
+    return () => {
+      isMountedRef.current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Run once per auth transition; StrictMode guarded by hasAutoSubmittedRef
+  }, [effectiveIsAuthenticated])
+
+  useEffect(() => {
+    if (step === 2 && !isAutoSubmitting && slugFocusRequest > 0) {
+      document.getElementById('store-slug')?.focus()
+    }
+  }, [isAutoSubmitting, slugFocusRequest, step])
 
   const clearStep2Errors = () => {
     setSubmitError(null)
@@ -414,13 +598,46 @@ export function OnboardingWizard({
     setStep(1)
   }
 
-  const step2Notices = buildStep2Notices({
+  const handleBackFromStep3 = () => {
+    markOnboardingDraftPendingAutoSubmit(false, t, tCommon)
+    if (pendingDraftRef.current) {
+      pendingDraftRef.current = { ...pendingDraftRef.current, pendingAutoSubmit: false }
+    }
+    setSubmitError(null)
+    setStep(2)
+  }
+
+  const handleStep3Registered = () => {
+    setIsAuthenticatedState(true)
+    if (hasAutoSubmittedRef.current) {
+      return
+    }
+    const draft = pendingDraftRef.current ?? readOnboardingDraft(t, tCommon)
+    if (draft) {
+      hasAutoSubmittedRef.current = true
+      void runAutoSubmitFromDraft(draft)
+    }
+  }
+
+  const computedStep2Notices = buildStep2Notices({
     entryMode,
     landlineNotice,
     lookupWarnings,
     movedFromPlaceId,
     t,
   })
+  const step2Notices = computedStep2Notices.length > 0 ? computedStep2Notices : restoredStep2Notices
+
+  if (step === 3) {
+    return (
+      <RegisterAccountView
+        initialPlan={sanitizedInitialPlan ?? readSelectedPlan()}
+        onBack={handleBackFromStep3}
+        onRegistered={handleStep3Registered}
+        onSuccessRedirect={false}
+      />
+    )
+  }
 
   const isStep1 = step === 1
   const stepTitle = isStep1
@@ -467,6 +684,7 @@ export function OnboardingWizard({
             entryMode={entryMode}
             form={step2Form}
             importedProfile={importedProfile}
+            isExternalSubmitting={isAutoSubmitting}
             isIntentManuallyEdited={isIntentManuallyEdited}
             isSlugManuallyEdited={isSlugManuallyEdited}
             step2Notices={step2Notices}

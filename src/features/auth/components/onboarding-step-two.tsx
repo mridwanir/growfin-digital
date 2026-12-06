@@ -63,6 +63,7 @@ export interface OnboardingStepTwoProps {
   entryMode: 'manual' | 'maps' | null
   form: OnboardingStepTwoFormApi
   importedProfile: VerifiedBusinessProfile | null
+  isExternalSubmitting?: boolean
   isIntentManuallyEdited: boolean
   isSlugManuallyEdited: boolean
   step2Notices: string[]
@@ -308,6 +309,7 @@ export function OnboardingStepTwo({
   entryMode,
   form,
   importedProfile,
+  isExternalSubmitting = false,
   isIntentManuallyEdited,
   isSlugManuallyEdited,
   step2Notices,
@@ -322,8 +324,8 @@ export function OnboardingStepTwo({
 
   const slug = useSelector(form.store, state => state.values.slug)
   const category = useSelector(form.store, state => state.values.category)
-  const isSubmitting = useSelector(form.store, state => state.isSubmitting)
-
+  const formSubmitting = useSelector(form.store, state => state.isSubmitting)
+  const isSubmitting = formSubmitting || isExternalSubmitting
   const trimmedSlug = slug.trim().toLowerCase()
   const isSlugFormatValid = Boolean(
     trimmedSlug && trimmedSlug.length <= 50 && TENANT_SLUG_REGEX.test(trimmedSlug),
@@ -453,6 +455,9 @@ export function OnboardingStepTwo({
                       onBlur={field.handleBlur}
                       onChange={event => {
                         onMarkSlugManuallyEdited()
+                        if (field.state.meta.errorMap?.onServer) {
+                          form.setErrorMap({ onServer: { fields: {} } })
+                        }
                         field.handleChange(
                           event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
                         )

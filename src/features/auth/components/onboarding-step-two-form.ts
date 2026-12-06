@@ -23,7 +23,7 @@ import { buildCreateStoreOnboardingSchema } from '../schemas'
 export type Step2OperatingHours = NonNullable<CreateStoreOnboardingInput['operatingHours']>
 
 export type Step2SubmitOutcome =
-  | { ok: true }
+  | { ok: true; preserveValues?: boolean }
   | {
       ok: false
       serverErrors?: FormServerErrors
@@ -201,11 +201,16 @@ export function useOnboardingStepTwoForm({
       if (!outcome.ok) {
         if (outcome.serverErrors) {
           formApi.setErrorMap({ onServer: outcome.serverErrors })
+          focusFirstStep2ErrorField(fieldKey =>
+            Boolean(outcome.serverErrors?.fields[fieldKey]?.length),
+          )
         }
         return
       }
 
-      formApi.reset(createDefaultStep2Values(activeLocale))
+      if (!outcome.preserveValues) {
+        formApi.reset(createDefaultStep2Values(activeLocale))
+      }
       onSubmitSuccess()
     },
     onSubmitInvalid: ({ formApi }) => {

@@ -2,10 +2,12 @@ import type { VerifiedBusinessProfile } from '@/features/generator'
 
 import { eq } from 'drizzle-orm'
 import { delay, http, HttpResponse } from 'msw'
+import { headers } from 'next/headers'
 import { NextRequest } from 'next/server'
 import crypto from 'node:crypto'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { POST as authRouteHandler } from '@/app/api/auth/[...all]/route'
 import { POST as generateHandler } from '@/app/api/generate/route'
 import { POST as resolveMapsLinkHandler } from '@/app/api/onboarding/resolve-maps-link/route'
 import { GET as slugAvailabilityHandler } from '@/app/api/onboarding/slug-availability/route'
@@ -13,6 +15,7 @@ import { db } from '@/db'
 import { organization, session as sessionTable, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
+import { deriveUserNameFromEmail } from '@/features/auth'
 import { createStoreOnboardingAction } from '@/features/auth/actions'
 import { getTenantCatalogCounts } from '@/features/catalog/server'
 import {
@@ -22,8 +25,10 @@ import {
   ROAST_CRAFT_DEFAULTS,
 } from '@/features/generator/server'
 import { auth } from '@/lib/auth/server'
+import { resend } from '@/lib/email/resend'
 
-import { createMerchantSession } from '../../fixtures/session-fixture'
+import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
+import { createTestTenant } from '../../fixtures/tenant-fixture'
 import { server } from '../setup'
 
 const PLACES_DETAILS_URL_PATTERN = /^https:\/\/places\.googleapis\.com\/v1\/places\/([^/?]+)$/
@@ -166,14 +171,15 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
 
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(headers).mockResolvedValue(new Headers())
     resetOnboardingLookupStateForTests()
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.mocked(headers).mockResolvedValue(new Headers())
     resetOnboardingLookupStateForTests()
   })
-
   afterAll(async () => {
     for (const orgId of createdOrgIds) {
       await db.delete(organization).where(eq(organization.id, orgId))
@@ -486,4 +492,167 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       expect(persistedProducts).toHaveLength(4)
     },
   )
+
+  it('runs pre-auth Maps/slug checks unauthenticated, registers via email, recovers from mid-signup slug race, and creates draft Roast Craft tenant on retry', async () => {
+    const suffix = `preauth-${Date.now()}`
+    const placeId = `ChIJ_preauth_${suffix}`
+    const placeName = `Kopi PreAuth ${suffix}`
+    const initialSlug = `kopi-preauth-${suffix}`
+    const retrySlug = `kopi-preauth-retry-${suffix}`
+    const email = `founder-${suffix}@meracikweb.test`
+
+    vi.spyOn(resend.emails, 'send').mockResolvedValue({
+      data: { id: `verify_${suffix}` },
+      error: null,
+      headers: null,
+    })
+
+    server.use(
+      http.post(MAPSTOOLS_RESOLVE_URLS_ENDPOINT, () => {
+        return HttpResponse.json({
+          entities: [{ place: `places/${placeId}` }],
+        })
+      }),
+      http.get(PLACES_DETAILS_URL_PATTERN, () => {
+        return HttpResponse.json({
+          id: placeId,
+          businessStatus: 'OPERATIONAL',
+          displayName: { languageCode: 'en', text: placeName },
+          formattedAddress: 'Jl. Kemang Raya No. 10, Jakarta Selatan',
+          googleMapsUri: `https://maps.google.com/?cid=${suffix}`,
+          nationalPhoneNumber: '0812-2233-4455',
+          primaryType: 'coffee_shop',
+          types: ['coffee_shop', 'cafe'],
+        })
+      }),
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          output_text: JSON.stringify(buildOpenAiSeedForLocale('en', placeName)),
+        })
+      }),
+    )
+
+    // 1. Pre-auth lookups execute unauthenticated
+    const getSessionSpy = vi
+      .spyOn(auth.api, 'getSession')
+      .mockResolvedValueOnce(createUnauthenticatedSession())
+
+    const lookupRes = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ input: placeId, locale: 'en' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(lookupRes.status).toBe(200)
+    const lookupBody = (await lookupRes.json()) as { profile: VerifiedBusinessProfile }
+
+    const slugCheckRes = await slugAvailabilityHandler(
+      new NextRequest(
+        `http://localhost:3000/api/onboarding/slug-availability?slug=${encodeURIComponent(initialSlug)}`,
+        { method: 'GET' },
+      ),
+    )
+    expect(slugCheckRes.status).toBe(200)
+    expect(await slugCheckRes.json()).toEqual({
+      available: true,
+      reason: null,
+      slug: initialSlug,
+    })
+
+    // 2. Register via Better Auth without Full name (derived from email local-part)
+    getSessionSpy.mockRestore()
+    const signUpRes = await authRouteHandler(
+      new Request('http://localhost:3000/api/auth/sign-up/email', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          name: deriveUserNameFromEmail(email),
+          email,
+          password: 'SecurePassword123!',
+        }),
+      }),
+    )
+    expect(signUpRes.status).toBe(200)
+    const signUpBody = (await signUpRes.json()) as { user: { id: string; name: string } }
+    createdUserIds.push(signUpBody.user.id)
+    expect(signUpBody.user.name).toBe(`founder-${suffix}`)
+
+    const sessionCookie = (signUpRes.headers.get('set-cookie') || '').split(';')[0]
+    vi.mocked(headers).mockResolvedValue(new Headers({ cookie: sessionCookie }))
+
+    // 3. Another merchant claims initialSlug while visitor is authenticating
+    const competitorFixture = await createTestTenant({
+      name: 'Competitor Coffee',
+      slug: initialSlug,
+    })
+
+    try {
+      const raceResult = await createStoreOnboardingAction({
+        name: lookupBody.profile.name,
+        address: lookupBody.profile.address,
+        businessType: lookupBody.profile.classification.businessType,
+        category: lookupBody.profile.classification.category ?? 'Coffee Shop & Roastery',
+        city: lookupBody.profile.city,
+        googleMapsUrl: lookupBody.profile.googleMapsUrl,
+        googlePlaceId: lookupBody.profile.googlePlaceId,
+        googlePlaceTypes: lookupBody.profile.googlePlaceTypes,
+        locale: 'en',
+        operatingHours: lookupBody.profile.operatingHours ?? null,
+        phone: '6281222334455',
+        slug: initialSlug,
+        transactionIntent: lookupBody.profile.classification.transactionIntent,
+      })
+
+      expect(raceResult).toEqual({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            slug: ['That link slug is already in use. Please choose another.'],
+          },
+        },
+      })
+
+      // 4. Authenticated merchant retries with a new slug and succeeds
+      const retryResult = await createStoreOnboardingAction({
+        name: lookupBody.profile.name,
+        address: lookupBody.profile.address,
+        businessType: lookupBody.profile.classification.businessType,
+        category: lookupBody.profile.classification.category ?? 'Coffee Shop & Roastery',
+        city: lookupBody.profile.city,
+        googleMapsUrl: lookupBody.profile.googleMapsUrl,
+        googlePlaceId: lookupBody.profile.googlePlaceId,
+        googlePlaceTypes: lookupBody.profile.googlePlaceTypes,
+        locale: 'en',
+        operatingHours: lookupBody.profile.operatingHours ?? null,
+        phone: '6281222334455',
+        slug: retrySlug,
+        transactionIntent: lookupBody.profile.classification.transactionIntent,
+      })
+
+      expect(retryResult.data).toBeDefined()
+      if (!retryResult.data) return
+      createdOrgIds.push(retryResult.data.tenantId)
+
+      expect(retryResult.data.aiSeedSucceeded).toBe(true)
+      expect(retryResult.data.slug).toBe(retrySlug)
+      expect(retryResult.data.tenant.status).toBe('draft')
+      expect(retryResult.data.tenant.packageTier).toBeNull()
+
+      const configs = await db
+        .select()
+        .from(storefrontConfigs)
+        .where(eq(storefrontConfigs.organizationId, retryResult.data.tenantId))
+      expect(configs).toHaveLength(2)
+      for (const cfg of configs) {
+        expect(cfg.theme).toEqual(ROAST_CRAFT_DEFAULTS)
+      }
+
+      const counts = await getTenantCatalogCounts(retryResult.data.tenantId)
+      expect(counts.categoryCount).toBe(2)
+      expect(counts.productCount).toBe(4)
+    } finally {
+      await competitorFixture.cleanup()
+    }
+  })
 })

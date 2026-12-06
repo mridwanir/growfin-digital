@@ -370,4 +370,46 @@ describe('RegisterAccountView', () => {
     await expect.element(mobileHeader.getByText('3/5')).toBeVisible()
     await expect.element(mobileHeader.getByRole('group', { name: 'Select language' })).toBeVisible()
   })
+
+  it('invokes onBack callback on desktop and mobile when rendered as Step 3 inside onboarding', async () => {
+    const handleBack = vi.fn()
+    const messages = getTestMessagesForLocale('en')
+
+    await page.viewport(1280, 800)
+    const desktopRender = await render(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Jakarta"
+        messages={{
+          auth: messages.auth,
+          common: messages.common,
+        }}
+      >
+        <RegisterAccountView initialPlan="growth" onBack={handleBack} onSuccessRedirect={false} />
+      </NextIntlClientProvider>,
+    )
+
+    expect(page.getByRole('link', { name: 'Back' }).query()).toBeNull()
+    await page.getByRole('button', { name: 'Back' }).click()
+    expect(handleBack).toHaveBeenCalledTimes(1)
+
+    await desktopRender.unmount()
+
+    await page.viewport(390, 844)
+    await render(
+      <NextIntlClientProvider
+        locale="id"
+        timeZone="Asia/Jakarta"
+        messages={{
+          auth: getTestMessagesForLocale('id').auth,
+          common: getTestMessagesForLocale('id').common,
+        }}
+      >
+        <RegisterAccountView initialPlan="growth" onBack={handleBack} onSuccessRedirect={false} />
+      </NextIntlClientProvider>,
+    )
+
+    await page.getByRole('button', { name: 'Kembali' }).click()
+    expect(handleBack).toHaveBeenCalledTimes(2)
+  })
 })

@@ -1,14 +1,16 @@
 import type { VerifiedBusinessProfile } from '@/features/generator'
 
 import { NextIntlClientProvider } from 'next-intl'
-import { useState } from 'react'
+import { StrictMode, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
+import { authClient } from '@/lib/auth/client'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { createStoreOnboardingAction } from '../actions'
+import { ONBOARDING_DRAFT_STORAGE_KEY, SELECTED_PLAN_STORAGE_KEY } from '../onboarding-draft'
 import { OnboardingWizard } from './onboarding-wizard'
 
 import '@/styles/globals.css'
@@ -21,6 +23,19 @@ vi.mock('next/navigation', () => ({
     push: mockPush,
     refresh: mockRefresh,
   })),
+}))
+
+vi.mock('@/lib/auth/client', () => ({
+  authClient: {
+    signIn: {
+      social: vi
+        .fn()
+        .mockResolvedValue({ data: { url: 'https://accounts.google.com' }, error: null }),
+    },
+    signUp: {
+      email: vi.fn().mockResolvedValue({ data: { user: { id: 'u-123' } }, error: null }),
+    },
+  },
 }))
 
 vi.mock('../actions', () => ({
@@ -36,14 +51,16 @@ vi.mock('../actions', () => ({
 
 function renderOnboardingWizard(
   options: {
+    initialPlan?: string | null
     initialStep?: 1 | 2
+    isAuthenticated?: boolean
     locale?: 'en' | 'id'
+    strictMode?: boolean
   } = {},
 ) {
   const locale = options.locale ?? 'id'
   const messages = getTestMessagesForLocale(locale)
-
-  return render(
+  const wizard = (
     <NextIntlClientProvider
       locale={locale}
       timeZone="Asia/Jakarta"
@@ -52,9 +69,15 @@ function renderOnboardingWizard(
         common: messages.common,
       }}
     >
-      <OnboardingWizard initialStep={options.initialStep} />
-    </NextIntlClientProvider>,
+      <OnboardingWizard
+        initialPlan={options.initialPlan}
+        initialStep={options.initialStep}
+        isAuthenticated={options.isAuthenticated ?? true}
+      />
+    </NextIntlClientProvider>
   )
+
+  return render(options.strictMode ? <StrictMode>{wizard}</StrictMode> : wizard)
 }
 
 function getRequestUrl(input: RequestInfo | URL): string {
@@ -108,7 +131,9 @@ const SAMPLE_VERIFIED_PROFILE: VerifiedBusinessProfile = {
 describe('OnboardingWizard browser mode component', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    window.sessionStorage.clear()
     document.cookie = 'NEXT_LOCALE=; Path=/; Max-Age=0'
+    document.cookie = `${SELECTED_PLAN_STORAGE_KEY}=; Path=/; Max-Age=0`
     await page.viewport(1280, 800)
   })
 
@@ -1148,5 +1173,293 @@ describe('OnboardingWizard browser mode component', () => {
       .getBoundingClientRect()
     const mobileCityRect = page.getByLabelText('City (Optional)').element().getBoundingClientRect()
     expect(mobileCityRect.top).toBeGreaterThan(mobileAddressRect.bottom - 1)
+  })
+
+  it('runs pre-auth Step 1 -> Step 2 -> Step 3 Register, persists draft + ?plan= in sessionStorage, supports Back to Step 2, and auto-creates once after email signup', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+      const url = getRequestUrl(input)
+      if (url.includes('/api/onboarding/resolve-maps-link')) {
+        return new Response(
+          JSON.stringify({
+            cached: false,
+            profile: SAMPLE_VERIFIED_PROFILE,
+            status: 'resolved',
+            warnings: [
+              {
+                code: 'CLOSED_TEMPORARILY',
+                message: 'Temporarily closed',
+              },
+            ],
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response(
+        JSON.stringify({ available: true, reason: null, slug: 'kopi-senja-roastery' }),
+        { headers: { 'Content-Type': 'application/json' }, status: 200 },
+      )
+    })
+
+    await renderOnboardingWizard({
+      initialPlan: 'growth',
+      isAuthenticated: false,
+      locale: 'en',
+      strictMode: true,
+    })
+
+    await expect.element(page.getByText('Step 1 of 5 · Business setup')).toBeVisible()
+    await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_kopi_senja')
+    await page.getByRole('button', { name: 'Import from Google Maps' }).click()
+
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+
+    // Unauthenticated visitors transition to Step 3 (Register) instead of calling createStoreOnboardingAction
+    expect(createStoreOnboardingAction).not.toHaveBeenCalled()
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+    await expect
+      .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
+      .toBeVisible()
+    expect(page.getByLabelText(/Full name|Nama lengkap/i).query()).toBeNull()
+
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('growth')
+    const rawDraft = window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)
+    expect(rawDraft).not.toBeNull()
+    const parsedDraft = JSON.parse(rawDraft!)
+    expect(parsedDraft).toMatchObject({
+      entryMode: 'maps',
+      pendingAutoSubmit: true,
+      planHint: 'growth',
+      importedProfile: expect.objectContaining({
+        name: 'Kopi Senja Roastery',
+        googlePlaceId: 'ChIJ_kopi_senja',
+      }),
+      payload: expect.objectContaining({
+        name: 'Kopi Senja Roastery',
+        phone: '6281234567890',
+        slug: 'kopi-senja-roastery',
+        timeZone: 'Asia/Jakarta',
+      }),
+    })
+
+    // Back on Step 3 returns to Step 2 with all fields and verified card intact
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Senja Roastery')
+    await expect.element(page.getByText('Verified on Google Maps')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+
+    // Email signup on Step 3 triggers createStoreOnboardingAction exactly once (even in StrictMode)
+    await userEvent.fill(page.getByLabelText('Email address'), 'founder@kopisenja.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
+    await userEvent.click(page.getByRole('checkbox'))
+    await userEvent.click(page.getByRole('button', { name: 'Create account' }))
+
+    await vi.waitFor(() => {
+      expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Kopi Senja Roastery',
+        googlePlaceId: 'ChIJ_kopi_senja',
+        phone: '6281234567890',
+        slug: 'kopi-senja-roastery',
+        timeZone: 'Asia/Jakarta',
+      }),
+    )
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('ignores corrupted sessionStorage drafts safely and auto-submits valid Google OAuth return draft once under StrictMode', async () => {
+    window.sessionStorage.setItem(ONBOARDING_DRAFT_STORAGE_KEY, '{not-valid-json')
+
+    const corruptedRender = await renderOnboardingWizard({
+      isAuthenticated: true,
+      locale: 'en',
+    })
+    await expect.element(page.getByText('Step 1 of 5 · Business setup')).toBeVisible()
+    expect(createStoreOnboardingAction).not.toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+    await corruptedRender.unmount()
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-oauth' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    window.sessionStorage.setItem(
+      ONBOARDING_DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        entryMode: 'manual',
+        importedProfile: null,
+        isIntentManuallyEdited: false,
+        isSlugManuallyEdited: true,
+        landlineNotice: null,
+        lookupWarnings: [],
+        movedFromPlaceId: null,
+        pendingAutoSubmit: true,
+        planHint: 'scale',
+        step2Notices: [],
+        version: 1,
+        payload: {
+          name: 'Kopi OAuth',
+          address: 'Jl. Dago No. 1',
+          businessType: 'fnb',
+          category: 'Coffee Shop & Roastery',
+          city: 'Bandung',
+          googleMapsUrl: null,
+          googlePlaceId: null,
+          googlePlaceTypes: null,
+          locale: 'en',
+          operatingHours: null,
+          phone: '6281234567890',
+          slug: 'kopi-oauth',
+          timeZone: 'Asia/Jakarta',
+          transactionIntent: 'direct_order',
+        },
+      }),
+    )
+
+    await renderOnboardingWizard({
+      initialPlan: 'scale',
+      isAuthenticated: true,
+      locale: 'en',
+      strictMode: true,
+    })
+
+    await vi.waitFor(() => {
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Kopi OAuth',
+        phone: '6281234567890',
+        slug: 'kopi-oauth',
+      }),
+    )
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('scale')
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('recovers from post-auth slug race by keeping user signed in, returning to Step 2 with all values + verified card intact, displaying inline slug error, and focusing slug input', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-senja-baru' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    vi.mocked(createStoreOnboardingAction)
+      .mockResolvedValueOnce({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            slug: ['That link slug is already in use. Please choose another.'],
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          aiSeedSucceeded: true,
+          redirectUrl: '/dashboard',
+          slug: 'kopi-senja-baru',
+          tenant: {} as never,
+          tenantId: 'org-2',
+        },
+      })
+
+    window.sessionStorage.setItem(
+      ONBOARDING_DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        entryMode: 'maps',
+        importedProfile: SAMPLE_VERIFIED_PROFILE,
+        isIntentManuallyEdited: false,
+        isSlugManuallyEdited: false,
+        landlineNotice: null,
+        lookupWarnings: [{ code: 'CLOSED_TEMPORARILY', message: 'Temporarily closed' }],
+        movedFromPlaceId: null,
+        pendingAutoSubmit: true,
+        planHint: 'growth',
+        step2Notices: [],
+        version: 1,
+        payload: {
+          name: 'Kopi Senja Roastery',
+          address: 'Jl. Senopati No. 12, Jakarta Selatan',
+          businessType: 'fnb',
+          category: 'Coffee Shop & Roastery',
+          city: 'Jakarta Selatan',
+          googleMapsUrl: 'https://maps.google.com/?cid=123456',
+          googlePlaceId: 'ChIJ_kopi_senja',
+          locale: 'en',
+          operatingHours: SAMPLE_VERIFIED_PROFILE.operatingHours,
+          phone: '6281234567890',
+          slug: 'kopi-senja-roastery',
+          timeZone: 'Asia/Jakarta',
+          transactionIntent: 'direct_order',
+          googlePlaceTypes: {
+            primaryType: 'coffee_shop',
+            types: ['coffee_shop', 'cafe', 'food'],
+          },
+        },
+      }),
+    )
+
+    await renderOnboardingWizard({
+      initialPlan: 'growth',
+      isAuthenticated: true,
+      locale: 'en',
+    })
+
+    await vi.waitFor(() => {
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+    })
+
+    // Returned to Step 2 with all values + imported card + notices restored, inline slug error, and slug input focused
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    await expect.element(page.getByText('Verified on Google Maps')).toBeVisible()
+    await expect.element(page.getByText(/temporarily closed/i)).toBeVisible()
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Senja Roastery')
+    await expect
+      .element(page.getByLabelText('Storefront web address'))
+      .toHaveValue('kopi-senja-roastery')
+    await expect.element(page.getByLabelText('Phone number')).toHaveValue('81234567890')
+    await expect
+      .element(page.getByLabelText('Address (Optional)'))
+      .toHaveValue('Jl. Senopati No. 12, Jakarta Selatan')
+    await expect.element(page.getByLabelText('City (Optional)')).toHaveValue('Jakarta Selatan')
+    await expect
+      .element(page.getByText('That link slug is already in use. Please choose another.').first())
+      .toBeVisible()
+
+    const slugElement = page.getByLabelText('Storefront web address').element()
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(slugElement)
+    })
+
+    // Remains signed in: editing slug and submitting skips Step 3 and calls createStoreOnboardingAction directly
+    await userEvent.fill(page.getByLabelText('Storefront web address'), 'kopi-senja-baru')
+    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+
+    await vi.waitFor(() => {
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
+    expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        googlePlaceId: 'ChIJ_kopi_senja',
+        phone: '6281234567890',
+        slug: 'kopi-senja-baru',
+      }),
+    )
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
   })
 })

@@ -1,7 +1,5 @@
 'use client'
 
-import type { RegisterablePlan } from '../utils'
-
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -18,36 +16,21 @@ import { Spinner } from '@/components/ui/spinner'
 import { authClient } from '@/lib/auth/client'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
+import { persistSelectedPlan } from '../onboarding-draft'
 import { buildRegisterSchema } from '../schemas'
 import { deriveUserNameFromEmail, getLegalRoutesForLocale, sanitizePlanHint } from '../utils'
 import { AuthSplitShell } from './auth-split-shell'
 
-const SELECTED_PLAN_STORAGE_KEY = 'meracik_selected_plan'
-
 export interface RegisterAccountViewProps {
   initialPlan?: string | null
+  onBack?: () => void
   onRegistered?: () => void
   onSuccessRedirect?: boolean
 }
 
-function persistSelectedPlan(plan: RegisterablePlan | null) {
-  if (!plan) {
-    return
-  }
-  try {
-    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, plan)
-  } catch {
-    // Ignore unavailable storage
-  }
-  try {
-    document.cookie = `${SELECTED_PLAN_STORAGE_KEY}=${plan}; Path=/; Max-Age=3600; SameSite=Lax`
-  } catch {
-    // Ignore cookie errors
-  }
-}
-
 export function RegisterAccountView({
   initialPlan = null,
+  onBack,
   onRegistered,
   onSuccessRedirect = true,
 }: RegisterAccountViewProps) {
@@ -135,7 +118,7 @@ export function RegisterAccountView({
   }
 
   return (
-    <AuthSplitShell contentWidth="narrow" showcaseVariant="register" step={3}>
+    <AuthSplitShell contentWidth="narrow" showcaseVariant="register" step={3} onBack={onBack}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h1 className="font-heading text-h2 text-primary font-semibold">{t('register.title')}</h1>

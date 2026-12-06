@@ -2,6 +2,7 @@
 
 import type { CatalogCsvColumnGroup, ExportCatalogScope } from '../csv'
 import type { CatalogProduct } from '../types'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { DownloadIcon, FileSpreadsheetIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -19,7 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { RadioGroup } from '@/components/ui/radio-group'
-import { formatWibDateStamp, triggerCsvDownload } from '@/lib/csv-download'
+import { formatDateStampInTimeZone, triggerCsvDownload } from '@/lib/csv-download'
 
 import { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from '../csv'
 import { isProductLowStock } from '../kpis'
@@ -30,6 +31,7 @@ export interface ExportCatalogDialogProps {
   onOpenChange: (open: boolean) => void
   open: boolean
   products: CatalogProduct[]
+  timeZone?: IndonesianTimeZone | null
 }
 
 const COLUMN_GROUP_ORDER: readonly CatalogCsvColumnGroup[] = [
@@ -43,10 +45,11 @@ interface ExportCatalogDialogBodyProps {
   onExportDownload?: (csvContent: string, filename: string) => void
   onOpenChange: (open: boolean) => void
   products: CatalogProduct[]
+  timeZone?: IndonesianTimeZone | null
 }
 
-function createExportFilename(prefix: string): string {
-  return `${prefix}-${formatWibDateStamp()}.csv`
+function createExportFilename(prefix: string, timeZone?: string): string {
+  return `${prefix}-${formatDateStampInTimeZone(new Date(), timeZone)}.csv`
 }
 
 function ExportCatalogDialogBody({
@@ -54,6 +57,7 @@ function ExportCatalogDialogBody({
   onExportDownload,
   onOpenChange,
   products,
+  timeZone,
 }: ExportCatalogDialogBodyProps) {
   const t = useTranslations('catalog')
   const formatter = useFormatter()
@@ -101,7 +105,7 @@ function ExportCatalogDialogBody({
       },
     })
 
-    const filename = createExportFilename(t('csv.filenamePrefix'))
+    const filename = createExportFilename(t('csv.filenamePrefix'), timeZone ?? undefined)
 
     triggerCsvDownload(csvContent, filename)
     onExportDownload?.(csvContent, filename)
@@ -236,6 +240,7 @@ export function ExportCatalogDialog({
   onOpenChange,
   open,
   products,
+  timeZone,
 }: ExportCatalogDialogProps) {
   const t = useTranslations('catalog')
   const tCommon = useTranslations('common')
@@ -252,6 +257,7 @@ export function ExportCatalogDialog({
           <ExportCatalogDialogBody
             filteredProducts={filteredProducts}
             products={products}
+            timeZone={timeZone}
             onExportDownload={onExportDownload}
             onOpenChange={onOpenChange}
           />

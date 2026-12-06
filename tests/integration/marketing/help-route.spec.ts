@@ -1,4 +1,4 @@
-import type { MockSessionResult } from '../../fixtures/session-fixture'
+import type { AuthSession } from '@/lib/auth/server'
 
 import { renderToReadableStream } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -110,7 +110,7 @@ describe('/help and /en/help RSC integration', () => {
   })
 
   it('renders unauthenticated /help and /en/help with Log in, Get started, 5 guides, 4 FAQs, and support links', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
     mockRootLocale.mockResolvedValue('id')
     const idStream = await renderToReadableStream(
@@ -172,7 +172,7 @@ describe('/help and /en/help RSC integration', () => {
   })
 
   it('renders authenticated /help and /en/help with Back to Dashboard linking to /dashboard', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(createMerchantSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(createMerchantSession())
 
     mockRootLocale.mockResolvedValue('id')
     const idStream = await renderToReadableStream(
@@ -201,8 +201,8 @@ describe('/help and /en/help RSC integration', () => {
 
   it('keeps the outer shell non-blocking while getSession is pending inside Suspense', async () => {
     const { promise: deferredSession, resolve: resolveSession } =
-      Promise.withResolvers<MockSessionResult>()
-    vi.spyOn(auth, 'getSession').mockReturnValue(deferredSession)
+      Promise.withResolvers<AuthSession | null>()
+    vi.spyOn(auth.api, 'getSession').mockReturnValue(deferredSession)
 
     mockRootLocale.mockResolvedValue('en')
     const pageElement = await HelpPage()

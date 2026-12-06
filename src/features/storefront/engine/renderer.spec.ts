@@ -1,6 +1,6 @@
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { ProductWithVariants } from '@/features/storefront'
 import type { StorefrontBlock } from '@/features/storefront/types'
 
@@ -42,26 +42,31 @@ function createRendererTenant(overrides: Partial<Tenant> = {}): Tenant {
     siteActiveUntil: null,
     slug: 'kopi-artisan-nusantara',
     status: 'published',
+    timeZone: 'Asia/Jakarta',
     transactionIntent: 'direct_order',
     updatedAt: new Date(),
     operatingHours: {
-      closeTime: '22:00',
       isOpen: true,
-      openTime: '08:00',
+      schedules: [
+        { close: '22:00', day: 'monday', isClosed: false, open: '08:00' },
+        { close: '', day: 'sunday', isClosed: true, open: '' },
+      ],
     },
     ...overrides,
   }
 }
 
 function renderStorefront({
-  categories,
+  categories = [],
   config,
-  products,
+  locale = 'id',
+  products = [],
   tenant,
 }: {
-  categories: Category[]
+  categories?: Category[]
   config?: StorefrontConfig
-  products: ProductWithVariants[]
+  locale?: 'id' | 'en'
+  products?: ProductWithVariants[]
   tenant: Tenant
 }) {
   return renderToStaticMarkup(
@@ -71,11 +76,13 @@ function renderStorefront({
       React.createElement(RoastCraftRenderer, {
         categories,
         config,
+        locale,
         products,
         tenant,
         chrome: createTestStorefrontChromeLabels({
-          locale: 'id',
+          locale,
           tenantName: tenant.name,
+          timeZone: tenant.timeZone,
         }),
       }),
     ),
@@ -96,6 +103,7 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
     expect(markup).toContain('Kopi Susu Gula Aren')
     expect(markup).toContain('data-slot="storefront-layout-shell"')
     expect(markup).toContain('data-theme="roast-craft"')
+    expect(markup).toContain('08:00 - 22:00')
   })
 
   it('renders Retail tenant storefront using the same RoastCraftRenderer without businessType coupling', () => {
@@ -118,8 +126,8 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
     const blocks: StorefrontBlock[] = ROAST_CRAFT_MANIFEST.defaultBlocks
     const retailConfig: StorefrontConfig = {
       id: 'cfg-retail-1',
+      blocks,
       organizationId: retailTenant.id,
-      sections: blocks,
       status: 'published',
       updatedAt: new Date(),
       theme: {
@@ -142,7 +150,7 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
   })
 
   it('normalizes legacy 6-section configs cleanly via normalizeStorefrontBlocks and StorefrontConfigSchema before rendering', () => {
-    const legacySections: StorefrontSection[] = [
+    const legacySections = [
       {
         id: 'sec-hero',
         type: 'hero',
@@ -168,14 +176,14 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
 
     const normalized = normalizeStorefrontBlocks(legacySections)
     const validated = StorefrontConfigSchema.parse({
-      sections: normalized,
+      blocks: normalized,
       theme: { layoutId: 'modern', themeColor: '#C6936B' },
     })
 
     const legacyConfig: StorefrontConfig = {
       id: 'cfg-legacy-1',
+      blocks: validated.blocks,
       organizationId: fnbTenant.id,
-      sections: validated.sections as StorefrontBlock[],
       status: 'published',
       theme: validated.theme,
       updatedAt: new Date(),
@@ -191,5 +199,41 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
     expect(markup).toContain('Legacy Coffee Roasters')
     expect(markup).toContain('Bandung Origin')
     expect(markup).toContain('Kopi Susu Gula Aren')
+  })
+
+  it('renders WITA and WIT operating hours timezone labels from tenant.timeZone', () => {
+    const operatingHoursConfig: StorefrontConfig = {
+      id: 'cfg-tz-1',
+      organizationId: 'tenant-tz-1',
+      status: 'published',
+      theme: { layoutId: 'modern' },
+      updatedAt: new Date(),
+      blocks: [
+        {
+          id: 'blk-hours',
+          type: 'operating_hours',
+          content: {},
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 1,
+        },
+      ],
+    }
+
+    const witaIdMarkup = renderStorefront({
+      config: operatingHoursConfig,
+      locale: 'id',
+      tenant: createRendererTenant({ id: 'tenant-tz-1', timeZone: 'Asia/Makassar' }),
+    })
+    expect(witaIdMarkup).toContain('Waktu Indonesia Tengah (WITA)')
+    expect(witaIdMarkup).not.toContain('Waktu Indonesia Barat (WIB)')
+
+    const witEnMarkup = renderStorefront({
+      config: operatingHoursConfig,
+      locale: 'en',
+      tenant: createRendererTenant({ id: 'tenant-tz-1', timeZone: 'Asia/Jayapura' }),
+    })
+    expect(witEnMarkup).toContain('Eastern Indonesia Time (WIT)')
+    expect(witEnMarkup).not.toContain('Western Indonesia Time (WIB)')
   })
 })

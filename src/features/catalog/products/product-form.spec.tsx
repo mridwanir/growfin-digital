@@ -379,7 +379,7 @@ describe('ProductForm', () => {
       .element(page.getByRole('heading', { name: 'Delete "Kopi Susu Spesial"?' }))
       .toBeVisible()
 
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: 'Delete product' }).click()
 
     expect(deleteProductAction).toHaveBeenCalledWith({ productId: existing.id })
@@ -676,5 +676,70 @@ describe('ProductForm', () => {
     await page.getByRole('button', { name: 'Toggle activity' }).click()
     await page.getByRole('button', { name: 'Toggle activity' }).click()
     await expect.element(page.getByText('Database temporarily unavailable')).not.toBeInTheDocument()
+  })
+
+  it('submits updated variant option sortOrder in edit mode when only option order changes', async () => {
+    const existing = createMockProduct({
+      variants: [
+        {
+          id: 'var-size',
+          name: 'Size',
+          productId: 'prod-1',
+          required: true,
+          options: [
+            {
+              id: 'opt-small',
+              label: 'Small',
+              priceModifier: 0,
+              sortOrder: 0,
+              variantId: 'var-size',
+            },
+            {
+              id: 'opt-large',
+              label: 'Large',
+              priceModifier: 5000,
+              sortOrder: 1,
+              variantId: 'var-size',
+            },
+          ],
+        },
+      ],
+    })
+
+    vi.mocked(updateProductAction).mockResolvedValueOnce({
+      data: {
+        ...existing,
+        variants: [
+          {
+            ...existing.variants[0],
+            options: [
+              { ...existing.variants[0].options[1], sortOrder: 0 },
+              { ...existing.variants[0].options[0], sortOrder: 1 },
+            ],
+          },
+        ],
+      },
+    })
+
+    await renderForm({ initialProduct: existing, mode: 'edit' })
+
+    await page.getByRole('button', { name: 'Move option 2 up from Size' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    expect(updateProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        productId: existing.id,
+        variants: [
+          {
+            name: 'Size',
+            required: true,
+            options: [
+              { label: 'Large', priceModifier: 5000, sortOrder: 0 },
+              { label: 'Small', priceModifier: 0, sortOrder: 1 },
+            ],
+          },
+        ],
+      }),
+    )
   })
 })

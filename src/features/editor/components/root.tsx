@@ -50,9 +50,9 @@ export function StorefrontEditorRoot({
     state.dispatchPreviewSelectBlock(state.selectedBlockId)
 
     const unsubscribe = store.subscribe((nextState, prevState) => {
-      if (nextState.sections !== prevState.sections || nextState.theme !== prevState.theme) {
+      if (nextState.blocks !== prevState.blocks || nextState.theme !== prevState.theme) {
         nextState.dispatchPreviewUpdate({
-          sections: nextState.sections,
+          blocks: nextState.blocks,
           theme: nextState.theme,
         })
       }
@@ -84,7 +84,7 @@ export function StorefrontEditorRoot({
 
       const nextId = typeof payload.blockId === 'string' ? payload.blockId : null
       const currentState = store.getState()
-      if (nextId && !currentState.sections.some(b => b.id === nextId)) {
+      if (nextId && !currentState.blocks.some(b => b.id === nextId)) {
         return
       }
       if (nextId !== currentState.selectedBlockId) {

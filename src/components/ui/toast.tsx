@@ -24,9 +24,16 @@ function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
   return <ToastPrimitive.Portal data-slot="toast-portal" {...props} />
 }
 
-function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
+function ToastViewport({
+  className,
+  viewportLabel,
+  ...props
+}: ToastPrimitive.Viewport.Props & {
+  viewportLabel?: string
+}) {
   return (
     <ToastPrimitive.Viewport
+      {...(viewportLabel !== undefined ? { 'aria-label': viewportLabel } : {})}
       data-slot="toast-viewport"
       className={cn(
         'pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
@@ -37,10 +44,12 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   )
 }
 
-function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
+function Toast({ className, tabIndex = -1, ...props }: ToastPrimitive.Root.Props) {
   return (
     <ToastPrimitive.Root
+      aria-hidden={undefined}
       data-slot="toast"
+      tabIndex={tabIndex}
       className={cn(
         'group/toast bg-raised text-body border-subtle shadow-floating focus-visible:outline-focus pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full origin-bottom rounded-lg border will-change-transform outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2',
         '[--gap:0.75rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--offset-y:calc(var(--toast-offset-y)*-1+calc(var(--toast-index)*var(--gap)*-1)+var(--toast-swipe-movement-y))] [--peek:0.75rem] [--scale:calc(max(0,1-(var(--toast-index)*0.1)))] [--shrink:calc(1-var(--scale))]',
@@ -115,12 +124,16 @@ function ToastAction({
 function ToastClose({
   className,
   children,
+  closeLabel,
   render = <Button size="icon-sm" variant="ghost" />,
   ...props
-}: ToastPrimitive.Close.Props) {
+}: ToastPrimitive.Close.Props & {
+  closeLabel?: string
+}) {
   return (
     <ToastPrimitive.Close
-      aria-label="Close toast"
+      aria-hidden={undefined}
+      aria-label={closeLabel}
       data-slot="toast-close"
       render={render}
       className={cn(
@@ -171,7 +184,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
-function ToastList() {
+function ToastList({ closeLabel }: { closeLabel?: string }) {
   const { toasts } = ToastPrimitive.useToastManager()
 
   return toasts.map(toastItem => (
@@ -183,19 +196,28 @@ function ToastList() {
           <ToastDescription />
         </div>
         <ToastAction />
-        <ToastClose />
+        <ToastClose closeLabel={closeLabel} />
       </ToastContent>
     </Toast>
   ))
 }
 
-function Toaster({ children, toastManager = toast, ...props }: ToastPrimitive.Provider.Props) {
+function Toaster({
+  children,
+  closeLabel,
+  toastManager = toast,
+  viewportLabel,
+  ...props
+}: ToastPrimitive.Provider.Props & {
+  closeLabel?: string
+  viewportLabel?: string
+}) {
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
-        <ToastViewport>
-          <ToastList />
+        <ToastViewport viewportLabel={viewportLabel}>
+          <ToastList closeLabel={closeLabel} />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>

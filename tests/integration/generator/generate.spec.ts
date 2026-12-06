@@ -91,19 +91,15 @@ const mockWebsiteOutput: GeneratedWebsiteData = generatedWebsiteSchema.parse({
     category: 'Coffee Shop & Roastery',
     city: 'Jakarta Selatan',
     googleMapsUrl: 'https://maps.google.com/?cid=123456789',
+    heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
+    heroTitle: 'Nikmati Kopi Senja Autentik',
     phone: '6281234567890',
     tagline: 'Secangkir Kopi Terbaik di Jakarta',
-    brandingContent: {
-      heroSubtitle: 'Diseduh dengan biji kopi pilihan nusantara',
-      heroTitle: 'Nikmati Kopi Senja Autentik',
-      tagline: 'Secangkir Kopi Terbaik di Jakarta',
-    },
     operatingHours: {
-      closeTime: '22:00',
-      openTime: '08:00',
       raw: 'Senin - Minggu: 08:00 - 22:00',
+      schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
-    themeConfig: {
+    theme: {
       fbType: 'DINE_IN',
       layoutId: 'fnb-theme-classic',
       themeColor: '#78350f',
@@ -175,7 +171,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
         return HttpResponse.json({ output_text: JSON.stringify(mockOpenAiSeed) })
       }),
     )
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const [{ value: beforeOrgCount }] = await db.select({ value: count() }).from(tenants)
 
@@ -202,7 +198,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
         return HttpResponse.json({ output_text: JSON.stringify(mockOpenAiSeed) })
       }),
     )
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ userId: `no-tenant-user-${Date.now()}` }),
     )
 
@@ -223,7 +219,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
     const fixture = await createTestTenant({ name: 'Bad Req Cafe', userId })
     cleanups.push(fixture.cleanup)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
     )
 
@@ -273,7 +269,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
         return HttpResponse.json({ output_text: JSON.stringify(mockOpenAiSeed) })
       }),
     )
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
     )
 
@@ -333,7 +329,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       }),
     )
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
     )
 
@@ -380,14 +376,15 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       .where(eq(storefrontConfigs.organizationId, fixture.tenantId))
     expect(persistedConfigs).toHaveLength(2)
     for (const cfg of persistedConfigs) {
-      expect(cfg.sections.find(s => s.id === 'sec-hero')?.content).toEqual({
+      expect(cfg.blocks.find(s => s.type === 'hero')?.content).toEqual({
+        showOperationalBadge: true,
         subtitle: 'Diseduh dengan biji kopi pilihan nusantara',
         title: 'Nikmati Kopi Senja Autentik',
       })
-      expect(cfg.sections.find(s => s.id === 'sec-footer')?.content).toEqual({
+      expect(cfg.blocks.find(s => s.type === 'storefront_footer')?.content).toEqual({
         tagline: 'Secangkir Kopi Terbaik di Jakarta',
       })
-      expect(cfg.sections.find(s => s.id === 'sec-reviews')?.content).toEqual({})
+      expect(cfg.blocks.find(s => s.type === 'reviews')?.content).toEqual({})
     }
 
     // Assert Categories, Products, Variants, Variant Options inserted for fixture.tenantId
@@ -431,7 +428,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
     cleanups.push(fixture.cleanup)
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
     )
 
@@ -550,7 +547,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
         })
       }),
     )
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
     )
 
@@ -588,7 +585,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       const userId = `ratelimit-dist-user-${Date.now()}`
       const fixture = await createTestTenant({ name: 'Dist Rate Limit Cafe', userId })
       cleanups.push(fixture.cleanup)
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
       )
 
@@ -672,7 +669,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       const userId = `ratelimit-500-user-${Date.now()}`
       const fixture = await createTestTenant({ name: 'Outage 500 Cafe', userId })
       cleanups.push(fixture.cleanup)
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
       )
 
@@ -702,7 +699,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       const userId = `ratelimit-timeout-user-${Date.now()}`
       const fixture = await createTestTenant({ name: 'Outage Timeout Cafe', userId })
       cleanups.push(fixture.cleanup)
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
       )
 

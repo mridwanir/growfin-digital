@@ -80,7 +80,7 @@
     "letsTalk": "Let's Talk",
     "lifetime": "Lifetime",
     "mostPopular": "Most Popular",
-    "paidAtValue": "{dateTime} WIB",
+    "paidAtValue": "{dateTime} {tzAbbr}",
     "paymentKinds": {
       "domain_renewal": "Domain Renewal",
       "tier_activation": "Plan Activation",

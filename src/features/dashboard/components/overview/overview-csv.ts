@@ -1,10 +1,12 @@
 import type { OverviewCsvLabels } from '../labels'
 import type { TenantAnalyticsMetrics } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { serializeCsv } from '@/lib/csv'
 import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import {
   formatActivityBucketLabel,
@@ -24,6 +26,7 @@ export type { OverviewCsvLabels }
 export interface SerializeOverviewCsvOptions {
   labels: OverviewCsvLabels
   locale?: AppLocale
+  timeZone?: IndonesianTimeZone | string | null
 }
 
 export function serializeOverviewReportToCsv(
@@ -31,8 +34,9 @@ export function serializeOverviewReportToCsv(
   options: SerializeOverviewCsvOptions,
 ): string {
   const resolvedLocale = resolveSupportedLocale(options.locale)
+  const resolvedTimeZone = resolveIndonesianTimeZone(options.timeZone ?? report.metrics.timeZone)
   const { labels } = options
-  const formatter = createLocaleFormatter(resolvedLocale)
+  const formatter = createLocaleFormatter(resolvedLocale, resolvedTimeZone)
   const { metrics, tenantName, tenantSlug } = report
   const generatedAt = report.generatedAt ?? new Date()
 

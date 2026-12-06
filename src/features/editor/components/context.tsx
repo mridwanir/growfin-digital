@@ -38,7 +38,6 @@ export function useEditorActions() {
       reorderBlocks: state.reorderBlocks,
       setActiveViewport: state.setActiveViewport,
       setPreviewIframe: state.setPreviewIframe,
-      setPublishNotification: state.setPublishNotification,
       setSaveStatus: state.setSaveStatus,
       setSelectedBlockId: state.setSelectedBlockId,
       toggleBlockVisibility: state.toggleBlockVisibility,
@@ -52,7 +51,7 @@ export function useEditorActions() {
 export function useSelectedBlock(): StorefrontBlock | undefined {
   return useEditorStore(state =>
     state.selectedBlockId
-      ? state.sections.find(block => block.id === state.selectedBlockId)
+      ? state.blocks.find(block => block.id === state.selectedBlockId)
       : undefined,
   )
 }
@@ -74,7 +73,6 @@ export function useEditorSaveStatus() {
       isDiscarding: state.isDiscarding,
       isPublishing: state.isPublishing,
       publishError: state.publishError,
-      publishNotification: state.publishNotification,
       saveStatus: state.saveStatus,
     })),
   )

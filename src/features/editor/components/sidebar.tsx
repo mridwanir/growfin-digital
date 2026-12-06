@@ -6,7 +6,7 @@ import type { StorefrontBlockType, StorefrontRegion } from '@/features/storefron
 import { cn } from 'cn'
 import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { Button } from '@/components/ui/button'
@@ -76,6 +76,16 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
     sections: true,
   })
   const [openAddRegion, setOpenAddRegion] = useState<StorefrontRegion | null>(null)
+  const [statusMessage, setStatusMessage] = useState('')
+  const moveButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const pendingFocusRef = useRef<{ blockId: string; direction: 'down' | 'up' } | null>(null)
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (!pending) return
+    pendingFocusRef.current = null
+    moveButtonRefs.current.get(`${pending.blockId}:${pending.direction}`)?.focus()
+  }, [sidebarBlocks])
 
   const categoryNameById = new Map(categories.map(category => [category.id, category.name]))
 
@@ -94,6 +104,33 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
   function getScopedCategoryHint(block: SidebarBlockItem): string | null {
     if (block.type !== 'catalog_grid' || !block.categoryId) return null
     return categoryNameById.get(block.categoryId) ?? null
+  }
+
+  function handleMoveBlock(
+    block: SidebarBlockItem,
+    index: number,
+    regionTotal: number,
+    regionLabel: string,
+    direction: 'down' | 'up',
+  ) {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= regionTotal) {
+      return
+    }
+    if (targetIndex === 0) {
+      pendingFocusRef.current = { blockId: block.id, direction: 'down' }
+    } else if (targetIndex === regionTotal - 1) {
+      pendingFocusRef.current = { blockId: block.id, direction: 'up' }
+    }
+    moveBlock(block.id, direction)
+    setStatusMessage(
+      t('sidebar.moveBlockStatus', {
+        region: regionLabel,
+        section: getBlockLabel(block.type),
+        to: String(targetIndex + 1),
+        total: String(regionTotal),
+      }),
+    )
   }
 
   return (
@@ -228,25 +265,57 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
 
                           <div className="flex shrink-0 items-center gap-3">
                             <Button
+                              ref={el => {
+                                const refKey = `${block.id}:up`
+                                if (el) {
+                                  moveButtonRefs.current.set(refKey, el)
+                                } else {
+                                  moveButtonRefs.current.delete(refKey)
+                                }
+                              }}
                               aria-label={t('sidebar.moveBlockUp', { section: label })}
                               className="text-secondary hover:text-primary"
                               disabled={isFirst}
                               size="icon-sm"
                               type="button"
                               variant="ghost"
-                              onClick={() => moveBlock(block.id, 'up')}
+                              onClick={() =>
+                                handleMoveBlock(
+                                  block,
+                                  index,
+                                  regionBlocks.length,
+                                  regionLabel,
+                                  'up',
+                                )
+                              }
                             >
                               <ChevronUp />
                             </Button>
 
                             <Button
+                              ref={el => {
+                                const refKey = `${block.id}:down`
+                                if (el) {
+                                  moveButtonRefs.current.set(refKey, el)
+                                } else {
+                                  moveButtonRefs.current.delete(refKey)
+                                }
+                              }}
                               aria-label={t('sidebar.moveBlockDown', { section: label })}
                               className="text-secondary hover:text-primary"
                               disabled={isLast}
                               size="icon-sm"
                               type="button"
                               variant="ghost"
-                              onClick={() => moveBlock(block.id, 'down')}
+                              onClick={() =>
+                                handleMoveBlock(
+                                  block,
+                                  index,
+                                  regionBlocks.length,
+                                  regionLabel,
+                                  'down',
+                                )
+                              }
                             >
                               <ChevronDown />
                             </Button>
@@ -279,6 +348,9 @@ export function StorefrontEditorSidebar({ className }: StorefrontEditorSidebarPr
           )
         })}
       </div>
+      <p aria-live="polite" className="sr-only" role="status">
+        {statusMessage}
+      </p>
     </aside>
   )
 }

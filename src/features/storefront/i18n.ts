@@ -1,4 +1,5 @@
 import type { TransactionIntent } from '@/db/schema/auth'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 export interface StorefrontHeaderNavLabels {
   closed: string
@@ -74,6 +75,7 @@ export interface StorefrontOperatingHoursLabels {
   openNow: string
   phoneLabel: string
   timezoneLabel: string
+  timezoneLabels?: Record<IndonesianTimeZone, string>
   weekdays: readonly [string, string, string, string, string, string, string]
   weeklyScheduleTitle: string
 }
@@ -283,7 +285,8 @@ export interface StorefrontChromeMessages {
   readonly intake: StorefrontIntakeLabels
   readonly intents: StorefrontIntentsLabels
   readonly mobileCartBar: StorefrontMobileCartBarLabels
-  readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'weekdays'> & {
+  readonly operatingHours: Omit<StorefrontOperatingHoursLabels, 'timezoneLabels' | 'weekdays'> & {
+    readonly timezoneLabels: Record<IndonesianTimeZone, string>
     readonly weekdays: {
       readonly friday: string
       readonly monday: string
@@ -338,6 +341,7 @@ export function mapStorefrontMessagesToChromeLabels(
     },
     operatingHours: {
       ...storefront.operatingHours,
+      timezoneLabels: { ...storefront.operatingHours.timezoneLabels },
       weekdays: [
         storefront.operatingHours.weekdays.monday,
         storefront.operatingHours.weekdays.tuesday,

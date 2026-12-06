@@ -1,8 +1,4 @@
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000
-
-export function formatWibDateStamp(date: Date = new Date()): string {
-  return new Date(date.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10)
-}
+export { formatDateStampInTimeZone } from '@/lib/i18n/timezone'
 
 export function triggerCsvDownload(csvContent: string, filename: string): void {
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' })

@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
+import { Toaster } from '@/components/ui/toast'
 import {
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
@@ -26,14 +27,20 @@ import { StorefrontEditor } from './index'
 import '@/styles/globals.css'
 
 function renderEditor(ui: ReactNode) {
+  const messages = getTestMessagesForLocale('en')
   return render(ui, {
     wrapper: ({ children }) => (
       <NextIntlClientProvider
         locale="en"
-        messages={{ editor: getTestMessagesForLocale('en').editor }}
+        messages={{ editor: messages.editor }}
         timeZone="Asia/Jakarta"
       >
-        {children}
+        <Toaster
+          closeLabel={messages.common.toast.closeLabel}
+          viewportLabel={messages.common.toast.viewportLabel}
+        >
+          {children}
+        </Toaster>
       </NextIntlClientProvider>
     ),
   })
@@ -48,6 +55,7 @@ const mockTenant: Tenant = {
   id: 'fnb-tenant-123',
   name: 'Kopi Artisan Senopati',
   address: 'Jl. Senopati No. 12',
+  businessType: 'fnb',
   category: 'Cafe & Coffee Shop',
   city: 'Jakarta Selatan',
   createdAt: new Date(),
@@ -55,16 +63,20 @@ const mockTenant: Tenant = {
   defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: null,
+  googlePlaceId: null,
+  googlePlaceTypes: null,
+  logo: null,
+  metadata: null,
   operatingHours: {},
-  organizationId: null,
   packageTier: 'growth',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'published',
+  timeZone: 'Asia/Jakarta',
+  transactionIntent: 'direct_order',
   updatedAt: new Date(),
-  userId: null,
-} as unknown as Tenant
+}
 
 const mockPreviewChrome = createTestStorefrontChromeLabels({
   locale: 'id',
@@ -127,11 +139,12 @@ const mockFnbProduct = {
   ],
 }
 
-const initialSections: StorefrontSection[] = [
+const initialBlocks: StorefrontBlock[] = [
   {
     id: 'sec-hero',
     type: 'hero',
     isVisible: true,
+    region: 'sections',
     sortOrder: 1,
     content: {
       description: 'Nikmati seduhan kopi terbaik setiap hari.',
@@ -144,8 +157,9 @@ const initialSections: StorefrontSection[] = [
   },
   {
     id: 'sec-catalog',
-    type: 'catalog',
+    type: 'catalog_grid',
     isVisible: true,
+    region: 'sections',
     sortOrder: 2,
     content: {
       description: 'Pilihan biji kopi dan minuman segar.',
@@ -157,6 +171,7 @@ const initialSections: StorefrontSection[] = [
     id: 'sec-reviews',
     type: 'reviews',
     isVisible: true,
+    region: 'sections',
     sortOrder: 3,
     content: {
       description: 'Pendapat pelanggan setia kami.',
@@ -168,8 +183,8 @@ const initialSections: StorefrontSection[] = [
 
 const initialConfig: StorefrontConfig = {
   id: 'cfg-e2e-test',
+  blocks: initialBlocks,
   organizationId: mockTenant.id,
-  sections: initialSections,
   status: 'draft',
   updatedAt: new Date(),
   theme: {
@@ -227,7 +242,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Kopi Specialty Nusantara' }),
@@ -246,7 +261,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({
@@ -268,7 +283,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ primaryButtonText: 'Order Online Sekarang' }),
@@ -289,7 +304,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-catalog',
               content: expect.objectContaining({ title: 'Daftar Kopi & Minuman' }),
@@ -311,7 +326,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-reviews',
               content: expect.objectContaining({
@@ -364,7 +379,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-catalog', sortOrder: 1 }),
             expect.objectContaining({
               id: 'sec-hero',
@@ -387,7 +402,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-reviews', isVisible: false }),
           ]),
         }),
@@ -409,7 +424,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-catalog',
               sortOrder: 1,
@@ -441,7 +456,7 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({ id: 'sec-reviews', isVisible: true }),
           ]),
         }),
@@ -577,12 +592,14 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(page.getByText('Kopi Artisan Terbaik')).toBeVisible()
     await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
 
-    // 5. Publish -> Calls saveStorefrontDraftAction + publishStorefrontDraftAction and shows status
+    // 5. Publish -> Calls saveStorefrontDraftAction + publishStorefrontDraftAction and shows Toaster confirmation
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockPublish).toHaveBeenCalledTimes(1)
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Storefront published successfully')
+    expect(document.querySelector('[data-slot="publish-toast"]')).toBeNull()
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport.getByText('Storefront published successfully')).toBeVisible()
   })
 
   it('synchronizes block selection pill and accent reset between StorefrontEditor and StorefrontPreviewClient', async () => {

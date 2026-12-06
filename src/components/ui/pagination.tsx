@@ -9,7 +9,6 @@ import { buttonVariants } from '@/components/ui/button'
 function Pagination({ className, ...props }: React.ComponentProps<'nav'>) {
   return (
     <nav
-      aria-label="pagination"
       className={cn('mx-auto flex w-full justify-center', className)}
       data-slot="pagination"
       role="navigation"
@@ -50,54 +49,60 @@ function PaginationLink({ className, isActive, size = 'icon', ...props }: Pagina
 }
 
 function PaginationPrevious({
+  'aria-label': ariaLabel,
   className,
-  text = 'Previous',
+  text,
   ...props
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label="Go to previous page"
+      aria-label={ariaLabel ?? text}
       className={cn('pl-2.5!', className)}
       size="default"
       {...props}
     >
       <ChevronLeftIcon aria-hidden="true" className="rtl:rotate-180" data-icon="inline-start" />
-      <span className="hidden sm:block">{text}</span>
+      {text ? <span className="hidden sm:block">{text}</span> : null}
     </PaginationLink>
   )
 }
 
 function PaginationNext({
+  'aria-label': ariaLabel,
   className,
-  text = 'Next',
+  text,
   ...props
 }: React.ComponentProps<typeof PaginationLink> & { text?: string }) {
   return (
     <PaginationLink
-      aria-label="Go to next page"
+      aria-label={ariaLabel ?? text}
       className={cn('pr-2.5!', className)}
       size="default"
       {...props}
     >
-      <span className="hidden sm:block">{text}</span>
+      {text ? <span className="hidden sm:block">{text}</span> : null}
       <ChevronRightIcon aria-hidden="true" className="rtl:rotate-180" data-icon="inline-end" />
     </PaginationLink>
   )
 }
 
-function PaginationEllipsis({ className, ...props }: React.ComponentProps<'span'>) {
+function PaginationEllipsis({
+  className,
+  label,
+  ...props
+}: React.ComponentProps<'span'> & { label?: string }) {
   return (
     <span
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
-        "text-secondary flex size-9 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
+        "text-secondary flex size-10 items-center justify-center [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
     >
       <MoreHorizontalIcon aria-hidden="true" />
-      <span className="sr-only">More pages</span>
+      {label ? <span className="sr-only">{label}</span> : null}
     </span>
   )
 }

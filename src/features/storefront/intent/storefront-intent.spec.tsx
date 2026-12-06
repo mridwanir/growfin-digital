@@ -330,7 +330,6 @@ describe('StorefrontIntent Compound Primitives (Browser Mode)', () => {
       const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
       const landlineTenant = {
         ...mockStorefrontTenant,
-        brandingContent: {},
         phone: '0215551234',
         waNumber: '',
       }

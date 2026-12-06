@@ -52,7 +52,7 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
   const { event, metadata, slug } = parsed.data
 
   const [tenant] = await db
-    .select({ id: tenants.id })
+    .select({ id: tenants.id, timeZone: tenants.timeZone })
     .from(tenants)
     .where(or(eq(tenants.slug, slug), eq(tenants.customDomain, slug)))
     .limit(1)
@@ -61,7 +61,7 @@ export async function handleAnalyticsTrack(request: NextRequest): Promise<Respon
   }
 
   const userAgent = request.headers.get('user-agent') || ''
-  const visitorHash = computeVisitorHash(rawIp, userAgent, tenant.id)
+  const visitorHash = computeVisitorHash(rawIp, userAgent, tenant.id, tenant.timeZone)
   const acquisition = parseAcquisition(request, event)
   const eventData: AnalyticsEventData | null = metadata ?? null
 

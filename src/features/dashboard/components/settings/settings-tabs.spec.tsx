@@ -40,13 +40,13 @@ function createMockTenant(overrides: Partial<TenantSettingsData> = {}): TenantSe
     operatingHours: {
       isOpen: true,
       schedules: [
-        { close: '21:00', closed: false, day: 'monday', open: '08:00' },
-        { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
-        { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
-        { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
-        { close: '22:00', closed: false, day: 'friday', open: '08:00' },
-        { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
-        { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+        { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
+        { close: '21:00', day: 'tuesday', isClosed: false, open: '08:00' },
+        { close: '21:00', day: 'wednesday', isClosed: false, open: '08:00' },
+        { close: '21:00', day: 'thursday', isClosed: false, open: '08:00' },
+        { close: '22:00', day: 'friday', isClosed: false, open: '08:00' },
+        { close: '22:00', day: 'saturday', isClosed: false, open: '09:00' },
+        { close: '18:00', day: 'sunday', isClosed: true, open: '09:00' },
       ],
     },
     ...overrides,
@@ -79,6 +79,7 @@ function createMockTenantSettings(
     siteActiveUntil: tenant.siteActiveUntil ?? null,
     slug: tenant.slug,
     status: tenant.status ?? 'draft',
+    timeZone: tenant.timeZone ?? 'Asia/Jakarta',
     transactionIntent: tenant.transactionIntent ?? 'direct_order',
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -175,6 +176,9 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
     await page.getByText('English (en)').click()
     await expect.element(page.getByRole('radio', { name: /English \(en\)/i })).toBeChecked()
 
+    await page.getByRole('combobox', { name: /Timezone/i }).click()
+    await page.getByRole('option', { name: /WITA — Central Indonesia/i }).click()
+
     await page.getByRole('button', { name: 'Save' }).click()
 
     await vi.waitFor(() => {
@@ -187,6 +191,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
           city: 'Jakarta Selatan',
           defaultLocale: 'en',
           phone: '6281999888777',
+          timeZone: 'Asia/Makassar',
           transactionIntent: 'direct_order',
         }),
       )
@@ -264,13 +269,13 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
         operatingHours: {
           isOpen: false,
           schedules: [
-            { close: '20:30', closed: false, day: 'monday', open: '08:00' },
-            { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
-            { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
-            { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
-            { close: '22:00', closed: false, day: 'friday', open: '08:00' },
-            { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
-            { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+            { close: '20:30', day: 'monday', isClosed: false, open: '08:00' },
+            { close: '21:00', day: 'tuesday', isClosed: false, open: '08:00' },
+            { close: '21:00', day: 'wednesday', isClosed: false, open: '08:00' },
+            { close: '21:00', day: 'thursday', isClosed: false, open: '08:00' },
+            { close: '22:00', day: 'friday', isClosed: false, open: '08:00' },
+            { close: '22:00', day: 'saturday', isClosed: false, open: '09:00' },
+            { close: '18:00', day: 'sunday', isClosed: true, open: '09:00' },
           ],
         },
       })

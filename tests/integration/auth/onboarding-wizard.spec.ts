@@ -119,7 +119,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
   describe('step 2: store onboarding action (createStoreOnboardingAction)', () => {
     it('rejects unauthenticated requests with Unauthorized error', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const result = await createStoreOnboardingAction({
         name: 'Toko Kopi Kenangan',
@@ -134,7 +134,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
     })
 
     it('validates required store inputs and returns fieldErrors', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
       )
 
@@ -156,7 +156,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
     it('rejects malformed operatingHours payloads structurally with validationErrors', async () => {
       const invalidSlug = `invalid-hours-${Date.now()}`
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
       )
 
@@ -166,7 +166,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         phone: '081234567890',
         slug: invalidSlug,
         operatingHours: {
-          schedules: [{ close: '22:00', day: 'monday', open: 800 as never }],
+          schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: 800 as never }],
         },
       })
 
@@ -188,7 +188,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug: existingSlug,
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
       )
 
@@ -210,7 +210,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       const reservedSlugs = ['id', 'en', 'admin', 'help', 'api', 'static'] as const
 
       for (const reservedSlug of reservedSlugs) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ userId: createdUserId || 'test-user-id' }),
         )
 
@@ -231,7 +231,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         })
       }
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
       )
       const englishResult = await createStoreOnboardingAction({
@@ -266,7 +266,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         }),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
       )
 
@@ -286,7 +286,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         },
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: createdUserId || 'test-user-id' }),
       )
 
@@ -394,14 +394,14 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       await db
         .insert(sessionTable)
         .values({
-          id: sessionFixture.data!.session.id,
-          expiresAt: sessionFixture.data!.session.expiresAt,
-          token: sessionFixture.data!.session.token,
-          userId: sessionFixture.data!.user.id,
+          id: sessionFixture.session.id,
+          expiresAt: sessionFixture.session.expiresAt,
+          token: sessionFixture.session.token,
+          userId: sessionFixture.user.id,
         })
         .onConflictDoNothing()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionFixture)
 
       const result = await createStoreOnboardingAction({
         name: storeName,
@@ -414,9 +414,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         googlePlaceTypes: { primaryType: 'coffee_shop', types: ['coffee_shop', 'cafe'] },
         phone,
         slug,
+        timeZone: 'Asia/Makassar',
         transactionIntent: 'direct_order',
         operatingHours: {
-          monday: { close: '22:00', isOpen: true, open: '08:00' },
+          isOpen: true,
+          schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
         },
       })
 
@@ -428,8 +430,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       if (!result.data) return
       expect(result.data.redirectUrl).toBe('/dashboard')
       expect(result.data.aiSeedSucceeded).toBe(true)
-      expect(result.data.organizationId).toBeDefined()
-      createdOrgId = result.data.organizationId
+      expect(result.data.tenantId).toBeDefined()
+      expect(result.data.tenant.id).toBe(result.data.tenantId)
+      expect('organization' in result.data).toBe(false)
+      expect('organizationId' in result.data).toBe(false)
+      createdOrgId = result.data.tenantId
 
       // Assert organization entity created with merchant-confirmed fields and normalized phone
       const [org] = await db.select().from(organization).where(eq(organization.id, createdOrgId))
@@ -442,6 +447,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(org.phone).toBe('6281298765432')
       expect(org.address).toBe('Jl. Braga No. 12')
       expect(org.city).toBe('Bandung')
+      expect(org.timeZone).toBe('Asia/Makassar')
       expect(org.googlePlaceId).toBe('ChIJ_test_place_123')
       expect(org.googleMapsUrl).toBe('https://maps.google.com/?cid=998877')
       expect(org.googlePlaceTypes).toEqual({
@@ -457,7 +463,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         .from(member)
         .where(eq(member.organizationId, createdOrgId))
       expect(ownerMember).toBeDefined()
-      expect(ownerMember.userId).toBe(sessionFixture.data!.user.id)
+      expect(ownerMember.userId).toBe(sessionFixture.user.id)
       expect(ownerMember.role).toBe('owner')
 
       // Assert draft and published storefront_configs provisioned with Roast Craft defaults, AI hero copy, zero Chrome headings, zero reviews
@@ -476,8 +482,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       const publishedConfig = configs.find(c => c.status === 'published')
       expect(draftConfig?.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       expect(publishedConfig?.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-      expect(draftConfig?.sections).toEqual(expectedConfigs[0].sections)
-      expect(publishedConfig?.sections).toEqual(expectedConfigs[1].sections)
+      expect(draftConfig?.blocks).toEqual(expectedConfigs[0].blocks)
+      expect(publishedConfig?.blocks).toEqual(expectedConfigs[1].blocks)
 
       // Assert status: 'active' catalog rows persisted atomically
       const persistedCategories = await db
@@ -512,7 +518,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       const [updatedSession] = await db
         .select()
         .from(sessionTable)
-        .where(eq(sessionTable.id, sessionFixture.data!.session.id))
+        .where(eq(sessionTable.id, sessionFixture.session.id))
       expect(updatedSession?.activeOrganizationId).toBe(createdOrgId)
 
       // Assert zero custom active organization cookie writes
@@ -563,8 +569,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         if (!result.data) return
         liveOrgId = result.data.tenantId
 
-        const refreshedSession = await auth.getSession(liveHeaders)
-        expect(refreshedSession.data?.session.activeOrganizationId).toBe(liveOrgId)
+        const refreshedSession = await auth.api.getSession({ headers: liveHeaders })
+        expect(refreshedSession?.session.activeOrganizationId).toBe(liveOrgId)
         expect(mockCookieStore.set).not.toHaveBeenCalled()
       } finally {
         if (liveOrgId) {
@@ -585,14 +591,14 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       await db
         .insert(sessionTable)
         .values({
-          id: sessionFixture.data!.session.id,
-          expiresAt: sessionFixture.data!.session.expiresAt,
-          token: sessionFixture.data!.session.token,
+          id: sessionFixture.session.id,
+          expiresAt: sessionFixture.session.expiresAt,
+          token: sessionFixture.session.token,
           userId: fallbackUserId,
         })
         .onConflictDoNothing()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionFixture)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionFixture)
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       server.use(mockOpenAiError(503, { error: { message: 'OpenAI upstream unavailable' } }))
 
@@ -611,7 +617,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
       expect(result.data.aiSeedSucceeded).toBe(false)
       expect(result.data.redirectUrl).toBe('/dashboard')
-      const fallbackOrgId = result.data.organizationId
+      const fallbackOrgId = result.data.tenantId
 
       try {
         const [org] = await db.select().from(organization).where(eq(organization.id, fallbackOrgId))
@@ -637,7 +643,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         for (const config of configs) {
           expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
           const expectedForStatus = expectedEmptyDefaults.find(c => c.status === config.status)
-          expect(config.sections).toEqual(expectedForStatus?.sections)
+          expect(config.blocks).toEqual(expectedForStatus?.blocks)
         }
 
         // Now OpenAI recovers and merchant retries via POST /api/generate
@@ -695,14 +701,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
             })
           }),
         )
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce({
-          error: null,
-          data: {
-            user: sessionFixture.data!.user,
-            session: {
-              ...sessionFixture.data!.session,
-              activeOrganizationId: fallbackOrgId,
-            },
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce({
+          user: sessionFixture.user,
+          session: {
+            ...sessionFixture.session,
+            activeOrganizationId: fallbackOrgId,
           },
         })
 
@@ -725,19 +728,19 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           .from(storefrontConfigs)
           .where(eq(storefrontConfigs.organizationId, fallbackOrgId))
         for (const cfg of updatedConfigs) {
-          expect(cfg.sections.find(s => s.type === 'hero')?.content).toEqual({
+          expect(cfg.blocks.find(s => s.type === 'hero')?.content).toEqual({
             showOperationalBadge: true,
             subtitle: 'Perawatan rambut profesional',
             title: 'Salon Fallback Cantik',
           })
-          expect(cfg.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({
+          expect(cfg.blocks.find(s => s.type === 'storefront_footer')?.content).toEqual({
             tagline: 'Tampil percaya diri setiap hari',
           })
         }
       } finally {
         consoleErrorSpy.mockRestore()
         await cleanupTenantRecords(fallbackOrgId)
-        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.data!.session.id))
+        await db.delete(sessionTable).where(eq(sessionTable.id, sessionFixture.session.id))
         if (fallbackUserId !== createdUserId) {
           await db.delete(user).where(eq(user.id, fallbackUserId))
         }
@@ -751,7 +754,9 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       try {
-        vi.spyOn(auth, 'getSession').mockRejectedValueOnce(new Error('Fatal auth session crash'))
+        vi.spyOn(auth.api, 'getSession').mockRejectedValueOnce(
+          new Error('Fatal auth session crash'),
+        )
         const authCrashResult = await createStoreOnboardingAction({
           name: 'Toko Auth Error Test',
           category: 'Retail',
@@ -759,11 +764,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           slug: `${errorSlug}-auth`,
         })
         expect(authCrashResult).toEqual({
-          serverError: 'Terjadi kesalahan',
+          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
         expect(JSON.stringify(authCrashResult)).not.toContain('Fatal auth session crash')
 
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ userId: errorUserId }),
         )
         vi.mocked(headers).mockResolvedValue(
@@ -819,7 +824,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           }),
         )
 
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ userId: raceUserId }),
         )
 
@@ -848,7 +853,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
             HttpResponse.json({ error: { message: 'Skip AI seed' } }, { status: 503 }),
           ),
         )
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ userId: crypto.randomUUID() }),
         )
 
@@ -875,7 +880,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
   describe('onboarding route guard (DashboardGuard)', () => {
     it('redirects unauthenticated merchant to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         DashboardGuard({
@@ -888,7 +893,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
     it('redirects authenticated merchant with zero organizations to /onboarding', async () => {
       const zeroOrgUserId = `zero-user-${Date.now()}`
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ userId: zeroOrgUserId }),
       )
 
@@ -908,7 +913,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         userId: orgUserId,
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: orgUserId,

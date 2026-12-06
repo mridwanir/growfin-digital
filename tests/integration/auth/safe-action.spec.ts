@@ -229,7 +229,7 @@ describe('shared next-safe-action clients and middleware', () => {
 
   describe('authActionClient', () => {
     it('fails closed with localized unauthorized error when session is missing', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
       const protectedAction = authActionClient
         .inputSchema(z.object({ locale: z.enum(['id', 'en']).optional(), value: z.string() }))
@@ -254,7 +254,7 @@ describe('shared next-safe-action clients and middleware', () => {
         email: 'owner@meracikweb.id',
         userId: 'user-auth-1',
       })
-      vi.spyOn(auth, 'getSession').mockResolvedValue(merchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(merchantSession)
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
@@ -274,7 +274,7 @@ describe('shared next-safe-action clients and middleware', () => {
         data: {
           email: 'owner@meracikweb.id',
           locale: 'en',
-          sessionToken: merchantSession.data?.session.token,
+          sessionToken: merchantSession.session.token,
           userId: 'user-auth-1',
           value: 'ok',
         },
@@ -307,12 +307,12 @@ describe('shared next-safe-action clients and middleware', () => {
           tenantId: ctx.tenant.id,
         }))
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
       expect(await tenantScopedAction({ label: 'test' })).toEqual({
         serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: null,
           userId: userAId,
@@ -325,7 +325,7 @@ describe('shared next-safe-action clients and middleware', () => {
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixtureB.tenantId,
           userId: userAId,
@@ -337,7 +337,7 @@ describe('shared next-safe-action clients and middleware', () => {
     })
 
     it('provides typed session, user, tenant, tenants, and locale for owned active Tenant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixtureA.tenantId,
           userId: userAId,
@@ -440,7 +440,7 @@ describe('shared next-safe-action clients and middleware', () => {
           userId,
         })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(authSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(authSession())
       expect(await dbErrorAction({ scenario: 'duplicate' })).toEqual({
         serverError: 'Data duplikat sudah ada',
       })
@@ -449,12 +449,12 @@ describe('shared next-safe-action clients and middleware', () => {
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(authSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(authSession())
       expect(await dbErrorAction({ scenario: 'foreign_key' })).toEqual({
         serverError: 'Referenced record not found',
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(authSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(authSession())
       expect(await dbErrorAction({ scenario: 'invalid_uuid' })).toEqual({
         serverError: 'Invalid identifier format',
       })

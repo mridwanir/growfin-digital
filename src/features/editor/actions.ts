@@ -1,8 +1,6 @@
 'use server'
 
-import type { LegacySectionType } from './schemas'
 import type { StorefrontBlock, StorefrontConfig, StorefrontTheme } from '@/db/schema/storefront'
-import type { StorefrontBlockType, StorefrontRegion } from '@/features/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
@@ -84,11 +82,11 @@ function collectNestedErrors(node: unknown, target: string[]) {
 
 function flattenDraftValidationErrors(validationErrors: {
   _errors?: string[]
-  sections?: unknown
+  blocks?: unknown
   theme?: unknown
 }) {
   const formErrors: string[] = []
-  const fieldErrors: { sections?: string[]; theme?: string[] } = {}
+  const fieldErrors: { blocks?: string[]; theme?: string[] } = {}
 
   if (Array.isArray(validationErrors._errors)) {
     for (const message of validationErrors._errors) {
@@ -96,11 +94,11 @@ function flattenDraftValidationErrors(validationErrors: {
     }
   }
 
-  if (validationErrors.sections !== undefined) {
-    const sections: string[] = []
-    collectNestedErrors(validationErrors.sections, sections)
-    if (sections.length > 0) {
-      fieldErrors.sections = sections
+  if (validationErrors.blocks !== undefined) {
+    const blocks: string[] = []
+    collectNestedErrors(validationErrors.blocks, blocks)
+    if (blocks.length > 0) {
+      fieldErrors.blocks = blocks
     }
   }
 
@@ -120,12 +118,12 @@ function throwConfigValidationErrors(
   issues: ReadonlyArray<{ message: string; path: PropertyKey[] }>,
 ): never {
   const formErrors: string[] = []
-  const sectionErrors: string[] = []
+  const blockErrors: string[] = []
   const themeErrors: string[] = []
   for (const issue of issues) {
     const rootKey = issue.path[0]
-    if (rootKey === 'sections') {
-      pushUniqueError(sectionErrors, issue.message)
+    if (rootKey === 'blocks') {
+      pushUniqueError(blockErrors, issue.message)
     } else if (rootKey === 'theme') {
       pushUniqueError(themeErrors, issue.message)
     } else {
@@ -134,34 +132,25 @@ function throwConfigValidationErrors(
   }
   returnValidationErrors(buildSaveDraftSchema(commonT), {
     ...(formErrors.length > 0 ? { _errors: formErrors } : {}),
-    ...(sectionErrors.length > 0 ? { sections: { _errors: sectionErrors } } : {}),
+    ...(blockErrors.length > 0 ? { blocks: { _errors: blockErrors } } : {}),
     ...(themeErrors.length > 0 ? { theme: { _errors: themeErrors } } : {}),
   })
 }
 
-function resolveSanitizedSections(
-  rawSections:
-    | ReadonlyArray<{
-        id: string
-        type: StorefrontBlockType | LegacySectionType
-        content: Record<string, unknown>
-        isVisible: boolean
-        region?: StorefrontRegion
-        sortOrder: number
-      }>
-    | undefined,
+function resolveSanitizedBlocks(
+  rawBlocks: ReadonlyArray<StorefrontBlock> | undefined,
   theme: StorefrontTheme | undefined,
   customCtaLabels: boolean,
   locale: AppLocale,
 ): StorefrontBlock[] | undefined {
-  if (rawSections === undefined) {
+  if (rawBlocks === undefined) {
     return undefined
   }
 
   const commonT = createLocaleTranslator(locale, 'common')
   let normalizedBlocks: StorefrontBlock[]
   try {
-    normalizedBlocks = normalizeStorefrontBlocks(rawSections, commonT)
+    normalizedBlocks = normalizeStorefrontBlocks(rawBlocks, commonT)
   } catch (error) {
     if (error instanceof z.ZodError) {
       throwConfigValidationErrors(commonT, error.issues)
@@ -170,14 +159,14 @@ function resolveSanitizedSections(
   }
 
   const configValidation = buildStorefrontConfigSchema(commonT).safeParse({
-    sections: normalizedBlocks,
+    blocks: normalizedBlocks,
     theme,
   })
   if (!configValidation.success) {
     throwConfigValidationErrors(commonT, configValidation.error.issues)
   }
 
-  const validatedBlocks = configValidation.data.sections as StorefrontBlock[]
+  const validatedBlocks = configValidation.data.blocks
   return customCtaLabels ? validatedBlocks : stripUnauthorizedCustomCtaOverrides(validatedBlocks)
 }
 
@@ -191,8 +180,8 @@ export const saveStorefrontDraftAction = tenantActionClient
   )
   .action(async ({ ctx, parsedInput }): Promise<StorefrontConfig> => {
     const entitlements = resolveTenantEntitlements(ctx.tenant)
-    const sanitizedSections = resolveSanitizedSections(
-      parsedInput.sections,
+    const sanitizedBlocks = resolveSanitizedBlocks(
+      parsedInput.blocks,
       parsedInput.theme,
       entitlements.capabilities.customCtaLabels,
       ctx.locale,
@@ -219,8 +208,8 @@ export const saveStorefrontDraftAction = tenantActionClient
       if (parsedInput.theme !== undefined) {
         updateValues.theme = parsedInput.theme
       }
-      if (sanitizedSections !== undefined) {
-        updateValues.sections = sanitizedSections
+      if (sanitizedBlocks !== undefined) {
+        updateValues.blocks = sanitizedBlocks
       }
 
       const [updated] = await db
@@ -241,18 +230,18 @@ export const saveStorefrontDraftAction = tenantActionClient
         )
         .limit(1)
 
-      const initialSections =
-        sanitizedSections ??
-        (published?.sections
-          ? normalizeStorefrontBlocks(published.sections)
+      const initialBlocks =
+        sanitizedBlocks ??
+        (published?.blocks
+          ? normalizeStorefrontBlocks(published.blocks)
           : normalizeStorefrontBlocks(DEFAULT_STOREFRONT_BLOCKS))
       const initialTheme = parsedInput.theme ?? published?.theme ?? DEFAULT_STOREFRONT_THEME
 
       const [inserted] = await db
         .insert(storefrontConfigs)
         .values({
+          blocks: initialBlocks,
           organizationId: ctx.tenant.id,
-          sections: initialSections,
           status: 'draft',
           theme: initialTheme,
           updatedAt: now,
@@ -309,7 +298,7 @@ export const publishStorefrontDraftAction = tenantActionClient.action(
         const [updated] = await tx
           .update(storefrontConfigs)
           .set({
-            sections: draft.sections,
+            blocks: draft.blocks,
             theme: draft.theme,
             updatedAt: now,
           })
@@ -320,8 +309,8 @@ export const publishStorefrontDraftAction = tenantActionClient.action(
         const [inserted] = await tx
           .insert(storefrontConfigs)
           .values({
+            blocks: draft.blocks,
             organizationId: ctx.tenant.id,
-            sections: draft.sections,
             status: 'published',
             theme: draft.theme,
             updatedAt: now,
@@ -392,7 +381,7 @@ export const discardStorefrontDraftAction = tenantActionClient.action(
       const [updated] = await db
         .update(storefrontConfigs)
         .set({
-          sections: published.sections,
+          blocks: published.blocks,
           theme: published.theme,
           updatedAt: now,
         })
@@ -403,8 +392,8 @@ export const discardStorefrontDraftAction = tenantActionClient.action(
       const [inserted] = await db
         .insert(storefrontConfigs)
         .values({
+          blocks: published.blocks,
           organizationId: ctx.tenant.id,
-          sections: published.sections,
           status: 'draft',
           theme: published.theme,
           updatedAt: now,
@@ -422,7 +411,7 @@ export const discardStorefrontDraftAction = tenantActionClient.action(
     revalidatePath('/dashboard/editor')
     return {
       ...draftRecord,
-      sections: normalizeStorefrontBlocks(draftRecord.sections),
+      blocks: normalizeStorefrontBlocks(draftRecord.blocks),
     }
   },
 )

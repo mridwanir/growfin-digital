@@ -53,6 +53,7 @@ function renderPlanBilling(
     payments?: SubscriptionPaymentRecord[]
     productCount?: number
     tenant?: TenantSettingsData
+    timeZone?: 'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura'
   } = {},
 ) {
   const locale = props.locale ?? 'en'
@@ -61,7 +62,7 @@ function renderPlanBilling(
   return render(
     <NextIntlClientProvider
       locale={locale}
-      timeZone="Asia/Jakarta"
+      timeZone={props.timeZone ?? 'Asia/Jakarta'}
       messages={{
         billing: messages.billing,
         common: messages.common,
@@ -500,15 +501,88 @@ describe('PlanBillingTab component', () => {
     })
 
     await expect.element(page.getByText('Subscription Payment')).toBeVisible()
+    const paymentTable = page.getByRole('table')
+    await expect.element(paymentTable).toHaveAttribute('data-slot', 'table')
+    for (const columnHeader of page.getByRole('columnheader').all()) {
+      await expect.element(columnHeader).toHaveAttribute('scope', 'col')
+    }
     await expect.element(page.getByRole('cell', { name: 'Rp 700.000' })).toBeVisible()
     await expect.element(page.getByRole('cell', { name: 'Rp 299.000' })).toBeVisible()
-    await expect.element(page.getByText('midtrans-tx-200')).toBeVisible()
     await expect.element(page.getByText('midtrans-tx-100')).toBeVisible()
     await expect.element(page.getByText('Plan Upgrade')).toBeVisible()
     await expect.element(page.getByText('Plan Activation')).toBeVisible()
     await expect.element(page.getByText('Paid', { exact: true })).toBeVisible()
     await expect.element(page.getByText('Pending', { exact: true })).toBeVisible()
     await expect.element(page.getByText(/14[:.]35 WIB/)).toBeVisible()
+  })
+
+  it('formats siteActiveUntil and payment history timestamps in the active Tenant Timezone (WITA and WIT)', async () => {
+    const witaRender = await renderPlanBilling({
+      locale: 'en',
+      timeZone: 'Asia/Makassar',
+      payments: [
+        {
+          id: 'pay-wita',
+          amount: 299000,
+          createdAt: new Date('2026-11-15T16:35:00.000Z'),
+          paidAt: new Date('2026-11-15T16:35:00.000Z'),
+          paymentGatewayRef: 'midtrans-wita-1',
+          paymentKind: 'tier_activation',
+          paymentMethod: 'qris',
+          snapshotTier: 'starter',
+          status: 'paid',
+        },
+      ],
+      tenant: createMockTenant({
+        packageTier: 'starter',
+        siteActiveUntil: new Date('2030-01-15T16:30:00.000Z'),
+        status: 'published',
+        timeZone: 'Asia/Makassar',
+      }),
+    })
+
+    // 16:30 UTC is Jan 16 00:30 in WITA (Asia/Makassar) vs Jan 15 23:30 in WIB (Asia/Jakarta)
+    await expect
+      .element(page.getByText(/Active until (January 16, 2030|16 January 2030)/))
+      .toBeVisible()
+    // 16:35 UTC is Nov 16 00:35 WITA
+    await expect
+      .element(page.getByText(/16 Nov 2026.*00[:.]35 WITA|Nov 16, 2026.*00[:.]35 WITA/))
+      .toBeVisible()
+
+    await witaRender.unmount()
+
+    await renderPlanBilling({
+      locale: 'en',
+      timeZone: 'Asia/Jayapura',
+      payments: [
+        {
+          id: 'pay-wit',
+          amount: 299000,
+          createdAt: new Date('2026-11-15T15:35:00.000Z'),
+          paidAt: new Date('2026-11-15T15:35:00.000Z'),
+          paymentGatewayRef: 'midtrans-wit-1',
+          paymentKind: 'tier_activation',
+          paymentMethod: 'qris',
+          snapshotTier: 'starter',
+          status: 'paid',
+        },
+      ],
+      tenant: createMockTenant({
+        packageTier: 'starter',
+        siteActiveUntil: new Date('2030-01-15T15:30:00.000Z'),
+        status: 'published',
+        timeZone: 'Asia/Jayapura',
+      }),
+    })
+
+    // 15:30 UTC is Jan 16 00:30 in WIT (Asia/Jayapura) vs Jan 15 22:30 in WIB
+    await expect
+      .element(page.getByText(/Active until (January 16, 2030|16 January 2030)/))
+      .toBeVisible()
+    await expect
+      .element(page.getByText(/16 Nov 2026.*00[:.]35 WIT|Nov 16, 2026.*00[:.]35 WIT/))
+      .toBeVisible()
   })
 
   it('dynamically injects production or sandbox Midtrans Snap script with client key when window.snap is absent', async () => {

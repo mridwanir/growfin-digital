@@ -62,7 +62,7 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: tenantFixture.tenantId,
           userId: merchantUserId,
@@ -130,7 +130,7 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
   })
 
   it('replaces variant groups and negative/zero/positive priceModifier options atomically inside db.transaction', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: tenantFixture.tenantId,
         userId: merchantUserId,

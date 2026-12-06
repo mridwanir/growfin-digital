@@ -23,6 +23,7 @@ import {
 } from '@/lib/config/business-types'
 import { isReservedSlug } from '@/lib/config/routing'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { resolveDefaultTimeZoneForLocation } from '@/lib/i18n/timezone'
 import {
   ActionAuthError,
   ActionServerError,
@@ -46,8 +47,6 @@ const slugValidationErrorSchema = z.object({ slug: z.string() })
 
 export interface CreateStoreOnboardingData {
   aiSeedSucceeded: boolean
-  organization?: Tenant
-  organizationId: string
   redirectUrl: string
   slug: string
   tenant: Tenant
@@ -85,6 +84,7 @@ export const createStoreOnboardingAction = authActionClient
       operatingHours,
       phone,
       slug,
+      timeZone,
       transactionIntent,
     } = parsedInput
 
@@ -97,6 +97,12 @@ export const createStoreOnboardingAction = authActionClient
     const normalizedGoogleMapsUrl = googleMapsUrl || null
     const resolvedBusinessType =
       businessType !== undefined ? businessType : resolveBusinessTypeForCategory(category)
+    const resolvedTimeZone =
+      timeZone ??
+      resolveDefaultTimeZoneForLocation({
+        address: normalizedAddress,
+        city: normalizedCity,
+      })
     const resolvedIntent = transactionIntent ?? getDefaultIntentForCategory(category)
 
     if (isReservedSlug(normalizedSlug)) {
@@ -156,6 +162,7 @@ export const createStoreOnboardingAction = authActionClient
             siteActiveUntil: null,
             slug: normalizedSlug,
             status: 'draft',
+            timeZone: resolvedTimeZone,
             transactionIntent: resolvedIntent,
           })
           .returning()
@@ -178,8 +185,8 @@ export const createStoreOnboardingAction = authActionClient
 
         await tx.insert(storefrontConfigs).values(
           defaultConfigs.map(cfg => ({
+            blocks: cfg.blocks,
             organizationId: newOrg.id,
-            sections: cfg.sections,
             status: cfg.status,
             theme: cfg.theme,
           })),
@@ -204,8 +211,6 @@ export const createStoreOnboardingAction = authActionClient
 
       return {
         aiSeedSucceeded: Boolean(seed),
-        organization: createdOrg,
-        organizationId: createdOrg.id,
         redirectUrl: '/dashboard',
         slug: createdOrg.slug,
         tenant: createdOrg,

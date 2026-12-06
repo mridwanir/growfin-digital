@@ -1,10 +1,20 @@
+import type { z } from 'zod'
+
 import type {
   Acquisition,
   AnalyticsEvent,
   AnalyticsEventData,
   NewAnalyticsEvent,
 } from './analytics'
-import type { BusinessType, SubscriptionTier, Tenant, TransactionIntent } from './auth'
+import type {
+  BusinessType,
+  DailySchedule,
+  GooglePlaceTypesPayload,
+  OperatingHours,
+  SubscriptionTier,
+  Tenant,
+  TransactionIntent,
+} from './auth'
 import type {
   Category,
   NewCategory,
@@ -13,12 +23,20 @@ import type {
   ProductStatus,
   ProductVariant,
   productVariants,
+  SpecificationItem,
   VariantOption,
   variantOptions,
 } from './catalog'
 import type { NewStorefrontConfig, StorefrontConfig } from './storefront'
 import type { NewSubscriptionPayment, SubscriptionPayment } from './subscription-payments'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
+import type { acquisitionSchema, analyticsEventDataSchema } from '@/lib/schemas/analytics'
+import type { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import type { specificationItemSchema } from '@/lib/schemas/catalog'
+import type { operatingHoursSchema } from '@/lib/schemas/operating-hours'
+import type { StorefrontBlock, StorefrontTheme } from '@/lib/schemas/storefront'
+import type { indonesianTimeZoneSchema } from '@/lib/schemas/timezone'
 
 import { getTableColumns } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
@@ -92,7 +110,16 @@ describe('Organization schema definition (Issue 12)', () => {
 
     expect(columns).toHaveProperty('operatingHours')
     expect(columns.operatingHours.dataType).toBe('object json')
-
+    expectTypeOf<Tenant['operatingHours']>().toEqualTypeOf<z.infer<
+      typeof operatingHoursSchema
+    > | null>()
+    expectTypeOf<Tenant['googlePlaceTypes']>().toEqualTypeOf<z.infer<
+      typeof googlePlaceTypesSchema
+    > | null>()
+    expectTypeOf<OperatingHours>().toEqualTypeOf<z.infer<typeof operatingHoursSchema>>()
+    expectTypeOf<GooglePlaceTypesPayload>().toEqualTypeOf<z.infer<typeof googlePlaceTypesSchema>>()
+    expectTypeOf<keyof DailySchedule>().toEqualTypeOf<'day' | 'open' | 'close' | 'isClosed'>()
+    expectTypeOf<keyof OperatingHours>().toEqualTypeOf<'isOpen' | 'raw' | 'schedules'>()
     expect(columns).toHaveProperty('phone')
     expect(columns).toHaveProperty('city')
     expect(columns).toHaveProperty('address')
@@ -429,6 +456,16 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
 
     expectTypeOf<AnalyticsEvent['acquisition']>().toEqualTypeOf<Acquisition | null>()
     expectTypeOf<AnalyticsEvent['eventData']>().toEqualTypeOf<AnalyticsEventData | null>()
+    expectTypeOf<AnalyticsEvent['acquisition']>().toEqualTypeOf<z.infer<
+      typeof acquisitionSchema
+    > | null>()
+    expectTypeOf<AnalyticsEvent['eventData']>().toEqualTypeOf<z.infer<
+      typeof analyticsEventDataSchema
+    > | null>()
+    expectTypeOf<Product['specifications']>().toEqualTypeOf<SpecificationItem[] | null>()
+    expectTypeOf<Product['specifications']>().toEqualTypeOf<Array<
+      z.infer<typeof specificationItemSchema>
+    > | null>()
 
     const columns = getTableColumns(analyticsEvents)
     expect(columns.acquisition.dataType).toBe('object json')
@@ -489,5 +526,46 @@ describe('Catalog schema lifecycle, SKU, and lowStockThreshold (Ticket 108)', ()
     expect(skuUniqueIdx).toBeDefined()
     expect(skuUniqueIdx?.config.unique).toBe(true)
     expect(skuUniqueIdx?.config.where).toBeDefined()
+  })
+})
+
+describe('Storefront schema leaf consolidation (Ticket 208)', () => {
+  it('maps storefront_configs.blocks to PostgreSQL sections column with StorefrontBlock[] and StorefrontTheme types', () => {
+    const columns = getTableColumns(storefrontConfigs)
+    expect(columns).toHaveProperty('blocks')
+    expect(columns).not.toHaveProperty('sections')
+    expect(columns.blocks.name).toBe('sections')
+    expect(columns.blocks.dataType).toBe('object json')
+    expect(columns.blocks.notNull).toBe(true)
+    expect(columns.blocks.hasDefault).toBe(true)
+    expect(columns.blocks.default).toEqual([])
+
+    expect(columns.theme.name).toBe('theme')
+    expect(columns.theme.dataType).toBe('object json')
+    expect(columns.theme.notNull).toBe(true)
+    expect(columns.theme.hasDefault).toBe(true)
+    expect(columns.theme.default).toEqual({})
+
+    expectTypeOf<StorefrontConfig['blocks']>().toEqualTypeOf<StorefrontBlock[]>()
+    expectTypeOf<StorefrontConfig['theme']>().toEqualTypeOf<StorefrontTheme>()
+  })
+})
+
+describe('Organization Indonesian Tenant Timezone column (Ticket 211 / ADR-0020)', () => {
+  it('adds allowlisted timeZone column defaulting to Asia/Jakarta with check constraint', () => {
+    const columns = getTableColumns(organization)
+    expect(columns).toHaveProperty('timeZone')
+    expect(columns.timeZone.name).toBe('time_zone')
+    expect(columns.timeZone.dataType).toBe('string')
+    expect(columns.timeZone.notNull).toBe(true)
+    expect(columns.timeZone.default).toBe('Asia/Jakarta')
+    expectTypeOf<Tenant['timeZone']>().toEqualTypeOf<IndonesianTimeZone>()
+    expectTypeOf<Tenant['timeZone']>().toEqualTypeOf<z.infer<typeof indonesianTimeZoneSchema>>()
+
+    const tableConfig = getTableConfig(organization)
+    const timeZoneCheck = tableConfig.checks.find(
+      chk => chk.name === 'organization_time_zone_check',
+    )
+    expect(timeZoneCheck).toBeDefined()
   })
 })

@@ -44,6 +44,7 @@ const mockTenant: Tenant = {
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'draft',
+  timeZone: 'Asia/Jakarta',
   transactionIntent: 'direct_order',
   updatedAt: new Date(),
 }
@@ -72,8 +73,8 @@ const mockBlocks: StorefrontBlock[] = [
 
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-canvas-1',
+  blocks: mockBlocks,
   organizationId: mockTenant.id,
-  sections: mockBlocks,
   status: 'draft',
   updatedAt: new Date(),
   theme: {

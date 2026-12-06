@@ -38,7 +38,7 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
   })
 
   it('returns 401 JSON when unauthenticated', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const request = new NextRequest(
       'http://localhost:3000/api/onboarding/slug-availability?slug=kopi-senja',
@@ -51,7 +51,7 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
   })
 
   it('returns available: false with reason invalid for empty, malformed, or overlong slugs', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ userId: `slug-invalid-user-${Date.now()}` }),
     )
 
@@ -70,7 +70,7 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
   })
 
   it('rejects all RESERVED_SLUGS with available: false and reason reserved', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ userId: `slug-reserved-user-${Date.now()}` }),
     )
 
@@ -101,7 +101,7 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
     cleanups.push(fixture.cleanup)
 
     // Authenticated onboarding user with zero tenants can check slug availability
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ userId: `onboarding-new-user-${Date.now()}` }),
     )
 
@@ -148,7 +148,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
         return HttpResponse.json({})
       }),
     )
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const request = new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
       body: JSON.stringify({ placeId: 'ChIJunauth123' }),
@@ -163,7 +163,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
   })
 
   it('returns 400 JSON on invalid JSON, empty input, http:// URLs, or non-Google Maps hosts', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ userId: `maps-validation-user-${Date.now()}` }),
     )
 
@@ -222,7 +222,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const userId = `cache-user-${Date.now()}`
     const sessionA = createMerchantSession({ userId })
     const sessionB = createMerchantSession({ userId })
-    vi.spyOn(auth, 'getSession').mockResolvedValue(sessionA)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(sessionA)
 
     let resolveCalls = 0
     let detailsCalls = 0
@@ -313,7 +313,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     expect(resolveCalls).toBe(1)
     expect(detailsCalls).toBe(1)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(sessionB)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionB)
     const otherSessionRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJcachedCafe123' }),
@@ -331,7 +331,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
   })
 
   it('returns candidates for generic search URLs and caches repeated lookups', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ userId: `candidates-user-${Date.now()}` }),
     )
 
@@ -393,7 +393,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
   it('enforces per-user rate limit with 429 fallbackToManual without calling Google Places', async () => {
     const userId = `ratelimit-user-${Date.now()}`
     const session = createMerchantSession({ userId })
-    vi.spyOn(auth, 'getSession').mockResolvedValue(session)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
 
     let detailsCalls = 0
     server.use(
@@ -453,7 +453,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
   it('returns non-blocking fallbackToManual on NOT_FOUND and upstream 429/403/5xx/timeout without caching failures', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const session = createMerchantSession({ userId: `upstream-err-user-${Date.now()}` })
-    vi.spyOn(auth, 'getSession').mockResolvedValue(session)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
 
     try {
       server.use(
@@ -634,7 +634,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
 
     const userId = `redis-user-${Date.now()}`
     const session = createMerchantSession({ userId })
-    vi.spyOn(auth, 'getSession').mockResolvedValue(session)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
 
     const redisStore = new Map<string, string>()
     const setTtls: Array<{ key: string; ttl: number | null }> = []
@@ -771,7 +771,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
 
     const userId = `redis-outage-user-${Date.now()}`
     const session = createMerchantSession({ userId })
-    vi.spyOn(auth, 'getSession').mockResolvedValue(session)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
 
     let detailsCalls = 0
     server.use(

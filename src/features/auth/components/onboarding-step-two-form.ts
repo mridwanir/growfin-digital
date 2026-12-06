@@ -14,10 +14,8 @@ import { useTranslations } from 'next-intl'
 import { useMemo } from 'react'
 
 import { normalizeWaNumber } from '@/features/storefront'
-import {
-  hasStructuredWeeklySchedules,
-  normalizeWeeklySchedules,
-} from '@/lib/config/operating-hours'
+import { hasStructuredWeeklySchedules, resolveWeeklySchedules } from '@/lib/config/operating-hours'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/timezone'
 import { toFormFieldErrorsFromIssues } from '@/lib/safe-action-client'
 
 import { buildCreateStoreOnboardingSchema } from '../schemas'
@@ -70,6 +68,7 @@ export function createDefaultStep2Values(locale: AppLocale): CreateStoreOnboardi
     operatingHours: null,
     phone: '',
     slug: '',
+    timeZone: DEFAULT_TIME_ZONE,
     transactionIntent: 'direct_order',
   }
 }
@@ -84,14 +83,14 @@ export function normalizeStep2OperatingHours(
   const raw = typeof hours.raw === 'string' && hours.raw.trim() ? hours.raw.trim() : undefined
 
   if (hasStructuredWeeklySchedules(hours)) {
-    const schedules = normalizeWeeklySchedules(hours)
+    const schedules = resolveWeeklySchedules(hours)
     return {
       isOpen: hours.isOpen ?? true,
       ...(raw ? { raw } : {}),
       schedules: schedules.map(row => ({
         close: row.close,
-        closed: row.closed,
         day: row.day,
+        isClosed: row.isClosed,
         open: row.open,
       })),
     }
@@ -185,6 +184,7 @@ export function useOnboardingStepTwoForm({
         operatingHours: value.operatingHours,
         phone: normalizedPhone,
         slug: value.slug.trim().toLowerCase(),
+        timeZone: value.timeZone ?? DEFAULT_TIME_ZONE,
         transactionIntent: value.transactionIntent,
       }
 

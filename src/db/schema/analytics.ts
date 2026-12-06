@@ -1,40 +1,22 @@
+import type {
+  Acquisition,
+  AnalyticsEventData,
+  CartAddEventData,
+  CheckoutCompleteEventData,
+  ProductClickEventData,
+} from '@/lib/schemas/analytics'
+
 import { bigserial, index, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 import { organization } from './auth'
 
-// ---------------------------------------------------------------------------
-// Analytics Event JSONB Types
-// ---------------------------------------------------------------------------
-export interface Acquisition {
-  campaign?: string
-  medium?: string
-  referrer?: string
-  source?: string
+export type {
+  Acquisition,
+  AnalyticsEventData,
+  CartAddEventData,
+  CheckoutCompleteEventData,
+  ProductClickEventData,
 }
-
-export interface ProductClickEventData {
-  categoryId: string | null
-  productId: string
-}
-
-export interface CartAddEventData {
-  categoryId: string | null
-  productId: string
-  quantity: number
-}
-
-export interface CheckoutCompleteEventData {
-  fulfillmentMode?: 'DINE_IN' | 'TAKEAWAY' | 'PICKUP' | 'DELIVERY'
-  itemCount: number
-  items: Array<{ productId: string; quantity: number }>
-  transactionIntent: 'direct_order' | 'appointment_booking' | 'inquiry_quote' | 'reservation'
-}
-
-export type AnalyticsEventData =
-  | ProductClickEventData
-  | CartAddEventData
-  | CheckoutCompleteEventData
-
 // ---------------------------------------------------------------------------
 // Analytics Events Table
 // ---------------------------------------------------------------------------

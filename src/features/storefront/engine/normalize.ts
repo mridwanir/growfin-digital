@@ -4,7 +4,6 @@ import type {
   StorefrontBlockType,
   StorefrontRegion,
 } from '../types'
-import type { StorefrontSection } from '@/db/schema/storefront'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { getThemeManifest } from '../theme/manifest'
@@ -132,7 +131,7 @@ function toPendingBlock(
   if (!isValidRegion(resolvedRegion) || !MODERN_TYPE_SET.has(resolvedType)) {
     // Delegate to StorefrontConfigSchema so callers receive a structured ZodError
     buildStorefrontConfigSchema(tCommon).parse({
-      sections: [
+      blocks: [
         {
           id: typeof entry.id === 'string' ? entry.id : '',
           type: resolvedType,
@@ -161,7 +160,7 @@ function toPendingBlock(
 }
 
 export function normalizeStorefrontBlocks(
-  rawBlocks: readonly (StorefrontBlock | StorefrontSection | RawBlockRecord)[] | null | undefined,
+  rawBlocks: readonly (StorefrontBlock | RawBlockRecord)[] | null | undefined,
   tCommon?: LocaleTranslator<'common'>,
 ): StorefrontBlock[] {
   if (!Array.isArray(rawBlocks) || rawBlocks.length === 0) {
@@ -237,8 +236,7 @@ export function normalizeStorefrontBlocks(
     })
   }
 
-  return buildStorefrontConfigSchema(tCommon).parse({ sections: normalized })
-    .sections as StorefrontBlock[]
+  return buildStorefrontConfigSchema(tCommon).parse({ blocks: normalized }).blocks
 }
 
 export function getRegionBlocks<T extends Pick<StorefrontBlock, 'region' | 'sortOrder'>>(
@@ -250,13 +248,13 @@ export function getRegionBlocks<T extends Pick<StorefrontBlock, 'region' | 'sort
 
 export function hasVisibleHeaderNav(
   config?: {
-    sections?: ReadonlyArray<StorefrontBlock | StorefrontSection> | null
+    blocks?: ReadonlyArray<StorefrontBlock> | null
     theme?: { layoutId?: string | null } | null
   } | null,
 ): boolean {
   const manifest = getThemeManifest(config?.theme?.layoutId)
-  const entries: ReadonlyArray<StorefrontBlock | StorefrontSection> =
-    config?.sections && config.sections.length > 0 ? config.sections : manifest.defaultBlocks
+  const entries: ReadonlyArray<StorefrontBlock> =
+    config?.blocks && config.blocks.length > 0 ? config.blocks : manifest.defaultBlocks
   return entries.some(
     entry =>
       entry.isVisible &&

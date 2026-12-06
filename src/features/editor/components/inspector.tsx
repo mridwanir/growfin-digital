@@ -1,5 +1,7 @@
 'use client'
 
+import type { ReactNode } from 'react'
+
 import type {
   AnnouncementBarContent,
   CatalogGridContent,
@@ -17,12 +19,13 @@ import type {
   StoryContent,
   WhatsAppButtonContent,
 } from '@/features/storefront'
-import type { WeekdayKey } from '@/lib/config/operating-hours'
+import type { Weekday } from '@/lib/config/operating-hours'
 
 import { cn } from 'cn'
-import { Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { Button } from '@/components/ui/button'
@@ -41,7 +44,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
-import { normalizeWeekdayKey, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
+import { isWeekday, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
 
 import { useEditorActions, useEditorStore, useSelectedBlock } from './context'
 
@@ -76,7 +79,7 @@ const ALL_CATEGORIES_VALUE = '__all__'
 
 interface CanonicalDailySchedule {
   close: string
-  day: WeekdayKey
+  day: Weekday
   isClosed: boolean
   open: string
 }
@@ -130,13 +133,87 @@ function normalizeHexForColorInput(value: string | undefined, fallback: string):
   return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed : fallback
 }
 
+const galleryImageListCache = new WeakMap<object, GalleryBlockImage[]>()
+const inspectorSubListItemKeys = new WeakMap<object, string>()
+
+function hasOwnRecordProperty<K extends string>(
+  value: object,
+  key: K,
+): value is Record<K, unknown> {
+  return key in value
+}
+
+function isHeaderNavLink(value: unknown): value is HeaderNavLink {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    hasOwnRecordProperty(value, 'href') &&
+    typeof value.href === 'string' &&
+    hasOwnRecordProperty(value, 'label') &&
+    typeof value.label === 'string'
+  )
+}
+
+function isGalleryBlockImage(value: unknown): value is GalleryBlockImage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    hasOwnRecordProperty(value, 'imageUrl') &&
+    typeof value.imageUrl === 'string' &&
+    (!hasOwnRecordProperty(value, 'caption') ||
+      value.caption === undefined ||
+      typeof value.caption === 'string')
+  )
+}
+
+function isSerializedTestimonial(value: unknown): value is SerializedTestimonial {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    hasOwnRecordProperty(value, 'authorName') &&
+    typeof value.authorName === 'string' &&
+    hasOwnRecordProperty(value, 'quote') &&
+    typeof value.quote === 'string' &&
+    (!hasOwnRecordProperty(value, 'roleOrSource') ||
+      value.roleOrSource === undefined ||
+      typeof value.roleOrSource === 'string')
+  )
+}
+
+function getInspectorSubListItemKey(item: object): string {
+  const existing = inspectorSubListItemKeys.get(item)
+  if (existing) {
+    return existing
+  }
+  const created = crypto.randomUUID()
+  inspectorSubListItemKeys.set(item, created)
+  return created
+}
+
+function transferInspectorSubListItemKey(prevItem: object, nextItem: object): string {
+  const key = getInspectorSubListItemKey(prevItem)
+  inspectorSubListItemKeys.set(nextItem, key)
+  return key
+}
+
 function normalizeGalleryImages(raw: unknown): GalleryBlockImage[] {
   if (!Array.isArray(raw)) return []
+  const cached = galleryImageListCache.get(raw)
+  if (cached) return cached
+
   const result: GalleryBlockImage[] = []
+  let needsCache = false
   for (const item of raw) {
-    if (typeof item === 'string') {
+    if (isGalleryBlockImage(item)) {
+      result.push(item)
+    } else if (typeof item === 'string') {
+      needsCache = true
       result.push({ caption: '', imageUrl: item })
     } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+      needsCache = true
       const record = readBlockRecord(item)
       result.push({
         caption: readString(record, 'caption'),
@@ -144,12 +221,18 @@ function normalizeGalleryImages(raw: unknown): GalleryBlockImage[] {
       })
     }
   }
+  if (needsCache) {
+    galleryImageListCache.set(raw, result)
+  }
   return result
 }
 
 function normalizeNavLinks(raw: unknown): HeaderNavLink[] {
   if (!Array.isArray(raw)) return []
   return raw.map(item => {
+    if (isHeaderNavLink(item)) {
+      return item
+    }
     const record = readBlockRecord(item)
     return {
       href: readString(record, 'href'),
@@ -161,6 +244,9 @@ function normalizeNavLinks(raw: unknown): HeaderNavLink[] {
 function normalizeTestimonials(raw: unknown): SerializedTestimonial[] {
   if (!Array.isArray(raw)) return []
   return raw.map(item => {
+    if (isSerializedTestimonial(item)) {
+      return item
+    }
     const record = readBlockRecord(item)
     return {
       authorName: readString(record, 'authorName'),
@@ -174,13 +260,9 @@ function normalizeSchedules(raw: unknown): CanonicalDailySchedule[] {
   if (!Array.isArray(raw)) return []
   return raw.map(item => {
     const record = readBlockRecord(item)
-    const normalizedDay = normalizeWeekdayKey(readString(record, 'day')) ?? 'monday'
-    const isClosed =
-      record.isClosed !== undefined
-        ? Boolean(record.isClosed)
-        : record.closed !== undefined
-          ? Boolean(record.closed)
-          : record.isOpen === false
+    const rawDay = readString(record, 'day')
+    const normalizedDay = isWeekday(rawDay) ? rawDay : 'monday'
+    const isClosed = Boolean(record.isClosed)
     const open = readString(record, 'open') || '08:00'
     const close = readString(record, 'close') || '21:00'
     return {
@@ -190,6 +272,178 @@ function normalizeSchedules(raw: unknown): CanonicalDailySchedule[] {
       open,
     }
   })
+}
+
+interface KeyedInspectorSubListProps<T> {
+  addButtonLabel: string
+  blockId: string
+  fieldKey: string
+  items: T[]
+  listLabel: string
+  onAnnounce: (message: string) => void
+  onCreateItem: () => T
+  onUpdateItems: (nextItems: T[], options?: { coalesceKey?: string }) => void
+  renderItemFields: (options: {
+    index: number
+    item: T
+    itemKey: string
+    updateField: (nextItem: T, propName: string) => void
+  }) => ReactNode
+}
+
+function KeyedInspectorSubList<T extends object>({
+  addButtonLabel,
+  blockId,
+  fieldKey,
+  items,
+  listLabel,
+  onAnnounce,
+  onCreateItem,
+  onUpdateItems,
+  renderItemFields,
+}: KeyedInspectorSubListProps<T>) {
+  const t = useTranslations('editor')
+  const moveButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const pendingFocusRef = useRef<{ key: string; direction: 'down' | 'up' } | null>(null)
+
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (!pending) return
+    pendingFocusRef.current = null
+    moveButtonRefs.current.get(`${pending.key}:${pending.direction}`)?.focus()
+  }, [items])
+
+  const handleAdd = () => {
+    const nextItem = onCreateItem()
+    getInspectorSubListItemKey(nextItem)
+    onUpdateItems([...items, nextItem])
+  }
+
+  const handleRemove = (index: number) => {
+    onUpdateItems(items.filter((_, idx) => idx !== index))
+  }
+
+  const handleMove = (index: number, direction: 'down' | 'up', itemKey: string) => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1
+    if (targetIndex < 0 || targetIndex >= items.length) {
+      return
+    }
+    const nextItems = [...items]
+    const [movedItem] = nextItems.splice(index, 1)
+    if (!movedItem) {
+      return
+    }
+    nextItems.splice(targetIndex, 0, movedItem)
+
+    if (targetIndex === 0) {
+      pendingFocusRef.current = { key: itemKey, direction: 'down' }
+    } else if (targetIndex === nextItems.length - 1) {
+      pendingFocusRef.current = { key: itemKey, direction: 'up' }
+    }
+
+    onUpdateItems(nextItems)
+    onAnnounce(
+      t('inspector.moveItemStatus', {
+        from: String(index + 1),
+        list: listLabel,
+        to: String(targetIndex + 1),
+        total: String(nextItems.length),
+      }),
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <span className="text-primary text-xs font-medium">{listLabel}</span>
+        <Button
+          className="h-7 gap-1 px-2 text-xs"
+          size="sm"
+          type="button"
+          variant="outline"
+          onClick={handleAdd}
+        >
+          <Plus aria-hidden="true" className="size-3" />
+          <span>{addButtonLabel}</span>
+        </Button>
+      </div>
+      {items.map((item, index) => {
+        const itemKey = getInspectorSubListItemKey(item)
+        const isFirst = index === 0
+        const isLast = index === items.length - 1
+        return (
+          <div
+            key={itemKey}
+            className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
+          >
+            <div className="flex items-center justify-end gap-3">
+              <Button
+                ref={el => {
+                  const refKey = `${itemKey}:up`
+                  if (el) {
+                    moveButtonRefs.current.set(refKey, el)
+                  } else {
+                    moveButtonRefs.current.delete(refKey)
+                  }
+                }}
+                aria-label={t('inspector.moveItemUp', { index: String(index + 1) })}
+                className="text-secondary hover:text-primary"
+                disabled={isFirst}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+                onClick={() => handleMove(index, 'up', itemKey)}
+              >
+                <ArrowUp aria-hidden="true" />
+              </Button>
+              <Button
+                ref={el => {
+                  const refKey = `${itemKey}:down`
+                  if (el) {
+                    moveButtonRefs.current.set(refKey, el)
+                  } else {
+                    moveButtonRefs.current.delete(refKey)
+                  }
+                }}
+                aria-label={t('inspector.moveItemDown', { index: String(index + 1) })}
+                className="text-secondary hover:text-primary"
+                disabled={isLast}
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+                onClick={() => handleMove(index, 'down', itemKey)}
+              >
+                <ArrowDown aria-hidden="true" />
+              </Button>
+              <Button
+                aria-label={`${t('inspector.removeItem')} ${index + 1}`}
+                className="text-secondary hover:text-primary"
+                size="icon-sm"
+                type="button"
+                variant="ghost"
+                onClick={() => handleRemove(index)}
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            </div>
+            {renderItemFields({
+              index,
+              item,
+              itemKey,
+              updateField: (nextItem, propName) => {
+                const stableKey = transferInspectorSubListItemKey(item, nextItem)
+                const next = [...items]
+                next[index] = nextItem
+                onUpdateItems(next, {
+                  coalesceKey: `block:${blockId}:${fieldKey}:${stableKey}:${propName}`,
+                })
+              },
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 export interface StorefrontEditorInspectorProps {
@@ -208,6 +462,7 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
   const { updateBlockContent, updateTheme } = useEditorActions()
 
   const t = useTranslations('editor')
+  const [statusMessage, setStatusMessage] = useState('')
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
   const manifest = getThemeManifest(theme.layoutId)
@@ -303,78 +558,35 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
     fieldKey: 'navigation',
     idPrefix: string,
   ) => (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <span className="text-primary text-xs font-medium">
-          {t('inspector.navigationLinksLabel')}
-        </span>
-        <Button
-          className="h-7 gap-1 px-2 text-xs"
-          size="sm"
-          type="button"
-          variant="outline"
-          onClick={() =>
-            updateBlockContent<Record<string, unknown>>(blockId, {
-              [fieldKey]: [...links, { href: '#catalog', label: '' }],
-            })
-          }
-        >
-          <Plus aria-hidden="true" className="size-3" />
-          <span>{t('inspector.addNavLink')}</span>
-        </Button>
-      </div>
-      {links.map((link, index) => (
-        <div
-          // oxlint-disable-next-line react/no-array-index-key -- editable link rows lack stable IDs and must preserve input focus
-          key={`${idPrefix}-${index}`}
-          className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
-        >
-          <div className="flex items-center gap-2">
-            <Input
-              aria-label={`${t('inspector.linkLabel')} ${index + 1}`}
-              placeholder={t('inspector.linkLabel')}
-              value={link.label}
-              onChange={e => {
-                const next = [...links]
-                next[index] = { ...link, label: e.target.value }
-                updateBlockContent<Record<string, unknown>>(
-                  blockId,
-                  { [fieldKey]: next },
-                  { coalesceKey: `block:${blockId}:${fieldKey}:${index}:label` },
-                )
-              }}
-            />
-            <Button
-              aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-              className="text-secondary hover:text-primary"
-              size="icon-sm"
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                const next = links.filter((_, idx) => idx !== index)
-                updateBlockContent<Record<string, unknown>>(blockId, { [fieldKey]: next })
-              }}
-            >
-              <Trash2 />
-            </Button>
-          </div>
+    <KeyedInspectorSubList<HeaderNavLink>
+      key={`${blockId}:${idPrefix}:${fieldKey}`}
+      addButtonLabel={t('inspector.addNavLink')}
+      blockId={blockId}
+      fieldKey={fieldKey}
+      items={links}
+      listLabel={t('inspector.navigationLinksLabel')}
+      onAnnounce={setStatusMessage}
+      onCreateItem={() => ({ href: '#catalog', label: '' })}
+      onUpdateItems={(nextLinks, options) =>
+        updateBlockContent<Record<string, unknown>>(blockId, { [fieldKey]: nextLinks }, options)
+      }
+      renderItemFields={({ index, item, updateField }) => (
+        <>
+          <Input
+            aria-label={`${t('inspector.linkLabel')} ${index + 1}`}
+            placeholder={t('inspector.linkLabel')}
+            value={item.label}
+            onChange={e => updateField({ ...item, label: e.target.value }, 'label')}
+          />
           <Input
             aria-label={`${t('inspector.linkHref')} ${index + 1}`}
             placeholder={t('inspector.linkHref')}
-            value={link.href}
-            onChange={e => {
-              const next = [...links]
-              next[index] = { ...link, href: e.target.value }
-              updateBlockContent<Record<string, unknown>>(
-                blockId,
-                { [fieldKey]: next },
-                { coalesceKey: `block:${blockId}:${fieldKey}:${index}:href` },
-              )
-            }}
+            value={item.href}
+            onChange={e => updateField({ ...item, href: e.target.value }, 'href')}
           />
-        </div>
-      ))}
-    </div>
+        </>
+      )}
+    />
   )
 
   const renderBlockFields = () => {
@@ -975,80 +1187,39 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                 }
               />
             </Field>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-primary text-xs font-medium">
-                  {t('inspector.galleryImagesLabel')}
-                </span>
-                <Button
-                  className="h-7 gap-1 px-2 text-xs"
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    updateBlockContent<GalleryBlockContent>(selectedBlock.id, {
-                      images: [...images, { caption: '', imageUrl: '' }],
-                    })
-                  }
-                >
-                  <Plus aria-hidden="true" className="size-3" />
-                  <span>{t('inspector.addGalleryImage')}</span>
-                </Button>
-              </div>
-              {images.map((image, index) => (
-                <div
-                  // oxlint-disable-next-line react/no-array-index-key -- editable gallery rows lack stable IDs and must preserve input focus
-                  key={`gallery-img-${index}`}
-                  className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
-                >
-                  <div className="flex items-center gap-2">
-                    <Input
-                      aria-label={`${t('inspector.imageUrl')} ${index + 1}`}
-                      placeholder={t('inspector.imageUrl')}
-                      value={image.imageUrl}
-                      onChange={e => {
-                        const next = [...images]
-                        next[index] = { ...image, imageUrl: e.target.value }
-                        updateBlockContent<GalleryBlockContent>(
-                          selectedBlock.id,
-                          { images: next },
-                          { coalesceKey: `block:${selectedBlock.id}:images:${index}:imageUrl` },
-                        )
-                      }}
-                    />
-                    <Button
-                      aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-                      className="text-secondary hover:text-primary"
-                      size="icon-sm"
-                      type="button"
-                      variant="ghost"
-                      onClick={() => {
-                        const next = images.filter((_, idx) => idx !== index)
-                        updateBlockContent<GalleryBlockContent>(selectedBlock.id, {
-                          images: next,
-                        })
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
+            <KeyedInspectorSubList<GalleryBlockImage>
+              key={`${selectedBlock.id}:gallery:images`}
+              addButtonLabel={t('inspector.addGalleryImage')}
+              blockId={selectedBlock.id}
+              fieldKey="images"
+              items={images}
+              listLabel={t('inspector.galleryImagesLabel')}
+              onAnnounce={setStatusMessage}
+              onCreateItem={() => ({ caption: '', imageUrl: '' })}
+              onUpdateItems={(nextImages, options) =>
+                updateBlockContent<GalleryBlockContent>(
+                  selectedBlock.id,
+                  { images: nextImages },
+                  options,
+                )
+              }
+              renderItemFields={({ index, item, updateField }) => (
+                <>
+                  <Input
+                    aria-label={`${t('inspector.imageUrl')} ${index + 1}`}
+                    placeholder={t('inspector.imageUrl')}
+                    value={item.imageUrl}
+                    onChange={e => updateField({ ...item, imageUrl: e.target.value }, 'imageUrl')}
+                  />
                   <Input
                     aria-label={`${t('inspector.caption')} ${index + 1}`}
                     placeholder={t('inspector.caption')}
-                    value={image.caption ?? ''}
-                    onChange={e => {
-                      const next = [...images]
-                      next[index] = { ...image, caption: e.target.value }
-                      updateBlockContent<GalleryBlockContent>(
-                        selectedBlock.id,
-                        { images: next },
-                        { coalesceKey: `block:${selectedBlock.id}:images:${index}:caption` },
-                      )
-                    }}
+                    value={item.caption ?? ''}
+                    onChange={e => updateField({ ...item, caption: e.target.value }, 'caption')}
                   />
-                </div>
-              ))}
-            </div>
+                </>
+              )}
+            />
           </>
         )
       }
@@ -1056,7 +1227,7 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
       case 'operating_hours': {
         const content = readBlockRecord(selectedBlock.content)
         const schedules = normalizeSchedules(content.schedules)
-        const weekdayItems: Record<WeekdayKey, string> = {
+        const weekdayItems: Record<Weekday, string> = {
           friday: t('inspector.weekdays.friday'),
           monday: t('inspector.weekdays.monday'),
           saturday: t('inspector.weekdays.saturday'),
@@ -1129,10 +1300,9 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                       items={weekdayItems}
                       value={schedule.day}
                       onValueChange={value => {
-                        const normalizedDay = normalizeWeekdayKey(value ?? undefined)
-                        if (!normalizedDay) return
+                        if (!isWeekday(value)) return
                         const next = [...schedules]
-                        next[index] = { ...schedule, day: normalizedDay }
+                        next[index] = { ...schedule, day: value }
                         updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })
@@ -1267,101 +1437,49 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                 }
               />
             </Field>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <span className="text-primary text-xs font-medium">
-                  {t('inspector.testimonialsLabel')}
-                </span>
-                <Button
-                  className="h-7 gap-1 px-2 text-xs"
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                  onClick={() =>
-                    updateBlockContent<ReviewsBlockContent>(selectedBlock.id, {
-                      testimonials: [
-                        ...testimonials,
-                        { authorName: '', quote: '', roleOrSource: '' },
-                      ],
-                    })
-                  }
-                >
-                  <Plus aria-hidden="true" className="size-3" />
-                  <span>{t('inspector.addTestimonial')}</span>
-                </Button>
-              </div>
-              {testimonials.map((item, index) => (
-                <div
-                  // oxlint-disable-next-line react/no-array-index-key -- editable testimonial rows lack stable IDs and must preserve input focus
-                  key={`testimonial-${index}`}
-                  className="border-subtle bg-sunken flex flex-col gap-2 rounded-md border p-2"
-                >
-                  <div className="flex items-center gap-2">
-                    <Input
-                      aria-label={`${t('inspector.authorName')} ${index + 1}`}
-                      placeholder={t('inspector.authorName')}
-                      value={item.authorName}
-                      onChange={e => {
-                        const next = [...testimonials]
-                        next[index] = { ...item, authorName: e.target.value }
-                        updateBlockContent<ReviewsBlockContent>(
-                          selectedBlock.id,
-                          { testimonials: next },
-                          {
-                            coalesceKey: `block:${selectedBlock.id}:testimonials:${index}:authorName`,
-                          },
-                        )
-                      }}
-                    />
-                    <Button
-                      aria-label={`${t('inspector.removeItem')} ${index + 1}`}
-                      className="text-secondary hover:text-primary"
-                      size="icon-sm"
-                      type="button"
-                      variant="ghost"
-                      onClick={() => {
-                        const next = testimonials.filter((_, idx) => idx !== index)
-                        updateBlockContent<ReviewsBlockContent>(selectedBlock.id, {
-                          testimonials: next,
-                        })
-                      }}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
+            <KeyedInspectorSubList<SerializedTestimonial>
+              key={`${selectedBlock.id}:reviews:testimonials`}
+              addButtonLabel={t('inspector.addTestimonial')}
+              blockId={selectedBlock.id}
+              fieldKey="testimonials"
+              items={testimonials}
+              listLabel={t('inspector.testimonialsLabel')}
+              onAnnounce={setStatusMessage}
+              onCreateItem={() => ({ authorName: '', quote: '', roleOrSource: '' })}
+              onUpdateItems={(nextTestimonials, options) =>
+                updateBlockContent<ReviewsBlockContent>(
+                  selectedBlock.id,
+                  { testimonials: nextTestimonials },
+                  options,
+                )
+              }
+              renderItemFields={({ index, item, updateField }) => (
+                <>
+                  <Input
+                    aria-label={`${t('inspector.authorName')} ${index + 1}`}
+                    placeholder={t('inspector.authorName')}
+                    value={item.authorName}
+                    onChange={e =>
+                      updateField({ ...item, authorName: e.target.value }, 'authorName')
+                    }
+                  />
                   <Input
                     aria-label={`${t('inspector.roleOrSource')} ${index + 1}`}
                     placeholder={t('inspector.roleOrSource')}
                     value={item.roleOrSource ?? ''}
-                    onChange={e => {
-                      const next = [...testimonials]
-                      next[index] = { ...item, roleOrSource: e.target.value }
-                      updateBlockContent<ReviewsBlockContent>(
-                        selectedBlock.id,
-                        { testimonials: next },
-                        {
-                          coalesceKey: `block:${selectedBlock.id}:testimonials:${index}:roleOrSource`,
-                        },
-                      )
-                    }}
+                    onChange={e =>
+                      updateField({ ...item, roleOrSource: e.target.value }, 'roleOrSource')
+                    }
                   />
                   <Textarea
                     aria-label={`${t('inspector.quote')} ${index + 1}`}
                     placeholder={t('inspector.quote')}
                     value={item.quote}
-                    onChange={e => {
-                      const next = [...testimonials]
-                      next[index] = { ...item, quote: e.target.value }
-                      updateBlockContent<ReviewsBlockContent>(
-                        selectedBlock.id,
-                        { testimonials: next },
-                        { coalesceKey: `block:${selectedBlock.id}:testimonials:${index}:quote` },
-                      )
-                    }}
+                    onChange={e => updateField({ ...item, quote: e.target.value }, 'quote')}
                   />
-                </div>
-              ))}
-            </div>
+                </>
+              )}
+            />
             <Field>
               <FieldLabel htmlFor="reviews-gmaps">{t('inspector.googleMapsUrl')}</FieldLabel>
               <Input
@@ -1524,6 +1642,9 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
       <div className="flex-1 overflow-y-auto p-4">
         <FieldGroup>{renderBlockFields()}</FieldGroup>
       </div>
+      <p aria-live="polite" className="sr-only" role="status">
+        {statusMessage}
+      </p>
     </aside>
   )
 }

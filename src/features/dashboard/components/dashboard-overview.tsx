@@ -14,6 +14,7 @@ import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { CatalogRetryBanner } from './catalog-retry-banner'
 import {
@@ -59,6 +60,7 @@ export function DashboardOverview({
   const resolvedRange = resolveAnalyticsRange(range ?? metrics?.range)
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
   const analytics = metrics ?? createEmptyAnalyticsMetrics(resolvedRange)
+  const tenantTimeZone = resolveIndonesianTimeZone(metrics?.timeZone ?? tenant.timeZone)
 
   const trimmedUserName = userName?.trim() ?? ''
   const greeting =
@@ -104,13 +106,14 @@ export function DashboardOverview({
             <OverviewRangeSelect labels={buildOverviewRangeSelectLabels(t)} />
           </Suspense>
           <ExportCsvButton
-            csvLabels={buildOverviewCsvLabels(t)}
+            csvLabels={buildOverviewCsvLabels(t, tenantTimeZone)}
             label={t('overview.actions.exportCsv')}
             locale={resolvedLocale}
             metrics={analytics}
             range={resolvedRange}
             tenantName={tenant.name}
             tenantSlug={tenant.slug}
+            timeZone={tenantTimeZone}
           />
           <Link
             className={buttonVariants({ size: 'default', variant: 'default' })}
@@ -145,6 +148,7 @@ export function DashboardOverview({
             activitySeries={analytics.activitySeries}
             locale={resolvedLocale}
             range={resolvedRange}
+            timeZone={tenantTimeZone}
           />
         </div>
         <div className="lg:col-span-5">

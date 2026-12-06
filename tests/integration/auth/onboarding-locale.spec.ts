@@ -77,14 +77,14 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     await db
       .insert(sessionTable)
       .values({
-        id: sessionFixture.data!.session.id,
-        expiresAt: sessionFixture.data!.session.expiresAt,
-        token: sessionFixture.data!.session.token,
+        id: sessionFixture.session.id,
+        expiresAt: sessionFixture.session.expiresAt,
+        token: sessionFixture.session.token,
         userId,
       })
       .onConflictDoNothing()
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(sessionFixture)
     return sessionFixture
   }
 
@@ -101,31 +101,31 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(result.data).toBeDefined()
     if (!result.data) return
-    createdOrgIds.push(result.data.organizationId)
+    createdOrgIds.push(result.data.tenantId)
 
     expect(result.data.tenant.defaultLocale).toBe('id')
 
     const [org] = await db
       .select()
       .from(organization)
-      .where(eq(organization.id, result.data.organizationId))
+      .where(eq(organization.id, result.data.tenantId))
     expect(org.defaultLocale).toBe('id')
 
     const configs = await db
       .select()
       .from(storefrontConfigs)
-      .where(eq(storefrontConfigs.organizationId, result.data.organizationId))
+      .where(eq(storefrontConfigs.organizationId, result.data.tenantId))
     expect(configs).toHaveLength(2)
 
     for (const config of configs) {
       expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-      const serialized = JSON.stringify(config.sections)
+      const serialized = JSON.stringify(config.blocks)
       for (const frozenHeading of FROZEN_CHROME_HEADINGS) {
         expect(serialized).not.toContain(frozenHeading)
       }
-      const heroSection = config.sections.find(s => s.type === 'hero')
-      const footerSection = config.sections.find(s => s.type === 'storefront_footer')
-      const otherSections = config.sections.filter(
+      const heroSection = config.blocks.find(s => s.type === 'hero')
+      const footerSection = config.blocks.find(s => s.type === 'storefront_footer')
+      const otherSections = config.blocks.filter(
         s => s.type !== 'hero' && s.type !== 'storefront_footer',
       )
       expect(heroSection?.content.title).toBeDefined()
@@ -150,16 +150,16 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     consoleErrorSpy.mockRestore()
     expect(fallbackResult.data).toBeDefined()
     if (!fallbackResult.data) return
-    createdOrgIds.push(fallbackResult.data.organizationId)
+    createdOrgIds.push(fallbackResult.data.tenantId)
     expect(fallbackResult.data.aiSeedSucceeded).toBe(false)
 
     const fallbackConfigs = await db
       .select()
       .from(storefrontConfigs)
-      .where(eq(storefrontConfigs.organizationId, fallbackResult.data.organizationId))
+      .where(eq(storefrontConfigs.organizationId, fallbackResult.data.tenantId))
     for (const config of fallbackConfigs) {
       expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-      for (const section of config.sections) {
+      for (const section of config.blocks) {
         expect(section.content).not.toHaveProperty('title')
         expect(section.content).not.toHaveProperty('subtitle')
         expect(section.content).not.toHaveProperty('tagline')
@@ -183,13 +183,13 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(result.data).toBeDefined()
     if (!result.data) return
-    createdOrgIds.push(result.data.organizationId)
+    createdOrgIds.push(result.data.tenantId)
 
     expect(result.data.tenant.defaultLocale).toBe('en')
     const [org] = await db
       .select()
       .from(organization)
-      .where(eq(organization.id, result.data.organizationId))
+      .where(eq(organization.id, result.data.tenantId))
     expect(org.defaultLocale).toBe('en')
   })
 
@@ -210,7 +210,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(enResult.data).toBeDefined()
     if (!enResult.data) return
-    createdOrgIds.push(enResult.data.organizationId)
+    createdOrgIds.push(enResult.data.tenantId)
     expect(enResult.data.tenant.defaultLocale).toBe('en')
 
     mockCookieGet.mockImplementation(name =>
@@ -227,7 +227,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(fallbackResult.data).toBeDefined()
     if (!fallbackResult.data) return
-    createdOrgIds.push(fallbackResult.data.organizationId)
+    createdOrgIds.push(fallbackResult.data.tenantId)
     expect(fallbackResult.data.tenant.defaultLocale).toBe('id')
   })
 
@@ -242,10 +242,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
         defaultLocale: 'en',
         operatingHours: {},
         phone: '081234567899',
-        themeConfig: { layoutId: 'modern' },
-        brandingContent: {
-          tagline: 'Freshly roasted daily',
-        },
+        tagline: 'Freshly roasted daily',
+        theme: { layoutId: 'modern' },
       },
       products: [
         {
@@ -271,10 +269,10 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     expect(configs).toHaveLength(2)
 
     for (const config of configs) {
-      const catalogSection = config.sections.find(s => s.type === 'catalog_grid')
-      const reviewsSection = config.sections.find(s => s.type === 'reviews')
-      const gallerySection = config.sections.find(s => s.type === 'gallery')
-      const hoursSection = config.sections.find(s => s.type === 'operating_hours')
+      const catalogSection = config.blocks.find(s => s.type === 'catalog_grid')
+      const reviewsSection = config.blocks.find(s => s.type === 'reviews')
+      const gallerySection = config.blocks.find(s => s.type === 'gallery')
+      const hoursSection = config.blocks.find(s => s.type === 'operating_hours')
 
       expect(catalogSection?.content).not.toHaveProperty('title')
       expect(reviewsSection?.content).not.toHaveProperty('title')
@@ -285,7 +283,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
   it('returns localized validation, unauthorized, and slug-taken errors in "id" and "en"', async () => {
     // Unauthorized in English via NEXT_LOCALE cookie
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     mockCookieGet.mockImplementation(name =>
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )
@@ -351,7 +349,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     })
     expect(created.data).toBeDefined()
     if (!created.data) return
-    createdOrgIds.push(created.data.organizationId)
+    createdOrgIds.push(created.data.tenantId)
 
     const idSlugTaken = await createStoreOnboardingAction({
       name: 'Duplicate Shop',

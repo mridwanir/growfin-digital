@@ -35,6 +35,10 @@ declare const messages: {
     success: 'Berhasil'
     suspended: 'Ditangguhkan'
   }
+  toast: {
+    closeLabel: 'Tutup notifikasi'
+    viewportLabel: 'Notifikasi'
+  }
   validation: {
     exactLength: 'Harus tepat {minimum} karakter'
     fallback: 'Input tidak valid'

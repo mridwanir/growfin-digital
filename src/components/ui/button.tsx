@@ -5,7 +5,7 @@ import { cva } from 'class-variance-authority'
 import { cn } from 'cn'
 
 const buttonVariants = cva(
-  'group/button focus-visible:outline-focus relative inline-flex shrink-0 items-center justify-center border border-transparent font-sans font-medium whitespace-nowrap transition-colors select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 not-aria-[haspopup]:active:translate-y-px disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  'group/button focus-visible:outline-focus relative inline-flex shrink-0 items-center justify-center border border-transparent font-sans font-medium whitespace-nowrap transition-colors select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-2 not-aria-[haspopup]:active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     defaultVariants: {
       size: 'default',

@@ -1,12 +1,17 @@
 import type { Redis } from '@upstash/redis'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { authClient } from './client'
+import type { AuthSession, AuthUser } from './server'
+
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { resetRedisClientForTests } from '@/lib/redis'
 
 import {
+  auth,
   createAuthServer,
   createUpstashSecondaryStorage,
+  getSession,
   getSessionCookieDomain,
   resetAuthSecondaryStorageFallbackForTests,
 } from './server'
@@ -153,5 +158,75 @@ describe('Better Auth SecondaryStorage and IP configuration', () => {
         'x-forwarded-for',
       ],
     })
+  })
+})
+
+describe('Better Auth native inference and exports', () => {
+  it('preserves full Auth<Options> surface and exports AuthSession/AuthUser without phantom role', () => {
+    expect(typeof auth.fetch).toBe('function')
+    expect(auth.$context).toBeInstanceOf(Promise)
+    expect(auth.$ERROR_CODES).toBeDefined()
+
+    expectTypeOf<AuthSession>().toEqualTypeOf<typeof auth.$Infer.Session>()
+    expectTypeOf<AuthUser>().toEqualTypeOf<AuthSession['user']>()
+    expectTypeOf<AuthSession['session']['activeOrganizationId']>().toEqualTypeOf<
+      string | null | undefined
+    >()
+    expectTypeOf<'role' extends keyof AuthUser ? true : false>().toEqualTypeOf<false>()
+  })
+
+  it('infers custom organization additionalFields on authClient via inferOrgAdditionalFields', () => {
+    type ClientOrg = typeof authClient.$Infer.Organization
+    type ClientSession = typeof authClient.$Infer.Session
+
+    expectTypeOf<ClientSession['session']['activeOrganizationId']>().toEqualTypeOf<
+      string | null | undefined
+    >()
+    expectTypeOf<ClientOrg>().toHaveProperty('businessType')
+    expectTypeOf<ClientOrg>().toHaveProperty('transactionIntent')
+    expectTypeOf<ClientOrg>().toHaveProperty('defaultLocale')
+    expectTypeOf<ClientOrg>().toHaveProperty('packageTier')
+    expectTypeOf<ClientOrg>().toHaveProperty('status')
+  })
+
+  it('does not attach a monkey-patched auth.getSession and returns AuthSession | null directly via auth.api.getSession', async () => {
+    expect('getSession' in auth).toBe(false)
+
+    const mockSession: AuthSession = {
+      session: {
+        id: 'sess-unit-1',
+        activeOrganizationId: 'org-unit-1',
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        ipAddress: null,
+        token: 'tok-unit-1',
+        updatedAt: new Date(),
+        userAgent: null,
+        userId: 'user-unit-1',
+      },
+      user: {
+        id: 'user-unit-1',
+        name: 'Unit Merchant',
+        createdAt: new Date(),
+        email: 'unit@meracikweb.id',
+        emailVerified: true,
+        image: null,
+        updatedAt: new Date(),
+      },
+    }
+
+    const apiSpy = vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockSession)
+    const customHeaders = new Headers({ cookie: 'better-auth.session_token=unit' })
+    const result = await getSession(customHeaders)
+
+    expect(apiSpy).toHaveBeenCalledWith({ headers: customHeaders })
+    expect(result).toEqual(mockSession)
+    expectTypeOf(result).toEqualTypeOf<AuthSession | null>()
+
+    apiSpy.mockResolvedValueOnce(null)
+    expect(await getSession(new Headers())).toBeNull()
+
+    apiSpy.mockRejectedValueOnce(new Error('transient session error'))
+    expect(await getSession(new Headers())).toBeNull()
   })
 })

@@ -29,13 +29,21 @@ const baseMockTenant: Tenant = {
   siteActiveUntil: null,
   slug: 'toko-keren',
   status: 'published',
+  timeZone: 'Asia/Jakarta',
   transactionIntent: 'direct_order',
   updatedAt: new Date('2025-01-01T00:00:00Z'),
   operatingHours: {
-    closeTime: '21:00',
     isOpen: true,
-    openTime: '09:00',
     raw: '09:00 - 21:00',
+    schedules: [
+      { close: '21:00', day: 'monday', isClosed: false, open: '09:00' },
+      { close: '21:00', day: 'tuesday', isClosed: false, open: '09:00' },
+      { close: '21:00', day: 'wednesday', isClosed: false, open: '09:00' },
+      { close: '21:00', day: 'thursday', isClosed: false, open: '09:00' },
+      { close: '21:00', day: 'friday', isClosed: false, open: '09:00' },
+      { close: '22:00', day: 'saturday', isClosed: false, open: '10:00' },
+      { close: '', day: 'sunday', isClosed: true, open: '' },
+    ],
   },
 }
 
@@ -279,6 +287,32 @@ describe('SEO Domain Module (seo.ts)', () => {
       expect(idJsonLd.description).toBe('Website resmi Toko Keren')
       expect(enJsonLd.description).toBe('Official storefront of Toko Keren')
     })
+
+    it('derives openingHoursSpecification directly from schedules and falls back to raw when schedules are absent', () => {
+      const jsonLd = buildLocalBusinessJsonLd(baseMockTenant)
+      expect(jsonLd.openingHoursSpecification).toEqual([
+        {
+          '@type': 'OpeningHoursSpecification',
+          closes: '21:00',
+          dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+          opens: '09:00',
+        },
+        {
+          '@type': 'OpeningHoursSpecification',
+          closes: '22:00',
+          dayOfWeek: ['Saturday'],
+          opens: '10:00',
+        },
+      ])
+
+      const rawFallbackTenant: Tenant = {
+        ...baseMockTenant,
+        operatingHours: { raw: 'Mon-Sun 08:00 - 20:00' },
+      }
+      const rawJsonLd = buildLocalBusinessJsonLd(rawFallbackTenant)
+      expect(rawJsonLd.openingHoursSpecification).toBeUndefined()
+      expect(rawJsonLd.openingHours).toBe('Mon-Sun 08:00 - 20:00')
+    })
   })
 
   describe('buildSiteMetadata', () => {
@@ -339,7 +373,7 @@ describe('SEO Domain Module (seo.ts)', () => {
         status: 'published' as const,
         theme: { layoutId: 'roast-craft', themeColor: '#C6936B' },
         updatedAt: new Date('2025-01-01T00:00:00Z'),
-        sections: [
+        blocks: [
           {
             id: 'blk-hero',
             type: 'hero' as const,

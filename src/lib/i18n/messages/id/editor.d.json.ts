@@ -46,6 +46,9 @@ declare const messages: {
     linkLabel: 'Label'
     logoUrl: 'URL Logo'
     maxItemsLabel: 'Maksimal Kategori'
+    moveItemDown: 'Geser item {index} ke bawah'
+    moveItemStatus: 'Item {list} {from} dipindahkan ke posisi {to} dari {total}'
+    moveItemUp: 'Geser item {index} ke atas'
     navigationLinksLabel: 'Tautan Navigasi'
     noCategoriesHint: 'Belum ada kategori produk. Tambahkan di Katalog.'
     openTime: 'Buka'
@@ -110,6 +113,7 @@ declare const messages: {
     emptyRegion: 'Belum ada blok di wilayah ini'
     moveBlockDown: 'Geser {section} ke bawah'
     moveBlockUp: 'Geser {section} ke atas'
+    moveBlockStatus: '{section} dipindahkan ke posisi {to} dari {total} di {region}'
     moveDown: 'Geser ke bawah'
     moveUp: 'Geser ke atas'
     regions: {

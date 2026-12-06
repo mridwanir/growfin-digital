@@ -3,7 +3,7 @@ import type { StoreApi } from 'zustand/vanilla'
 import type { EditorHistoryState, EditorSnapshot, PushHistoryOptions } from './history'
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { StorefrontConfig, StorefrontSection, StorefrontTheme } from '@/db/schema/storefront'
+import type { StorefrontConfig, StorefrontTheme } from '@/db/schema/storefront'
 import type {
   CatalogGridContent,
   MeracikPreviewSelectBlockMessage,
@@ -50,10 +50,8 @@ export interface DiscardDraftMessages {
 
 export interface PublishDraftMessages {
   publishDraftFailed?: string
-  publishSuccess?: string
   saveBeforePublishFailed?: string
 }
-
 export interface UpdateMutationOptions {
   coalesceKey?: string
 }
@@ -83,9 +81,8 @@ export interface EditorStoreState {
   isDiscarding: boolean
   isPublishing: boolean
   publishError: string | null
-  publishNotification: string | null
   saveStatus: SaveStatus
-  sections: StorefrontBlock[]
+  blocks: StorefrontBlock[]
   selectedBlockId: string | null
   sidebarBlocks: SidebarBlockItem[]
   tenant: Tenant
@@ -100,13 +97,12 @@ export interface EditorStoreState {
   flushPendingAutosave: () => void
   getPreviewWindow: () => Window | null
   moveBlock: (blockId: string, direction: 'up' | 'down') => void
-  publishDraft: (messages?: PublishDraftMessages) => Promise<void>
+  publishDraft: (messages?: PublishDraftMessages) => Promise<boolean>
   redo: () => void
-  reorderBlocks: (blocks: Array<StorefrontBlock | StorefrontSection>) => void
+  reorderBlocks: (blocks: StorefrontBlock[]) => void
   resetFromDiscard: (snapshot: EditorSnapshot, updatedAt: Date) => void
   setActiveViewport: (viewport: ViewportMode) => void
   setPreviewIframe: (iframe: HTMLIFrameElement | null) => void
-  setPublishNotification: (notification: string | null) => void
   setSaveStatus: (status: SaveStatus) => void
   setSelectedBlockId: (id: string | null) => void
   syncExternalProps: (next: { categories?: Category[]; tenant: Tenant }) => void
@@ -125,7 +121,6 @@ export type EditorStore = StoreApi<EditorStoreState>
 const DEFAULT_MESSAGES = {
   discardDraftFailed: 'Failed to discard storefront draft',
   publishDraftFailed: 'Failed to publish storefront draft',
-  publishSuccess: 'Storefront published successfully',
   saveBeforePublishFailed: 'Failed to save draft before publishing',
 } as const
 
@@ -250,10 +245,10 @@ export function createEditorStore({
   initialHasDraftChanges = false,
   tenant,
 }: CreateEditorStoreInput): EditorStore {
-  const normalizedInitialSections = normalizeStorefrontBlocks(initialConfig.sections)
+  const normalizedInitialBlocks = normalizeStorefrontBlocks(initialConfig.blocks)
   const initialTheme = initialConfig.theme ?? {}
   const initialHistory = createHistory({
-    sections: normalizedInitialSections,
+    blocks: normalizedInitialBlocks,
     theme: initialTheme,
   })
 
@@ -271,12 +266,12 @@ export function createEditorStore({
   return createStore<EditorStoreState>()((set, get) => {
     async function performSave() {
       const generation = saveGeneration
-      const { sections, theme } = get()
+      const { blocks, theme } = get()
       set({ saveStatus: 'saving' })
 
       try {
         const res = await saveStorefrontDraftAction({
-          sections,
+          blocks,
           theme,
         })
         if (generation !== saveGeneration) return
@@ -310,10 +305,10 @@ export function createEditorStore({
 
       set({
         ...extraState,
+        blocks: nextHistory.present.blocks,
         hasUnpublishedEdits: true,
         history: nextHistory,
-        sections: nextHistory.present.sections,
-        sidebarBlocks: syncSidebarBlocks(state.sidebarBlocks, nextHistory.present.sections),
+        sidebarBlocks: syncSidebarBlocks(state.sidebarBlocks, nextHistory.present.blocks),
         theme: nextHistory.present.theme,
         updatedAt: new Date(),
       })
@@ -327,18 +322,18 @@ export function createEditorStore({
       const nextHistory = transition(state.history)
       if (nextHistory === state.history) return
 
-      const restoredSections = nextHistory.present.sections
+      const restoredBlocks = nextHistory.present.blocks
       const nextSelectedBlockId =
-        state.selectedBlockId === null || restoredSections.some(b => b.id === state.selectedBlockId)
+        state.selectedBlockId === null || restoredBlocks.some(b => b.id === state.selectedBlockId)
           ? state.selectedBlockId
-          : pickDefaultSelectedBlockId(restoredSections)
+          : pickDefaultSelectedBlockId(restoredBlocks)
 
       set({
+        blocks: restoredBlocks,
         hasUnpublishedEdits: true,
         history: nextHistory,
-        sections: restoredSections,
         selectedBlockId: nextSelectedBlockId,
-        sidebarBlocks: syncSidebarBlocks(state.sidebarBlocks, restoredSections),
+        sidebarBlocks: syncSidebarBlocks(state.sidebarBlocks, restoredBlocks),
         theme: nextHistory.present.theme,
         updatedAt: new Date(),
       })
@@ -347,6 +342,7 @@ export function createEditorStore({
 
     return {
       activeViewport: 'desktop',
+      blocks: initialHistory.present.blocks,
       categories,
       discardError: null,
       hasUnpublishedEdits: Boolean(initialHasDraftChanges),
@@ -354,17 +350,15 @@ export function createEditorStore({
       isDiscarding: false,
       isPublishing: false,
       publishError: null,
-      publishNotification: null,
       saveStatus: 'saved',
-      sections: initialHistory.present.sections,
-      selectedBlockId: pickDefaultSelectedBlockId(normalizedInitialSections),
-      sidebarBlocks: syncSidebarBlocks(null, initialHistory.present.sections),
+      selectedBlockId: pickDefaultSelectedBlockId(normalizedInitialBlocks),
+      sidebarBlocks: syncSidebarBlocks(null, initialHistory.present.blocks),
       tenant,
       theme: initialHistory.present.theme,
       updatedAt: initialConfig.updatedAt,
 
       addBlock: (region, blockType) => {
-        const { sections, theme } = get()
+        const { blocks, theme } = get()
         const manifest = getThemeManifest(theme.layoutId)
         if (!manifest.allowedBlocks[region].includes(blockType)) {
           return
@@ -375,7 +369,7 @@ export function createEditorStore({
         const clonedContent = templateBlock?.content
           ? (structuredClone(templateBlock.content) as Record<string, unknown>)
           : {}
-        const regionLength = sections.filter(b => b.region === region).length
+        const regionLength = blocks.filter(b => b.region === region).length
         const newBlock: StorefrontBlock = {
           id: blockId,
           type: blockType,
@@ -384,10 +378,10 @@ export function createEditorStore({
           region,
           sortOrder: regionLength + 1,
         }
-        const updatedSections = reindexBlocksByRegion([...sections, newBlock])
+        const updatedBlocks = reindexBlocksByRegion([...blocks, newBlock])
         commitSnapshot(
           {
-            sections: updatedSections,
+            blocks: updatedBlocks,
             theme,
           },
           undefined,
@@ -396,15 +390,15 @@ export function createEditorStore({
       },
 
       deleteBlock: blockId => {
-        const { sections, selectedBlockId, theme } = get()
-        const target = sections.find(b => b.id === blockId)
+        const { blocks, selectedBlockId, theme } = get()
+        const target = blocks.find(b => b.id === blockId)
         if (!target) return
 
-        const remaining = sections.filter(b => b.id !== blockId)
+        const remaining = blocks.filter(b => b.id !== blockId)
         let nextSelectedId = selectedBlockId
         if (selectedBlockId === blockId) {
           const sameRegionRemaining = remaining.filter(b => b.region === target.region)
-          const targetRegionList = sections.filter(b => b.region === target.region)
+          const targetRegionList = blocks.filter(b => b.region === target.region)
           const oldIdx = targetRegionList.findIndex(b => b.id === blockId)
           const nextInRegion =
             sameRegionRemaining[oldIdx] ?? sameRegionRemaining[oldIdx - 1] ?? sameRegionRemaining[0]
@@ -413,10 +407,10 @@ export function createEditorStore({
           nextSelectedId = nextFallback ? nextFallback.id : null
         }
 
-        const updatedSections = reindexBlocksByRegion(remaining)
+        const updatedBlocks = reindexBlocksByRegion(remaining)
         commitSnapshot(
           {
-            sections: updatedSections,
+            blocks: updatedBlocks,
             theme,
           },
           undefined,
@@ -432,9 +426,7 @@ export function createEditorStore({
           discardError: null,
           isDiscarding: true,
           publishError: null,
-          publishNotification: null,
         })
-
         try {
           const res = await discardStorefrontDraftAction()
           if (res.data === undefined) {
@@ -445,11 +437,11 @@ export function createEditorStore({
             return
           }
 
-          const restoredSections = normalizeStorefrontBlocks(res.data.sections)
+          const restoredBlocks = normalizeStorefrontBlocks(res.data.blocks)
           const restoredTheme = res.data.theme ?? {}
           get().resetFromDiscard(
             {
-              sections: restoredSections,
+              blocks: restoredBlocks,
               theme: restoredTheme,
             },
             res.data.updatedAt,
@@ -487,11 +479,11 @@ export function createEditorStore({
         const targetOrigin = getTrustedPreviewOrigin()
         if (!targetWindow || !targetOrigin) return
 
-        const { sections, theme } = get()
+        const { blocks, theme } = get()
         const message: MeracikPreviewUpdateMessage = {
           type: MERACIK_PREVIEW_UPDATE,
           payload: payload ?? {
-            sections,
+            blocks,
             theme,
           },
         }
@@ -514,12 +506,12 @@ export function createEditorStore({
       getPreviewWindow: () => previewIframe?.contentWindow ?? null,
 
       moveBlock: (blockId, direction) => {
-        const { sections, theme } = get()
-        const updatedSections = moveBlockInRegion(sections, blockId, direction)
-        if (!updatedSections) return
+        const { blocks, theme } = get()
+        const updatedBlocks = moveBlockInRegion(blocks, blockId, direction)
+        if (!updatedBlocks) return
 
         commitSnapshot({
-          sections: updatedSections,
+          blocks: updatedBlocks,
           theme,
         })
       },
@@ -529,7 +521,6 @@ export function createEditorStore({
           messages?.saveBeforePublishFailed ?? DEFAULT_MESSAGES.saveBeforePublishFailed
         const publishDraftFailed =
           messages?.publishDraftFailed ?? DEFAULT_MESSAGES.publishDraftFailed
-        const publishSuccess = messages?.publishSuccess ?? DEFAULT_MESSAGES.publishSuccess
 
         saveGeneration += 1
         clearAutosaveTimer()
@@ -537,13 +528,12 @@ export function createEditorStore({
           discardError: null,
           isPublishing: true,
           publishError: null,
-          publishNotification: null,
         })
 
         try {
-          const { sections, theme } = get()
+          const { blocks, theme } = get()
           const saveRes = await saveStorefrontDraftAction({
-            sections,
+            blocks,
             theme,
           })
           if (saveRes.data === undefined) {
@@ -552,7 +542,7 @@ export function createEditorStore({
               publishError: getActionErrorMessage(saveRes, saveBeforePublishFailed),
               saveStatus: 'error',
             })
-            return
+            return false
           }
 
           set({ saveStatus: 'saved' })
@@ -561,19 +551,20 @@ export function createEditorStore({
             set({
               hasUnpublishedEdits: false,
               isPublishing: false,
-              publishNotification: publishSuccess,
             })
-          } else {
-            set({
-              isPublishing: false,
-              publishError: getActionErrorMessage(res, publishDraftFailed),
-            })
+            return true
           }
+          set({
+            isPublishing: false,
+            publishError: getActionErrorMessage(res, publishDraftFailed),
+          })
+          return false
         } catch (err) {
           set({
             isPublishing: false,
             publishError: err instanceof Error ? err.message : publishDraftFailed,
           })
+          return false
         }
       },
 
@@ -592,7 +583,7 @@ export function createEditorStore({
 
         commitSnapshot(
           {
-            sections: reindexed,
+            blocks: reindexed,
             theme,
           },
           undefined,
@@ -606,19 +597,19 @@ export function createEditorStore({
         const state = get()
         const nextHistory = createHistory(snapshot)
         const currentSelected = state.selectedBlockId
-        const restoredSections = nextHistory.present.sections
+        const restoredBlocks = nextHistory.present.blocks
         const nextSelectedBlockId =
-          currentSelected && restoredSections.some(b => b.id === currentSelected)
+          currentSelected && restoredBlocks.some(b => b.id === currentSelected)
             ? currentSelected
-            : pickDefaultSelectedBlockId(restoredSections)
+            : pickDefaultSelectedBlockId(restoredBlocks)
 
         set({
+          blocks: restoredBlocks,
           hasUnpublishedEdits: false,
           history: nextHistory,
           saveStatus: 'saved',
-          sections: restoredSections,
           selectedBlockId: nextSelectedBlockId,
-          sidebarBlocks: syncSidebarBlocks(state.sidebarBlocks, restoredSections),
+          sidebarBlocks: syncSidebarBlocks(state.sidebarBlocks, restoredBlocks),
           theme: nextHistory.present.theme,
           updatedAt,
         })
@@ -633,17 +624,13 @@ export function createEditorStore({
         previewIframe = iframe
       },
 
-      setPublishNotification: notification => {
-        set({ publishNotification: notification })
-      },
-
       setSaveStatus: status => {
         set({ saveStatus: status })
       },
 
       setSelectedBlockId: id => {
         const state = get()
-        if (id !== null && !state.sections.some(b => b.id === id)) {
+        if (id !== null && !state.blocks.some(b => b.id === id)) {
           return
         }
         if (id === state.selectedBlockId) {
@@ -668,11 +655,11 @@ export function createEditorStore({
       },
 
       toggleBlockVisibility: (blockId, isVisible) => {
-        const { sections, theme } = get()
-        const target = sections.find(b => b.id === blockId)
+        const { blocks, theme } = get()
+        const target = blocks.find(b => b.id === blockId)
         if (!target) return
 
-        const updatedSections = sections.map(block => {
+        const updatedBlocks = blocks.map(block => {
           if (block.id !== blockId) return block
           return {
             ...block,
@@ -680,7 +667,7 @@ export function createEditorStore({
           }
         })
         commitSnapshot({
-          sections: updatedSections,
+          blocks: updatedBlocks,
           theme,
         })
       },
@@ -690,10 +677,10 @@ export function createEditorStore({
       },
 
       updateBlockContent: (blockId, contentUpdate, options) => {
-        const { sections, theme } = get()
-        if (!sections.some(b => b.id === blockId)) return
+        const { blocks, theme } = get()
+        if (!blocks.some(b => b.id === blockId)) return
 
-        const updatedSections = sections.map(block => {
+        const updatedBlocks = blocks.map(block => {
           if (block.id !== blockId) return block
           const prevContent = (block.content ?? {}) as Record<string, unknown>
           const nextContent =
@@ -710,7 +697,7 @@ export function createEditorStore({
 
         commitSnapshot(
           {
-            sections: updatedSections,
+            blocks: updatedBlocks,
             theme,
           },
           options?.coalesceKey ? { coalesceKey: options.coalesceKey } : undefined,
@@ -718,10 +705,10 @@ export function createEditorStore({
       },
 
       updateTheme: (themeUpdate, options) => {
-        const { sections, theme } = get()
+        const { blocks, theme } = get()
         commitSnapshot(
           {
-            sections,
+            blocks,
             theme: {
               ...theme,
               ...themeUpdate,

@@ -1,28 +1,23 @@
 import type { StorefrontStoryLabels } from '../i18n'
 import type { StorefrontBlock, StoryContent } from '../types'
 import type { Tenant } from '@/db/schema/auth'
-import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { ArrowRight } from 'lucide-react'
 
 export interface StoryBlockProps {
   block: StorefrontBlock<StoryContent>
-  tenant: Tenant
+  tenant?: Tenant
   labels: StorefrontStoryLabels
   className?: string
 }
 
-export function StoryBlock({ block, tenant, labels, className }: StoryBlockProps) {
+export function StoryBlock({ block, labels, className }: StoryBlockProps) {
   const resolvedLabels = labels
-  const branding =
-    'brandingContent' in tenant && tenant.brandingContent
-      ? (tenant.brandingContent as BrandingContent)
-      : {}
 
   const eyebrow = block.content?.eyebrow?.trim() || resolvedLabels.defaultEyebrow
   const title = block.content?.title?.trim() || resolvedLabels.defaultTitle
-  const body = block.content?.body?.trim() || branding.tagline || ''
+  const body = block.content?.body?.trim() || ''
   const ctaLabel = block.content?.ctaLabel?.trim() || ''
   const ctaHref = block.content?.ctaHref?.trim() || '#catalog'
 

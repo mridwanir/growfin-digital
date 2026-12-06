@@ -198,14 +198,14 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
 
     const sessionFixture = createMerchantSession({ userId })
     await db.insert(sessionTable).values({
-      id: sessionFixture.data!.session.id,
-      expiresAt: sessionFixture.data!.session.expiresAt,
-      token: sessionFixture.data!.session.token,
+      id: sessionFixture.session.id,
+      expiresAt: sessionFixture.session.expiresAt,
+      token: sessionFixture.session.token,
       userId,
     })
-    createdSessionIds.push(sessionFixture.data!.session.id)
+    createdSessionIds.push(sessionFixture.session.id)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(sessionFixture)
     return sessionFixture
   }
 
@@ -316,7 +316,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
 
       expect(createResult.data).toBeDefined()
       if (!createResult.data) return
-      createdOrgIds.push(createResult.data.organizationId)
+      createdOrgIds.push(createResult.data.tenantId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(true)
       expect(createResult.data.redirectUrl).toBe('/dashboard')
@@ -324,13 +324,13 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       const [org] = await db
         .select()
         .from(organization)
-        .where(eq(organization.id, createResult.data.organizationId))
+        .where(eq(organization.id, createResult.data.tenantId))
       expect(org.defaultLocale).toBe(locale)
       expect(org.phone).toBe('6281234567890')
       expect(org.googlePlaceId).toBe(placeId)
       expect(org.status).toBe('draft')
 
-      const counts = await getTenantCatalogCounts(createResult.data.organizationId)
+      const counts = await getTenantCatalogCounts(createResult.data.tenantId)
       expect(counts.categoryCount).toBe(2)
       expect(counts.productCount).toBe(4)
     },
@@ -420,33 +420,30 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
 
       expect(createResult.data).toBeDefined()
       if (!createResult.data) return
-      createdOrgIds.push(createResult.data.organizationId)
+      createdOrgIds.push(createResult.data.tenantId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(false)
       expect(createResult.data.redirectUrl).toBe('/dashboard')
 
       // Confirm empty catalog triggers /dashboard retry banner condition (productCount === 0)
-      const emptyCounts = await getTenantCatalogCounts(createResult.data.organizationId)
+      const emptyCounts = await getTenantCatalogCounts(createResult.data.tenantId)
       expect(emptyCounts.productCount).toBe(0)
 
       const initialConfigs = await db
         .select()
         .from(storefrontConfigs)
-        .where(eq(storefrontConfigs.organizationId, createResult.data.organizationId))
+        .where(eq(storefrontConfigs.organizationId, createResult.data.tenantId))
       expect(initialConfigs).toHaveLength(2)
       for (const cfg of initialConfigs) {
         expect(cfg.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       }
 
       // 4. Retry via POST /api/generate { replaceEmptyOnly: true } as called by CatalogRetryBanner
-      vi.spyOn(auth, 'getSession').mockResolvedValue({
-        error: null,
-        data: {
-          user: sessionFixture.data!.user,
-          session: {
-            ...sessionFixture.data!.session,
-            activeOrganizationId: createResult.data.organizationId,
-          },
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue({
+        user: sessionFixture.user,
+        session: {
+          ...sessionFixture.session,
+          activeOrganizationId: createResult.data.tenantId,
         },
       })
 
@@ -459,20 +456,20 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       )
       expect(retryResponse.status).toBe(200)
 
-      const populatedCounts = await getTenantCatalogCounts(createResult.data.organizationId)
+      const populatedCounts = await getTenantCatalogCounts(createResult.data.tenantId)
       expect(populatedCounts.categoryCount).toBe(2)
       expect(populatedCounts.productCount).toBe(4)
 
       const persistedCategories = await db
         .select()
         .from(categories)
-        .where(eq(categories.organizationId, createResult.data.organizationId))
+        .where(eq(categories.organizationId, createResult.data.tenantId))
       expect(persistedCategories).toHaveLength(2)
 
       const persistedProducts = await db
         .select()
         .from(products)
-        .where(eq(products.organizationId, createResult.data.organizationId))
+        .where(eq(products.organizationId, createResult.data.tenantId))
       expect(persistedProducts).toHaveLength(4)
     },
   )

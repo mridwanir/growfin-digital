@@ -29,7 +29,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
     const userB = `slug-user-b-${crypto.randomUUID()}`
 
     for (let i = 0; i < 60; i++) {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ email: `${userA}@growfin.test`, userId: userA }),
       )
       const res = await slugAvailabilityHandler(
@@ -40,7 +40,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
       expect(res.status).toBe(200)
     }
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ email: `${userA}@growfin.test`, userId: userA }),
     )
     const blockedRes = await slugAvailabilityHandler(
@@ -50,7 +50,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
     expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
     expect(await blockedRes.json()).toEqual({ error: 'Too Many Requests' })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ email: `${userB}@growfin.test`, userId: userB }),
     )
     const otherUserRes = await slugAvailabilityHandler(
@@ -88,7 +88,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
       )
 
       for (let i = 0; i < 60; i++) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ email: `${userId}@growfin.test`, userId }),
         )
         const res = await slugAvailabilityHandler(
@@ -97,7 +97,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
         expect(res.status).toBe(200)
       }
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ email: `${userId}@growfin.test`, userId }),
       )
       const blockedRes = await slugAvailabilityHandler(
@@ -118,7 +118,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
         }),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ email: `${userId}@growfin.test`, userId }),
       )
       const res500 = await slugAvailabilityHandler(
@@ -138,7 +138,7 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
         }),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ email: `${userId}@growfin.test`, userId }),
       )
       const resTimeout = await slugAvailabilityHandler(

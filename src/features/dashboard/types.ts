@@ -1,6 +1,7 @@
 import type { DashboardSettingsTab } from './search-params'
 import type {
   BusinessType,
+  IndonesianTimeZone,
   OperatingHours,
   StoreStatus,
   SubscriptionTier,
@@ -33,6 +34,7 @@ export interface UpdateTenantSettingsInput {
   name?: string
   operatingHours?: OperatingHours
   phone?: string | null
+  timeZone?: IndonesianTimeZone
   transactionIntent?: TransactionIntent
 }
 
@@ -50,6 +52,7 @@ export interface OverviewTenant {
   siteActiveUntil: Date | null
   slug: string
   status: StoreStatus
+  timeZone: IndonesianTimeZone
   transactionIntent: TransactionIntent
 }
 
@@ -66,6 +69,7 @@ export interface DashboardOverviewTenant {
   siteActiveUntil?: Date | null
   slug: string
   status?: string | null
+  timeZone?: IndonesianTimeZone | null
   transactionIntent?: string | null
 }
 

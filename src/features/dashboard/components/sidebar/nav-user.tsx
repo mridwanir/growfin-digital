@@ -26,7 +26,6 @@ export interface SidebarUser {
   name?: string | null
   email?: string | null
   avatar?: string | null
-  role?: string | null
   [key: string]: unknown
 }
 

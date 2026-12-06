@@ -1,5 +1,5 @@
 import type { BusinessType } from '@/db/schema/auth'
-import type { ThemeConfig } from '@/db/schema/storefront'
+import type { StorefrontTheme } from '@/lib/schemas/storefront'
 
 import { resolveBusinessTypeForCategory } from '@/lib/config/business-types'
 
@@ -20,9 +20,9 @@ export function resolveFulfillmentModes(
       }
     | string
     | null,
-  themeConfig?: Record<string, unknown> | ThemeConfig | null,
+  theme?: Record<string, unknown> | StorefrontTheme | null,
 ): ReadonlyArray<FulfillmentMode> {
-  const rawModes = themeConfig?.fulfillmentModes
+  const rawModes = theme?.fulfillmentModes
   if (Array.isArray(rawModes) && rawModes.length > 0) {
     return rawModes as FulfillmentMode[]
   }

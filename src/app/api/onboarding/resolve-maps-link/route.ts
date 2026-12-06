@@ -38,7 +38,7 @@ async function resolveRequestLocale(
 export async function POST(request: NextRequest) {
   try {
     const session = await getSession(request.headers)
-    if (!session.data?.user) {
+    if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -65,8 +65,8 @@ export async function POST(request: NextRequest) {
     const result = await resolveOnboardingMapsLink({
       locale,
       rawInput: parsed.data.input,
-      sessionId: session.data.session?.id ?? null,
-      userId: session.data.user.id,
+      sessionId: session.session?.id ?? null,
+      userId: session.user.id,
     })
 
     if (result.status === 'error') {

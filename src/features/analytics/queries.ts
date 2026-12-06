@@ -7,6 +7,7 @@ import type {
   TenantAnalyticsMetrics,
   TrafficSourceItem,
 } from './types'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 
@@ -15,25 +16,22 @@ import { analyticsEvents } from '@/db/schema/analytics'
 import { member } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { tenants } from '@/features/auth/server'
+import {
+  DEFAULT_TIME_ZONE,
+  getZonedWindowBounds,
+  resolveIndonesianTimeZone,
+} from '@/lib/i18n/timezone'
+import { indonesianTimeZoneSchema } from '@/lib/schemas/timezone'
 
 import { normalizeAcquisitionChannel } from './attribution'
 import { CHECKOUT_FUNNEL_STEPS } from './types'
 
 import 'server-only'
 
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000
-const DAY_MS = 24 * 60 * 60 * 1000
 const UUID_REGEX = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
-export interface JakartaWindowBounds {
-  bucketKeys: string[]
-  currentEnd: Date
-  currentStart: Date
-  previousEnd: Date
-  previousStart: Date
-}
-
 export interface GetTenantAnalyticsOptions {
+  timeZone?: IndonesianTimeZone
   now?: Date
 }
 
@@ -46,61 +44,6 @@ export function computePeriodDeltaPercent(current: number, previous: number): nu
     return null
   }
   return Number((((current - previous) / previous) * 100).toFixed(1))
-}
-
-/**
- * Resolves exact `Asia/Jakarta` (UTC+7) active and prior comparison boundaries plus zero-fill
- * bucket keys (`00:00..23:00` for `today`, `YYYY-MM-DD` for `7d`/`30d`).
- */
-export function getJakartaWindowBounds(
-  range: AnalyticsRange,
-  now: Date = new Date(),
-): JakartaWindowBounds {
-  const currentEnd = new Date(now.getTime())
-  const shiftedNow = new Date(now.getTime() + WIB_OFFSET_MS)
-  const todayWibStartMs =
-    Date.UTC(
-      shiftedNow.getUTCFullYear(),
-      shiftedNow.getUTCMonth(),
-      shiftedNow.getUTCDate(),
-      0,
-      0,
-      0,
-      0,
-    ) - WIB_OFFSET_MS
-
-  if (range === 'today') {
-    const currentStart = new Date(todayWibStartMs)
-    const previousStart = new Date(todayWibStartMs - DAY_MS)
-    const bucketKeys = Array.from(
-      { length: 24 },
-      (_, hour) => `${String(hour).padStart(2, '0')}:00`,
-    )
-
-    return {
-      bucketKeys,
-      currentEnd,
-      currentStart,
-      previousEnd: currentStart,
-      previousStart,
-    }
-  }
-
-  const days = range === '7d' ? 7 : 30
-  const currentStart = new Date(todayWibStartMs - (days - 1) * DAY_MS)
-  const previousStart = new Date(todayWibStartMs - (2 * days - 1) * DAY_MS)
-  const bucketKeys = Array.from({ length: days }, (_, index) => {
-    const dayWib = new Date(currentStart.getTime() + WIB_OFFSET_MS + index * DAY_MS)
-    return dayWib.toISOString().slice(0, 10)
-  })
-
-  return {
-    bucketKeys,
-    currentEnd,
-    currentStart,
-    previousEnd: currentStart,
-    previousStart,
-  }
 }
 
 function buildCheckoutFunnel(
@@ -120,20 +63,16 @@ function buildCheckoutFunnel(
   })
 }
 
-/**
- * Aggregates behavioral storefront analytics in `Asia/Jakarta` (UTC+7) for a tenant, including
- * equal-length prior-period comparisons, traffic source normalization, category interest, 5-step
- * checkout funnel, and top 5 popular products.
- */
-export async function getTenantAnalyticsMetrics(
+async function resolveTenantAnalyticsTimeZone(
   tenantId: string,
   userId?: string,
-  range: AnalyticsRange = '30d',
-  options?: GetTenantAnalyticsOptions,
-): Promise<TenantAnalyticsMetrics | null> {
+  explicitTimeZone?: IndonesianTimeZone,
+): Promise<IndonesianTimeZone | null> {
+  let tenantTimeZone: IndonesianTimeZone | null = null
+
   if (userId) {
     const [ownedTenant] = await db
-      .select({ id: tenants.id })
+      .select({ id: tenants.id, timeZone: tenants.timeZone })
       .from(tenants)
       .innerJoin(member, eq(member.organizationId, tenants.id))
       .where(and(eq(tenants.id, tenantId), eq(member.userId, userId)))
@@ -142,18 +81,45 @@ export async function getTenantAnalyticsMetrics(
     if (!ownedTenant) {
       return null
     }
+    tenantTimeZone = resolveIndonesianTimeZone(ownedTenant.timeZone)
+  } else if (explicitTimeZone === undefined) {
+    const [tenantRow] = await db
+      .select({ id: tenants.id, timeZone: tenants.timeZone })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1)
+
+    tenantTimeZone = tenantRow ? resolveIndonesianTimeZone(tenantRow.timeZone) : DEFAULT_TIME_ZONE
   }
 
-  const bounds = getJakartaWindowBounds(range, options?.now)
+  return indonesianTimeZoneSchema.parse(explicitTimeZone ?? tenantTimeZone ?? DEFAULT_TIME_ZONE)
+}
+
+/**
+ * Aggregates behavioral storefront analytics in the active Indonesian `Tenant Timezone` (`WIB`,
+ * `WITA`, or `WIT`) for a tenant, including equal-length prior-period comparisons, traffic source
+ * normalization, category interest, 5-step checkout funnel, and top 5 popular products.
+ */
+export async function getTenantAnalyticsMetrics(
+  tenantId: string,
+  userId?: string,
+  range: AnalyticsRange = '30d',
+  options?: GetTenantAnalyticsOptions,
+): Promise<TenantAnalyticsMetrics | null> {
+  const resolvedTimeZone = await resolveTenantAnalyticsTimeZone(tenantId, userId, options?.timeZone)
+  if (!resolvedTimeZone) {
+    return null
+  }
+
+  const bounds = getZonedWindowBounds(range, resolvedTimeZone, options?.now)
 
   const inCurrentExpr = sql`${analyticsEvents.createdAt} >= ${bounds.currentStart} AND ${analyticsEvents.createdAt} <= ${bounds.currentEnd}`
   const inPreviousExpr = sql`${analyticsEvents.createdAt} >= ${bounds.previousStart} AND ${analyticsEvents.createdAt} < ${bounds.previousEnd}`
 
   const bucketExpr =
     range === 'today'
-      ? sql<string>`to_char(${analyticsEvents.createdAt} AT TIME ZONE 'Asia/Jakarta', 'HH24') || ':00'`
-      : sql<string>`to_char(${analyticsEvents.createdAt} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD')`
-
+      ? sql<string>`to_char(${analyticsEvents.createdAt} AT TIME ZONE ${resolvedTimeZone}, 'HH24') || ':00'`
+      : sql<string>`to_char(date_trunc('day', ${analyticsEvents.createdAt}, ${resolvedTimeZone}) AT TIME ZONE ${resolvedTimeZone}, 'YYYY-MM-DD')`
   const clickProductUuidExpr = sql`CASE WHEN (${analyticsEvents.eventData}->>'productId') ~* ${UUID_REGEX} THEN (${analyticsEvents.eventData}->>'productId')::uuid ELSE NULL END`
   const clickEventCategoryUuidExpr = sql`CASE WHEN (${analyticsEvents.eventData}->>'categoryId') ~* ${UUID_REGEX} THEN (${analyticsEvents.eventData}->>'categoryId')::uuid ELSE NULL END`
   const resolvedCategoryUuidExpr = sql`COALESCE(${products.categoryId}, ${clickEventCategoryUuidExpr})`
@@ -196,7 +162,7 @@ export async function getTenantAnalyticsMetrics(
             lte(analyticsEvents.createdAt, bounds.currentEnd),
           ),
         )
-        .groupBy(bucketExpr),
+        .groupBy(sql`1`),
 
       db
         .select({
@@ -492,6 +458,7 @@ export async function getTenantAnalyticsMetrics(
     checkoutFunnel,
     popularProducts,
     range,
+    timeZone: resolvedTimeZone,
     categoryInterest: {
       items: categoryItems,
       totalClicks,

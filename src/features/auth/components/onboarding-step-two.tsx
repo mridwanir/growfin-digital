@@ -4,7 +4,7 @@ import type { OnboardingStepTwoFormApi } from './onboarding-step-two-form'
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { VerifiedBusinessProfile } from '@/features/generator'
 import type { BusinessPresetKey } from '@/lib/config/business-types'
-import type { WeekdayKey } from '@/lib/config/operating-hours'
+import type { Weekday } from '@/lib/config/operating-hours'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { useSelector } from '@tanstack/react-form'
@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
+import { TimeZoneSelect } from '@/components/shared/time-zone-select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -32,13 +33,18 @@ import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { findBusinessPreset, OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 import {
   hasStructuredWeeklySchedules,
-  normalizeWeekdayKey,
-  normalizeWeeklySchedules,
+  isWeekday,
+  resolveWeeklySchedules,
   WEEKDAY_KEYS,
 } from '@/lib/config/operating-hours'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
+import {
+  DEFAULT_TIME_ZONE,
+  resolveDefaultTimeZoneForLocation,
+  resolveIndonesianTimeZone,
+} from '@/lib/i18n/timezone'
+import { isTransactionIntent, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
 
-import { TRANSACTION_INTENT_VALUES } from '../schemas'
 import { generateSlug } from '../utils'
 import { BusinessTypeCombobox } from './business-type-combobox'
 import { isLandlineDigitsInput } from './onboarding-step-two-form'
@@ -64,11 +70,13 @@ export interface OnboardingStepTwoProps {
   importedProfile: VerifiedBusinessProfile | null
   isIntentManuallyEdited: boolean
   isSlugManuallyEdited: boolean
+  isTimeZoneManuallyEdited: boolean
   step2Notices: string[]
   submitError: string | null
   onBackToStep1: () => void
   onMarkIntentManuallyEdited: () => void
   onMarkSlugManuallyEdited: () => void
+  onMarkTimeZoneManuallyEdited: () => void
 }
 
 function getBusinessStatusBadgeTone(businessStatus: string | null | undefined): {
@@ -93,7 +101,7 @@ function getPresetLabelKey(
   return `onboarding.step2.businessPresets.${key}`
 }
 
-function getWeekdayLabelKey(day: WeekdayKey): `onboarding.step2.hours.weekdays.${WeekdayKey}` {
+function getWeekdayLabelKey(day: Weekday): `onboarding.step2.hours.weekdays.${Weekday}` {
   return `onboarding.step2.hours.weekdays.${day}`
 }
 
@@ -208,14 +216,14 @@ function Step2OperatingHoursSection({
             : undefined
 
         const handleEnableOperatingHours = () => {
-          const initial = normalizeWeeklySchedules(operatingHours)
+          const initial = resolveWeeklySchedules(operatingHours)
           operatingHoursField.handleChange({
             isOpen: operatingHours?.isOpen ?? true,
             ...(rawSummary ? { raw: rawSummary } : {}),
             schedules: initial.map(row => ({
               close: row.close,
-              closed: row.closed,
               day: row.day,
+              isClosed: row.isClosed,
               open: row.open,
             })),
           })
@@ -245,14 +253,16 @@ function Step2OperatingHoursSection({
             {hasHoursEditor ? (
               <div className="divide-separator border-subtle divide-y rounded-lg border">
                 {schedules.map((row, index) => {
-                  const weekdayKey = normalizeWeekdayKey(row.day) ?? WEEKDAY_KEYS[index] ?? 'monday'
+                  const weekdayKey = isWeekday(row.day)
+                    ? row.day
+                    : (WEEKDAY_KEYS[index] ?? 'monday')
                   const dayLabel = t(getWeekdayLabelKey(weekdayKey))
                   return (
                     <div
                       key={weekdayKey}
                       className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <form.Field name={`operatingHours.schedules[${index}].closed`}>
+                      <form.Field name={`operatingHours.schedules[${index}].isClosed`}>
                         {closedField => {
                           const isClosed = Boolean(closedField.state.value)
                           return (
@@ -466,9 +476,13 @@ function TransactionIntentSelector({
         disabled={disabled}
         name="transactionIntent"
         value={transactionIntent}
-        onValueChange={nextValue => onTransactionIntentChange(nextValue as TransactionIntent)}
+        onValueChange={nextValue => {
+          if (isTransactionIntent(nextValue)) {
+            onTransactionIntentChange(nextValue)
+          }
+        }}
       >
-        {TRANSACTION_INTENT_VALUES.map(intent => (
+        {TRANSACTION_INTENTS.map(intent => (
           <ChoiceCard
             key={intent}
             className="p-3.5"
@@ -506,11 +520,13 @@ export function OnboardingStepTwo({
   importedProfile,
   isIntentManuallyEdited,
   isSlugManuallyEdited,
+  isTimeZoneManuallyEdited,
   step2Notices,
   submitError,
   onBackToStep1,
   onMarkIntentManuallyEdited,
   onMarkSlugManuallyEdited,
+  onMarkTimeZoneManuallyEdited,
 }: OnboardingStepTwoProps) {
   const t = useTranslations('auth')
 
@@ -808,7 +824,19 @@ export function OnboardingStepTwo({
                   placeholder={t('onboarding.step2.cityPlaceholder')}
                   value={field.state.value ?? ''}
                   onBlur={field.handleBlur}
-                  onChange={event => field.handleChange(event.target.value)}
+                  onChange={event => {
+                    const nextCity = event.target.value
+                    field.handleChange(nextCity)
+                    if (!isTimeZoneManuallyEdited) {
+                      form.setFieldValue(
+                        'timeZone',
+                        resolveDefaultTimeZoneForLocation({
+                          address: form.state.values.address,
+                          city: nextCity,
+                        }),
+                      )
+                    }
+                  }}
                 />
                 <FieldError errors={field.state.meta.errors} id="store-city-error" />
               </Field>
@@ -816,6 +844,40 @@ export function OnboardingStepTwo({
           }}
         </form.Field>
 
+        <form.Field name="timeZone">
+          {field => {
+            const currentZone = resolveIndonesianTimeZone(field.state.value ?? DEFAULT_TIME_ZONE)
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-timezone" id="store-timezone-label">
+                  {t('onboarding.step2.timeZoneLabel')}
+                </FieldLabel>
+                <TimeZoneSelect
+                  ariaDescribedBy={isInvalid ? 'store-timezone-error' : 'store-timezone-hint'}
+                  ariaInvalid={isInvalid}
+                  ariaLabelledBy="store-timezone-label"
+                  disabled={isSubmitting}
+                  id="store-timezone"
+                  value={currentZone}
+                  onValueChange={nextZone => {
+                    onMarkTimeZoneManuallyEdited()
+                    field.handleChange(resolveIndonesianTimeZone(nextZone))
+                  }}
+                  optionLabels={{
+                    'Asia/Jakarta': t('onboarding.step2.timeZoneOptions.Asia/Jakarta'),
+                    'Asia/Jayapura': t('onboarding.step2.timeZoneOptions.Asia/Jayapura'),
+                    'Asia/Makassar': t('onboarding.step2.timeZoneOptions.Asia/Makassar'),
+                  }}
+                />
+                <FieldDescription id="store-timezone-hint">
+                  {t('onboarding.step2.timeZoneHint')}
+                </FieldDescription>
+                <FieldError errors={field.state.meta.errors} id="store-timezone-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
         <Step2OperatingHoursSection disabled={isSubmitting} form={form} />
       </FieldGroup>
 

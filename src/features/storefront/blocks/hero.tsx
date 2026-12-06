@@ -2,10 +2,11 @@
 import type { StorefrontHeroLabels } from '../i18n'
 import type { HeroBlockContent, StorefrontBlock } from '../types'
 import type { OperatingHours, Tenant } from '@/db/schema/auth'
-import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { ArrowRight, ShoppingBag } from 'lucide-react'
+
+import { summarizeOperatingHours } from '@/lib/config/operating-hours'
 
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
@@ -18,23 +19,12 @@ export interface HeroBlockProps {
 
 export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) {
   const resolvedLabels = labels
-  const branding =
-    'brandingContent' in tenant && tenant.brandingContent
-      ? (tenant.brandingContent as BrandingContent)
-      : {}
-  const brandingRecord = branding as Record<string, unknown>
   const operatingHours = (tenant.operatingHours as OperatingHours | null) ?? {}
 
   const title = block.content?.title?.trim() || tenant.name || resolvedLabels.defaultTitle
-  const subtitle =
-    block.content?.subtitle?.trim() || branding.tagline || branding.heroSubtitle || ''
+  const subtitle = block.content?.subtitle?.trim() || ''
   const description = block.content?.description?.trim() || ''
-
-  const fallbackLegacyHeroImage =
-    typeof brandingRecord.heroImage === 'string' ? brandingRecord.heroImage : ''
-  const heroImageUrl =
-    block.content?.heroImageUrl?.trim() || branding.heroImageUrl || fallbackLegacyHeroImage || ''
-
+  const heroImageUrl = block.content?.heroImageUrl?.trim() || ''
   const catalogAnchorId = block.content?.catalogAnchorId?.trim() || 'catalog'
   const primaryButtonText =
     block.content?.primaryButtonText?.trim() || resolvedLabels.primaryButtonText
@@ -42,9 +32,7 @@ export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) 
   const showOperationalBadge = block.content?.showOperationalBadge ?? true
 
   const isOpen = operatingHours.isOpen !== false
-  const openTime = operatingHours.openTime || '08:00'
-  const closeTime = operatingHours.closeTime || '21:00'
-  const hoursText = operatingHours.raw || `${openTime} - ${closeTime}`
+  const hoursText = summarizeOperatingHours(operatingHours)
 
   const waNumber = resolveTenantWhatsAppNumber(tenant)
   const secondaryHref = waNumber ? `https://wa.me/${waNumber}` : '#operating-hours'
@@ -73,7 +61,11 @@ export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) 
                 )}
               />
               <span>
-                {isOpen ? `${resolvedLabels.openNow} • ${hoursText}` : resolvedLabels.closed}
+                {isOpen
+                  ? hoursText
+                    ? `${resolvedLabels.openNow} • ${hoursText}`
+                    : resolvedLabels.openNow
+                  : resolvedLabels.closed}
               </span>
             </div>
           )}

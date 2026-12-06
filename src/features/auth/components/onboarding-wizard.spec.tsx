@@ -23,7 +23,6 @@ vi.mock('../actions', () => ({
   createStoreOnboardingAction: vi.fn().mockResolvedValue({
     data: {
       aiSeedSucceeded: true,
-      organizationId: 'org-1',
       redirectUrl: '/dashboard',
       slug: 'kopi-senja',
       tenantId: 'org-1',
@@ -91,13 +90,13 @@ const SAMPLE_VERIFIED_PROFILE: VerifiedBusinessProfile = {
   operatingHours: {
     raw: 'Monday: 08:00 - 22:00',
     schedules: [
-      { close: '22:00', closed: false, day: 'monday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'tuesday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'wednesday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'thursday', open: '08:00' },
-      { close: '23:00', closed: false, day: 'friday', open: '08:00' },
-      { close: '23:00', closed: false, day: 'saturday', open: '09:00' },
-      { close: '', closed: true, day: 'sunday', open: '' },
+      { close: '22:00', day: 'monday', isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'tuesday', isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'wednesday', isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'thursday', isClosed: false, open: '08:00' },
+      { close: '23:00', day: 'friday', isClosed: false, open: '08:00' },
+      { close: '23:00', day: 'saturday', isClosed: false, open: '09:00' },
+      { close: '', day: 'sunday', isClosed: true, open: '' },
     ],
   },
 }
@@ -216,7 +215,6 @@ describe('OnboardingWizard browser mode component', () => {
     const submitDeferred = Promise.withResolvers<{
       data: {
         aiSeedSucceeded: boolean
-        organizationId: string
         redirectUrl: string
         slug: string
         tenantId: string
@@ -328,8 +326,8 @@ describe('OnboardingWizard browser mode component', () => {
           schedules: expect.arrayContaining([
             expect.objectContaining({
               close: '22:00',
-              closed: false,
               day: 'monday',
+              isClosed: false,
               open: '08:00',
             }),
           ]),
@@ -340,7 +338,6 @@ describe('OnboardingWizard browser mode component', () => {
     submitDeferred.resolve({
       data: {
         aiSeedSucceeded: true,
-        organizationId: 'org-1',
         redirectUrl: '/dashboard',
         slug: 'kopi-senja-roastery',
         tenantId: 'org-1',
@@ -542,7 +539,7 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
   })
 
-  it('supports 5-group BusinessTypeCombobox search, 6 filter pills, Transaction Intent auto-selection & override, and +62 phone validation in en and id', async () => {
+  it('supports grouped BusinessTypeCombobox search, keyboard selection, Other selection, Transaction Intent auto-selection & override, and +62 phone validation in en and id', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ available: true, reason: null, slug: 'salon-cantik' }), {
         headers: { 'Content-Type': 'application/json' },
@@ -563,8 +560,8 @@ describe('OnboardingWizard browser mode component', () => {
     const combobox = page.getByRole('combobox', { name: /Business Type/i })
     await combobox.click()
 
-    // Verify 6 filter pills and ungrouped Other visible under All
-    for (const pillName of [
+    // Verify custom category filter pills are removed and 5 grouped sections + ungrouped Other render
+    for (const removedPillName of [
       'All',
       'Food & Beverage',
       'Beauty & Wellness',
@@ -572,30 +569,37 @@ describe('OnboardingWizard browser mode component', () => {
       'Hospitality',
       'Retail',
     ]) {
-      await expect.element(page.getByRole('button', { name: pillName, exact: true })).toBeVisible()
+      expect(page.getByRole('button', { name: removedPillName, exact: true }).query()).toBeNull()
     }
-    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
 
-    // Filtering by a group pill hides Other when search is empty
-    await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
-    expect(page.getByRole('option', { name: 'Other', exact: true }).query()).toBeNull()
+    for (const groupLabel of [
+      'Food & Beverage',
+      'Beauty & Wellness',
+      'Services',
+      'Hospitality',
+      'Retail',
+    ]) {
+      await expect.element(page.getByText(groupLabel, { exact: true })).toBeVisible()
+    }
+    const otherOption = page.getByRole('option', { name: 'Other', exact: true })
+    await expect.element(otherOption).toBeVisible()
+    expect(otherOption.element().closest('[role="group"]')).toBeNull()
 
-    // Typing "oth" under a filtered tab reveals Other at the bottom
+    // Empty state renders when no business type matches
     const searchInput = page.getByLabelText('Search business types')
-    await userEvent.fill(searchInput, 'oth')
-    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
-
-    // Selecting All with empty search reveals Other at bottom again
-    await userEvent.clear(searchInput)
-    await page.getByRole('button', { name: 'All', exact: true }).click()
-    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
+    await userEvent.fill(searchInput, 'zzzz-unknown-type')
+    await expect.element(page.getByText('No matching business types found.')).toBeVisible()
 
     // Typing "other" reveals Other
     await userEvent.fill(searchInput, 'other')
     await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
-    // Search for Salon and select Hair Salon & Barbershop -> auto-selects appointment_booking
+
+    // Search for Hair Salon and select via keyboard -> auto-selects appointment_booking
     await userEvent.fill(searchInput, 'Hair Salon')
-    await page.getByRole('option', { name: 'Hair Salon & Barbershop' }).click()
+    await expect
+      .element(page.getByRole('option', { name: 'Hair Salon & Barbershop' }))
+      .toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
 
     await expect
       .element(
@@ -613,7 +617,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     // Subsequent category change keeps manual override
     await combobox.click()
-    await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
+    await userEvent.fill(page.getByLabelText('Search business types'), 'Coffee Shop')
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await expect.element(page.getByRole('radio', { name: /Inquiry & custom quote/i })).toBeChecked()
 
@@ -647,13 +651,12 @@ describe('OnboardingWizard browser mode component', () => {
     await renderOnboardingWizard({ initialStep: 2, locale: 'id' })
     const idCombobox = page.getByRole('combobox', { name: /Tipe Usaha/i })
     await idCombobox.click()
-    await page.getByRole('button', { name: 'Makanan & Minuman', exact: true }).click()
-    expect(page.getByRole('option', { name: 'Lainnya', exact: true }).query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Semua', exact: true }).query()).toBeNull()
+    await expect.element(page.getByText('Makanan & Minuman', { exact: true })).toBeVisible()
 
     await userEvent.fill(page.getByLabelText('Cari tipe usaha'), 'lainnya')
     await expect.element(page.getByRole('option', { name: 'Lainnya', exact: true })).toBeVisible()
-    await page.getByRole('option', { name: 'Lainnya', exact: true }).click()
-
+    await userEvent.keyboard('{ArrowDown}{Enter}')
     await expect
       .element(
         page.getByText('Dipilih otomatis untuk Lainnya — Anda dapat mengubahnya kapan saja.'),
@@ -952,13 +955,13 @@ describe('OnboardingWizard browser mode component', () => {
           schedules: expect.arrayContaining([
             expect.objectContaining({
               close: '20:00',
-              closed: false,
               day: 'monday',
+              isClosed: false,
               open: '09:30',
             }),
             expect.objectContaining({
-              closed: true,
               day: 'sunday',
+              isClosed: true,
             }),
           ]),
         }),
@@ -1035,5 +1038,42 @@ describe('OnboardingWizard browser mode component', () => {
     await expect.element(page.getByLabelText('Business name')).toHaveValue('Bakmi Dago Asli')
     expect(page.getByText('Invalid Monday open time').query()).toBeNull()
     expect(page.getByText('Slug already exists').query()).toBeNull()
+  })
+
+  it('infers Business Timezone from city and allows manual selection of WIB, WITA, or WIT', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-bali' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Bali')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await userEvent.fill(page.getByLabelText('City (Optional)'), 'Denpasar')
+
+    const tzTrigger = page.getByRole('combobox', { name: /Business timezone/i })
+    await expect.element(tzTrigger).toMatchTextContent(/WITA/)
+
+    await tzTrigger.click()
+    await page.getByRole('option', { name: /WIT — Eastern Indonesia/i }).click()
+    await expect.element(tzTrigger).toMatchTextContent(/WIT — Eastern Indonesia/)
+
+    // Changing city after manual timezone selection preserves the manual selection
+    await userEvent.fill(page.getByLabelText('City (Optional)'), 'Jakarta Selatan')
+    await expect.element(tzTrigger).toMatchTextContent(/WIT — Eastern Indonesia/)
+
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        city: 'Jakarta Selatan',
+        timeZone: 'Asia/Jayapura',
+      }),
+    )
   })
 })

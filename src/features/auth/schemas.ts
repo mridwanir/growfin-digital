@@ -1,4 +1,3 @@
-import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { z } from 'zod'
@@ -6,93 +5,11 @@ import { z } from 'zod'
 import { isIndonesianMobileNumber } from '@/features/storefront'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
-
-export const BUSINESS_TYPE_VALUES = [
-  'fnb',
-  'beauty_wellness',
-  'services',
-  'hospitality',
-  'retail',
-] as const satisfies readonly BusinessType[]
-
-export const TRANSACTION_INTENT_VALUES = [
-  'direct_order',
-  'appointment_booking',
-  'inquiry_quote',
-  'reservation',
-] as const satisfies readonly TransactionIntent[]
-
-function createTypeError(
-  tCommon: LocaleTranslator<'common'>,
-  expected: string,
-  requiredMessage?: string,
-) {
-  return (issue: { input?: unknown }) =>
-    issue.input === undefined
-      ? (requiredMessage ?? tCommon('validation.required'))
-      : tCommon('validation.invalidType', { expected })
-}
-
-function buildGooglePlaceTypesSchema(tCommon: LocaleTranslator<'common'>) {
-  const stringError = createTypeError(tCommon, 'string')
-  const requiredMessage = tCommon('validation.required')
-
-  return z.object(
-    {
-      primaryType: z.string({ error: stringError }).trim().min(1, requiredMessage).optional(),
-      types: z.array(z.string({ error: stringError }).trim().min(1, requiredMessage), {
-        error: createTypeError(tCommon, 'array'),
-      }),
-    },
-    { error: createTypeError(tCommon, 'object') },
-  )
-}
-
-function buildDailyScheduleSchema(tCommon: LocaleTranslator<'common'>) {
-  const stringError = createTypeError(tCommon, 'string')
-  const booleanError = createTypeError(tCommon, 'boolean')
-
-  return z.object(
-    {
-      close: z.string({ error: stringError }).trim(),
-      closed: z.boolean({ error: booleanError }).optional(),
-      isOpen: z.boolean({ error: booleanError }).optional(),
-      open: z.string({ error: stringError }).trim(),
-      day: z
-        .string({ error: stringError })
-        .trim()
-        .min(1, tCommon('validation.required'))
-        .optional(),
-    },
-    { error: createTypeError(tCommon, 'object') },
-  )
-}
-
-function buildOperatingHoursSchema(tCommon: LocaleTranslator<'common'>) {
-  const stringError = createTypeError(tCommon, 'string')
-  const booleanError = createTypeError(tCommon, 'boolean')
-  const dailyScheduleSchema = buildDailyScheduleSchema(tCommon)
-
-  return z.object(
-    {
-      closeTime: z.string({ error: stringError }).trim().optional(),
-      friday: dailyScheduleSchema.optional(),
-      isOpen: z.boolean({ error: booleanError }).optional(),
-      monday: dailyScheduleSchema.optional(),
-      openTime: z.string({ error: stringError }).trim().optional(),
-      raw: z.string({ error: stringError }).trim().optional(),
-      saturday: dailyScheduleSchema.optional(),
-      sunday: dailyScheduleSchema.optional(),
-      thursday: dailyScheduleSchema.optional(),
-      tuesday: dailyScheduleSchema.optional(),
-      wednesday: dailyScheduleSchema.optional(),
-      schedules: z
-        .array(dailyScheduleSchema, { error: createTypeError(tCommon, 'array') })
-        .optional(),
-    },
-    { error: createTypeError(tCommon, 'object') },
-  )
-}
+import { buildGooglePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import { createTypeError } from '@/lib/schemas/errors'
+import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
+import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
+import { buildIndonesianTimeZoneSchema } from '@/lib/schemas/timezone'
 
 export function buildCreateStoreOnboardingSchema(
   tAuth: LocaleTranslator<'auth'>,
@@ -112,11 +29,12 @@ export function buildCreateStoreOnboardingSchema(
       .trim()
       .min(1, nameRequired)
       .max(100, tAuth('onboarding.validation.nameMax')),
-    businessType: z.enum(BUSINESS_TYPE_VALUES, { error: invalidValueError }).nullable().optional(),
+    businessType: z.enum(BUSINESS_TYPES, { error: invalidValueError }).nullable().optional(),
     googlePlaceTypes: buildGooglePlaceTypesSchema(tCommon).nullable().optional(),
     locale: z.enum(SUPPORTED_LOCALES, { error: invalidValueError }).optional(),
     operatingHours: buildOperatingHoursSchema(tCommon).nullable().optional(),
-    transactionIntent: z.enum(TRANSACTION_INTENT_VALUES, { error: invalidValueError }).optional(),
+    timeZone: buildIndonesianTimeZoneSchema(tCommon).optional(),
+    transactionIntent: z.enum(TRANSACTION_INTENTS, { error: invalidValueError }).optional(),
     address: z
       .string({ error: invalidStringError })
       .trim()

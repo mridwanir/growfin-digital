@@ -31,7 +31,6 @@ export default async function DashboardWorkspaceLayout({ children }: { children:
     name: session.user.name,
     avatar: session.user.image,
     email: session.user.email,
-    role: session.user.role ?? null,
   }
 
   return (

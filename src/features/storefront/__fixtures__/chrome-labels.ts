@@ -1,9 +1,11 @@
 import type { StorefrontChromeLabels, StorefrontIntentChromeLabels } from '../i18n'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { createTranslator } from 'use-intl/core'
 
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from '../i18n'
 
@@ -11,13 +13,14 @@ export interface TestStorefrontChromeLabelOptions {
   brandName?: string
   locale?: AppLocale
   tenantName?: string
+  timeZone?: IndonesianTimeZone | string | null
   year?: number
 }
 
-function resolveCurrentJakartaYear(): number {
+function resolveCurrentYearInTimeZone(timeZone: IndonesianTimeZone): number {
   return Number(
     new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Jakarta',
+      timeZone,
       year: 'numeric',
     }).format(new Date()),
   )
@@ -38,7 +41,8 @@ export function createTestStorefrontChromeLabels(
     resolvedOptions?.brandName?.trim() ||
     chrome.expired.fallbackBusinessName
 
-  const year = resolvedOptions?.year ?? resolveCurrentJakartaYear()
+  const resolvedTimeZone = resolveIndonesianTimeZone(resolvedOptions?.timeZone)
+  const year = resolvedOptions?.year ?? resolveCurrentYearInTimeZone(resolvedTimeZone)
   const t = createTranslator({
     locale,
     messages: { storefront },
@@ -59,6 +63,12 @@ export function createTestStorefrontChromeLabels(
     hero: {
       ...chrome.hero,
       defaultWhatsAppGreeting: t('hero.defaultWhatsAppGreeting', { name: tenantName }),
+    },
+    operatingHours: {
+      ...chrome.operatingHours,
+      timezoneLabel:
+        chrome.operatingHours.timezoneLabels?.[resolvedTimeZone] ??
+        chrome.operatingHours.timezoneLabel,
     },
     whatsappButton: {
       ...chrome.whatsappButton,

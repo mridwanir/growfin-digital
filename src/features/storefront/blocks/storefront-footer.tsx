@@ -1,7 +1,6 @@
 import type { StorefrontFooterLabels } from '../i18n'
 import type { HeaderNavLink, StorefrontBlock, StorefrontFooterContent } from '../types'
 import type { Tenant } from '@/db/schema/auth'
-import type { BrandingContent } from '@/db/schema/storefront'
 
 import { cn } from 'cn'
 import { ExternalLink, MapPin, MessageCircle, Phone, Share2 } from 'lucide-react'
@@ -47,24 +46,15 @@ export function StorefrontFooterBlock({
   className,
 }: StorefrontFooterBlockProps) {
   const resolvedLabels = labels
-  const branding =
-    'brandingContent' in tenant && tenant.brandingContent
-      ? (tenant.brandingContent as BrandingContent)
-      : {}
-  const socialMedia = branding['socialMedia'] as Record<string, { url?: string }> | undefined
 
   const name = tenant.name || resolvedLabels.defaultTitle
-  const tagline = block.content?.tagline?.trim() || branding.tagline || branding.heroSubtitle || ''
+  const tagline = block.content?.tagline?.trim() || ''
   const address = tenant.address || null
   const city = tenant.city || null
   const phone = tenant.phone || null
   const googleMapsUrl = block.content?.socialLinks?.googleMaps || tenant.googleMapsUrl || null
 
-  const instagramUrl =
-    block.content?.socialLinks?.instagram ||
-    branding.socialLinks?.instagram?.url ||
-    socialMedia?.instagram?.url ||
-    null
+  const instagramUrl = block.content?.socialLinks?.instagram || null
 
   const waNumber = resolveTenantWhatsAppNumber(tenant)
   const rawContentWa = block.content?.socialLinks?.whatsapp
@@ -77,18 +67,9 @@ export function StorefrontFooterBlock({
     : null
   const waUrl = resolvedContentWa ?? (waNumber ? `https://wa.me/${waNumber}` : null)
 
-  const facebookUrl =
-    block.content?.socialLinks?.facebook ||
-    branding.socialLinks?.facebook?.url ||
-    socialMedia?.facebook?.url ||
-    null
+  const facebookUrl = block.content?.socialLinks?.facebook || null
 
-  const tiktokUrl =
-    block.content?.socialLinks?.tiktok ||
-    branding.socialLinks?.tiktok?.url ||
-    socialMedia?.tiktok?.url ||
-    null
-
+  const tiktokUrl = block.content?.socialLinks?.tiktok || null
   const hasSocials = Boolean(instagramUrl || waUrl || googleMapsUrl || facebookUrl || tiktokUrl)
 
   const defaultNavigation: HeaderNavLink[] = [

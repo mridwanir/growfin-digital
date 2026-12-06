@@ -67,20 +67,15 @@ const mockWebsiteData: GeneratedWebsiteData = {
     category: 'Coffee Shop & Roastery',
     city: 'Bandung',
     googleMapsUrl: 'https://maps.google.com/?cid=storefront-rsc-test',
+    heroImageUrl: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb',
+    iconEmoji: '☕',
     phone: '081234567890',
-    brandingContent: {
-      heroImage: 'https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb',
-      iconEmoji: '☕',
-      marketingUsps: [{ desc: '100% Arabika', title: 'Biji Pilihan' }],
-      tagline: 'Kopi Terbaik Sejak 2020',
-      themeColor: '#00b894',
-    },
+    tagline: 'Kopi Terbaik Sejak 2020',
     operatingHours: {
-      closeTime: '22:00',
-      openTime: '08:00',
-      text: 'Setiap Hari 08:00 - 22:00',
+      raw: 'Setiap Hari 08:00 - 22:00',
+      schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
-    themeConfig: {
+    theme: {
       fbType: 'DINE_IN',
       layoutId: 'fnb-theme-classic',
       themeColor: '#00b894',
@@ -332,7 +327,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         userId: ownerUserId,
       })
 
-      const sessionSpy = vi.spyOn(auth, 'getSession')
+      const sessionSpy = vi.spyOn(auth.api, 'getSession')
       sessionSpy.mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: persisted.tenant.id,
@@ -419,9 +414,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         business: {
           ...mockWebsiteData.business,
           defaultLocale: 'en',
-          brandingContent: {
-            tagline: 'Single Origin Artisans',
-          },
+          tagline: 'Single Origin Artisans',
         },
       })
       createdTenantIds.push(persisted.tenant.id)
@@ -509,6 +502,27 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idMarkup).toContain('Kopi Senja Nusantara')
       expect(idMarkup).toContain('Single Origin Artisans')
       expect(idMarkup).toContain('Kopi Susu Gula Aren')
+
+      // Switching timeZone to Asia/Makassar and Asia/Jayapura updates operating-hours label dynamically
+      await db
+        .update(tenants)
+        .set({ defaultLocale: 'id', timeZone: 'Asia/Makassar' })
+        .where(eq(tenants.id, persisted.tenant.id))
+      const witaMarkup = renderToStaticMarkup(
+        await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) }),
+      )
+      expect(witaMarkup).toContain('Waktu Indonesia Tengah (WITA)')
+      expect(witaMarkup).not.toContain('Waktu Indonesia Barat (WIB)')
+
+      await db
+        .update(tenants)
+        .set({ defaultLocale: 'en', timeZone: 'Asia/Jayapura' })
+        .where(eq(tenants.id, persisted.tenant.id))
+      const witMarkup = renderToStaticMarkup(
+        await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) }),
+      )
+      expect(witMarkup).toContain('Eastern Indonesia Time (WIT)')
+      expect(witMarkup).not.toContain('Western Indonesia Time (WIB)')
     })
 
     it('renders localized ExpiredSiteScreen and locked metadata in "en" when defaultLocale is "en"', async () => {
@@ -569,7 +583,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         userId: ownerId,
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(ownerSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(ownerSession)
       const enPreview = await PreviewPage({
         params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
       })
@@ -584,7 +598,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .set({ defaultLocale: 'id' })
         .where(eq(tenants.id, persisted.tenant.id))
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(ownerSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(ownerSession)
       const idPreview = await PreviewPage({
         params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
       })
@@ -748,7 +762,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
           sortOrder: 6,
           content: {
             isOpen: false,
-            schedules: [{ close: '20:00', day: 'monday', open: '08:00' }],
+            schedules: [{ close: '20:00', day: 'monday', isClosed: false, open: '08:00' }],
           },
         },
         {
@@ -791,7 +805,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .where(eq(tenants.id, persisted.tenant.id))
       await db
         .update(storefrontConfigs)
-        .set({ sections: customBlocks })
+        .set({ blocks: customBlocks })
         .where(
           and(
             eq(storefrontConfigs.organizationId, persisted.tenant.id),
@@ -872,7 +886,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).not.toContain('<button')
     })
 
-    it('omits HeroBlock description when content.description is empty instead of duplicating branding.heroTitle', () => {
+    it('omits HeroBlock description when content.description is empty instead of duplicating block title or tenant name', () => {
       const enChrome = getStorefrontChromeLabels('en', { tenantName: 'Kopi Senja' })
       const markup = renderToStaticMarkup(
         createElement(HeroBlock, {
@@ -880,39 +894,37 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
           block: {
             id: 'blk-hero-no-dup',
             type: 'hero',
-            content: { title: 'Kopi Senja' },
+            content: { subtitle: 'Fresh Daily', title: 'Kopi Senja' },
             isVisible: true,
             region: 'sections',
             sortOrder: 1,
           },
-          tenant: Object.assign(
-            {
-              id: 't-hero-1',
-              name: 'Kopi Senja',
-              address: null,
-              businessType: 'fnb' as const,
-              category: 'Coffee',
-              city: null,
-              createdAt: new Date(),
-              customDomain: null,
-              defaultLocale: 'en' as const,
-              domainActiveUntil: null,
-              googleMapsUrl: null,
-              googlePlaceId: null,
-              googlePlaceTypes: null,
-              logo: null,
-              metadata: null,
-              operatingHours: {},
-              packageTier: 'starter' as const,
-              phone: null,
-              siteActiveUntil: null,
-              slug: 'kopi-senja',
-              status: 'published' as const,
-              transactionIntent: 'direct_order' as const,
-              updatedAt: new Date(),
-            },
-            { brandingContent: { heroTitle: 'Duplicate Candidate Title', tagline: 'Fresh Daily' } },
-          ),
+          tenant: {
+            id: 't-hero-1',
+            name: 'Kopi Senja',
+            address: null,
+            businessType: 'fnb' as const,
+            category: 'Coffee',
+            city: null,
+            createdAt: new Date(),
+            customDomain: null,
+            defaultLocale: 'en' as const,
+            domainActiveUntil: null,
+            googleMapsUrl: null,
+            googlePlaceId: null,
+            googlePlaceTypes: null,
+            logo: null,
+            metadata: null,
+            operatingHours: {},
+            packageTier: 'starter' as const,
+            phone: null,
+            siteActiveUntil: null,
+            slug: 'kopi-senja',
+            status: 'published' as const,
+            timeZone: 'Asia/Jakarta' as const,
+            transactionIntent: 'direct_order' as const,
+            updatedAt: new Date(),
+          },
         }),
       )
 
@@ -921,7 +933,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).not.toContain('Duplicate Candidate Title')
     })
 
-    it('renders OperatingHoursBlock with canonical isClosed as well as legacy closed/isOpen flags', () => {
+    it('renders OperatingHoursBlock with canonical schedules and isClosed flags plus raw fallback', () => {
       const enChrome = getStorefrontChromeLabels('en')
       const markup = renderToStaticMarkup(
         createElement(OperatingHoursBlock, {
@@ -936,8 +948,8 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
               schedules: [
                 { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
                 { close: '21:00', day: 'tuesday', isClosed: true, open: '08:00' },
-                { close: '21:00', closed: true, day: 'wednesday', open: '08:00' },
-                { close: '21:00', day: 'thursday', isOpen: false, open: '08:00' },
+                { close: '21:00', day: 'wednesday', isClosed: true, open: '08:00' },
+                { close: '21:00', day: 'thursday', isClosed: true, open: '08:00' },
               ],
             },
           },
@@ -963,6 +975,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             siteActiveUntil: null,
             slug: 'kopi-senja',
             status: 'published',
+            timeZone: 'Asia/Jakarta',
             transactionIntent: 'direct_order',
             updatedAt: new Date(),
           },
@@ -975,6 +988,49 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Wednesday')
       expect(markup).toContain('Thursday')
       expect(markup.match(/>Closed</g)?.length).toBeGreaterThanOrEqual(3)
+
+      const rawFallbackMarkup = renderToStaticMarkup(
+        createElement(OperatingHoursBlock, {
+          labels: enChrome.operatingHours,
+          block: {
+            id: 'blk-hours-raw',
+            type: 'operating_hours',
+            isVisible: true,
+            region: 'sections',
+            sortOrder: 1,
+            content: {
+              raw: 'Mon-Sun 09:00 - 20:00',
+            },
+          },
+          tenant: {
+            id: 't-hours-2',
+            name: 'Kopi Senja',
+            address: null,
+            businessType: 'fnb',
+            category: 'Coffee',
+            city: null,
+            createdAt: new Date(),
+            customDomain: null,
+            defaultLocale: 'en',
+            domainActiveUntil: null,
+            googleMapsUrl: null,
+            googlePlaceId: null,
+            googlePlaceTypes: null,
+            logo: null,
+            metadata: null,
+            operatingHours: {},
+            packageTier: 'starter',
+            phone: null,
+            siteActiveUntil: null,
+            slug: 'kopi-senja',
+            status: 'published',
+            timeZone: 'Asia/Jakarta',
+            transactionIntent: 'direct_order',
+            updatedAt: new Date(),
+          },
+        }),
+      )
+      expect(rawFallbackMarkup).toContain('Mon-Sun 09:00 - 20:00')
     })
 
     it('scopes pickStorefrontIntentChrome strictly to client island slices without RSC block dictionaries', () => {

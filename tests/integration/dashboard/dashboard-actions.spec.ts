@@ -53,10 +53,9 @@ beforeAll(async () => {
     transactionIntent: 'direct_order',
     userId: mockUserId,
     operatingHours: {
-      closeTime: '21:00',
       isOpen: true,
-      openTime: '08:00',
       raw: '08:00 - 21:00',
+      schedules: [{ close: '21:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
   })
 })
@@ -75,7 +74,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const result = await updateTenantSettingsAction({
       address: 'Jl. Merdeka No. 1',
@@ -89,7 +88,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects unauthenticated requests when session user id is missing', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
 
     const result = await updateTenantSettingsAction({
       address: 'Jl. Merdeka No. 1',
@@ -103,7 +102,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects invalid schema inputs with field error details', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -129,7 +128,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects modification of tenant owned by another user or non-existent tenant', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: crypto.randomUUID(), userId: mockUserId }),
     )
 
@@ -147,18 +146,18 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('updates tenant settings, normalizes +62 phone, persists weekly schedules, and revalidates routes', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
     const weeklySchedules = [
-      { close: '21:00', closed: false, day: 'monday', open: '08:00' },
-      { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
-      { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
-      { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'friday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
-      { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+      { close: '21:00', day: 'monday' as const, isClosed: false, open: '08:00' },
+      { close: '21:00', day: 'tuesday' as const, isClosed: false, open: '08:00' },
+      { close: '21:00', day: 'wednesday' as const, isClosed: false, open: '08:00' },
+      { close: '21:00', day: 'thursday' as const, isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'friday' as const, isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'saturday' as const, isClosed: false, open: '09:00' },
+      { close: '18:00', day: 'sunday' as const, isClosed: true, open: '09:00' },
     ]
 
     const payload = {
@@ -169,6 +168,7 @@ describe('updateTenantSettingsAction seam', () => {
       city: 'Jakarta Selatan',
       defaultLocale: 'en' as const,
       phone: '08123456789',
+      timeZone: 'Asia/Jayapura' as const,
       transactionIntent: 'appointment_booking' as const,
       operatingHours: {
         isOpen: true,
@@ -199,6 +199,7 @@ describe('updateTenantSettingsAction seam', () => {
         city: 'Jakarta Selatan',
         defaultLocale: 'en',
         phone: '628123456789',
+        timeZone: 'Asia/Jayapura',
         transactionIntent: 'appointment_booking',
         operatingHours: expect.objectContaining({
           isOpen: true,
@@ -217,11 +218,12 @@ describe('updateTenantSettingsAction seam', () => {
     expect(updated.address).toBe('Jl. Senopati No. 42')
     expect(updated.city).toBe('Jakarta Selatan')
     expect(updated.phone).toBe('628123456789')
+    expect(updated.timeZone).toBe('Asia/Jayapura')
     expect(updated.operatingHours?.schedules).toEqual(weeklySchedules)
   })
 
   it('preserves weekly schedules when toggling temporarily closed (isOpen: false)', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -238,8 +240,8 @@ describe('updateTenantSettingsAction seam', () => {
           schedules: expect.arrayContaining([
             expect.objectContaining({
               close: '21:00',
-              closed: false,
               day: 'monday',
+              isClosed: false,
               open: '08:00',
             }),
           ]),
@@ -255,7 +257,7 @@ describe('updateTenantSettingsAction seam', () => {
   it.each(['0215551234', '0812', 'abc123'])(
     'rejects invalid Indonesian mobile phone %j with fieldErrors.phone',
     async badPhone => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -277,7 +279,7 @@ describe('updateTenantSettingsAction seam', () => {
   )
 
   it('resolves active organization from session.activeOrganizationId when tenantId is omitted', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -308,7 +310,7 @@ describe('updateTenantSettingsAction seam', () => {
       return undefined
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: mockUserId }),
     )
 
@@ -327,7 +329,7 @@ describe('updateTenantSettingsAction seam', () => {
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: mockUserId }),
     )
 
@@ -344,17 +346,17 @@ describe('updateTenantSettingsAction seam', () => {
   it('catches unexpected server errors during auth or revalidation and returns sanitized SafeActionResult', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockRejectedValueOnce(
         new Error('SELECT * FROM organization failed: ECONNREFUSED 10.0.0.5:5432'),
       )
 
       const authErrResult = await updateTenantSettingsAction({ city: 'Bandung' })
 
       expect(authErrResult).toEqual({
-        serverError: 'An error occurred',
+        serverError: 'Your session has expired. Please sign in again.',
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
       vi.mocked(revalidatePath).mockImplementationOnce(() => {
@@ -380,7 +382,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: noDomainFixture.tenantId,
           userId: mockUserId,
@@ -409,13 +411,13 @@ describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
   })
 
   it('returns Indonesian unauthorized, validation, and Zod error map messages when NEXT_LOCALE is id or absent', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     const unauth = await updateTenantSettingsAction({ city: 'Bandung' })
     expect(unauth).toEqual({
       serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 

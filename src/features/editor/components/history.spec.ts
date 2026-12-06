@@ -23,7 +23,7 @@ function makeSnapshot(title: string, themeColor = '#C6936B'): EditorSnapshot {
     sortOrder: 1,
   }
   return {
-    sections: [heroBlock],
+    blocks: [heroBlock],
     theme: {
       fontFamily: 'font-sans',
       layoutId: 'roast-craft',
@@ -88,7 +88,7 @@ describe('editor history (50-step Undo/Redo)', () => {
     ]) as unknown as StorefrontBlock
     const reorderedKeys = Object.fromEntries([
       ['theme', reorderedTheme],
-      ['sections', [reorderedBlock]],
+      ['blocks', [reorderedBlock]],
     ]) as unknown as EditorSnapshot
 
     const state = createHistory(base)
@@ -103,10 +103,10 @@ describe('editor history (50-step Undo/Redo)', () => {
     }
 
     expect(state.past).toHaveLength(50)
-    expect(state.present.sections[0]?.content.title).toBe('Step 55')
+    expect(state.present.blocks[0]?.content.title).toBe('Step 55')
     // Oldest retained past entry should be Step 5 (Steps 0..4 evicted)
-    expect(state.past[0]?.sections[0]?.content.title).toBe('Step 5')
-    expect(state.past[49]?.sections[0]?.content.title).toBe('Step 54')
+    expect(state.past[0]?.blocks[0]?.content.title).toBe('Step 5')
+    expect(state.past[49]?.blocks[0]?.content.title).toBe('Step 54')
   })
 
   it('supports undoHistory and redoHistory across multiple steps and returns unchanged state at bounds', () => {
@@ -158,7 +158,7 @@ describe('editor history (50-step Undo/Redo)', () => {
       now: 1000,
     })
     expect(state.past).toEqual([initial])
-    expect(state.present.sections[0]?.content.title).toBe('H')
+    expect(state.present.blocks[0]?.content.title).toBe('H')
 
     // Rapid keystrokes (<500ms apart) amend present in place across a sliding window
     state = pushHistory(state, makeSnapshot('He'), {
@@ -175,7 +175,7 @@ describe('editor history (50-step Undo/Redo)', () => {
     })
     expect(state.past).toHaveLength(1)
     expect(state.past[0]).toEqual(initial)
-    expect(state.present.sections[0]?.content.title).toBe('Hello')
+    expect(state.present.blocks[0]?.content.title).toBe('Hello')
 
     // Pause >= 500ms starts a new undo step
     state = pushHistory(state, makeSnapshot('Hello!'), {
@@ -183,7 +183,7 @@ describe('editor history (50-step Undo/Redo)', () => {
       now: 2300,
     })
     expect(state.past).toHaveLength(2)
-    expect(state.past[1]?.sections[0]?.content.title).toBe('Hello')
+    expect(state.past[1]?.blocks[0]?.content.title).toBe('Hello')
 
     // Changing coalesceKey within 500ms starts a new undo step
     state = pushHistory(state, makeSnapshot('Hello!', '#111111'), {

@@ -353,6 +353,7 @@ export function createAuthServer(options?: {
               phone: { type: 'string', required: false },
               siteActiveUntil: { type: 'date', required: false },
               status: { type: 'string', defaultValue: 'draft', required: false },
+              timeZone: { type: 'string', defaultValue: 'Asia/Jakarta', required: false },
               transactionIntent: { type: 'string', defaultValue: 'direct_order', required: false },
             },
           },
@@ -372,65 +373,9 @@ export function createAuthServer(options?: {
   })
 }
 
-const baseAuth = createAuthServer()
-export interface SessionPayload {
-  session: {
-    id: string
-    activeOrganizationId?: string | null
-    createdAt: Date
-    expiresAt: Date
-    ipAddress?: string | null
-    token: string
-    updatedAt: Date
-    userAgent?: string | null
-    userId: string
-  }
-  user: {
-    id: string
-    name: string
-    createdAt: Date
-    email: string
-    emailVerified: boolean
-    image?: string | null
-    role?: string | null
-    updatedAt: Date
-  }
-}
-
-export interface SessionResult {
-  data: SessionPayload | null
-  error: null
-}
-
-const getSessionFromHeaders = async (customHeaders?: Headers): Promise<SessionResult> => {
-  try {
-    const reqHeaders = customHeaders ?? (await headers())
-    const session = await baseAuth.api.getSession({ headers: reqHeaders })
-    if (!session) {
-      return { data: null, error: null }
-    }
-    return {
-      error: null,
-      data: {
-        session: session.session as unknown as typeof authSchema.session.$inferSelect,
-        user: session.user as unknown as typeof authSchema.user.$inferSelect,
-      },
-    }
-  } catch {
-    return { data: null, error: null }
-  }
-}
-
-export interface BetterAuthServer {
-  api: typeof baseAuth.api
-  handler: typeof baseAuth.handler
-  options: typeof baseAuth.options
-  getSession: (customHeaders?: Headers) => Promise<SessionResult>
-}
-
-export const auth: BetterAuthServer = Object.assign(baseAuth, {
-  getSession: getSessionFromHeaders,
-})
+export const auth = createAuthServer()
+export type AuthSession = typeof auth.$Infer.Session
+export type AuthUser = AuthSession['user']
 
 function hasSessionCookie(reqHeaders: Headers): boolean {
   const cookieHeader = reqHeaders.get('cookie')
@@ -447,7 +392,7 @@ function hasSessionCookie(reqHeaders: Headers): boolean {
  * headers.
  */
 export async function setActiveTenantForSession(
-  sessionPayload: SessionPayload,
+  sessionPayload: AuthSession,
   tenantId: string | null,
   customHeaders?: Headers,
 ): Promise<void> {
@@ -463,7 +408,7 @@ export async function setActiveTenantForSession(
   }
 
   if (hasSessionCookie(reqHeaders)) {
-    await baseAuth.api.setActiveOrganization({
+    await auth.api.setActiveOrganization({
       body: { organizationId: tenantId },
       headers: reqHeaders,
     })
@@ -471,7 +416,7 @@ export async function setActiveTenantForSession(
   }
 
   if (sessionPayload.session?.token) {
-    const ctx = await baseAuth.$context
+    const ctx = await auth.$context
     await ctx.internalAdapter.updateSession(sessionPayload.session.token, {
       activeOrganizationId: tenantId,
       updatedAt: new Date(),
@@ -483,15 +428,29 @@ export async function setActiveTenantForSession(
  * Per-request cached helper to retrieve the authenticated session in React Server Components,
  * Server Actions, or Route Handlers.
  */
-export const getSession = cache(async (customHeaders?: Headers): Promise<SessionResult> => {
-  return auth.getSession(customHeaders)
+export const getSession = cache(async (customHeaders?: Headers): Promise<AuthSession | null> => {
+  try {
+    let reqHeaders: Headers
+    if (customHeaders) {
+      reqHeaders = customHeaders
+    } else {
+      try {
+        reqHeaders = await headers()
+      } catch {
+        reqHeaders = new Headers()
+      }
+    }
+    return await auth.api.getSession({ headers: reqHeaders })
+  } catch {
+    return null
+  }
 })
 /**
  * Server guard ensuring the request is authenticated. Redirects unauthenticated requests to
  * `/login`.
  */
 export const requireAuth = cache(async (customHeaders?: Headers) => {
-  const { data: session } = await getSession(customHeaders)
+  const session = await getSession(customHeaders)
   if (!session?.user) {
     redirect('/login')
   }

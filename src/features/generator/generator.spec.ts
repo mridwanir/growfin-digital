@@ -11,6 +11,7 @@ import {
   ENTERPRISE_PLACE_FIELD_MASK,
   generateCategorySlug,
   generatedSeedSchema,
+  generatedWebsiteSchema,
   generateRequestSchema,
   generateTenantSlug,
   lookupGoogleMapsBusiness,
@@ -156,7 +157,7 @@ describe('Generator feature slice - domain unit logic', () => {
 
       for (const config of configs) {
         expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
-        expect(config.sections.map(s => [s.region, s.type, s.sortOrder])).toEqual([
+        expect(config.blocks.map(s => [s.region, s.type, s.sortOrder])).toEqual([
           ['header', 'announcement_bar', 1],
           ['header', 'header_nav', 2],
           ['sections', 'hero', 1],
@@ -169,20 +170,20 @@ describe('Generator feature slice - domain unit logic', () => {
           ['footer', 'storefront_footer', 1],
           ['footer', 'whatsapp_button', 2],
         ])
-        expect(config.sections.find(s => s.type === 'hero')?.content).toEqual({
+        expect(config.blocks.find(s => s.type === 'hero')?.content).toEqual({
           showOperationalBadge: true,
           subtitle: 'Fresh single-origin brews',
           title: 'Kopi Senja',
         })
-        expect(config.sections.find(s => s.type === 'catalog_grid')?.content).toEqual({
+        expect(config.blocks.find(s => s.type === 'catalog_grid')?.content).toEqual({
           cols: 3,
           showCategoryBar: true,
           showSearch: true,
         })
-        expect(config.sections.find(s => s.type === 'reviews')?.content).toEqual({})
-        expect(config.sections.find(s => s.type === 'gallery')?.content).toEqual({})
-        expect(config.sections.find(s => s.type === 'operating_hours')?.content).toEqual({})
-        expect(config.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({
+        expect(config.blocks.find(s => s.type === 'reviews')?.content).toEqual({})
+        expect(config.blocks.find(s => s.type === 'gallery')?.content).toEqual({})
+        expect(config.blocks.find(s => s.type === 'operating_hours')?.content).toEqual({})
+        expect(config.blocks.find(s => s.type === 'storefront_footer')?.content).toEqual({
           tagline: 'Roasted in Bandung',
         })
       }
@@ -191,14 +192,14 @@ describe('Generator feature slice - domain unit logic', () => {
     it('omits hero and footer copy cleanly when heroCopy is omitted', () => {
       const configs = buildDefaultStorefrontConfigs()
       for (const config of configs) {
-        expect(config.sections.find(s => s.type === 'hero')?.content).toEqual({
+        expect(config.blocks.find(s => s.type === 'hero')?.content).toEqual({
           showOperationalBadge: true,
         })
-        expect(config.sections.find(s => s.type === 'storefront_footer')?.content).toEqual({})
-        for (const section of config.sections) {
-          expect(section.content).not.toHaveProperty('title')
-          expect(section.content).not.toHaveProperty('subtitle')
-          expect(section.content).not.toHaveProperty('tagline')
+        expect(config.blocks.find(s => s.type === 'storefront_footer')?.content).toEqual({})
+        for (const block of config.blocks) {
+          expect(block.content).not.toHaveProperty('title')
+          expect(block.content).not.toHaveProperty('subtitle')
+          expect(block.content).not.toHaveProperty('tagline')
         }
       }
     })
@@ -455,6 +456,39 @@ describe('Generator feature slice - domain unit logic', () => {
       expect(slugAvailabilityQuerySchema.safeParse({ slug: '' }).success).toBe(false)
       expect(slugAvailabilityQuerySchema.safeParse({ slug: 'INVALID SLUG' }).success).toBe(false)
       expect(slugAvailabilityQuerySchema.safeParse({ slug: 'a'.repeat(51) }).success).toBe(false)
+    })
+  })
+
+  describe('generatedWebsiteSchema', () => {
+    it('validates canonical OperatingHours and SpecificationItem while rejecting legacy OperatingHours keys', () => {
+      const valid = generatedWebsiteSchema.safeParse({
+        categories: [{ name: 'Coffee' }],
+        business: {
+          name: 'Kopi Senja',
+          operatingHours: {
+            isOpen: true,
+            schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
+          },
+        },
+        products: [
+          {
+            name: 'Espresso',
+            basePrice: 20000,
+            specifications: [{ label: 'Origin', value: 'Gayo' }],
+          },
+        ],
+      })
+      expect(valid.success).toBe(true)
+
+      const legacy = generatedWebsiteSchema.safeParse({
+        categories: [{ name: 'Coffee' }],
+        products: [{ name: 'Espresso', basePrice: 20000 }],
+        business: {
+          name: 'Kopi Senja',
+          operatingHours: { closeTime: '22:00', openTime: '08:00' },
+        },
+      })
+      expect(legacy.success).toBe(false)
     })
   })
 })

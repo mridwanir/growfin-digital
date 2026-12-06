@@ -5,7 +5,7 @@ import type { DailySchedule, OperatingHours, Tenant } from '@/db/schema/auth'
 import { cn } from 'cn'
 import { Clock, ExternalLink, MapPin, Phone } from 'lucide-react'
 
-import { WEEKDAY_KEYS } from '@/lib/config/operating-hours'
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 
 const WEEKDAY_INDEX_BY_KEY: Record<string, number> = {
   friday: 4,
@@ -51,28 +51,22 @@ export function OperatingHoursBlock({
   const sectionTitle = block.content?.title?.trim() || resolvedLabels.defaultTitle
   const sectionDescription = block.content?.description?.trim() || resolvedLabels.defaultDescription
   const isOpen = block.content?.isOpen ?? operatingHours.isOpen !== false
-  const openTime = block.content?.openTime || operatingHours.openTime || '08:00'
-  const closeTime = block.content?.closeTime || operatingHours.closeTime || '21:00'
-  const defaultHours = block.content?.raw || operatingHours.raw || `${openTime} - ${closeTime}`
+  const rawFallback = block.content?.raw?.trim() || operatingHours.raw?.trim() || ''
 
   let schedules: DailySchedule[] = []
   if (Array.isArray(block.content?.schedules) && block.content.schedules.length > 0) {
     schedules = block.content.schedules
   } else if (Array.isArray(operatingHours.schedules) && operatingHours.schedules.length > 0) {
     schedules = operatingHours.schedules
-  } else {
-    schedules = WEEKDAY_KEYS.map(day => ({
-      close: closeTime,
-      day,
-      isClosed: false,
-      open: openTime,
-    }))
   }
 
   const address = tenant.address || null
   const city = tenant.city || null
   const phone = tenant.phone || null
   const googleMapsUrl = tenant.googleMapsUrl || null
+  const resolvedTimeZone = resolveIndonesianTimeZone(tenant.timeZone)
+  const timezoneLabel =
+    resolvedLabels.timezoneLabels?.[resolvedTimeZone] ?? resolvedLabels.timezoneLabel
   return (
     <section
       className={cn('w-full border-t border-(--rc-border,#E8E1D7) font-sans', className)}
@@ -110,42 +104,45 @@ export function OperatingHoursBlock({
             {sectionDescription && (
               <p className="mt-2 text-sm leading-relaxed text-white/75">{sectionDescription}</p>
             )}
-            <p className="mt-2 text-xs text-white/50">{resolvedLabels.timezoneLabel}</p>
+            <p className="mt-2 text-xs text-white/50">{timezoneLabel}</p>
 
             <div className="mt-8 flex flex-col gap-2">
-              {schedules.map((schedule, index) => {
-                const dayLabel = resolveScheduleDayLabel(
-                  schedule.day,
-                  resolvedLabels.weekdays,
-                  index,
-                )
-                const isClosedDay =
-                  schedule.isClosed === true ||
-                  schedule.closed === true ||
-                  schedule.isOpen === false
-                const hoursDisplay =
-                  schedule.open && schedule.close
-                    ? `${schedule.open} - ${schedule.close}`
-                    : defaultHours
+              {schedules.length > 0
+                ? schedules.map((schedule, index) => {
+                    const dayLabel = resolveScheduleDayLabel(
+                      schedule.day,
+                      resolvedLabels.weekdays,
+                      index,
+                    )
+                    const isClosedDay = schedule.isClosed === true
+                    const hoursDisplay =
+                      schedule.open && schedule.close
+                        ? `${schedule.open} - ${schedule.close}`
+                        : rawFallback
 
-                return (
-                  <div
-                    key={`${dayLabel}-${schedule.open}-${schedule.close}-${isClosedDay}`}
-                    className="flex items-center justify-between border-b border-(--rc-border-dark,#2A221C) py-2.5 text-sm"
-                  >
-                    <span className="font-medium text-white/85">{dayLabel}</span>
-                    {isClosedDay ? (
-                      <span className="text-xs font-medium text-white/50">
-                        {resolvedLabels.closedDay}
-                      </span>
-                    ) : (
-                      <span className="font-mono text-xs text-(--storefront-accent-hover,#D4A37D) tabular-nums">
-                        {hoursDisplay}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
+                    return (
+                      <div
+                        key={`${dayLabel}-${schedule.open}-${schedule.close}-${isClosedDay}`}
+                        className="flex items-center justify-between border-b border-(--rc-border-dark,#2A221C) py-2.5 text-sm"
+                      >
+                        <span className="font-medium text-white/85">{dayLabel}</span>
+                        {isClosedDay ? (
+                          <span className="text-xs font-medium text-white/50">
+                            {resolvedLabels.closedDay}
+                          </span>
+                        ) : (
+                          <span className="font-mono text-xs text-(--storefront-accent-hover,#D4A37D) tabular-nums">
+                            {hoursDisplay}
+                          </span>
+                        )}
+                      </div>
+                    )
+                  })
+                : rawFallback && (
+                    <p className="font-mono text-xs text-(--storefront-accent-hover,#D4A37D)">
+                      {rawFallback}
+                    </p>
+                  )}
             </div>
           </div>
         </div>

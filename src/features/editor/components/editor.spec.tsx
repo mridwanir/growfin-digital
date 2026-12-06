@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { Tenant } from '@/db/schema/auth'
 import type { Category } from '@/db/schema/catalog'
-import type { StorefrontConfig, StorefrontSection } from '@/db/schema/storefront'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { Activity, useState } from 'react'
@@ -11,6 +11,7 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { useShallow } from 'zustand/react/shallow'
 
+import { Toaster } from '@/components/ui/toast'
 import {
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
@@ -36,13 +37,19 @@ import {
 import '@/styles/globals.css'
 
 function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
+  const messages = getTestMessagesForLocale(locale)
   return render(
     <NextIntlClientProvider
       locale={locale}
-      messages={{ editor: getTestMessagesForLocale(locale).editor }}
+      messages={{ editor: messages.editor }}
       timeZone="Asia/Jakarta"
     >
-      {ui}
+      <Toaster
+        closeLabel={messages.common.toast.closeLabel}
+        viewportLabel={messages.common.toast.viewportLabel}
+      >
+        {ui}
+      </Toaster>
     </NextIntlClientProvider>,
   )
 }
@@ -75,15 +82,28 @@ const mockTenant: Tenant = {
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'draft',
+  timeZone: 'Asia/Jakarta',
   transactionIntent: 'direct_order',
   updatedAt: new Date(),
 }
 
-const mockSections: StorefrontSection[] = [
+const mockBlocks: StorefrontBlock[] = [
+  {
+    id: 'blk-header-nav',
+    type: 'header_nav',
+    isVisible: true,
+    region: 'header',
+    sortOrder: 1,
+    content: {
+      showSearch: true,
+      showTray: true,
+    },
+  },
   {
     id: 'sec-hero',
     type: 'hero',
     isVisible: true,
+    region: 'sections',
     sortOrder: 1,
     content: {
       subtitle: 'Belanja mudah dan cepat',
@@ -92,8 +112,9 @@ const mockSections: StorefrontSection[] = [
   },
   {
     id: 'sec-catalog',
-    type: 'catalog',
+    type: 'catalog_grid',
     isVisible: true,
+    region: 'sections',
     sortOrder: 2,
     content: {
       title: 'Katalog Menu Kami',
@@ -103,6 +124,7 @@ const mockSections: StorefrontSection[] = [
     id: 'sec-reviews',
     type: 'reviews',
     isVisible: true,
+    region: 'sections',
     sortOrder: 3,
     content: {
       title: 'Ulasan Pelanggan',
@@ -112,8 +134,8 @@ const mockSections: StorefrontSection[] = [
 
 const mockInitialConfig: StorefrontConfig = {
   id: 'cfg-editor-1',
+  blocks: mockBlocks,
   organizationId: mockTenant.id,
-  sections: mockSections,
   status: 'draft',
   updatedAt: new Date(),
   theme: {
@@ -145,9 +167,9 @@ describe('StorefrontEditor compound components and context', () => {
     function ContextProbe() {
       const { activeViewport } = useEditorViewport()
       const { saveStatus } = useEditorSaveStatus()
-      const { sections, selectedBlockId, tenant, updatedAt } = useEditorStore(
+      const { blocks, selectedBlockId, tenant, updatedAt } = useEditorStore(
         useShallow(state => ({
-          sections: state.sections,
+          blocks: state.blocks,
           selectedBlockId: state.selectedBlockId,
           tenant: state.tenant,
           updatedAt: state.updatedAt,
@@ -159,7 +181,7 @@ describe('StorefrontEditor compound components and context', () => {
           <span data-testid="probe-viewport">{activeViewport}</span>
           <span data-testid="probe-status">{saveStatus}</span>
           <span data-testid="probe-selected">{selectedBlockId}</span>
-          <span data-testid="probe-sections-count">{sections.length}</span>
+          <span data-testid="probe-sections-count">{blocks.length}</span>
           <span data-testid="probe-draft-updated-is-date">{String(updatedAt instanceof Date)}</span>
           <span data-testid="probe-tenant-created-is-date">
             {String(tenant.createdAt instanceof Date)}
@@ -237,8 +259,8 @@ describe('StorefrontEditor compound components and context', () => {
 
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledTimes(1)
-    const savedSections = mockSave.mock.calls[0]?.[0]?.sections ?? []
-    const updatedSections = savedSections.filter(s => s.region === 'sections')
+    const savedBlocks = mockSave.mock.calls[0]?.[0]?.blocks ?? []
+    const updatedSections = savedBlocks.filter(s => s.region === 'sections')
     expect(updatedSections[0]?.id).toBe('sec-catalog')
     expect(updatedSections[0]?.sortOrder).toBe(1)
     expect(updatedSections[1]?.id).toBe('sec-hero')
@@ -272,7 +294,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        sections: expect.arrayContaining([
+        blocks: expect.arrayContaining([
           expect.objectContaining({ id: 'sec-hero', isVisible: false }),
         ]),
       }),
@@ -320,7 +342,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledWith(
       expect.objectContaining({
-        sections: expect.arrayContaining([
+        blocks: expect.arrayContaining([
           expect.objectContaining({
             id: 'sec-hero',
             content: expect.objectContaining({ title: 'Kopi Susu Premium' }),
@@ -355,7 +377,7 @@ describe('StorefrontEditor compound components and context', () => {
       expect.objectContaining({
         type: MERACIK_PREVIEW_UPDATE,
         payload: expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Updated via Inspector' }),
@@ -421,7 +443,7 @@ describe('StorefrontEditor compound components and context', () => {
       expect(mockSave).toHaveBeenCalledWith(
         expect.objectContaining({
           theme: mockInitialConfig.theme,
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Kopi Susu Mantap' }),
@@ -531,13 +553,27 @@ describe('StorefrontEditor compound components and context', () => {
 
     resolvePublish({ data: mockInitialConfig })
 
-    const notification = page.getByRole('status')
-    await expect.element(notification).toBeInTheDocument()
-    await expect.element(notification).toHaveTextContent('Storefront published successfully')
+    expect(document.querySelector('[data-slot="publish-toast"]')).toBeNull()
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport).toBeInTheDocument()
+    await expect.element(toastViewport.getByText('Storefront published successfully')).toBeVisible()
+
+    const toastEl = document.querySelector('[data-slot="toast"]')
+    expect(toastEl).not.toBeNull()
+    expect(toastEl?.className).toContain('bg-raised')
+    expect(toastEl?.className).toContain('text-body')
+    expect(toastEl?.className).toContain('border-subtle')
+    expect(toastEl?.className).toContain('shadow-floating')
+    expect(toastEl?.className).not.toContain('dark:')
+
+    await page
+      .getByRole('button', { name: getTestMessagesForLocale('en').common.toast.closeLabel })
+      .click()
     await expect
-      .element(notification)
-      .toHaveClass('bg-success-subtle', 'text-success-text', 'border-success-border')
-    expect(notification.element().className).not.toContain('dark:')
+      .element(page.getByText('Storefront published successfully'))
+      .not.toBeInTheDocument()
   })
 
   it('displays error notification when publishStorefrontDraftAction fails or save fails with validationErrors', async () => {
@@ -570,7 +606,7 @@ describe('StorefrontEditor compound components and context', () => {
       validationErrors: {
         formErrors: [],
         fieldErrors: {
-          sections: ['Invalid storefront block'],
+          blocks: ['Invalid storefront block'],
         },
       },
     })
@@ -580,21 +616,30 @@ describe('StorefrontEditor compound components and context', () => {
     // Localized Indonesian fallback and publish notification when locale="id"
     mockSave.mockResolvedValueOnce({ data: mockInitialConfig })
     mockPublish.mockResolvedValueOnce({ data: mockInitialConfig })
+    const idMessages = getTestMessagesForLocale('id')
     await rerender(
       <NextIntlClientProvider
         locale="id"
-        messages={{ editor: getTestMessagesForLocale('id').editor }}
+        messages={{ editor: idMessages.editor }}
         timeZone="Asia/Jakarta"
       >
-        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-          <StorefrontEditor.Toolbar />
-        </StorefrontEditor.Root>
+        <Toaster
+          closeLabel={idMessages.common.toast.closeLabel}
+          viewportLabel={idMessages.common.toast.viewportLabel}
+        >
+          <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+            <StorefrontEditor.Toolbar />
+          </StorefrontEditor.Root>
+        </Toaster>
       </NextIntlClientProvider>,
     )
     await page.getByRole('button', { name: /publikasikan/i }).click()
+    expect(document.querySelector('[data-slot="publish-toast"]')).toBeNull()
+    const idViewport = page.getByRole('region', { name: idMessages.common.toast.viewportLabel })
     await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Perubahan etalase berhasil dipublikasikan.')
+      .element(idViewport.getByText('Perubahan etalase berhasil dipublikasikan.'))
+      .toBeVisible()
+    await page.getByRole('button', { name: idMessages.common.toast.closeLabel }).click()
   })
 
   it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on draft/Starter and enables on Growth', async () => {
@@ -626,7 +671,7 @@ describe('StorefrontEditor compound components and context', () => {
     ]
     const ctaConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: ctaBlocks as unknown as StorefrontSection[],
+      blocks: ctaBlocks,
     }
 
     const { rerender } = await renderEditor(
@@ -771,7 +816,7 @@ describe('StorefrontEditor compound components and context', () => {
         expect.objectContaining({
           type: MERACIK_PREVIEW_UPDATE,
           payload: expect.objectContaining({
-            sections: expect.arrayContaining([
+            blocks: expect.arrayContaining([
               expect.objectContaining({
                 id: 'sec-hero',
                 content: expect.objectContaining({ title: 'Kopi Artisan Terbaik' }),
@@ -846,11 +891,12 @@ describe('StorefrontEditor compound components and context', () => {
       const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
       const restoredConfig: StorefrontConfig = {
         ...mockInitialConfig,
-        sections: [
+        blocks: [
           {
             id: 'sec-hero',
             type: 'hero',
             isVisible: true,
+            region: 'sections',
             sortOrder: 1,
             content: {
               subtitle: 'Published Subtitle',
@@ -905,7 +951,7 @@ describe('StorefrontEditor compound components and context', () => {
         expect.objectContaining({
           type: MERACIK_PREVIEW_UPDATE,
           payload: expect.objectContaining({
-            sections: expect.arrayContaining([
+            blocks: expect.arrayContaining([
               expect.objectContaining({
                 id: 'sec-hero',
                 content: expect.objectContaining({ title: 'Published Baseline Hero' }),
@@ -983,7 +1029,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     const emptyConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: [],
+      blocks: [],
       theme: {
         ...mockInitialConfig.theme,
         themeColor: '#123456',
@@ -1144,7 +1190,7 @@ describe('StorefrontEditor compound components and context', () => {
     }))
     const allBlocksConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: allElevenBlocks,
+      blocks: allElevenBlocks,
     }
 
     await renderEditor(
@@ -1205,7 +1251,7 @@ describe('StorefrontEditor compound components and context', () => {
 
     const hoursConfig: StorefrontConfig = {
       ...mockInitialConfig,
-      sections: ROAST_CRAFT_MANIFEST.defaultBlocks,
+      blocks: ROAST_CRAFT_MANIFEST.defaultBlocks,
     }
 
     await renderEditor(
@@ -1229,7 +1275,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockSave).toHaveBeenCalledTimes(1)
     const savedPayload = mockSave.mock.calls[0]?.[0]
-    const hoursBlock = savedPayload?.sections?.find(s => s.type === 'operating_hours')
+    const hoursBlock = savedPayload?.blocks?.find(s => s.type === 'operating_hours')
     expect(hoursBlock?.content?.schedules).toEqual([
       { close: '21:00', day: 'friday', isClosed: true, open: '08:00' },
     ])
@@ -1367,7 +1413,7 @@ describe('StorefrontEditor compound components and context', () => {
       expect(mockSave).toHaveBeenCalledTimes(1)
       expect(mockSave).toHaveBeenCalledWith(
         expect.objectContaining({
-          sections: expect.arrayContaining([
+          blocks: expect.arrayContaining([
             expect.objectContaining({
               id: 'sec-hero',
               content: expect.objectContaining({ title: 'Pending Activity Flush' }),
@@ -1504,5 +1550,337 @@ describe('StorefrontEditor compound components and context', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('announces Sidebar block moves in a polite status region and retains focus across first/last region boundaries', async () => {
+    vi.mocked(saveStorefrontDraftAction).mockResolvedValue({ data: mockInitialConfig })
+
+    const view = await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+      </StorefrontEditor.Root>,
+    )
+
+    const statusRegion = page.getByRole('status')
+    await expect.element(statusRegion).toHaveAttribute('aria-live', 'polite')
+
+    // Moving Catalog grid (index 1 of 3) up to index 0 (first boundary) announces and hands focus to Move Catalog grid down
+    await page.getByRole('button', { name: /move catalog grid up/i }).click()
+    await expect
+      .element(statusRegion)
+      .toHaveTextContent('Moved Catalog grid to position 1 of 3 in Sections')
+    await expect
+      .element(page.getByRole('button', { name: /move catalog grid down/i }))
+      .toHaveFocus()
+
+    // Moving Catalog grid down to index 1 (non-boundary) keeps focus on Move Catalog grid down
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(statusRegion)
+      .toHaveTextContent('Moved Catalog grid to position 2 of 3 in Sections')
+    await expect
+      .element(page.getByRole('button', { name: /move catalog grid down/i }))
+      .toHaveFocus()
+
+    // Moving Catalog grid down to index 2 (last boundary) hands focus to Move Catalog grid up
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(statusRegion)
+      .toHaveTextContent('Moved Catalog grid to position 3 of 3 in Sections')
+    await expect.element(page.getByRole('button', { name: /move catalog grid up/i })).toHaveFocus()
+
+    await view.unmount()
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+      </StorefrontEditor.Root>,
+      'id',
+    )
+    await page.getByRole('button', { name: /geser grid katalog ke atas/i }).click()
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Grid Katalog dipindahkan ke posisi 1 dari 3 di Bagian')
+  })
+
+  it('reorders Inspector navLinks, gallery images, and testimonials with stable focus, polite announcements, and intact undo coalescing', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    mockSave.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+    const inspectorConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      blocks: [
+        {
+          id: 'blk-header-nav',
+          type: 'header_nav',
+          isVisible: true,
+          region: 'header',
+          sortOrder: 1,
+          content: {
+            navigation: [
+              { href: '#hero', label: 'Home' },
+              { href: '#catalog', label: 'Menu' },
+            ],
+          },
+        },
+        {
+          id: 'sec-gallery',
+          type: 'gallery',
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 1,
+          content: {
+            title: 'Galeri',
+            images: [
+              { caption: 'Barista', imageUrl: 'https://cdn.example.com/g1.jpg' },
+              { caption: 'Interior', imageUrl: 'https://cdn.example.com/g2.jpg' },
+            ],
+          },
+        },
+        {
+          id: 'sec-reviews',
+          type: 'reviews',
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 2,
+          content: {
+            title: 'Ulasan',
+            testimonials: [
+              { authorName: 'Rina', quote: 'Enak!', roleOrSource: 'Pelanggan' },
+              { authorName: 'Budi', quote: 'Mantap!', roleOrSource: 'Google' },
+            ],
+          },
+        },
+        {
+          id: 'blk-footer',
+          type: 'storefront_footer',
+          isVisible: true,
+          region: 'footer',
+          sortOrder: 1,
+          content: {
+            navigation: [
+              { href: '#story', label: 'About' },
+              { href: '#hours', label: 'Hours' },
+            ],
+          },
+        },
+      ],
+    }
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={inspectorConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const inspector = page.getByRole('complementary', { name: 'Block Inspector' })
+    const inspectorStatus = inspector.getByRole('status')
+
+    // 1. Header navLinks: check gap-3 spacing, reorder, focus retention, announcement, and undo coalescing
+    await page.getByRole('button', { name: /^header nav$/i }).click()
+    const moveNav1Up = inspector.getByRole('button', { name: 'Move item 1 up' })
+    const moveNav1Down = inspector.getByRole('button', { name: 'Move item 1 down' })
+    await expect.element(moveNav1Up).toBeDisabled()
+    await expect.element(moveNav1Down).toBeEnabled()
+
+    const upRect = (await moveNav1Up.element()).getBoundingClientRect()
+    const downRect = (await moveNav1Down.element()).getBoundingClientRect()
+    expect(downRect.left - upRect.right).toBeGreaterThanOrEqual(12)
+
+    // Type rapidly in item 2 label -> coalesces into 1 undo step, then move item 2 up (first boundary)
+    const secondLinkInput = inspector.getByLabelText('Label 2')
+    await secondLinkInput.click()
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-06-01T10:00:00Z'))
+      await userEvent.keyboard('Signature')
+      await vi.advanceTimersByTimeAsync(150)
+      await userEvent.keyboard(' Menu')
+      await expect.element(secondLinkInput).toHaveValue('Signature Menu')
+
+      // Move item 2 up to position 1 -> hands focus to Move item 1 down, announces, and breaks coalescing
+      await inspector.getByRole('button', { name: 'Move item 2 up' }).click()
+      await expect
+        .element(inspector.getByRole('button', { name: 'Move item 1 down' }))
+        .toHaveFocus()
+      await expect
+        .element(inspectorStatus)
+        .toHaveTextContent('Moved Navigation Links item 2 to position 1 of 2')
+      await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Signature Menu')
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+
+      // Rapid edit at new position within 500ms does NOT coalesce with the move
+      const movedFirstLabel = inspector.getByLabelText('Label 1')
+      await movedFirstLabel.click()
+      await userEvent.keyboard('!')
+      await expect.element(movedFirstLabel).toHaveValue('Signature Menu!')
+
+      // Undo 1: reverts '!' while preserving reordered order
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Signature Menu')
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+
+      // Undo 2: reverts move while preserving coalesced 'Signature Menu'
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Home')
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Signature Menu')
+
+      // Undo 3: reverts entire coalesced typing burst 'Signature Menu' -> 'Menu'
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Menu')
+
+      // Redo move back so final nav order is tested on publish
+      await page.getByRole('button', { name: /^redo$/i }).click()
+      await page.getByRole('button', { name: /^redo$/i }).click()
+    } finally {
+      vi.useRealTimers()
+    }
+
+    // 2. Gallery images reorder
+    await page.getByRole('button', { name: /^gallery$/i }).click()
+    await inspector.getByRole('button', { name: 'Move item 1 down' }).click()
+    await expect.element(inspector.getByRole('button', { name: 'Move item 2 up' })).toHaveFocus()
+    await expect
+      .element(inspectorStatus)
+      .toHaveTextContent('Moved Gallery Images item 1 to position 2 of 2')
+    await expect
+      .element(inspector.getByLabelText('Image URL 1'))
+      .toHaveValue('https://cdn.example.com/g2.jpg')
+    await expect
+      .element(inspector.getByLabelText('Image URL 2'))
+      .toHaveValue('https://cdn.example.com/g1.jpg')
+
+    // 3. Reviews testimonials reorder
+    await page.getByRole('button', { name: /^reviews$/i }).click()
+    await inspector.getByRole('button', { name: 'Move item 2 up' }).click()
+    await expect.element(inspector.getByRole('button', { name: 'Move item 1 down' })).toHaveFocus()
+    await expect
+      .element(inspectorStatus)
+      .toHaveTextContent('Moved Testimonials item 2 to position 1 of 2')
+    await expect.element(inspector.getByLabelText('Author Name 1')).toHaveValue('Budi')
+    await expect.element(inspector.getByLabelText('Author Name 2')).toHaveValue('Rina')
+
+    // 4. Footer navLinks reorder and verify saved payload stays schema-clean without synthetic IDs
+    await page.getByRole('button', { name: /^footer$/i }).click()
+    await inspector.getByRole('button', { name: 'Move item 1 down' }).click()
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Hours')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('About')
+
+    vi.mocked(publishStorefrontDraftAction).mockResolvedValueOnce({ data: inspectorConfig })
+    await page.getByRole('button', { name: /publish/i }).click()
+    const savedBlocks = mockSave.mock.calls.at(-1)?.[0]?.blocks ?? []
+    expect(
+      StorefrontConfigSchema.safeParse({ blocks: savedBlocks, theme: inspectorConfig.theme })
+        .success,
+    ).toBe(true)
+    expect(savedBlocks.find(b => b.id === 'sec-gallery')?.content).toEqual(
+      expect.objectContaining({
+        images: [
+          { caption: 'Interior', imageUrl: 'https://cdn.example.com/g2.jpg' },
+          { caption: 'Barista', imageUrl: 'https://cdn.example.com/g1.jpg' },
+        ],
+      }),
+    )
+    expect(savedBlocks.find(b => b.id === 'sec-reviews')?.content).toEqual(
+      expect.objectContaining({
+        testimonials: [
+          { authorName: 'Budi', quote: 'Mantap!', roleOrSource: 'Google' },
+          { authorName: 'Rina', quote: 'Enak!', roleOrSource: 'Pelanggan' },
+        ],
+      }),
+    )
+  })
+
+  it('keeps KeyedInspectorSubList DOM item identity and coalescing stable across add, move, undo, redo, and discard', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    mockSave.mockReset()
+    mockDiscard.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+    const inspectorConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      blocks: [
+        {
+          id: 'blk-header-nav',
+          type: 'header_nav',
+          isVisible: true,
+          region: 'header',
+          sortOrder: 1,
+          content: {
+            navigation: [
+              { href: '#hero', label: 'Home' },
+              { href: '#catalog', label: 'Menu' },
+            ],
+          },
+        },
+      ],
+    }
+
+    mockDiscard.mockResolvedValue({
+      data: inspectorConfig,
+    })
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={inspectorConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const inspector = page.getByRole('complementary', { name: 'Block Inspector' })
+    await page.getByRole('button', { name: /^header nav$/i }).click()
+
+    const homeInputBefore = await inspector.getByLabelText('Label 1').element()
+
+    // Add item 3, type in it, then move item 3 up twice to position 1
+    await inspector.getByRole('button', { name: /add link/i }).click()
+    const thirdInput = inspector.getByLabelText('Label 3')
+    await thirdInput.click()
+    await userEvent.keyboard('Promo')
+    await expect.element(thirdInput).toHaveValue('Promo')
+
+    await inspector.getByRole('button', { name: 'Move item 3 up' }).click()
+    await inspector.getByRole('button', { name: 'Move item 2 up' }).click()
+
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Promo')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+    await expect.element(inspector.getByLabelText('Label 3')).toHaveValue('Menu')
+    // Home moved to position 2 while preserving the exact same DOM input node
+    expect(await inspector.getByLabelText('Label 2').element()).toBe(homeInputBefore)
+
+    // Undo the two moves and the typing + add: Home must still keep its exact DOM input node
+    const undoBtn = page.getByRole('button', { name: /^undo$/i })
+    const redoBtn = page.getByRole('button', { name: /^redo$/i })
+    await undoBtn.click()
+    await undoBtn.click()
+    await undoBtn.click()
+    await undoBtn.click()
+
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Home')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Menu')
+    expect(await inspector.getByLabelText('Label 1').element()).toBe(homeInputBefore)
+
+    // Redo back to moved state and verify Home still retains the same DOM input node
+    await redoBtn.click()
+    await redoBtn.click()
+    await redoBtn.click()
+    await redoBtn.click()
+
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Promo')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+    expect(await inspector.getByLabelText('Label 2').element()).toBe(homeInputBefore)
+
+    // Discard back to initial 2-item server snapshot without key desync
+    await page.getByRole('button', { name: /discard changes/i }).click()
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Home')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Menu')
+    await expect.element(inspector.getByLabelText('Label 3')).not.toBeInTheDocument()
   })
 })

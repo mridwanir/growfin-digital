@@ -7,6 +7,14 @@ import Link from 'next/link'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { createLocaleFormatter, formatCurrency } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
@@ -55,64 +63,74 @@ export function PopularProductsCard({
             </EmptyHeader>
           </Empty>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-separator text-secondary border-b text-xs font-semibold tracking-wider uppercase">
-                  <th className="pr-4 pb-2.5" scope="col">
-                    {t('overview.popularProducts.columns.product')}
-                  </th>
-                  <th className="pr-4 pb-2.5" scope="col">
-                    {t('overview.popularProducts.columns.price')}
-                  </th>
-                  <th className="pr-4 pb-2.5 text-right" scope="col">
-                    {t('overview.popularProducts.columns.clicks')}
-                  </th>
-                  <th className="pb-2.5 text-right" scope="col">
-                    {t('overview.popularProducts.columns.whatsapp')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {popularProducts.map(product => (
-                  <tr key={product.productId} className="border-separator border-b last:border-0">
-                    <td className="py-3 pr-4">
-                      <div className="flex items-center gap-3">
-                        {product.imageUrl ? (
-                          <Image
-                            alt={product.name}
-                            className="outline-image-outline size-10 shrink-0 rounded-sm object-cover outline-1 -outline-offset-1"
-                            height={40}
-                            src={product.imageUrl}
-                            width={40}
-                          />
-                        ) : (
-                          <div className="bg-sunken border-subtle text-secondary flex size-10 shrink-0 items-center justify-center rounded-sm border">
-                            <Package aria-hidden="true" className="size-4" />
-                          </div>
-                        )}
-                        <div className="flex min-w-0 flex-col">
-                          <span className="text-primary truncate font-medium">{product.name}</span>
-                          <span className="text-secondary truncate text-xs">
-                            {product.categoryName ?? t('overview.popularProducts.uncategorized')}
-                          </span>
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead
+                  className="text-secondary h-auto pr-4 pb-2.5 pl-0 text-xs font-semibold tracking-wider uppercase"
+                  scope="col"
+                >
+                  {t('overview.popularProducts.columns.product')}
+                </TableHead>
+                <TableHead
+                  className="text-secondary h-auto pr-4 pb-2.5 pl-0 text-xs font-semibold tracking-wider uppercase"
+                  scope="col"
+                >
+                  {t('overview.popularProducts.columns.price')}
+                </TableHead>
+                <TableHead
+                  className="text-secondary h-auto pr-4 pb-2.5 pl-0 text-right text-xs font-semibold tracking-wider uppercase"
+                  scope="col"
+                >
+                  {t('overview.popularProducts.columns.clicks')}
+                </TableHead>
+                <TableHead
+                  className="text-secondary h-auto px-0 pb-2.5 text-right text-xs font-semibold tracking-wider uppercase"
+                  scope="col"
+                >
+                  {t('overview.popularProducts.columns.whatsapp')}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {popularProducts.map(product => (
+                <TableRow key={product.productId} className="hover:bg-transparent">
+                  <TableCell className="py-3 pr-4 pl-0">
+                    <div className="flex items-center gap-3">
+                      {product.imageUrl ? (
+                        <Image
+                          alt={product.name}
+                          className="outline-image-outline size-10 shrink-0 rounded-sm object-cover outline-1 -outline-offset-1"
+                          height={40}
+                          src={product.imageUrl}
+                          width={40}
+                        />
+                      ) : (
+                        <div className="bg-sunken border-subtle text-secondary flex size-10 shrink-0 items-center justify-center rounded-sm border">
+                          <Package aria-hidden="true" className="size-4" />
                         </div>
+                      )}
+                      <div className="flex min-w-0 flex-col">
+                        <span className="text-primary truncate font-medium">{product.name}</span>
+                        <span className="text-secondary truncate text-xs">
+                          {product.categoryName ?? t('overview.popularProducts.uncategorized')}
+                        </span>
                       </div>
-                    </td>
-                    <td className="text-primary py-3 pr-4 font-medium whitespace-nowrap tabular-nums">
-                      {formatCurrency(product.basePrice)}
-                    </td>
-                    <td className="text-primary py-3 pr-4 text-right font-semibold tabular-nums">
-                      {formatter.number(product.clicks)}
-                    </td>
-                    <td className="text-primary py-3 text-right font-semibold tabular-nums">
-                      {formatter.number(product.dispatches)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-primary py-3 pr-4 pl-0 font-medium whitespace-nowrap tabular-nums">
+                    {formatCurrency(product.basePrice)}
+                  </TableCell>
+                  <TableCell className="text-primary py-3 pr-4 pl-0 text-right font-semibold tabular-nums">
+                    {formatter.number(product.clicks)}
+                  </TableCell>
+                  <TableCell className="text-primary px-0 py-3 text-right font-semibold tabular-nums">
+                    {formatter.number(product.dispatches)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>

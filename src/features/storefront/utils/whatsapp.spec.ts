@@ -815,29 +815,15 @@ describe('WhatsApp Domain Engine', () => {
 })
 
 describe('resolveTenantWhatsAppNumber', () => {
-  it('resolves normalized number from branding socialLinks.whatsapp.url', () => {
+  it('prefers normalized explicit waNumber over phone when both are present', () => {
     const tenant = {
       phone: '08999999999',
-      brandingContent: {
-        socialLinks: {
-          whatsapp: { url: '081234567890' },
-        },
-      },
+      waNumber: '+62 812-3456-7890',
     }
     expect(resolveTenantWhatsAppNumber(tenant)).toBe('6281234567890')
   })
 
-  it('resolves normalized number from branding.waNumber', () => {
-    const tenant = {
-      phone: '08999999999',
-      brandingContent: {
-        waNumber: '+62 812-3456-7890',
-      },
-    }
-    expect(resolveTenantWhatsAppNumber(tenant)).toBe('6281234567890')
-  })
-
-  it('falls back to tenant.phone when branding lacks WhatsApp info', () => {
+  it('falls back to tenant.phone when waNumber is absent or empty', () => {
     const tenant = {
       phone: '081234567890',
     }
@@ -855,22 +841,13 @@ describe('resolveTenantWhatsAppNumber', () => {
     expect(resolveTenantWhatsAppNumber({ phone: '62215551234' })).toBe('')
     expect(resolveTenantWhatsAppNumber({ waNumber: '0215551234' })).toBe('')
     expect(resolveTenantWhatsAppNumber({ phone: '0812345' })).toBe('')
-    expect(
-      resolveTenantWhatsAppNumber({
-        brandingContent: { socialLinks: { whatsapp: { url: '0215551234' } } },
-      }),
-    ).toBe('')
   })
 
-  it('skips landline candidates and resolves the next valid mobile candidate', () => {
+  it('skips landline waNumber and falls back to valid mobile phone', () => {
     expect(
       resolveTenantWhatsAppNumber({
         phone: '081234567890',
         waNumber: '0215551234',
-        brandingContent: {
-          socialLinks: { whatsapp: { url: '(022) 420-1234' } },
-          waNumber: '62215551234',
-        },
       }),
     ).toBe('6281234567890')
   })

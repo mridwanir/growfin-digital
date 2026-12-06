@@ -1,10 +1,12 @@
 import type { StorefrontChromeLabels, StorefrontIntentChromeLabels } from './i18n'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { createTranslator } from 'next-intl'
 
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { mapStorefrontMessagesToChromeLabels, pickStorefrontIntentChrome } from './i18n'
 
@@ -13,13 +15,14 @@ import 'server-only'
 export interface StorefrontChromeLabelOptions {
   brandName?: string
   tenantName?: string
+  timeZone?: IndonesianTimeZone | string | null
   year?: number
 }
 
-function resolveCurrentJakartaYear(): number {
+function resolveCurrentYearInTimeZone(timeZone: IndonesianTimeZone): number {
   return Number(
     new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Jakarta',
+      timeZone,
       year: 'numeric',
     }).format(new Date()),
   )
@@ -35,7 +38,8 @@ export function getStorefrontChromeLabels(
 
   const tenantName =
     options?.tenantName?.trim() || options?.brandName?.trim() || chrome.expired.fallbackBusinessName
-  const year = options?.year ?? resolveCurrentJakartaYear()
+  const resolvedTimeZone = resolveIndonesianTimeZone(options?.timeZone)
+  const year = options?.year ?? resolveCurrentYearInTimeZone(resolvedTimeZone)
   const t = createTranslator({
     locale: resolvedLocale,
     messages: { storefront },
@@ -56,6 +60,12 @@ export function getStorefrontChromeLabels(
     hero: {
       ...chrome.hero,
       defaultWhatsAppGreeting: t('hero.defaultWhatsAppGreeting', { name: tenantName }),
+    },
+    operatingHours: {
+      ...chrome.operatingHours,
+      timezoneLabel:
+        chrome.operatingHours.timezoneLabels?.[resolvedTimeZone] ??
+        chrome.operatingHours.timezoneLabel,
     },
     whatsappButton: {
       ...chrome.whatsappButton,
@@ -132,6 +142,8 @@ function mergeChromeLabels(
       ...baseChrome.operatingHours,
       ...chrome.operatingHours,
       weekdays: chrome.operatingHours?.weekdays ?? baseChrome.operatingHours.weekdays,
+      timezoneLabels:
+        chrome.operatingHours?.timezoneLabels ?? baseChrome.operatingHours.timezoneLabels,
     },
     whatsapp: {
       ...baseChrome.whatsapp,

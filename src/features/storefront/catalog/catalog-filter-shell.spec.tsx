@@ -270,7 +270,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
       organizationId: tenant.id,
       status: 'published',
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-      sections: [
+      blocks: [
         {
           id: 'blk-header',
           type: 'header_nav',

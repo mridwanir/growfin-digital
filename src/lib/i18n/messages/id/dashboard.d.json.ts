@@ -39,7 +39,11 @@ declare const messages: {
       chartAriaLabel: 'Grafik aktivitas tayangan etalase dan pengiriman WhatsApp'
       dispatchesLabel: 'Pengiriman WhatsApp'
       empty: 'Belum ada aktivitas etalase tercatat pada rentang ini.'
+      periodLabel: 'Periode'
+      pointAriaLabel: '{label}: {views} tayangan etalase, {dispatches} pengiriman WhatsApp'
+      tableCaption: 'Tayangan etalase dan pengiriman WhatsApp per periode'
       title: 'Aktivitas Etalase'
+      tooltipGroupAriaLabel: 'Titik data grafik aktivitas'
       viewsLabel: 'Tayangan Etalase'
     }
     breadcrumbHome: 'Beranda'
@@ -66,7 +70,7 @@ declare const messages: {
     csv: {
       headers: {
         basePrice: 'Harga Dasar (IDR)'
-        bucket: 'Waktu (WIB)'
+        bucket: 'Waktu ({tzAbbr})'
         category: 'Kategori'
         channel: 'Kanal Akuisisi'
         clicks: 'Klik'
@@ -82,7 +86,7 @@ declare const messages: {
         whatsapp: 'WhatsApp'
       }
       meta: {
-        generatedAt: 'Dibuat pada (WIB)'
+        generatedAt: 'Dibuat pada ({tzAbbr})'
         range: 'Rentang'
         tenant: 'Bisnis'
       }
@@ -221,6 +225,13 @@ declare const messages: {
       phoneInvalid: 'Masukkan nomor ponsel Indonesia yang valid (dimulai dengan 8, 9–15 digit setelah 62).'
       phoneLabel: 'Nomor Telepon'
       phonePlaceholder: '81234567890'
+      timeZoneHint: 'Mengatur batas hari analitik, ekspor laporan, dan label zona waktu etalase.'
+      timeZoneLabel: 'Zona Waktu'
+      timeZoneOptions: {
+        'Asia/Jayapura': 'WIT — Waktu Indonesia Timur (Jayapura)'
+        'Asia/Jakarta': 'WIB — Waktu Indonesia Barat (Jakarta)'
+        'Asia/Makassar': 'WITA — Waktu Indonesia Tengah (Makassar / Bali)'
+      }
       title: 'Kontak & Lokasi Usaha'
     }
     customDomain: {

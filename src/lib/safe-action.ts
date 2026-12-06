@@ -193,7 +193,7 @@ export const publicActionClient = createSafeActionClient({
 })
 
 export const authActionClient = publicActionClient.use(async ({ next }) => {
-  const { data: sessionPayload } = await getSession()
+  const sessionPayload = await getSession()
   if (!sessionPayload?.user?.id) {
     throw new ActionAuthError()
   }

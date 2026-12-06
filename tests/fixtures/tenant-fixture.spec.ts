@@ -11,7 +11,7 @@ import { categories, products, productVariants, variantOptions } from '@/db/sche
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { subscriptionPayments } from '@/db/schema/subscription-payments'
 
-import { createTestTenant, DEFAULT_TEST_SECTIONS, DEFAULT_TEST_THEME } from './tenant-fixture'
+import { createTestTenant, DEFAULT_TEST_BLOCKS, DEFAULT_TEST_THEME } from './tenant-fixture'
 
 describe('createTestTenant fixture', () => {
   let fixture: TestTenantFixture | null = null
@@ -39,13 +39,13 @@ describe('createTestTenant fixture', () => {
     expect(fixture.publishedConfig.status).toBe('published')
     expect(fixture.publishedConfig.organizationId).toBe(fixture.tenantId)
     expect(fixture.publishedConfig.theme).toEqual(DEFAULT_TEST_THEME)
-    expect(fixture.publishedConfig.sections).toEqual(DEFAULT_TEST_SECTIONS)
+    expect(fixture.publishedConfig.blocks).toEqual(DEFAULT_TEST_BLOCKS)
 
     expect(fixture.draftConfig).toBeDefined()
     expect(fixture.draftConfig.status).toBe('draft')
     expect(fixture.draftConfig.organizationId).toBe(fixture.tenantId)
     expect(fixture.draftConfig.theme).toEqual(DEFAULT_TEST_THEME)
-    expect(fixture.draftConfig.sections).toEqual(DEFAULT_TEST_SECTIONS)
+    expect(fixture.draftConfig.blocks).toEqual(DEFAULT_TEST_BLOCKS)
 
     // Verify records exist in DB
     const configsInDb = await db
@@ -60,18 +60,19 @@ describe('createTestTenant fixture', () => {
     expect(draftInDb).toBeDefined()
   })
 
-  it('accepts storefront config overrides for theme and sections', async () => {
+  it('accepts storefront config overrides for theme and blocks', async () => {
     const customTheme = {
       fontFamily: 'font-serif',
       layoutId: 'compact',
       themeColor: '#123456',
     }
-    const customSections = [
+    const customBlocks = [
       {
         id: 'sec-custom-hero',
         type: 'hero' as const,
         content: { title: 'Custom Store' },
         isVisible: true,
+        region: 'sections' as const,
         sortOrder: 1,
       },
     ]
@@ -80,27 +81,28 @@ describe('createTestTenant fixture', () => {
       layoutId: 'modern',
       themeColor: '#654321',
     }
-    const customDraftSections = [
+    const customDraftBlocks = [
       {
         id: 'sec-draft-hero',
         type: 'hero' as const,
         content: { title: 'Draft Custom Store' },
         isVisible: false,
+        region: 'sections' as const,
         sortOrder: 1,
       },
     ]
 
     fixture = await createTestTenant({
-      draftSections: customDraftSections,
+      blocks: customBlocks,
+      draftBlocks: customDraftBlocks,
       draftTheme: customDraftTheme,
-      sections: customSections,
       theme: customTheme,
     })
 
     expect(fixture.publishedConfig.theme).toEqual(customTheme)
-    expect(fixture.publishedConfig.sections).toEqual(customSections)
+    expect(fixture.publishedConfig.blocks).toEqual(customBlocks)
     expect(fixture.draftConfig.theme).toEqual(customDraftTheme)
-    expect(fixture.draftConfig.sections).toEqual(customDraftSections)
+    expect(fixture.draftConfig.blocks).toEqual(customDraftBlocks)
   })
 
   it('cleanup removes all dependent child records across catalog, analytics, billing, auth, and storefront_configs in reverse FK order', async () => {

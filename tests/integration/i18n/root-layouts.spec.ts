@@ -295,7 +295,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerUserId,
@@ -337,7 +337,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerUserId,
@@ -374,7 +374,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerUserId,

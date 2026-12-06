@@ -186,8 +186,9 @@ export function AuthSplitShell({
           <div className="relative mt-6 min-h-0 flex-1 overflow-hidden pl-14">
             <Image
               alt={t('shell.showcase.previewAlt')}
-              className="border-image-outline shadow-floating h-auto w-[115%] max-w-none rounded-tl-lg border"
+              className="h-auto w-[115%] max-w-none rounded-tl-lg"
               height={1080}
+              loading="eager"
               quality={90}
               sizes="(min-width: 1024px) 55vw, 0px"
               src="/images/marketing/mockups/hero-dashboard-preview.png"

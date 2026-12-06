@@ -19,7 +19,7 @@ import type {
   StoryContent,
   WhatsAppButtonContent,
 } from '@/features/storefront'
-import type { WeekdayKey } from '@/lib/config/operating-hours'
+import type { Weekday } from '@/lib/config/operating-hours'
 
 import { cn } from 'cn'
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react'
@@ -79,7 +79,7 @@ const ALL_CATEGORIES_VALUE = '__all__'
 
 interface CanonicalDailySchedule {
   close: string
-  day: WeekdayKey
+  day: Weekday
   isClosed: boolean
   open: string
 }
@@ -133,13 +133,87 @@ function normalizeHexForColorInput(value: string | undefined, fallback: string):
   return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed : fallback
 }
 
+const galleryImageListCache = new WeakMap<object, GalleryBlockImage[]>()
+const inspectorSubListItemKeys = new WeakMap<object, string>()
+
+function hasOwnRecordProperty<K extends string>(
+  value: object,
+  key: K,
+): value is Record<K, unknown> {
+  return key in value
+}
+
+function isHeaderNavLink(value: unknown): value is HeaderNavLink {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    hasOwnRecordProperty(value, 'href') &&
+    typeof value.href === 'string' &&
+    hasOwnRecordProperty(value, 'label') &&
+    typeof value.label === 'string'
+  )
+}
+
+function isGalleryBlockImage(value: unknown): value is GalleryBlockImage {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    hasOwnRecordProperty(value, 'imageUrl') &&
+    typeof value.imageUrl === 'string' &&
+    (!hasOwnRecordProperty(value, 'caption') ||
+      value.caption === undefined ||
+      typeof value.caption === 'string')
+  )
+}
+
+function isSerializedTestimonial(value: unknown): value is SerializedTestimonial {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    hasOwnRecordProperty(value, 'authorName') &&
+    typeof value.authorName === 'string' &&
+    hasOwnRecordProperty(value, 'quote') &&
+    typeof value.quote === 'string' &&
+    (!hasOwnRecordProperty(value, 'roleOrSource') ||
+      value.roleOrSource === undefined ||
+      typeof value.roleOrSource === 'string')
+  )
+}
+
+function getInspectorSubListItemKey(item: object): string {
+  const existing = inspectorSubListItemKeys.get(item)
+  if (existing) {
+    return existing
+  }
+  const created = crypto.randomUUID()
+  inspectorSubListItemKeys.set(item, created)
+  return created
+}
+
+function transferInspectorSubListItemKey(prevItem: object, nextItem: object): string {
+  const key = getInspectorSubListItemKey(prevItem)
+  inspectorSubListItemKeys.set(nextItem, key)
+  return key
+}
+
 function normalizeGalleryImages(raw: unknown): GalleryBlockImage[] {
   if (!Array.isArray(raw)) return []
+  const cached = galleryImageListCache.get(raw)
+  if (cached) return cached
+
   const result: GalleryBlockImage[] = []
+  let needsCache = false
   for (const item of raw) {
-    if (typeof item === 'string') {
+    if (isGalleryBlockImage(item)) {
+      result.push(item)
+    } else if (typeof item === 'string') {
+      needsCache = true
       result.push({ caption: '', imageUrl: item })
     } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+      needsCache = true
       const record = readBlockRecord(item)
       result.push({
         caption: readString(record, 'caption'),
@@ -147,12 +221,18 @@ function normalizeGalleryImages(raw: unknown): GalleryBlockImage[] {
       })
     }
   }
+  if (needsCache) {
+    galleryImageListCache.set(raw, result)
+  }
   return result
 }
 
 function normalizeNavLinks(raw: unknown): HeaderNavLink[] {
   if (!Array.isArray(raw)) return []
   return raw.map(item => {
+    if (isHeaderNavLink(item)) {
+      return item
+    }
     const record = readBlockRecord(item)
     return {
       href: readString(record, 'href'),
@@ -164,6 +244,9 @@ function normalizeNavLinks(raw: unknown): HeaderNavLink[] {
 function normalizeTestimonials(raw: unknown): SerializedTestimonial[] {
   if (!Array.isArray(raw)) return []
   return raw.map(item => {
+    if (isSerializedTestimonial(item)) {
+      return item
+    }
     const record = readBlockRecord(item)
     return {
       authorName: readString(record, 'authorName'),
@@ -208,7 +291,7 @@ interface KeyedInspectorSubListProps<T> {
   }) => ReactNode
 }
 
-function KeyedInspectorSubList<T>({
+function KeyedInspectorSubList<T extends object>({
   addButtonLabel,
   blockId,
   fieldKey,
@@ -220,22 +303,8 @@ function KeyedInspectorSubList<T>({
   renderItemFields,
 }: KeyedInspectorSubListProps<T>) {
   const t = useTranslations('editor')
-  const [rowKeys, setRowKeys] = useState<string[]>(() =>
-    Array.from({ length: items.length }, () => crypto.randomUUID()),
-  )
   const moveButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
   const pendingFocusRef = useRef<{ key: string; direction: 'down' | 'up' } | null>(null)
-
-  if (rowKeys.length !== items.length) {
-    const nextKeys =
-      rowKeys.length > items.length
-        ? rowKeys.slice(0, items.length)
-        : [
-            ...rowKeys,
-            ...Array.from({ length: items.length - rowKeys.length }, () => crypto.randomUUID()),
-          ]
-    setRowKeys(nextKeys)
-  }
 
   useEffect(() => {
     const pending = pendingFocusRef.current
@@ -245,12 +314,12 @@ function KeyedInspectorSubList<T>({
   }, [items])
 
   const handleAdd = () => {
-    setRowKeys(prev => [...prev, crypto.randomUUID()])
-    onUpdateItems([...items, onCreateItem()])
+    const nextItem = onCreateItem()
+    getInspectorSubListItemKey(nextItem)
+    onUpdateItems([...items, nextItem])
   }
 
   const handleRemove = (index: number) => {
-    setRowKeys(prev => prev.filter((_, idx) => idx !== index))
     onUpdateItems(items.filter((_, idx) => idx !== index))
   }
 
@@ -265,14 +334,6 @@ function KeyedInspectorSubList<T>({
       return
     }
     nextItems.splice(targetIndex, 0, movedItem)
-
-    setRowKeys(prev => {
-      const nextKeys = [...prev]
-      const [movedKey] = nextKeys.splice(index, 1)
-      if (!movedKey) return prev
-      nextKeys.splice(targetIndex, 0, movedKey)
-      return nextKeys
-    })
 
     if (targetIndex === 0) {
       pendingFocusRef.current = { key: itemKey, direction: 'down' }
@@ -307,7 +368,7 @@ function KeyedInspectorSubList<T>({
         </Button>
       </div>
       {items.map((item, index) => {
-        const itemKey = rowKeys[index] ?? `${blockId}-${fieldKey}-${index}`
+        const itemKey = getInspectorSubListItemKey(item)
         const isFirst = index === 0
         const isLast = index === items.length - 1
         return (
@@ -370,10 +431,11 @@ function KeyedInspectorSubList<T>({
               item,
               itemKey,
               updateField: (nextItem, propName) => {
+                const stableKey = transferInspectorSubListItemKey(item, nextItem)
                 const next = [...items]
                 next[index] = nextItem
                 onUpdateItems(next, {
-                  coalesceKey: `block:${blockId}:${fieldKey}:${itemKey}:${propName}`,
+                  coalesceKey: `block:${blockId}:${fieldKey}:${stableKey}:${propName}`,
                 })
               },
             })}
@@ -1165,7 +1227,7 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
       case 'operating_hours': {
         const content = readBlockRecord(selectedBlock.content)
         const schedules = normalizeSchedules(content.schedules)
-        const weekdayItems: Record<WeekdayKey, string> = {
+        const weekdayItems: Record<Weekday, string> = {
           friday: t('inspector.weekdays.friday'),
           monday: t('inspector.weekdays.monday'),
           saturday: t('inspector.weekdays.saturday'),
@@ -1238,10 +1300,9 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                       items={weekdayItems}
                       value={schedule.day}
                       onValueChange={value => {
-                        if (!isWeekday(value ?? undefined)) return
-                        const normalizedDay = value as WeekdayKey
+                        if (!isWeekday(value)) return
                         const next = [...schedules]
-                        next[index] = { ...schedule, day: normalizedDay }
+                        next[index] = { ...schedule, day: value }
                         updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {
                           schedules: next,
                         })

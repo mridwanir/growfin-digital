@@ -2,7 +2,7 @@
 
 import type { TenantSettingsData } from '../settings-client'
 import type { TenantSettings } from '@/features/dashboard/types'
-import type { DailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
+import type { DailySchedule, Weekday } from '@/lib/config/operating-hours'
 
 import { Clock, Loader2, Save } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -37,7 +37,7 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
   const [isPending, startTransition] = useTransition()
 
   const handleUpdateSchedule = (
-    dayKey: WeekdayKey,
+    dayKey: Weekday,
     patch: Partial<Pick<DailySchedule, 'close' | 'isClosed' | 'open'>>,
   ) => {
     setSchedules(prev => prev.map(row => (row.day === dayKey ? { ...row, ...patch } : row)))

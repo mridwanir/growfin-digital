@@ -1,5 +1,3 @@
-import type { AppLocale } from './locales'
-
 export const INDONESIAN_TIME_ZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'] as const
 
 export type IndonesianTimeZone = (typeof INDONESIAN_TIME_ZONES)[number]
@@ -12,30 +10,12 @@ export type AnalyticsWindowRange = 'today' | '7d' | '30d'
 
 export interface TimeZoneLabelEntry {
   abbr: TimeZoneAbbreviation
-  en: string
-  id: string
-  offsetLabel: '+07:00' | '+08:00' | '+09:00'
 }
 
 export const TIME_ZONE_LABELS: Record<IndonesianTimeZone, TimeZoneLabelEntry> = {
-  'Asia/Jakarta': {
-    id: 'Waktu Indonesia Barat (WIB)',
-    abbr: 'WIB',
-    en: 'Western Indonesia Time (WIB)',
-    offsetLabel: '+07:00',
-  },
-  'Asia/Jayapura': {
-    id: 'Waktu Indonesia Timur (WIT)',
-    abbr: 'WIT',
-    en: 'Eastern Indonesia Time (WIT)',
-    offsetLabel: '+09:00',
-  },
-  'Asia/Makassar': {
-    id: 'Waktu Indonesia Tengah (WITA)',
-    abbr: 'WITA',
-    en: 'Central Indonesia Time (WITA)',
-    offsetLabel: '+08:00',
-  },
+  'Asia/Jakarta': { abbr: 'WIB' },
+  'Asia/Jayapura': { abbr: 'WIT' },
+  'Asia/Makassar': { abbr: 'WITA' },
 }
 
 export interface ZonedDateParts {
@@ -86,11 +66,6 @@ export function resolveIndonesianTimeZone(value: unknown): IndonesianTimeZone {
 
 export function getTimeZoneAbbreviation(timeZone: unknown): TimeZoneAbbreviation {
   return TIME_ZONE_LABELS[resolveIndonesianTimeZone(timeZone)].abbr
-}
-
-export function getTimeZoneDisplayLabel(timeZone: unknown, locale: AppLocale): string {
-  const entry = TIME_ZONE_LABELS[resolveIndonesianTimeZone(timeZone)]
-  return locale === 'en' ? entry.en : entry.id
 }
 
 export function getZonedDateParts(

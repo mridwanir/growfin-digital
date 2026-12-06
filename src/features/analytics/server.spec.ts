@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server'
 import { describe, expect, it, vi } from 'vitest'
 
+import { getZonedWindowBounds } from '@/lib/i18n/timezone'
+
 import {
   computePeriodDeltaPercent,
   computeVisitorHash,
-  getZonedWindowBounds,
   normalizeAcquisitionChannel,
   parseAcquisition,
 } from './server'

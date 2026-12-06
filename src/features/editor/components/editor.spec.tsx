@@ -1795,4 +1795,92 @@ describe('StorefrontEditor compound components and context', () => {
       }),
     )
   })
+
+  it('keeps KeyedInspectorSubList DOM item identity and coalescing stable across add, move, undo, redo, and discard', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockDiscard = vi.mocked(discardStorefrontDraftAction)
+    mockSave.mockReset()
+    mockDiscard.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+    const inspectorConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      blocks: [
+        {
+          id: 'blk-header-nav',
+          type: 'header_nav',
+          isVisible: true,
+          region: 'header',
+          sortOrder: 1,
+          content: {
+            navigation: [
+              { href: '#hero', label: 'Home' },
+              { href: '#catalog', label: 'Menu' },
+            ],
+          },
+        },
+      ],
+    }
+
+    mockDiscard.mockResolvedValue({
+      data: inspectorConfig,
+    })
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={inspectorConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const inspector = page.getByRole('complementary', { name: 'Block Inspector' })
+    await page.getByRole('button', { name: /^header nav$/i }).click()
+
+    const homeInputBefore = await inspector.getByLabelText('Label 1').element()
+
+    // Add item 3, type in it, then move item 3 up twice to position 1
+    await inspector.getByRole('button', { name: /add link/i }).click()
+    const thirdInput = inspector.getByLabelText('Label 3')
+    await thirdInput.click()
+    await userEvent.keyboard('Promo')
+    await expect.element(thirdInput).toHaveValue('Promo')
+
+    await inspector.getByRole('button', { name: 'Move item 3 up' }).click()
+    await inspector.getByRole('button', { name: 'Move item 2 up' }).click()
+
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Promo')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+    await expect.element(inspector.getByLabelText('Label 3')).toHaveValue('Menu')
+    // Home moved to position 2 while preserving the exact same DOM input node
+    expect(await inspector.getByLabelText('Label 2').element()).toBe(homeInputBefore)
+
+    // Undo the two moves and the typing + add: Home must still keep its exact DOM input node
+    const undoBtn = page.getByRole('button', { name: /^undo$/i })
+    const redoBtn = page.getByRole('button', { name: /^redo$/i })
+    await undoBtn.click()
+    await undoBtn.click()
+    await undoBtn.click()
+    await undoBtn.click()
+
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Home')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Menu')
+    expect(await inspector.getByLabelText('Label 1').element()).toBe(homeInputBefore)
+
+    // Redo back to moved state and verify Home still retains the same DOM input node
+    await redoBtn.click()
+    await redoBtn.click()
+    await redoBtn.click()
+    await redoBtn.click()
+
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Promo')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+    expect(await inspector.getByLabelText('Label 2').element()).toBe(homeInputBefore)
+
+    // Discard back to initial 2-item server snapshot without key desync
+    await page.getByRole('button', { name: /discard changes/i }).click()
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Home')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Menu')
+    await expect.element(inspector.getByLabelText('Label 3')).not.toBeInTheDocument()
+  })
 })

@@ -1,10 +1,10 @@
 'use client'
 
 import type { OnboardingStepTwoFormApi } from './onboarding-step-two-form'
-import type { IndonesianTimeZone, TransactionIntent } from '@/db/schema/auth'
+import type { TransactionIntent } from '@/db/schema/auth'
 import type { VerifiedBusinessProfile } from '@/features/generator'
 import type { BusinessPresetKey } from '@/lib/config/business-types'
-import type { WeekdayKey } from '@/lib/config/operating-hours'
+import type { Weekday } from '@/lib/config/operating-hours'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { useSelector } from '@tanstack/react-form'
@@ -13,6 +13,7 @@ import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
+import { TimeZoneSelect } from '@/components/shared/time-zone-select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -26,13 +27,6 @@ import {
 } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { RadioGroup } from '@/components/ui/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
@@ -46,12 +40,11 @@ import {
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import {
   DEFAULT_TIME_ZONE,
-  INDONESIAN_TIME_ZONES,
   resolveDefaultTimeZoneForLocation,
   resolveIndonesianTimeZone,
 } from '@/lib/i18n/timezone'
+import { isTransactionIntent, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
 
-import { TRANSACTION_INTENT_VALUES } from '../schemas'
 import { generateSlug } from '../utils'
 import { BusinessTypeCombobox } from './business-type-combobox'
 import { isLandlineDigitsInput } from './onboarding-step-two-form'
@@ -108,7 +101,7 @@ function getPresetLabelKey(
   return `onboarding.step2.businessPresets.${key}`
 }
 
-function getWeekdayLabelKey(day: WeekdayKey): `onboarding.step2.hours.weekdays.${WeekdayKey}` {
+function getWeekdayLabelKey(day: Weekday): `onboarding.step2.hours.weekdays.${Weekday}` {
   return `onboarding.step2.hours.weekdays.${day}`
 }
 
@@ -483,9 +476,13 @@ function TransactionIntentSelector({
         disabled={disabled}
         name="transactionIntent"
         value={transactionIntent}
-        onValueChange={nextValue => onTransactionIntentChange(nextValue as TransactionIntent)}
+        onValueChange={nextValue => {
+          if (isTransactionIntent(nextValue)) {
+            onTransactionIntentChange(nextValue)
+          }
+        }}
       >
-        {TRANSACTION_INTENT_VALUES.map(intent => (
+        {TRANSACTION_INTENTS.map(intent => (
           <ChoiceCard
             key={intent}
             className="p-3.5"
@@ -856,34 +853,23 @@ export function OnboardingStepTwo({
                 <FieldLabel htmlFor="store-timezone" id="store-timezone-label">
                   {t('onboarding.step2.timeZoneLabel')}
                 </FieldLabel>
-                <Select
+                <TimeZoneSelect
+                  ariaDescribedBy={isInvalid ? 'store-timezone-error' : 'store-timezone-hint'}
+                  ariaInvalid={isInvalid}
+                  ariaLabelledBy="store-timezone-label"
                   disabled={isSubmitting}
+                  id="store-timezone"
                   value={currentZone}
                   onValueChange={nextZone => {
-                    if (!nextZone) return
                     onMarkTimeZoneManuallyEdited()
-                    field.handleChange(nextZone as IndonesianTimeZone)
+                    field.handleChange(resolveIndonesianTimeZone(nextZone))
                   }}
-                >
-                  <SelectTrigger
-                    aria-describedby={isInvalid ? 'store-timezone-error' : 'store-timezone-hint'}
-                    aria-invalid={isInvalid ? true : undefined}
-                    aria-labelledby="store-timezone-label"
-                    className="w-full"
-                    id="store-timezone"
-                  >
-                    <SelectValue>
-                      {t(`onboarding.step2.timeZoneOptions.${currentZone}`)}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {INDONESIAN_TIME_ZONES.map(zone => (
-                      <SelectItem key={zone} value={zone}>
-                        {t(`onboarding.step2.timeZoneOptions.${zone}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  optionLabels={{
+                    'Asia/Jakarta': t('onboarding.step2.timeZoneOptions.Asia/Jakarta'),
+                    'Asia/Jayapura': t('onboarding.step2.timeZoneOptions.Asia/Jayapura'),
+                    'Asia/Makassar': t('onboarding.step2.timeZoneOptions.Asia/Makassar'),
+                  }}
+                />
                 <FieldDescription id="store-timezone-hint">
                   {t('onboarding.step2.timeZoneHint')}
                 </FieldDescription>

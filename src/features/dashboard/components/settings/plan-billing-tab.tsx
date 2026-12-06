@@ -49,6 +49,7 @@ import {
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 import { formatCurrency } from '@/lib/i18n/format'
+import { getTimeZoneAbbreviation } from '@/lib/i18n/timezone'
 
 import { resolveTenantStatusBadgeKey, resolveTenantTierBadgeKey } from '../labels'
 import { TenantStatusBadge, TenantTierBadge } from '../tenant-badges'
@@ -283,9 +284,9 @@ export function PlanBillingTab({
     }
   }, [])
 
+  const tzAbbr = getTimeZoneAbbreviation(tenant.timeZone)
   const entitlementInput = toTenantEntitlementInput(tenant)
   const entitlements = resolveTenantEntitlements(entitlementInput)
-
   const currentPlanName =
     entitlements.isDraftPreview || !entitlements.tier
       ? t('tiers.draft')
@@ -762,7 +763,7 @@ export function PlanBillingTab({
                   return (
                     <TableRow key={payment.id} className="text-primary hover:bg-transparent">
                       <TableCell className="py-3 pr-4 pl-0 whitespace-nowrap tabular-nums">
-                        {t('planBilling.paidAtValue', { dateTime: formattedDateTime })}
+                        {t('planBilling.paidAtValue', { dateTime: formattedDateTime, tzAbbr })}
                       </TableCell>
                       <TableCell className="py-3 pr-4 pl-0">
                         <div className="flex flex-col">

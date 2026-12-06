@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { TRANSACTION_INTENTS } from './tenant'
+
 export const ANALYTICS_EVENTS = [
   'page_view',
   'product_click',
@@ -44,6 +46,7 @@ export const checkoutCompleteEventDataSchema = z
   .object({
     fulfillmentMode: z.enum(['DINE_IN', 'TAKEAWAY', 'PICKUP', 'DELIVERY']).optional(),
     itemCount: z.number().int().min(1),
+    transactionIntent: z.enum(TRANSACTION_INTENTS),
     items: z
       .array(
         z
@@ -54,12 +57,6 @@ export const checkoutCompleteEventDataSchema = z
           .strict(),
       )
       .max(100),
-    transactionIntent: z.enum([
-      'direct_order',
-      'appointment_booking',
-      'inquiry_quote',
-      'reservation',
-    ]),
   })
   .strict()
 
@@ -73,7 +70,7 @@ export const analyticsEventDataSchema = z.union([
 
 export type AnalyticsEventData = z.infer<typeof analyticsEventDataSchema>
 
-const slugSchema = z.string().trim().min(1, 'Slug is required')
+const slugSchema = z.string().trim().min(1)
 
 export const analyticsTrackSchema = z.discriminatedUnion('event', [
   z

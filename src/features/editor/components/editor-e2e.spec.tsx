@@ -55,6 +55,7 @@ const mockTenant: Tenant = {
   id: 'fnb-tenant-123',
   name: 'Kopi Artisan Senopati',
   address: 'Jl. Senopati No. 12',
+  businessType: 'fnb',
   category: 'Cafe & Coffee Shop',
   city: 'Jakarta Selatan',
   createdAt: new Date(),
@@ -62,17 +63,20 @@ const mockTenant: Tenant = {
   defaultLocale: 'id',
   domainActiveUntil: null,
   googleMapsUrl: null,
+  googlePlaceId: null,
+  googlePlaceTypes: null,
+  logo: null,
+  metadata: null,
   operatingHours: {},
-  organizationId: null,
   packageTier: 'growth',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'published',
   timeZone: 'Asia/Jakarta',
+  transactionIntent: 'direct_order',
   updatedAt: new Date(),
-  userId: null,
-} as unknown as Tenant
+}
 
 const mockPreviewChrome = createTestStorefrontChromeLabels({
   locale: 'id',

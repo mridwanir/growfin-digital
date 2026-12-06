@@ -24,6 +24,7 @@ export function createMerchantSession(options: MockSessionOptions = {}): AuthSes
       userAgent: null,
       userId,
     },
+    // Retained for route-protection integration tests verifying 401 when session.user is missing.
     user:
       options.user === null
         ? (null as unknown as AuthSession['user'])

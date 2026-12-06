@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
 import { ChoiceCard } from '@/components/shared/choice-card'
+import { TimeZoneSelect } from '@/components/shared/time-zone-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -45,12 +46,10 @@ import {
   findBusinessPreset,
   OTHER_BUSINESS_CATEGORY,
 } from '@/lib/config/business-types'
-import {
-  DEFAULT_TIME_ZONE,
-  INDONESIAN_TIME_ZONES,
-  resolveIndonesianTimeZone,
-} from '@/lib/i18n/timezone'
+import { isSupportedLocale } from '@/lib/i18n/locales'
+import { DEFAULT_TIME_ZONE, resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
+import { isTransactionIntent } from '@/lib/schemas/tenant'
 
 import { updateTenantSettingsAction } from '../../actions'
 import { resolveTenantStatusBadgeKey } from '../labels'
@@ -292,7 +291,11 @@ export function GeneralSettingsTab({
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
               name="transactionIntent"
               value={transactionIntent}
-              onValueChange={nextValue => setTransactionIntent(nextValue as TransactionIntent)}
+              onValueChange={nextValue => {
+                if (isTransactionIntent(nextValue)) {
+                  setTransactionIntent(nextValue)
+                }
+              }}
             >
               {TRANSACTION_INTENTS.map(intent => (
                 <ChoiceCard
@@ -324,7 +327,11 @@ export function GeneralSettingsTab({
             className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             name="defaultLocale"
             value={defaultLocale}
-            onValueChange={nextValue => setDefaultLocale(nextValue as AppLocale)}
+            onValueChange={nextValue => {
+              if (isSupportedLocale(nextValue)) {
+                setDefaultLocale(nextValue)
+              }
+            }}
           >
             {(['id', 'en'] as const).map(localeOption => (
               <ChoiceCard
@@ -408,31 +415,19 @@ export function GeneralSettingsTab({
             <Label htmlFor="timeZone" id="timeZoneLabel">
               {t('settings.contact.timeZoneLabel')}
             </Label>
-            <Select
+            <TimeZoneSelect
+              ariaDescribedBy={fieldErrors.timeZone ? 'timeZone-error' : 'timeZone-hint'}
+              ariaInvalid={Boolean(fieldErrors.timeZone)}
+              ariaLabelledBy="timeZoneLabel"
+              id="timeZone"
               value={timeZone}
-              onValueChange={nextValue => {
-                if (nextValue) {
-                  setTimeZone(resolveIndonesianTimeZone(nextValue))
-                }
+              onValueChange={setTimeZone}
+              optionLabels={{
+                'Asia/Jakarta': t('settings.contact.timeZoneOptions.Asia/Jakarta'),
+                'Asia/Jayapura': t('settings.contact.timeZoneOptions.Asia/Jayapura'),
+                'Asia/Makassar': t('settings.contact.timeZoneOptions.Asia/Makassar'),
               }}
-            >
-              <SelectTrigger
-                aria-describedby={fieldErrors.timeZone ? 'timeZone-error' : 'timeZone-hint'}
-                aria-invalid={Boolean(fieldErrors.timeZone)}
-                aria-labelledby="timeZoneLabel"
-                className="w-full"
-                id="timeZone"
-              >
-                <SelectValue>{t(`settings.contact.timeZoneOptions.${timeZone}`)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {INDONESIAN_TIME_ZONES.map(zone => (
-                  <SelectItem key={zone} value={zone}>
-                    {t(`settings.contact.timeZoneOptions.${zone}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
             <p className="text-secondary text-xs" id="timeZone-hint">
               {t('settings.contact.timeZoneHint')}
             </p>

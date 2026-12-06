@@ -2,6 +2,7 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { z } from 'zod'
 
+import { createTypeError } from '@/lib/schemas/errors'
 import { buildDailyScheduleSchema } from '@/lib/schemas/operating-hours'
 
 export const STOREFRONT_CONFIG_STATUSES = ['draft', 'published'] as const
@@ -39,12 +40,9 @@ export const LEGACY_SECTION_TYPES = [
 export const LegacySectionTypeSchema = z.enum(LEGACY_SECTION_TYPES)
 export type LegacySectionType = z.infer<typeof LegacySectionTypeSchema>
 
-function createTypeError(tCommon: LocaleTranslator<'common'>, expected: string) {
+function createTypeErrorOption(tCommon: LocaleTranslator<'common'>, expected: string) {
   return {
-    error: (issue: z.core.$ZodRawIssue) =>
-      issue.input === undefined
-        ? tCommon('validation.required')
-        : tCommon('validation.invalidType', { expected }),
+    error: createTypeError(tCommon, expected),
   }
 }
 
@@ -69,16 +67,16 @@ function createSchemaErrors(tCommon?: LocaleTranslator<'common'>) {
   const invalidValueMsg = tCommon('validation.invalidValue')
 
   return {
-    array: createTypeError(tCommon, 'array'),
-    boolean: createTypeError(tCommon, 'boolean'),
+    array: createTypeErrorOption(tCommon, 'array'),
+    boolean: createTypeErrorOption(tCommon, 'boolean'),
     fallback: { error: () => fallbackMsg },
-    int: createTypeError(tCommon, 'int'),
+    int: createTypeErrorOption(tCommon, 'int'),
     invalidValue: { error: () => invalidValueMsg },
-    number: createTypeError(tCommon, 'number'),
-    object: createTypeError(tCommon, 'object'),
-    record: createTypeError(tCommon, 'record'),
+    number: createTypeErrorOption(tCommon, 'number'),
+    object: createTypeErrorOption(tCommon, 'object'),
+    record: createTypeErrorOption(tCommon, 'record'),
     required: tCommon('validation.required'),
-    string: createTypeError(tCommon, 'string'),
+    string: createTypeErrorOption(tCommon, 'string'),
     minNumber: (minimum: number) => ({
       error: tCommon('validation.minNumber', { minimum: String(minimum) }),
     }),

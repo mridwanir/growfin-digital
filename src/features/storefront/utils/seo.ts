@@ -1,25 +1,21 @@
 import type { Metadata } from 'next'
 
-import type {
-  BusinessType,
-  GooglePlaceTypesPayload,
-  OperatingHours,
-  Tenant,
-} from '@/db/schema/auth'
-import type { StorefrontConfig } from '@/db/schema/storefront'
+import type { BusinessType, GooglePlaceTypesPayload, Tenant } from '@/db/schema/auth'
+import type { StorefrontBlock, StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
-import type { Weekday } from '@/lib/schemas/operating-hours'
-import type {
-  HeroBlockContent,
-  OperatingHoursBlockContent,
-  StorefrontFooterContent,
-} from '@/lib/schemas/storefront'
+import type { OperatingHours, Weekday } from '@/lib/schemas/operating-hours'
+import type { OperatingHoursBlockContent } from '@/lib/schemas/storefront'
 
 import { findBusinessPreset } from '@/lib/config/business-types'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { resolveTenantLocale, toOpenGraphLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+import {
+  HeroBlockContentSchema,
+  OperatingHoursBlockContentSchema,
+  StorefrontFooterContentSchema,
+} from '@/lib/schemas/storefront'
 
 export interface LocalBusinessTypeInput {
   businessType?: BusinessType | null
@@ -306,6 +302,19 @@ export function getLocalBusinessType(input: LocalBusinessTypeInput): string {
   return googleSchemaType ?? BUSINESS_TYPE_DEFAULT_SCHEMA_ORG[effectiveBusinessType]
 }
 
+function findBlockContent<TContent>(
+  blocks: readonly StorefrontBlock[] | undefined,
+  types: readonly string[],
+  schema: {
+    safeParse: (input: unknown) => { data: TContent; success: true } | { success: false }
+  },
+): TContent | undefined {
+  const block = blocks?.find(b => types.includes(b.type))
+  if (!block) return undefined
+  const parsed = schema.safeParse(block.content)
+  return parsed.success ? parsed.data : undefined
+}
+
 function resolveStorefrontUrls(
   tenant: Tenant,
   config?: StorefrontConfig,
@@ -319,19 +328,18 @@ function resolveStorefrontUrls(
     ? `https://${tenant.customDomain}`
     : `https://${baseDomain}/${tenant.slug}`
 
-  const heroBlock = config?.blocks?.find(b => b.type === 'hero')
-  const heroContent = heroBlock?.content as HeroBlockContent | undefined
+  const heroContent = findBlockContent(config?.blocks, ['hero'], HeroBlockContentSchema)
 
   const rawImage =
-    (heroContent?.logoUrl as string) ||
-    (heroContent?.heroImageUrl as string) ||
-    (tenant.logo as string) ||
+    heroContent?.logoUrl ||
+    heroContent?.heroImageUrl ||
+    tenant.logo ||
     '/image/landing/growfin-logo-icon.png'
   const ogImageUrl = rawImage.startsWith('http')
     ? rawImage
     : `https://${baseDomain}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`
 
-  const resolvedLogo = (heroContent?.logoUrl as string) || (tenant.logo as string)
+  const resolvedLogo = heroContent?.logoUrl || tenant.logo
   const logoUrl = resolvedLogo
     ? resolvedLogo.startsWith('http')
       ? resolvedLogo
@@ -349,12 +357,12 @@ export function buildSiteMetadata(
   const locale = resolveTenantLocale(tenant, options?.locale)
   const t = createLocaleTranslator(locale, 'storefront')
   const { ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
-  const heroBlock = config?.blocks?.find(b => b.type === 'hero')
-  const heroContent = heroBlock?.content as HeroBlockContent | undefined
-  const footerBlock = config?.blocks?.find(
-    b => b.type === 'storefront_footer' || (b.type as string) === 'footer',
+  const heroContent = findBlockContent(config?.blocks, ['hero'], HeroBlockContentSchema)
+  const footerContent = findBlockContent(
+    config?.blocks,
+    ['storefront_footer', 'footer'],
+    StorefrontFooterContentSchema,
   )
-  const footerContent = footerBlock?.content as StorefrontFooterContent | undefined
 
   const clientName = tenant.name
   const fullTitle = `${clientName} | ${t('seo.titleSuffix')}`
@@ -406,15 +414,18 @@ export function buildLocalBusinessJsonLd(
   const locale = resolveTenantLocale(tenant, options?.locale)
   const t = createLocaleTranslator(locale, 'storefront')
   const { logoUrl, ogImageUrl, siteUrl } = resolveStorefrontUrls(tenant, config)
-  const heroBlock = config?.blocks?.find(b => b.type === 'hero')
-  const heroContent = heroBlock?.content as HeroBlockContent | undefined
-  const footerBlock = config?.blocks?.find(
-    b => b.type === 'storefront_footer' || (b.type as string) === 'footer',
+  const heroContent = findBlockContent(config?.blocks, ['hero'], HeroBlockContentSchema)
+  const footerContent = findBlockContent(
+    config?.blocks,
+    ['storefront_footer', 'footer'],
+    StorefrontFooterContentSchema,
   )
-  const footerContent = footerBlock?.content as StorefrontFooterContent | undefined
-  const operatingHours = (tenant.operatingHours as OperatingHours | null) || {}
-  const hoursBlock = config?.blocks?.find(b => b.type === 'operating_hours')
-  const hoursContent = hoursBlock?.content as OperatingHoursBlockContent | undefined
+  const operatingHours = tenant.operatingHours ?? {}
+  const hoursContent = findBlockContent(
+    config?.blocks,
+    ['operating_hours'],
+    OperatingHoursBlockContentSchema,
+  )
 
   const description =
     footerContent?.tagline ||

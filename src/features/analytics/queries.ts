@@ -7,7 +7,7 @@ import type {
   TenantAnalyticsMetrics,
   TrafficSourceItem,
 } from './types'
-import type { IndonesianTimeZone, ZonedWindowBounds } from '@/lib/i18n/timezone'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm'
 
@@ -45,9 +45,6 @@ export function computePeriodDeltaPercent(current: number, previous: number): nu
   }
   return Number((((current - previous) / previous) * 100).toFixed(1))
 }
-
-export type { ZonedWindowBounds }
-export { getZonedWindowBounds }
 
 function buildCheckoutFunnel(
   counts: Record<(typeof CHECKOUT_FUNNEL_STEPS)[number], number>,

@@ -3,6 +3,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 import type { GooglePlaceTypesPayload } from '@/lib/schemas/auth-place-types'
 import type { DailySchedule, OperatingHours } from '@/lib/schemas/operating-hours'
+import type { BusinessType, TransactionIntent } from '@/lib/schemas/tenant'
 
 import { sql } from 'drizzle-orm'
 import {
@@ -17,26 +18,25 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 
+import { INDONESIAN_TIME_ZONES } from '@/lib/i18n/timezone'
+import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
+
 export type StoreStatus = 'draft' | 'published' | 'suspended' | 'locked'
-export type { DailySchedule, GooglePlaceTypesPayload, OperatingHours, SubscriptionTier }
-export type { IndonesianTimeZone }
+export type {
+  BusinessType,
+  DailySchedule,
+  GooglePlaceTypesPayload,
+  IndonesianTimeZone,
+  OperatingHours,
+  SubscriptionTier,
+  TransactionIntent,
+}
+export { BUSINESS_TYPES, TRANSACTION_INTENTS }
 
-export const BUSINESS_TYPES = [
-  'fnb',
-  'beauty_wellness',
-  'services',
-  'hospitality',
-  'retail',
-] as const
-export type BusinessType = (typeof BUSINESS_TYPES)[number]
-
-export const TRANSACTION_INTENTS = [
-  'direct_order',
-  'appointment_booking',
-  'inquiry_quote',
-  'reservation',
-] as const
-export type TransactionIntent = (typeof TRANSACTION_INTENTS)[number]
+const INDONESIAN_TIME_ZONE_SQL = sql.join(
+  INDONESIAN_TIME_ZONES.map(zone => sql.raw(`'${zone}'`)),
+  sql`, `,
+)
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -102,10 +102,7 @@ export const organization = pgTable(
       .notNull(),
   },
   table => [
-    check(
-      'organization_time_zone_check',
-      sql`${table.timeZone} IN ('Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura')`,
-    ),
+    check('organization_time_zone_check', sql`${table.timeZone} IN (${INDONESIAN_TIME_ZONE_SQL})`),
   ],
 )
 export type Tenant = typeof organization.$inferSelect

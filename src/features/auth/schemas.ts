@@ -1,4 +1,3 @@
-import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { z } from 'zod'
@@ -7,34 +6,10 @@ import { isIndonesianMobileNumber } from '@/features/storefront'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 import { buildGooglePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import { createTypeError } from '@/lib/schemas/errors'
 import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
+import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
 import { buildIndonesianTimeZoneSchema } from '@/lib/schemas/timezone'
-
-export const BUSINESS_TYPE_VALUES = [
-  'fnb',
-  'beauty_wellness',
-  'services',
-  'hospitality',
-  'retail',
-] as const satisfies readonly BusinessType[]
-
-export const TRANSACTION_INTENT_VALUES = [
-  'direct_order',
-  'appointment_booking',
-  'inquiry_quote',
-  'reservation',
-] as const satisfies readonly TransactionIntent[]
-
-function createTypeError(
-  tCommon: LocaleTranslator<'common'>,
-  expected: string,
-  requiredMessage?: string,
-) {
-  return (issue: { input?: unknown }) =>
-    issue.input === undefined
-      ? (requiredMessage ?? tCommon('validation.required'))
-      : tCommon('validation.invalidType', { expected })
-}
 
 export function buildCreateStoreOnboardingSchema(
   tAuth: LocaleTranslator<'auth'>,
@@ -54,12 +29,12 @@ export function buildCreateStoreOnboardingSchema(
       .trim()
       .min(1, nameRequired)
       .max(100, tAuth('onboarding.validation.nameMax')),
-    businessType: z.enum(BUSINESS_TYPE_VALUES, { error: invalidValueError }).nullable().optional(),
+    businessType: z.enum(BUSINESS_TYPES, { error: invalidValueError }).nullable().optional(),
     googlePlaceTypes: buildGooglePlaceTypesSchema(tCommon).nullable().optional(),
     locale: z.enum(SUPPORTED_LOCALES, { error: invalidValueError }).optional(),
     operatingHours: buildOperatingHoursSchema(tCommon).nullable().optional(),
     timeZone: buildIndonesianTimeZoneSchema(tCommon).optional(),
-    transactionIntent: z.enum(TRANSACTION_INTENT_VALUES, { error: invalidValueError }).optional(),
+    transactionIntent: z.enum(TRANSACTION_INTENTS, { error: invalidValueError }).optional(),
     address: z
       .string({ error: invalidStringError })
       .trim()

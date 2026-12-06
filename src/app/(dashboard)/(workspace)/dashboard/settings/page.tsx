@@ -14,6 +14,7 @@ import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 import { createLocaleTranslator, getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 
 function SettingsClientFallback() {
   return (
@@ -79,6 +80,7 @@ export default async function TenantSettingsPage() {
   return (
     <NextIntlClientProvider
       locale={platformLocale}
+      timeZone={resolveIndonesianTimeZone(fullSettings.timeZone)}
       messages={{
         billing: {
           checkout: messages.billing.checkout,

@@ -4,13 +4,12 @@ import { WEEKDAY_KEYS } from '@/lib/schemas/operating-hours'
 
 export { WEEKDAY_KEYS }
 export type { DailySchedule, OperatingHours, Weekday }
-export type WeekdayKey = Weekday
 
 const WEEKDAY_KEY_SET: ReadonlySet<string> = new Set(WEEKDAY_KEYS)
 const DEFAULT_OPEN_TIME = '08:00'
 const DEFAULT_CLOSE_TIME = '21:00'
 
-export function isWeekday(day: string | undefined): day is Weekday {
+export function isWeekday(day: unknown): day is Weekday {
   return typeof day === 'string' && WEEKDAY_KEY_SET.has(day)
 }
 

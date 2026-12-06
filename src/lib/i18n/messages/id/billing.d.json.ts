@@ -83,7 +83,7 @@ declare const messages: {
     letsTalk: 'Hubungi Kami'
     lifetime: 'Seumur Hidup'
     mostPopular: 'Paling Populer'
-    paidAtValue: '{dateTime} WIB'
+    paidAtValue: '{dateTime} {tzAbbr}'
     paymentKinds: {
       domain_renewal: 'Perpanjangan Domain'
       tier_activation: 'Aktivasi Paket'

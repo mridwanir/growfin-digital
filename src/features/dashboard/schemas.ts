@@ -5,15 +5,9 @@ import { z } from 'zod'
 import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { INDONESIAN_MOBILE_REGEX, normalizeWaNumber } from '@/features/storefront'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { createTypeError } from '@/lib/schemas/errors'
 import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
 import { buildIndonesianTimeZoneSchema } from '@/lib/schemas/timezone'
-
-function typeError(tCommon: LocaleTranslator<'common'>, expected: string) {
-  return (issue: z.core.$ZodRawIssue) =>
-    issue.input === undefined
-      ? tCommon('validation.required')
-      : tCommon('validation.invalidType', { expected })
-}
 
 export function buildUpdateSettingsSchema(
   tDashboard: LocaleTranslator<'dashboard'>,
@@ -21,7 +15,7 @@ export function buildUpdateSettingsSchema(
 ) {
   const required = tCommon('validation.required')
   const invalidValue = () => tCommon('validation.invalidValue')
-  const stringError = typeError(tCommon, 'string')
+  const stringError = createTypeError(tCommon, 'string')
 
   return z.object({
     name: z

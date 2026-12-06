@@ -4,7 +4,6 @@ import {
   DEFAULT_TIME_ZONE,
   formatDateStampInTimeZone,
   getTimeZoneAbbreviation,
-  getTimeZoneDisplayLabel,
   getZonedDateParts,
   getZonedWindowBounds,
   INDONESIAN_TIME_ZONES,
@@ -32,8 +31,6 @@ describe('Indonesian timezone utilities', () => {
     expect(resolveIndonesianTimeZone('Asia/Makassar')).toBe('Asia/Makassar')
     expect(resolveIndonesianTimeZone('invalid')).toBe('Asia/Jakarta')
     expect(getTimeZoneAbbreviation('Asia/Jayapura')).toBe('WIT')
-    expect(getTimeZoneDisplayLabel('Asia/Makassar', 'id')).toBe('Waktu Indonesia Tengah (WITA)')
-    expect(getTimeZoneDisplayLabel('Asia/Makassar', 'en')).toBe('Central Indonesia Time (WITA)')
   })
 
   it('extracts 24-hour zoned date parts (hourCycle h23) and YYYY-MM-DD stamps across WIB, WITA, and WIT', () => {

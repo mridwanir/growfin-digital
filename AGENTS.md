@@ -1,5 +1,9 @@
 ## Agent skills
 
+### Roadmap, development rules, and release briefs
+
+Product direction, numeric versioning (`vX.Y.Z`, no codenames), quality gates, and the release flow live in `docs/versioning.md`. The mandatory development SOP lives in `docs/aturan-pengembangan.md`. Both are written in Indonesian and bind every agent. Each release is executed from its brief `docs/v<MAJOR>.<MINOR>/agent-prompt-vX.Y.Z.md` against its design `docs/v<MAJOR>.<MINOR>/vX.Y.Z-design.md`. The current family is `v1.1` (`docs/v1.1/blueprint.md`). Verification is local-first: see `docs/menjalankan-lokal.md`. Never start a release whose design is not marked approved by the owner.
+
 ### Issue tracker
 
 Issues and specs live as GitHub issues. See `docs/agents/issue-tracker.md`.

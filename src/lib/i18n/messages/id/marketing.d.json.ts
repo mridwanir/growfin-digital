@@ -60,7 +60,7 @@ declare const messages: {
     imageAlt: 'Tampilan 3D editor etalase MeracikWeb untuk menyesuaikan tema dan produk'
     primaryCta: 'Buat dan pratinjau gratis'
     secondaryCta: 'Lihat harga'
-    subhead: 'Buat akun terlebih dahulu, lalu sesuaikan etalase dan impor produk dari Google Maps dalam hitungan menit.'
+    subhead: 'Siapkan detail usaha dari Google Maps, jelajahi Draft Preview etalase Anda, dan publikasikan dalam hitungan menit.'
   }
   footer: {
     contactEmail: 'Email'
@@ -77,7 +77,7 @@ declare const messages: {
       login: 'Masuk'
       pricing: 'Harga'
       privacy: 'Kebijakan Privasi'
-      register: 'Buat akun'
+      register: 'Mulai sekarang'
       terms: 'Syarat & Ketentuan'
       themes: 'Tema'
       whatsappSupport: 'Dukungan WhatsApp'
@@ -181,7 +181,7 @@ declare const messages: {
     menuTitle: 'Navigasi'
     openMenu: 'Buka menu navigasi'
     pricing: 'Harga'
-    register: 'Daftar gratis'
+    register: 'Mulai sekarang'
     skipToContent: 'Lewati ke konten utama'
     themes: 'Tema'
   }

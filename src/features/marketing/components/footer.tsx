@@ -108,7 +108,7 @@ export async function Footer({ anchorPrefix = '', locale }: FooterProps) {
               <NextLink className={FOOTER_LINK_CLASS} href="/login">
                 {t('footer.links.login')}
               </NextLink>
-              <NextLink className={FOOTER_LINK_CLASS} href="/register">
+              <NextLink className={FOOTER_LINK_CLASS} href="/onboarding">
                 {t('footer.links.register')}
               </NextLink>
               <MarketingLink className={FOOTER_LINK_CLASS} href="/help#editor">

@@ -182,7 +182,7 @@ export async function PricingSection({ locale }: PricingSectionProps) {
 
                 {plan.selfServeCheckout ? (
                   <NextLink
-                    href={`/register?plan=${plan.id}`}
+                    href={`/onboarding?plan=${plan.id}`}
                     className={
                       isFeatured
                         ? cn(

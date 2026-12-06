@@ -75,7 +75,7 @@ describe('Marketing Navbar', () => {
       .toHaveAttribute('href', '/login')
     await expect
       .element(page.getByRole('link', { name: 'Get started' }))
-      .toHaveAttribute('href', '/register')
+      .toHaveAttribute('href', '/onboarding')
 
     const enButton = page.getByRole('button', { name: 'Switch to English' })
     const idButton = page.getByRole('button', { name: 'Switch to Indonesian' })
@@ -104,6 +104,12 @@ describe('Marketing Navbar', () => {
       .element(page.getByRole('link', { name: 'Harga' }))
       .toHaveAttribute('href', '/#pricing')
     await expect.element(page.getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/#faq')
+    await expect
+      .element(page.getByRole('link', { name: idMarketing.navbar.login }))
+      .toHaveAttribute('href', '/login')
+    await expect
+      .element(page.getByRole('link', { name: idMarketing.navbar.register }))
+      .toHaveAttribute('href', '/onboarding')
   })
 
   it('opens 44x44 mobile menu Sheet drawer with Help & Docs and closes on navigation or Escape', async () => {
@@ -111,6 +117,9 @@ describe('Marketing Navbar', () => {
 
     render(<Navbar labels={enMarketing.navbar} locale="en" />)
 
+    await expect
+      .element(page.getByRole('link', { name: 'Get started' }))
+      .toHaveAttribute('href', '/onboarding')
     const menuTrigger = page.getByRole('button', { name: enMarketing.navbar.openMenu })
     await expect.element(menuTrigger).toBeVisible()
 
@@ -132,7 +141,7 @@ describe('Marketing Navbar', () => {
       .toHaveAttribute('href', '/login')
     await expect
       .element(dialog.getByRole('link', { name: 'Get started' }))
-      .toHaveAttribute('href', '/register')
+      .toHaveAttribute('href', '/onboarding')
 
     await dialog.getByRole('link', { name: 'Features' }).click()
     await expect.element(dialog).not.toBeInTheDocument()

@@ -26,7 +26,7 @@ export function HelpAuthActionsFallback({
   if (variant === 'mobile-header') {
     return (
       <NextLink
-        href="/register"
+        href="/onboarding"
         className={buttonVariants({
           className: 'max-w-[132px] truncate px-2.5 text-xs sm:max-w-none sm:px-3 sm:text-ui',
           size: 'sm',
@@ -49,7 +49,7 @@ export function HelpAuthActionsFallback({
         </NextLink>
         <NextLink
           className={buttonVariants({ className: 'w-full', size: 'lg', variant: 'default' })}
-          href="/register"
+          href="/onboarding"
         >
           {registerLabel}
         </NextLink>
@@ -62,7 +62,7 @@ export function HelpAuthActionsFallback({
       <NextLink className={buttonVariants({ size: 'lg', variant: 'ghost' })} href="/login">
         {loginLabel}
       </NextLink>
-      <NextLink className={buttonVariants({ size: 'lg', variant: 'default' })} href="/register">
+      <NextLink className={buttonVariants({ size: 'lg', variant: 'default' })} href="/onboarding">
         {registerLabel}
       </NextLink>
     </>

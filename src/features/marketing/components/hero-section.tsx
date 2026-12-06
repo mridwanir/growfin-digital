@@ -33,7 +33,7 @@ export async function HeroSection({ locale }: HeroSectionProps) {
         </p>
         <div className="flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
           <NextLink
-            href="/register"
+            href="/onboarding"
             className={buttonVariants({
               className: 'w-full sm:w-auto',
               size: 'xl',

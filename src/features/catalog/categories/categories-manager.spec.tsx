@@ -91,6 +91,11 @@ describe('CategoriesManager component suite', () => {
     const backLink = page.getByRole('link', { name: 'Back to products' })
     await expect.element(backLink).toHaveAttribute('href', '/dashboard/products')
 
+    const categoriesTable = page.getByRole('table', { name: 'Product categories' })
+    await expect.element(categoriesTable).toHaveAttribute('data-slot', 'table')
+    for (const columnHeader of page.getByRole('columnheader').all()) {
+      await expect.element(columnHeader).toHaveAttribute('scope', 'col')
+    }
     await expect.element(page.getByText('whole-bean-coffee')).toBeVisible()
     await expect.element(page.getByText('/categories/')).not.toBeInTheDocument()
     await expect.element(page.getByRole('switch')).not.toBeInTheDocument()

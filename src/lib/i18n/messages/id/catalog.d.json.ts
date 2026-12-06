@@ -298,6 +298,7 @@ declare const messages: {
     totalProductsTitle: 'Total Produk'
   }
   pagination: {
+    ariaLabel: 'Navigasi halaman produk'
     next: 'Berikutnya'
     pageOf: 'Halaman {page} dari {totalPages}'
     previous: 'Sebelumnya'

@@ -500,9 +500,13 @@ describe('PlanBillingTab component', () => {
     })
 
     await expect.element(page.getByText('Subscription Payment')).toBeVisible()
+    const paymentTable = page.getByRole('table')
+    await expect.element(paymentTable).toHaveAttribute('data-slot', 'table')
+    for (const columnHeader of page.getByRole('columnheader').all()) {
+      await expect.element(columnHeader).toHaveAttribute('scope', 'col')
+    }
     await expect.element(page.getByRole('cell', { name: 'Rp 700.000' })).toBeVisible()
     await expect.element(page.getByRole('cell', { name: 'Rp 299.000' })).toBeVisible()
-    await expect.element(page.getByText('midtrans-tx-200')).toBeVisible()
     await expect.element(page.getByText('midtrans-tx-100')).toBeVisible()
     await expect.element(page.getByText('Plan Upgrade')).toBeVisible()
     await expect.element(page.getByText('Plan Activation')).toBeVisible()

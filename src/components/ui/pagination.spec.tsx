@@ -15,13 +15,17 @@ import {
 import '@/styles/globals.css'
 
 describe('Pagination', () => {
-  it('renders navigation landmark, active page outline, previous/next links, ellipsis, and FigCraft sizing', async () => {
-    render(
+  it('renders localized navigation landmark, active page outline, previous/next links, and aligned ellipsis', async () => {
+    await render(
       <div className="bg-page p-6">
-        <Pagination>
+        <Pagination aria-label="Navigasi halaman">
           <PaginationContent>
             <PaginationItem>
-              <PaginationPrevious href="#page-1" />
+              <PaginationPrevious
+                aria-label="Ke halaman sebelumnya"
+                href="#page-1"
+                text="Sebelumnya"
+              />
             </PaginationItem>
             <PaginationItem>
               <PaginationLink href="#page-1">1</PaginationLink>
@@ -32,21 +36,22 @@ describe('Pagination', () => {
               </PaginationLink>
             </PaginationItem>
             <PaginationItem>
-              <PaginationEllipsis />
+              <PaginationEllipsis data-testid="pagination-ellipsis" label="Halaman lainnya" />
             </PaginationItem>
             <PaginationItem>
-              <PaginationNext href="#page-3" />
+              <PaginationNext aria-label="Ke halaman berikutnya" href="#page-3" text="Berikutnya" />
             </PaginationItem>
           </PaginationContent>
         </Pagination>
       </div>,
     )
 
-    const nav = page.getByRole('navigation', { name: 'pagination' })
-    const prevLink = page.getByRole('link', { name: 'Go to previous page' })
+    const nav = page.getByRole('navigation', { name: 'Navigasi halaman' })
+    const prevLink = page.getByRole('link', { name: 'Ke halaman sebelumnya' })
     const page1Link = page.getByRole('link', { name: '1' })
     const page2Link = page.getByRole('link', { name: '2' })
-    const nextLink = page.getByRole('link', { name: 'Go to next page' })
+    const nextLink = page.getByRole('link', { name: 'Ke halaman berikutnya' })
+    const ellipsis = page.getByTestId('pagination-ellipsis')
 
     await expect.element(nav).toBeVisible()
     await expect.element(prevLink).toHaveAttribute('href', '#page-1')
@@ -57,5 +62,39 @@ describe('Pagination', () => {
 
     expect(page2Link.element().getBoundingClientRect().height).toBe(40)
     expect(page2Link.element().getBoundingClientRect().width).toBe(40)
+    expect(ellipsis.element().getBoundingClientRect().height).toBe(40)
+    expect(ellipsis.element().getBoundingClientRect().width).toBe(40)
+  })
+
+  it('omits hardcoded English defaults when text or label props are not provided', async () => {
+    await render(
+      <div className="bg-page p-6">
+        <Pagination data-testid="bare-pagination">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious data-testid="bare-prev" href="#page-1" />
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationEllipsis data-testid="bare-ellipsis" />
+            </PaginationItem>
+            <PaginationItem>
+              <PaginationNext data-testid="bare-next" href="#page-2" />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      </div>,
+    )
+
+    const navEl = page.getByTestId('bare-pagination').element()
+    const prevEl = page.getByTestId('bare-prev').element()
+    const nextEl = page.getByTestId('bare-next').element()
+    const ellipsisEl = page.getByTestId('bare-ellipsis').element()
+
+    expect(navEl.getAttribute('aria-label')).toBeNull()
+    expect(prevEl.getAttribute('aria-label')).toBeNull()
+    expect(nextEl.getAttribute('aria-label')).toBeNull()
+    expect(prevEl.textContent).toBe('')
+    expect(nextEl.textContent).toBe('')
+    expect(ellipsisEl.textContent).toBe('')
   })
 })

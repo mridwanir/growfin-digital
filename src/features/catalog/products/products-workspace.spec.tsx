@@ -240,7 +240,14 @@ describe('ProductsWorkspace', () => {
     )
 
     // Negative page param clamps to page 1 showing 20 rows out of 23
+    await expect.element(page.getByRole('table')).toHaveAttribute('data-slot', 'table')
+    for (const columnHeader of page.getByRole('columnheader').all()) {
+      await expect.element(columnHeader).toHaveAttribute('scope', 'col')
+    }
+    await expect.element(page.getByRole('navigation', { name: 'Product pagination' })).toBeVisible()
     await expect.element(page.getByText('Showing 1-20 of 23')).toBeVisible()
+    await expect.element(page.getByText('Page 1 of 2')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Previous' })).toBeDisabled()
     await expect.element(page.getByRole('link', { name: 'Coffee 01' })).toBeVisible()
     await expect
       .element(page.getByRole('link', { name: 'Butter Croissant' }))
@@ -249,6 +256,8 @@ describe('ProductsWorkspace', () => {
     // Pagination Next -> Page 2 via shallow replace
     await page.getByRole('button', { name: 'Next' }).click()
     await expect.element(page.getByText('Showing 21-23 of 23')).toBeVisible()
+    await expect.element(page.getByText('Page 2 of 2')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Next' })).toBeDisabled()
     await expect.element(page.getByRole('link', { name: 'Butter Croissant' })).toBeVisible()
     await expect.element(page.getByText('-30%')).toBeVisible()
     await vi.waitFor(() => {
@@ -380,7 +389,8 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('checkbox', { name: 'Select Kopi Aren' }).click()
     expect(mockRouterPush).not.toHaveBeenCalled()
     await expect.element(page.getByText('1 selected')).toBeVisible()
-
+    const selectedRow = page.getByRole('row', { name: /Kopi Aren/ })
+    await expect.element(selectedRow).toHaveAttribute('data-state', 'selected')
     // Actions menu button has accessible label and does not trigger row navigation
     await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
     expect(mockRouterPush).not.toHaveBeenCalled()

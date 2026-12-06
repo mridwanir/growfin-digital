@@ -32,6 +32,14 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
@@ -356,136 +364,141 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
               </EmptyContent>
             </Empty>
           ) : (
-            <div className="overflow-x-auto">
-              <table aria-label={t('tableAriaLabel')} className="w-full border-collapse text-left">
-                <thead>
-                  <tr className="border-separator text-secondary border-b text-xs font-semibold tracking-wider uppercase">
-                    <th className="py-3 pr-4" scope="col">
-                      {t('columns.order')}
-                    </th>
-                    <th className="py-3 pr-4" scope="col">
-                      {t('columns.category')}
-                    </th>
-                    <th className="py-3 pr-4 text-right" scope="col">
-                      {t('columns.products')}
-                    </th>
-                    <th className="py-3 text-right" scope="col">
-                      {t('columns.actions')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-separator divide-y">
-                  {filteredCategories.map((category, visibleIndex) => {
-                    const isDraggable = !isFiltered && !isReordering
-                    const isDragged = draggedCategoryId === category.id
-                    const isDropTarget = dragOverCategoryId === category.id
-                    const isFirst = isFiltered || visibleIndex === 0
-                    const isLast = isFiltered || visibleIndex === filteredCategories.length - 1
+            <Table aria-label={t('tableAriaLabel')}>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-xs font-semibold tracking-wider uppercase"
+                    scope="col"
+                  >
+                    {t('columns.order')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-xs font-semibold tracking-wider uppercase"
+                    scope="col"
+                  >
+                    {t('columns.category')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-right text-xs font-semibold tracking-wider uppercase"
+                    scope="col"
+                  >
+                    {t('columns.products')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto px-0 py-3 text-right text-xs font-semibold tracking-wider uppercase"
+                    scope="col"
+                  >
+                    {t('columns.actions')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredCategories.map((category, visibleIndex) => {
+                  const isDraggable = !isFiltered && !isReordering
+                  const isDragged = draggedCategoryId === category.id
+                  const isDropTarget = dragOverCategoryId === category.id
+                  const isFirst = isFiltered || visibleIndex === 0
+                  const isLast = isFiltered || visibleIndex === filteredCategories.length - 1
 
-                    return (
-                      <tr
-                        key={category.id}
-                        draggable={isDraggable}
-                        onDragEnd={handleDragEnd}
-                        onDragOver={event => handleDragOver(event, category.id)}
-                        onDragStart={event => handleDragStart(event, category.id)}
-                        onDrop={event => handleDrop(event, category.id)}
-                        className={[
-                          'transition-colors',
-                          isDragged ? 'opacity-45' : '',
-                          isDropTarget ? 'bg-accent-subtle' : 'hover:bg-card-hover',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                      >
-                        <td className="py-3 pr-4 whitespace-nowrap">
-                          <div className="flex items-center gap-3">
-                            <span
-                              aria-hidden="true"
-                              className={
-                                isDraggable
-                                  ? 'text-secondary cursor-grab p-1 active:cursor-grabbing'
-                                  : 'text-disabled p-1'
-                              }
-                            >
-                              <GripVertical className="size-4" />
-                            </span>
-                            <Button
-                              aria-label={t('moveUpLabel', { name: category.name })}
-                              className="text-secondary hover:text-primary"
-                              disabled={isFirst || isReordering}
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                              onClick={() => handleMove(visibleIndex, 'up')}
-                            >
-                              <ArrowUp aria-hidden="true" />
-                            </Button>
-                            <Button
-                              aria-label={t('moveDownLabel', { name: category.name })}
-                              className="text-secondary hover:text-primary"
-                              disabled={isLast || isReordering}
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                              onClick={() => handleMove(visibleIndex, 'down')}
-                            >
-                              <ArrowDown aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </td>
+                  return (
+                    <TableRow
+                      key={category.id}
+                      draggable={isDraggable}
+                      onDragEnd={handleDragEnd}
+                      onDragOver={event => handleDragOver(event, category.id)}
+                      onDragStart={event => handleDragStart(event, category.id)}
+                      onDrop={event => handleDrop(event, category.id)}
+                      className={[
+                        isDragged ? 'opacity-45' : '',
+                        isDropTarget ? 'bg-accent-subtle hover:bg-accent-subtle' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      <TableCell className="py-3 pr-4 pl-0 whitespace-nowrap">
+                        <div className="flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className={
+                              isDraggable
+                                ? 'text-secondary cursor-grab p-1 active:cursor-grabbing'
+                                : 'text-disabled p-1'
+                            }
+                          >
+                            <GripVertical className="size-4" />
+                          </span>
+                          <Button
+                            aria-label={t('moveUpLabel', { name: category.name })}
+                            className="text-secondary hover:text-primary"
+                            disabled={isFirst || isReordering}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                            onClick={() => handleMove(visibleIndex, 'up')}
+                          >
+                            <ArrowUp aria-hidden="true" />
+                          </Button>
+                          <Button
+                            aria-label={t('moveDownLabel', { name: category.name })}
+                            className="text-secondary hover:text-primary"
+                            disabled={isLast || isReordering}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                            onClick={() => handleMove(visibleIndex, 'down')}
+                          >
+                            <ArrowDown aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </TableCell>
 
-                        <td className="py-3 pr-4">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="text-primary text-sm font-medium">
-                              {category.name}
-                            </span>
-                            <span className="text-secondary font-mono text-xs">
-                              {category.slug}
-                            </span>
-                          </div>
-                        </td>
+                      <TableCell className="py-3 pr-4 pl-0">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-primary text-sm font-medium">{category.name}</span>
+                          <span className="text-secondary font-mono text-xs">{category.slug}</span>
+                        </div>
+                      </TableCell>
 
-                        <td className="text-primary py-3 pr-4 text-right text-sm font-medium whitespace-nowrap tabular-nums">
-                          {formatter.number(category.productCount)}
-                        </td>
+                      <TableCell className="text-primary py-3 pr-4 pl-0 text-right text-sm font-medium whitespace-nowrap tabular-nums">
+                        {formatter.number(category.productCount)}
+                      </TableCell>
 
-                        <td className="py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-3">
-                            <Button
-                              aria-label={t('editLabel', { name: category.name })}
-                              className="text-secondary hover:text-primary"
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                              onClick={() =>
-                                setFormDialog({
-                                  category,
-                                  mode: 'edit',
-                                  open: true,
-                                })
-                              }
-                            >
-                              <Pencil aria-hidden="true" />
-                            </Button>
-                            <Button
-                              aria-label={t('deleteLabel', { name: category.name })}
-                              className="text-secondary hover:text-primary"
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                              onClick={() => setDeletingCategory(category)}
-                            >
-                              <Trash2 aria-hidden="true" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                      <TableCell className="px-0 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-3">
+                          <Button
+                            aria-label={t('editLabel', { name: category.name })}
+                            className="text-secondary hover:text-primary"
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                            onClick={() =>
+                              setFormDialog({
+                                category,
+                                mode: 'edit',
+                                open: true,
+                              })
+                            }
+                          >
+                            <Pencil aria-hidden="true" />
+                          </Button>
+                          <Button
+                            aria-label={t('deleteLabel', { name: category.name })}
+                            className="text-secondary hover:text-primary"
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setDeletingCategory(category)}
+                          >
+                            <Trash2 aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

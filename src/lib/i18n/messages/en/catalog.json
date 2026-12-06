@@ -295,6 +295,7 @@
     "totalProductsTitle": "Total Products"
   },
   "pagination": {
+    "ariaLabel": "Product pagination",
     "next": "Next",
     "pageOf": "Page {page} of {totalPages}",
     "previous": "Previous",

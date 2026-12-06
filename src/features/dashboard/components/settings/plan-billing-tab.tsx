@@ -32,6 +32,14 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
   calculateCheckoutAmount,
   PLAN_DEFINITIONS,
   resolveTenantEntitlements,
@@ -696,67 +704,93 @@ export function PlanBillingTab({
               {t('planBilling.historyEmpty')}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-separator text-secondary border-b text-xs font-medium">
-                    <th className="py-3 pr-4">{t('planBilling.historyHeaders.date')}</th>
-                    <th className="py-3 pr-4">{t('planBilling.historyHeaders.planType')}</th>
-                    <th className="py-3 pr-4">{t('planBilling.historyHeaders.method')}</th>
-                    <th className="py-3 pr-4 text-right">
-                      {t('planBilling.historyHeaders.amount')}
-                    </th>
-                    <th className="py-3 pr-4">{t('planBilling.historyHeaders.status')}</th>
-                    <th className="py-3">{t('planBilling.historyHeaders.reference')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-separator divide-y">
-                  {payments.map(payment => {
-                    const displayDate = payment.paidAt ?? payment.createdAt
-                    const formattedDateTime = formatter.dateTime(displayDate, {
-                      day: 'numeric',
-                      hour: '2-digit',
-                      hour12: false,
-                      minute: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })
-                    const planName =
-                      PLAN_DEFINITIONS[payment.snapshotTier]?.name ?? payment.snapshotTier
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-xs font-medium"
+                    scope="col"
+                  >
+                    {t('planBilling.historyHeaders.date')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-xs font-medium"
+                    scope="col"
+                  >
+                    {t('planBilling.historyHeaders.planType')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-xs font-medium"
+                    scope="col"
+                  >
+                    {t('planBilling.historyHeaders.method')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-right text-xs font-medium"
+                    scope="col"
+                  >
+                    {t('planBilling.historyHeaders.amount')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto py-3 pr-4 pl-0 text-xs font-medium"
+                    scope="col"
+                  >
+                    {t('planBilling.historyHeaders.status')}
+                  </TableHead>
+                  <TableHead
+                    className="text-secondary h-auto px-0 py-3 text-xs font-medium"
+                    scope="col"
+                  >
+                    {t('planBilling.historyHeaders.reference')}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {payments.map(payment => {
+                  const displayDate = payment.paidAt ?? payment.createdAt
+                  const formattedDateTime = formatter.dateTime(displayDate, {
+                    day: 'numeric',
+                    hour: '2-digit',
+                    hour12: false,
+                    minute: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                  const planName =
+                    PLAN_DEFINITIONS[payment.snapshotTier]?.name ?? payment.snapshotTier
 
-                    return (
-                      <tr key={payment.id} className="text-primary">
-                        <td className="py-3 pr-4 whitespace-nowrap tabular-nums">
-                          {t('planBilling.paidAtValue', { dateTime: formattedDateTime })}
-                        </td>
-                        <td className="py-3 pr-4">
-                          <div className="flex flex-col">
-                            <span className="font-medium">{planName}</span>
-                            <span className="text-secondary text-xs">
-                              {t(`planBilling.paymentKinds.${payment.paymentKind}`)}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="text-secondary py-3 pr-4 whitespace-nowrap">
-                          {payment.paymentMethod ?? '—'}
-                        </td>
-                        <td className="py-3 pr-4 text-right font-semibold whitespace-nowrap tabular-nums">
-                          {formatCurrency(payment.amount)}
-                        </td>
-                        <td className="py-3 pr-4 whitespace-nowrap">
-                          <Badge size="sm" tone={resolvePaymentStatusTone(payment.status)}>
-                            {t(`planBilling.paymentStatuses.${payment.status}`)}
-                          </Badge>
-                        </td>
-                        <td className="text-secondary py-3 font-mono text-xs whitespace-nowrap tabular-nums">
-                          {payment.paymentGatewayRef ?? '—'}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+                  return (
+                    <TableRow key={payment.id} className="text-primary hover:bg-transparent">
+                      <TableCell className="py-3 pr-4 pl-0 whitespace-nowrap tabular-nums">
+                        {t('planBilling.paidAtValue', { dateTime: formattedDateTime })}
+                      </TableCell>
+                      <TableCell className="py-3 pr-4 pl-0">
+                        <div className="flex flex-col">
+                          <span className="font-medium">{planName}</span>
+                          <span className="text-secondary text-xs">
+                            {t(`planBilling.paymentKinds.${payment.paymentKind}`)}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-secondary py-3 pr-4 pl-0 whitespace-nowrap">
+                        {payment.paymentMethod ?? '—'}
+                      </TableCell>
+                      <TableCell className="py-3 pr-4 pl-0 text-right font-semibold whitespace-nowrap tabular-nums">
+                        {formatCurrency(payment.amount)}
+                      </TableCell>
+                      <TableCell className="py-3 pr-4 pl-0 whitespace-nowrap">
+                        <Badge size="sm" tone={resolvePaymentStatusTone(payment.status)}>
+                          {t(`planBilling.paymentStatuses.${payment.status}`)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-secondary px-0 py-3 font-mono text-xs whitespace-nowrap tabular-nums">
+                        {payment.paymentGatewayRef ?? '—'}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

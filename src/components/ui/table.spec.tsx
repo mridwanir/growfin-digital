@@ -55,7 +55,12 @@ describe('Table', () => {
 
     await expect.element(table).toBeVisible()
     await expect.element(page.getByText('Daftar produk aktif')).toBeVisible()
-    await expect.element(page.getByRole('columnheader', { name: 'Produk' })).toBeVisible()
+    const produkHead = page.getByRole('columnheader', { name: 'Produk' })
+    const hargaHead = page.getByRole('columnheader', { name: 'Harga' })
+    await expect.element(produkHead).toBeVisible()
+    await expect.element(produkHead).toHaveAttribute('scope', 'col')
+    await expect.element(hargaHead).toHaveAttribute('scope', 'col')
+    await expect.element(selectedRow).toHaveAttribute('data-state', 'selected')
     await expect.element(selectedRow).toHaveClass('data-[state=selected]:bg-accent-subtle')
     await expect.element(footer).toHaveClass('bg-sunken', 'border-separator', 'border-t')
   })

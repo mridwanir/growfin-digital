@@ -113,7 +113,6 @@ declare const messages: {
         wholesaleVehiclesBuildingMaterials: 'Grosir, Kendaraan & Bahan Bangunan'
       }
       businessTypeGroups: {
-        all: 'Semua'
         beauty_wellness: 'Kecantikan & Kebugaran'
         fnb: 'Makanan & Minuman'
         hospitality: 'Perhotelan & Venue'
@@ -132,27 +131,7 @@ declare const messages: {
       confirmTitle: 'Konfirmasi detail usaha Anda'
       googleMapsHint: 'Opsional: tempel tautan Google Maps untuk mengimpor info usaha'
       googleMapsLabel: 'Impor dari Google Maps'
-      hours: {
-        addButton: 'Atur jam operasional'
-        clearButton: 'Hapus jam'
-        closeLabel: 'Jam Tutup'
-        closedDayLabel: 'Tutup'
-        description: 'Periksa atau sesuaikan jam buka mingguan Anda (opsional).'
-        emptyNotice: 'Belum ada jam operasional. Anda dapat menambahkannya sekarang atau nanti di Pengaturan.'
-        label: 'Jam Operasional (Opsional)'
-        openDayLabel: 'Buka'
-        openLabel: 'Jam Buka'
-        rawSummaryLabel: 'Ringkasan terimpor'
-        weekdays: {
-          friday: 'Jumat'
-          monday: 'Senin'
-          saturday: 'Sabtu'
-          sunday: 'Minggu'
-          thursday: 'Kamis'
-          tuesday: 'Selasa'
-          wednesday: 'Rabu'
-        }
-      }
+      importedHoursNotice: 'Jam operasional diimpor dari Google Maps · Dapat diubah nanti di Pengaturan'
       landlineNotice: 'Nomor yang ditemukan di Google Maps ({number}) adalah telepon rumah. Masukkan nomor HP WhatsApp aktif (8xx).'
       nameLabel: 'Nama Usaha'
       namePlaceholder: 'Contoh: Kopi Senja Nusantara'
@@ -189,15 +168,6 @@ declare const messages: {
       submitting: 'Membuat etalase dan katalog awal Anda...'
       subtitle: 'Lengkapi detail usaha di bawah ini untuk menyiapkan etalase online Anda.'
       title: 'Ceritakan tentang usaha Anda'
-      transactionIntentAutoHelper: 'Dipilih otomatis untuk {category} — Anda dapat mengubahnya kapan saja.'
-      transactionIntentDescription: 'Pilih cara tombol aksi utama melayani pelanggan di etalase Anda.'
-      timeZoneHint: 'Digunakan untuk analitik harian, laporan, dan jam operasional etalase.'
-      timeZoneLabel: 'Zona waktu bisnis'
-      timeZoneOptions: {
-        'Asia/Jayapura': 'WIT — Waktu Indonesia Timur (Papua, Maluku)'
-        'Asia/Jakarta': 'WIB — Waktu Indonesia Barat (Jakarta, Sumatra, Jawa)'
-        'Asia/Makassar': 'WITA — Waktu Indonesia Tengah (Bali, Makassar, Balikpapan)'
-      }
       transactionIntentLabel: 'Tujuan Transaksi'
       transactionIntents: {
         appointment_booking: {

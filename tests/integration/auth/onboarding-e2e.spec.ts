@@ -329,6 +329,19 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       expect(org.phone).toBe('6281234567890')
       expect(org.googlePlaceId).toBe(placeId)
       expect(org.status).toBe('draft')
+      expect(org.address).toBe('Jl. Senopati No. 12, Jakarta Selatan')
+      expect(org.city).toBe('Jakarta Selatan')
+      expect(org.timeZone).toBe('Asia/Jakarta')
+      expect(org.operatingHours).toMatchObject({
+        schedules: expect.arrayContaining([
+          expect.objectContaining({
+            close: '22:00',
+            day: 'monday',
+            isClosed: false,
+            open: '08:00',
+          }),
+        ]),
+      })
 
       const counts = await getTenantCatalogCounts(createResult.data.tenantId)
       expect(counts.categoryCount).toBe(2)

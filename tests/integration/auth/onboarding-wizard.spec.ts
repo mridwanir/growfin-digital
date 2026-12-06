@@ -561,6 +561,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         const result = await createStoreOnboardingAction({
           name: 'Live Cookie Coffee',
           category: 'Coffee Shop & Roastery',
+          city: 'Denpasar',
           phone: '081234567890',
           slug: `live-cookie-${Date.now()}`,
         })
@@ -568,6 +569,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         expect(result.data).toBeDefined()
         if (!result.data) return
         liveOrgId = result.data.tenantId
+        expect(result.data.tenant.timeZone).toBe('Asia/Makassar')
 
         const refreshedSession = await auth.api.getSession({ headers: liveHeaders })
         expect(refreshedSession?.session.activeOrganizationId).toBe(liveOrgId)

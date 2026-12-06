@@ -216,7 +216,7 @@ describe('OnboardingWizard browser mode component', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
-  it('resolves a Google Maps link, renders Verified Card without ratings/reviews, pre-fills Step 2 & hours, and submits normalized 628...', async () => {
+  it('resolves a Google Maps link, renders Verified Card with imported-hours notice and zero ratings/reviews, omits manual hours/timezone UI, and silently submits inferred timeZone, operatingHours, and normalized 628...', async () => {
     const mapsDeferred = Promise.withResolvers<Response>()
     const submitDeferred = Promise.withResolvers<{
       data: {
@@ -276,11 +276,22 @@ describe('OnboardingWizard browser mode component', () => {
       .element(page.getByRole('heading', { name: 'Confirm your business details' }))
       .toBeVisible()
 
-    // Google Places Verified Card displays verified name, address, operational badge, Change button, zero ratings/reviews
+    // Google Places Verified Card displays verified name, address, operational badge, imported-hours notice, Change button, zero ratings/reviews
     await expect.element(page.getByText('Verified on Google Maps')).toBeVisible()
     await expect.element(page.getByText('Operational')).toBeVisible()
+    await expect
+      .element(
+        page.getByText('Opening hours imported from Google Maps · Editable later in Settings'),
+      )
+      .toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Change' })).toBeVisible()
     expect(page.getByText(/4\.9|reviews|ulasan/i).query()).toBeNull()
+
+    // Manual timezone picker and inline 7-day operating hours editor are omitted
+    expect(page.getByRole('combobox', { name: /Business timezone/i }).query()).toBeNull()
+    expect(page.getByText(/Operating hours/i).query()).toBeNull()
+    expect(page.getByLabelText('Monday Open').query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Add operating hours' }).query()).toBeNull()
 
     await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Senja Roastery')
     await expect
@@ -291,20 +302,23 @@ describe('OnboardingWizard browser mode component', () => {
       .element(page.getByText('kopi-senja-roastery.meracikweb.id is available'))
       .toBeVisible()
 
-    await expect
-      .element(page.getByText('Auto-selected for Coffee Shop & Roastery — you can switch anytime.'))
-      .toBeVisible()
+    // Zero helper text around Transaction Intent cards
+    expect(page.getByText(/Auto-selected for/i).query()).toBeNull()
+    expect(
+      page.getByText('Choose how the primary call to action works on your storefront.').query(),
+    ).toBeNull()
+
     await expect.element(page.getByLabelText('Phone number')).toHaveValue('81234567890')
-    await expect
-      .element(page.getByLabelText('Address (Optional)'))
-      .toHaveValue('Jl. Senopati No. 12, Jakarta Selatan')
-    await expect.element(page.getByLabelText('City (Optional)')).toHaveValue('Jakarta Selatan')
+    const addressInput = page.getByLabelText('Address (Optional)')
+    const cityInput = page.getByLabelText('City (Optional)')
+    await expect.element(addressInput).toHaveValue('Jl. Senopati No. 12, Jakarta Selatan')
+    await expect.element(cityInput).toHaveValue('Jakarta Selatan')
 
-    // Pre-filled Monday-Sunday operating hours
-    await expect.element(page.getByLabelText('Monday Open')).toHaveValue('08:00')
-    await expect.element(page.getByLabelText('Monday Close')).toHaveValue('22:00')
-    await expect.element(page.getByLabelText('Sunday Close')).toBeDisabled()
-
+    // Address and City sit side-by-side on desktop
+    const addressRect = addressInput.element().getBoundingClientRect()
+    const cityRect = cityInput.element().getBoundingClientRect()
+    expect(Math.abs(addressRect.top - cityRect.top)).toBeLessThan(8)
+    expect(cityRect.left).toBeGreaterThan(addressRect.right)
     await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
 
     await expect
@@ -323,6 +337,7 @@ describe('OnboardingWizard browser mode component', () => {
         locale: 'en',
         phone: '6281234567890',
         slug: 'kopi-senja-roastery',
+        timeZone: 'Asia/Jakarta',
         transactionIntent: 'direct_order',
         googlePlaceTypes: {
           primaryType: 'coffee_shop',
@@ -555,10 +570,11 @@ describe('OnboardingWizard browser mode component', () => {
 
     const enRender = await renderOnboardingWizard({ initialStep: 2, locale: 'en' })
 
-    // Manual mode should NOT show Verified Card and should omit invented hours
+    // Manual mode should NOT show Verified Card, manual timezone picker, or inline operating hours editor
     expect(page.getByText('Verified on Google Maps').query()).toBeNull()
-    await expect.element(page.getByText(/No operating hours provided yet/i)).toBeVisible()
-
+    expect(page.getByRole('combobox', { name: /Business timezone/i }).query()).toBeNull()
+    expect(page.getByText(/No operating hours provided yet/i).query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Add operating hours' }).query()).toBeNull()
     await userEvent.fill(page.getByLabelText('Business name'), 'Salon Cantik')
     await expect.element(page.getByLabelText('Storefront web address')).toHaveValue('salon-cantik')
 
@@ -607,21 +623,18 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
     await userEvent.keyboard('{ArrowDown}{Enter}')
 
-    await expect
-      .element(
-        page.getByText('Auto-selected for Hair Salon & Barbershop — you can switch anytime.'),
-      )
-      .toBeVisible()
     const intentGroup = page.getByRole('radiogroup', { name: /Transaction Intent/i })
     await expect.element(intentGroup).toBeVisible()
     await expect.element(page.getByRole('radio', { name: /Appointment & booking/i })).toBeChecked()
+    expect(page.getByText(/Auto-selected for/i).query()).toBeNull()
+    expect(
+      page.getByText('Choose how the primary call to action works on your storefront.').query(),
+    ).toBeNull()
 
-    // Manual override removes auto-selected helper text
+    // Manual override keeps user selection
     await page.getByText('Inquiry & custom quote').click()
     await expect.element(page.getByRole('radio', { name: /Inquiry & custom quote/i })).toBeChecked()
-    expect(page.getByText(/Auto-selected for/).query()).toBeNull()
-
-    // Subsequent category change keeps manual override
+    expect(page.getByText(/Auto-selected for/i).query()).toBeNull()
     await combobox.click()
     await userEvent.fill(page.getByLabelText('Search business types'), 'Coffee Shop')
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
@@ -663,11 +676,11 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.fill(page.getByLabelText('Cari tipe usaha'), 'lainnya')
     await expect.element(page.getByRole('option', { name: 'Lainnya', exact: true })).toBeVisible()
     await userEvent.keyboard('{ArrowDown}{Enter}')
-    await expect
-      .element(
-        page.getByText('Dipilih otomatis untuk Lainnya — Anda dapat mengubahnya kapan saja.'),
-      )
-      .toBeVisible()
+    await expect.element(page.getByRole('radio', { name: /Pesan Langsung/i })).toBeChecked()
+    expect(page.getByText(/Dipilih otomatis untuk/i).query()).toBeNull()
+    expect(
+      page.getByText('Pilih cara tombol aksi utama melayani pelanggan di etalase Anda.').query(),
+    ).toBeNull()
     const idSubmitButton = page.getByRole('button', { name: 'Buat etalase' })
     await expect.element(idSubmitButton).toBeVisible()
     await idSubmitButton.click()
@@ -773,11 +786,14 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
 
     await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    expect(
+      page
+        .getByText('Opening hours imported from Google Maps · Editable later in Settings')
+        .query(),
+    ).toBeNull()
     await expect
       .element(page.getByText('Pick a commercial business type below, or choose Other.'))
       .toBeVisible()
-
-    // Submit without choosing a business type or entering phone -> client-side Zod schema prevents server action
     await userEvent.clear(page.getByLabelText('Phone number'))
     await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
 
@@ -923,59 +939,7 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
   })
 
-  it('supports adding, editing, and clearing weekly operating hours and submits edited schedules', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ available: true, reason: null, slug: 'kedai-jam' }), {
-        headers: { 'Content-Type': 'application/json' },
-        status: 200,
-      }),
-    )
-
-    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
-
-    await userEvent.fill(page.getByLabelText('Business name'), 'Kedai Jam')
-    await page.getByRole('combobox', { name: /Business Type/i }).click()
-    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
-    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-
-    await page.getByRole('button', { name: 'Add operating hours' }).click()
-    await expect.element(page.getByLabelText('Monday Open')).toBeVisible()
-    await page.getByRole('button', { name: 'Clear hours' }).click()
-    await expect.element(page.getByText(/No operating hours provided yet/i)).toBeVisible()
-
-    await page.getByRole('button', { name: 'Add operating hours' }).click()
-
-    const mondayOpen = page.getByLabelText('Monday Open')
-    const mondayClose = page.getByLabelText('Monday Close')
-    await userEvent.fill(mondayOpen, '09:30')
-    await userEvent.fill(mondayClose, '20:00')
-
-    await page.getByRole('switch', { name: 'Sunday Closed' }).click()
-    await expect.element(page.getByLabelText('Sunday Open')).toBeDisabled()
-
-    await page.getByRole('button', { name: 'Create storefront' }).click()
-
-    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operatingHours: expect.objectContaining({
-          schedules: expect.arrayContaining([
-            expect.objectContaining({
-              close: '20:00',
-              day: 'monday',
-              isClosed: false,
-              open: '09:30',
-            }),
-            expect.objectContaining({
-              day: 'sunday',
-              isClosed: true,
-            }),
-          ]),
-        }),
-      }),
-    )
-  })
-
-  it('maps nested SafeActionResult fieldErrors onto weekly schedule fields and clears stale errors on Maps re-hydration', async () => {
+  it('clears stale validation errors on Maps re-hydration and omits unmounted hours editor', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = getRequestUrl(input)
       if (url.includes('/api/onboarding/resolve-maps-link')) {
@@ -1007,8 +971,6 @@ describe('OnboardingWizard browser mode component', () => {
       validationErrors: {
         formErrors: [],
         fieldErrors: {
-          'operatingHours.schedules.0.close': ['Invalid Monday close time'],
-          'operatingHours.schedules.0.open': ['Invalid Monday open time'],
           slug: ['Slug already exists'],
         },
       },
@@ -1022,31 +984,16 @@ describe('OnboardingWizard browser mode component', () => {
 
     await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
 
-    await expect.element(page.getByText('Invalid Monday open time')).toBeVisible()
-    await expect.element(page.getByText('Invalid Monday close time')).toBeVisible()
-    const mondayOpenInput = page.getByLabelText('Monday Open')
-    const mondayCloseInput = page.getByLabelText('Monday Close')
-    await expect.element(mondayOpenInput).toHaveAttribute('aria-invalid', 'true')
-    await expect.element(mondayCloseInput).toHaveAttribute('aria-invalid', 'true')
-    expect(mondayOpenInput.element().closest('[data-slot="field"]')).toHaveAttribute(
-      'data-invalid',
-      'true',
-    )
-    expect(mondayCloseInput.element().closest('[data-slot="field"]')).toHaveAttribute(
-      'data-invalid',
-      'true',
-    )
     await expect.element(page.getByText('Slug already exists').first()).toBeVisible()
     await page.getByRole('button', { name: 'Change' }).click()
     await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_second_place')
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
 
     await expect.element(page.getByLabelText('Business name')).toHaveValue('Bakmi Dago Asli')
-    expect(page.getByText('Invalid Monday open time').query()).toBeNull()
     expect(page.getByText('Slug already exists').query()).toBeNull()
   })
 
-  it('infers Business Timezone from city and allows manual selection of WIB, WITA, or WIT', async () => {
+  it('silently infers Tenant Timezone from Address and City with Asia/Jakarta fallback and submits compact fields without a timezone selector', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-bali' }), {
         headers: { 'Content-Type': 'application/json' },
@@ -1056,33 +1003,41 @@ describe('OnboardingWizard browser mode component', () => {
 
     renderOnboardingWizard({ initialStep: 2, locale: 'en' })
 
+    expect(page.getByRole('combobox', { name: /Business timezone/i }).query()).toBeNull()
+
     await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Bali')
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
     await userEvent.fill(page.getByLabelText('City (Optional)'), 'Denpasar')
 
-    const tzTrigger = page.getByRole('combobox', { name: /Business timezone/i })
-    await expect.element(tzTrigger).toMatchTextContent(/WITA/)
+    await page.getByRole('button', { name: 'Create storefront' }).click()
 
-    await tzTrigger.click()
-    await page.getByRole('option', { name: /WIT — Eastern Indonesia/i }).click()
-    await expect.element(tzTrigger).toMatchTextContent(/WIT — Eastern Indonesia/)
+    expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        city: 'Denpasar',
+        timeZone: 'Asia/Makassar',
+      }),
+    )
 
-    // Changing city after manual timezone selection preserves the manual selection
-    await userEvent.fill(page.getByLabelText('City (Optional)'), 'Jakarta Selatan')
-    await expect.element(tzTrigger).toMatchTextContent(/WIT — Eastern Indonesia/)
+    // Clearing City and setting Papua in Address infers Asia/Jayapura
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Papua')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await userEvent.fill(page.getByLabelText('Address (Optional)'), 'Jl. Ahmad Yani, Jayapura')
+    await userEvent.clear(page.getByLabelText('City (Optional)'))
 
     await page.getByRole('button', { name: 'Create storefront' }).click()
 
-    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+    expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        city: 'Jakarta Selatan',
+        address: 'Jl. Ahmad Yani, Jayapura',
+        city: null,
         timeZone: 'Asia/Jayapura',
       }),
     )
   })
-
   it('renders 50/50 split shell on >= lg, compact 1/5 & 2/5 mobile header on < lg, Back navigation, glossary labels, and ID | EN switching', async () => {
     await page.viewport(1280, 800)
 
@@ -1175,5 +1130,23 @@ describe('OnboardingWizard browser mode component', () => {
     await expect.element(mobileHeader.getByRole('img', { name: 'MeracikWeb' })).toBeVisible()
     await expect.element(mobileHeader.getByText('2/5')).toBeVisible()
     await expect.element(mobileHeader.getByRole('group', { name: 'Select language' })).toBeVisible()
+
+    // Mobile stacked 1-column Transaction Intent cards and stacked Address/City inputs
+    const intentCards = Array.from(
+      page
+        .getByRole('radiogroup', { name: /Transaction Intent/i })
+        .element()
+        .querySelectorAll('label'),
+    )
+    expect(intentCards).toHaveLength(4)
+    expect(intentCards[1].getBoundingClientRect().top).toBeGreaterThan(
+      intentCards[0].getBoundingClientRect().bottom - 1,
+    )
+    const mobileAddressRect = page
+      .getByLabelText('Address (Optional)')
+      .element()
+      .getBoundingClientRect()
+    const mobileCityRect = page.getByLabelText('City (Optional)').element().getBoundingClientRect()
+    expect(mobileCityRect.top).toBeGreaterThan(mobileAddressRect.bottom - 1)
   })
 })

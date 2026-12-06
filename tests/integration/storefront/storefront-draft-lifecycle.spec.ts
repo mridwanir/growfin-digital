@@ -91,6 +91,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
       blocks: baselineBlocks,
       draftBlocks: baselineBlocks,
       draftTheme: baselineTheme,
+      packageTier: 'growth',
       theme: baselineTheme,
       userId: userAId,
     })

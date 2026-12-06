@@ -111,9 +111,15 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(idHtml).toContain(PLAN_DEFINITIONS.starter.priceDisplay)
       expect(idHtml).toContain(PLAN_DEFINITIONS.growth.priceDisplay)
       expect(idHtml).toContain(PLAN_DEFINITIONS.scale.priceDisplay)
-      expect(idHtml).toContain('href="/register?plan=starter"')
-      expect(idHtml).toContain('href="/register?plan=growth"')
-      expect(idHtml).toContain('href="/register?plan=scale"')
+      expect(idHtml).toContain('href="/login"')
+      expect(idHtml).toContain('href="/onboarding"')
+      expect(idHtml).toContain('href="/onboarding?plan=starter"')
+      expect(idHtml).toContain('href="/onboarding?plan=growth"')
+      expect(idHtml).toContain('href="/onboarding?plan=scale"')
+      expect(idHtml).toContain(
+        buildSupportWhatsAppUrl(idMarketing.pricing.enterpriseWhatsAppMessage),
+      )
+      expect(idHtml).not.toContain('href="/register')
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.headline))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.items['faq-1'].question))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.faq.items['faq-5'].question))
@@ -175,6 +181,12 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(enHtml).toContain(
         buildSupportWhatsAppUrl(enMarketing.pricing.enterpriseWhatsAppMessage),
       )
+      expect(enHtml).toContain('href="/login"')
+      expect(enHtml).toContain('href="/onboarding"')
+      expect(enHtml).toContain('href="/onboarding?plan=starter"')
+      expect(enHtml).toContain('href="/onboarding?plan=growth"')
+      expect(enHtml).toContain('href="/onboarding?plan=scale"')
+      expect(enHtml).not.toContain('href="/register')
       expect(enHtml).toContain(escapeHtmlText(enMarketing.faq.headline))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.faq.items['faq-4'].question))
       expect(enHtml).toContain('curated themes')

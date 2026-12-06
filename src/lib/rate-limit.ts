@@ -93,9 +93,9 @@ const SINGLE_POLICY_DESCRIPTORS: Record<SingleRateLimitPolicy, SinglePolicyDescr
     windowMs: 60_000,
   },
   slugAvailability: {
-    algorithm: 'fixed',
+    algorithm: 'sliding',
     limit: 60,
-    outageBehavior: 'failOpen',
+    outageBehavior: 'fallback',
     prefix: 'ratelimit:slug-availability',
     useEphemeralCache: true,
     window: '60 s',

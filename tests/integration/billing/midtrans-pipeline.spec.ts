@@ -1994,5 +1994,109 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(markup).toContain('Resto Domain Kadaluarsa')
       expect(markup).not.toContain('Masa Pembaruan Layanan')
     })
+
+    it('transitions draft tenant from checkout through settlement verification to published status with domainActiveUntil for growth/scale and renders /site/[slug] live', async () => {
+      for (const [tier, expectedAmount] of [
+        ['growth', 999000],
+        ['scale', 2460000],
+      ] as const) {
+        const userId = crypto.randomUUID()
+        const fixture = await createTestTenant({
+          name: `Draft Launch ${tier}`,
+          category: 'Cafe & Coffee Shop',
+          packageTier: null,
+          siteActiveUntil: null,
+          status: 'draft',
+          userId,
+        })
+        activeFixtures.push(fixture)
+        const testTenant = fixture.tenant
+
+        await expect(
+          SitePage({
+            params: Promise.resolve({ slug: testTenant.slug }),
+          }),
+        ).rejects.toThrow('NEXT_NOT_FOUND')
+
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
+        const checkoutRes = await checkoutHandler(
+          new NextRequest('http://localhost:3000/api/checkout', {
+            body: JSON.stringify({ packageTier: tier }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(checkoutRes.status).toBe(200)
+        const checkoutData = (await checkoutRes.json()) as {
+          amount: number
+          paymentId: string
+          token: string
+        }
+        expect(checkoutData.amount).toBe(expectedAmount)
+
+        server.use(
+          http.get(
+            /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/,
+            ({ params }) => {
+              const orderId = (params.orderId ?? params[0]) as string
+              return HttpResponse.json({
+                fraud_status: 'accept',
+                gross_amount: `${expectedAmount}.00`,
+                order_id: orderId,
+                payment_type: 'qris',
+                signature_key: 'mock-signature-key',
+                status_code: '200',
+                status_message: 'Success, transaction found',
+                transaction_id: `midtrans-launch-${tier}`,
+                transaction_status: 'settlement',
+                transaction_time: '2026-12-06 10:00:00',
+              })
+            },
+          ),
+        )
+
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ activeOrganizationId: testTenant.id, userId }),
+        )
+        const verifyRes = await verifyPostHandler(
+          new NextRequest('http://localhost:3000/api/checkout/verify', {
+            body: JSON.stringify({ paymentId: checkoutData.paymentId }),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+          }),
+        )
+        expect(verifyRes.status).toBe(200)
+        expect(await verifyRes.json()).toMatchObject({
+          paymentId: checkoutData.paymentId,
+          status: 'paid',
+          success: true,
+          tenantSlug: testTenant.slug,
+          tier,
+        })
+
+        const [activatedTenant] = await db
+          .select()
+          .from(tenants)
+          .where(eq(tenants.id, testTenant.id))
+        expect(activatedTenant.status).toBe('published')
+        expect(activatedTenant.packageTier).toBe(tier)
+        expect(activatedTenant.siteActiveUntil).toBeNull()
+        expect(activatedTenant.domainActiveUntil).not.toBeNull()
+        const domainDays =
+          (new Date(activatedTenant.domainActiveUntil!).getTime() - Date.now()) /
+          (1000 * 60 * 60 * 24)
+        expect(domainDays).toBeGreaterThan(364)
+        expect(domainDays).toBeLessThanOrEqual(366)
+
+        const renderedPage = await SitePage({
+          params: Promise.resolve({ slug: testTenant.slug }),
+        })
+        const markup = renderToStaticMarkup(renderedPage)
+        expect(markup).toContain(`Draft Launch ${tier}`)
+        expect(markup).not.toContain('Masa Pembaruan Layanan')
+      }
+    })
   })
 })

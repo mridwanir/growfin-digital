@@ -225,7 +225,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           validationErrors: {
             formErrors: [],
             fieldErrors: {
-              slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+              slug: ['Alamat web etalase ini tidak dapat digunakan karena dipesan sistem.'],
             },
           },
         })
@@ -245,7 +245,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         validationErrors: {
           formErrors: [],
           fieldErrors: {
-            slug: ['This link slug is reserved by the system and cannot be used.'],
+            slug: ['This storefront web address is reserved by the system and cannot be used.'],
           },
         },
       })
@@ -426,9 +426,9 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(result).not.toHaveProperty('redirect')
       expect(result.serverError).toBeUndefined()
       expect(result.validationErrors).toBeUndefined()
-      expect(result.data).toBeDefined()
-      if (!result.data) return
-      expect(result.data.redirectUrl).toBe('/dashboard')
+      expect(result.data?.outcome).toBe('created')
+      if (result.data?.outcome !== 'created') return
+      expect(result.data.redirectUrl).toBe('/onboarding/preview')
       expect(result.data.aiSeedSucceeded).toBe(true)
       expect(result.data.tenantId).toBeDefined()
       expect(result.data.tenant.id).toBe(result.data.tenantId)
@@ -524,6 +524,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       // Assert zero custom active organization cookie writes
       expect(mockCookieStore.set).not.toHaveBeenCalled()
       expect(revalidatePath).toHaveBeenCalledWith('/dashboard')
+      expect(revalidatePath).toHaveBeenCalledWith('/onboarding/preview')
       expect(updateTag).toHaveBeenCalledWith(`storefront-${slug}`)
     })
 
@@ -561,13 +562,15 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         const result = await createStoreOnboardingAction({
           name: 'Live Cookie Coffee',
           category: 'Coffee Shop & Roastery',
+          city: 'Denpasar',
           phone: '081234567890',
           slug: `live-cookie-${Date.now()}`,
         })
 
-        expect(result.data).toBeDefined()
-        if (!result.data) return
+        expect(result.data?.outcome).toBe('created')
+        if (result.data?.outcome !== 'created') return
         liveOrgId = result.data.tenantId
+        expect(result.data.tenant.timeZone).toBe('Asia/Makassar')
 
         const refreshedSession = await auth.api.getSession({ headers: liveHeaders })
         expect(refreshedSession?.session.activeOrganizationId).toBe(liveOrgId)
@@ -584,7 +587,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
     it('commits tenant, membership, and Roast Craft defaults gracefully on OpenAI failure and allows retry via POST /api/generate', async () => {
       const slug = `ai-fallback-${Date.now()}`
-      const fallbackUserId = createdUserId || `fallback-user-${Date.now()}`
+      const fallbackUserId = `fallback-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       await ensureTestUser(fallbackUserId, 'Fallback Merchant', 'fallback')
 
       const sessionFixture = createMerchantSession({ userId: fallbackUserId })
@@ -612,11 +615,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         transactionIntent: 'appointment_booking',
       })
 
-      expect(result.data).toBeDefined()
-      if (!result.data) return
+      expect(result.data?.outcome).toBe('created')
+      if (result.data?.outcome !== 'created') return
 
       expect(result.data.aiSeedSucceeded).toBe(false)
-      expect(result.data.redirectUrl).toBe('/dashboard')
+      expect(result.data.redirectUrl).toBe('/onboarding/preview')
       const fallbackOrgId = result.data.tenantId
 
       try {
@@ -748,7 +751,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
     })
     it('sanitizes unexpected server errors without leaking internal details', async () => {
       const errorSlug = `error-slug-${Date.now()}`
-      const errorUserId = createdUserId || `error-user-${Date.now()}`
+      const errorUserId = `error-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
       await ensureTestUser(errorUserId, 'Error Test Merchant', 'error')
 
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -840,7 +843,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           validationErrors: {
             formErrors: [],
             fieldErrors: {
-              slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+              slug: ['Alamat web etalase tersebut sudah digunakan. Pilih nama lain.'],
             },
           },
         })

@@ -692,4 +692,89 @@ describe('Storefront Editor draft save and transactional publish integration sui
       await db.delete(user).where(eq(user.id, domainOwnerId))
     }
   })
+  it('rejects publishStorefrontDraftAction for unpaid or draft-preview tenants with localized errors and zero published config writes', async () => {
+    const unpaidOwnerId = crypto.randomUUID()
+    await db.insert(user).values({
+      id: unpaidOwnerId,
+      name: 'Unpaid Draft Merchant',
+      email: `unpaid-editor-${Date.now()}@growfin.test`,
+      emailVerified: true,
+    })
+
+    const unpaidFixture = await createTestTenant({
+      name: 'Unpaid Draft Store',
+      blocks: baselineBlocks,
+      draftBlocks: baselineBlocks,
+      draftTheme: baselineTheme,
+      packageTier: null,
+      status: 'draft',
+      theme: baselineTheme,
+      userId: unpaidOwnerId,
+    })
+
+    // Remove the published row that createTestTenant creates so we can verify none gets inserted
+    await db
+      .delete(storefrontConfigs)
+      .where(
+        and(
+          eq(storefrontConfigs.organizationId, unpaidFixture.tenantId),
+          eq(storefrontConfigs.status, 'published'),
+        ),
+      )
+
+    try {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: unpaidFixture.tenantId,
+          userId: unpaidOwnerId,
+        }),
+      )
+
+      // 1. Draft status + null packageTier -> rejected in Indonesian
+      const idRes = await publishStorefrontDraftAction()
+      expect(idRes).toEqual({
+        serverError: 'Aktifkan paket langganan untuk mempublikasikan etalase Anda',
+      })
+
+      // 2. Null packageTier even if status is published -> still isDraftPreview -> rejected in English
+      await db
+        .update(tenants)
+        .set({ status: 'published' })
+        .where(eq(tenants.id, unpaidFixture.tenantId))
+      mockCookieGet.mockImplementation(name =>
+        name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
+      )
+      const enNullTierRes = await publishStorefrontDraftAction()
+      expect(enNullTierRes).toEqual({
+        serverError: 'Activate a subscription tier to publish your storefront',
+      })
+
+      // 3. Paid tier but tenant status is still draft -> still isDraftPreview -> rejected
+      await db
+        .update(tenants)
+        .set({ packageTier: 'starter', status: 'draft' })
+        .where(eq(tenants.id, unpaidFixture.tenantId))
+      const enDraftStatusRes = await publishStorefrontDraftAction()
+      expect(enDraftStatusRes).toEqual({
+        serverError: 'Activate a subscription tier to publish your storefront',
+      })
+
+      // Verify no published storefront_configs row was created and no revalidation occurred
+      const publishedRows = await db
+        .select()
+        .from(storefrontConfigs)
+        .where(
+          and(
+            eq(storefrontConfigs.organizationId, unpaidFixture.tenantId),
+            eq(storefrontConfigs.status, 'published'),
+          ),
+        )
+      expect(publishedRows).toHaveLength(0)
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(updateTag).not.toHaveBeenCalled()
+    } finally {
+      await unpaidFixture.cleanup()
+      await db.delete(user).where(eq(user.id, unpaidOwnerId))
+    }
+  })
 })

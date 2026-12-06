@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
@@ -67,6 +68,7 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
   )
   const { discardDraft, publishDraft, redo, undo, updateTheme } = useEditorActions()
 
+  const router = useRouter()
   const t = useTranslations('editor')
   const [themeDialogOpen, setThemeDialogOpen] = useState(false)
   const [themeSearch, setThemeSearch] = useState('')
@@ -435,11 +437,15 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
           type="button"
           variant="default"
           onClick={async () => {
-            const published = await publishDraft({
+            const outcome = await publishDraft({
               publishDraftFailed: t('errors.publishDraftFailed'),
               saveBeforePublishFailed: t('errors.saveBeforePublishFailed'),
             })
-            if (published) {
+            if (outcome === 'requires_plan') {
+              router.push('/onboarding/publish')
+              return
+            }
+            if (outcome === 'published') {
               toast.add({
                 type: 'success',
                 title: t('toolbar.publishSuccess'),

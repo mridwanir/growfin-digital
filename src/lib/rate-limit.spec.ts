@@ -229,24 +229,18 @@ describe('Redis client and distributed rate limiter', () => {
       vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
     })
 
-    it('fails open for analytics, slugAvailability, checkout, checkoutVerify, and storage on Redis 5xx', async () => {
+    it('fails open for analytics, checkout, checkoutVerify, and storage on Redis 5xx', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(
         new Response(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 }),
       )
 
-      for (const policy of [
-        'analytics',
-        'slugAvailability',
-        'checkout',
-        'checkoutVerify',
-        'storage',
-      ] as const) {
+      for (const policy of ['analytics', 'checkout', 'checkoutVerify', 'storage'] as const) {
         const res = await checkRateLimit(policy, 'id-500')
         expect(res.success).toBe(true)
       }
     })
 
-    it('falls back to 15 req / 60s for onboardingLookup on Redis error', async () => {
+    it('falls back to 15 req / 60s for onboardingLookup and 60 req / 60s for slugAvailability on Redis error', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(
         new Response(JSON.stringify({ error: 'Redis unavailable' }), { status: 503 }),
       )
@@ -257,6 +251,13 @@ describe('Redis client and distributed rate limiter', () => {
       }
       const blocked = await checkRateLimit('onboardingLookup', 'user-1')
       expect(blocked.success).toBe(false)
+
+      for (let i = 0; i < 60; i++) {
+        const res = await checkRateLimit('slugAvailability', 'user-slug-1')
+        expect(res.success).toBe(true)
+      }
+      const blockedSlug = await checkRateLimit('slugAvailability', 'user-slug-1')
+      expect(blockedSlug.success).toBe(false)
     })
 
     it('enforces strict 2 req / 60s per-isolate fallback for generate on Redis error or timeout', async () => {
@@ -291,9 +292,11 @@ describe('Redis client and distributed rate limiter', () => {
     it('bounds ephemeralCaches for analytics and slugAvailability at MAX_FALLBACK_ENTRIES under >10,000 rotating IPs', async () => {
       vi.useFakeTimers()
       vi.setSystemTime(new Date('2026-12-04T00:00:00.000Z'))
-      const blockedBody = JSON.stringify([{ result: [61, 60] }])
-
       for (const policy of ['analytics', 'slugAvailability'] as const) {
+        const blockedBody =
+          policy === 'analytics'
+            ? JSON.stringify([{ result: [61, 60] }])
+            : JSON.stringify([{ result: [-1, 60] }])
         resetRateLimitFallbackForTests()
         let expectedFetchCalls = 0
         const fetchSpy = vi

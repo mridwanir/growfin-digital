@@ -33,7 +33,7 @@ export async function FinalCta({ locale }: FinalCtaProps) {
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
             <NextLink
-              href="/register"
+              href="/onboarding"
               className={cn(
                 buttonVariants({ size: 'xl', variant: null }),
                 'bg-card text-accent-text hover:bg-card-hover',

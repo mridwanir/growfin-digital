@@ -33,4 +33,12 @@ describe('BrandMark component', () => {
     expect(firstGradient?.getAttribute('id')).not.toBe(secondGradient?.getAttribute('id'))
     expect(path?.getAttribute('fill')).toBe(`url(#${firstGradient?.getAttribute('id')})`)
   })
+
+  it('supports solid white variant without gradient defs', async () => {
+    await render(<BrandMark data-testid="brand-mark-white" variant="white" />)
+
+    const svg = page.getByTestId('brand-mark-white').element()
+    expect(svg.querySelector('linearGradient')).toBeNull()
+    expect(svg.querySelector('path')?.getAttribute('fill')).toBe('currentColor')
+  })
 })

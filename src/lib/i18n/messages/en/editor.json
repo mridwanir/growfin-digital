@@ -4,6 +4,7 @@
     "draftNotFound": "Draft configuration not found",
     "invalidInput": "Invalid storefront configuration data",
     "publishDraftFailed": "Failed to publish storefront draft",
+    "publishRequiresSubscription": "Activate a subscription tier to publish your storefront",
     "publishedConfigNotFound": "No published configuration found to discard to",
     "saveBeforePublishFailed": "Failed to save draft before publishing",
     "saveDraftFailed": "Failed to save storefront draft",

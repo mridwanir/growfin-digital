@@ -139,7 +139,7 @@ export function Navbar({
               </NextLink>
               <NextLink
                 className={buttonVariants({ size: 'lg', variant: 'default' })}
-                href="/register"
+                href="/onboarding"
               >
                 {labels.register}
               </NextLink>
@@ -150,7 +150,7 @@ export function Navbar({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:hidden">
           {mobileHeaderActionSlot ?? (
             <NextLink
-              href="/register"
+              href="/onboarding"
               className={buttonVariants({
                 className: 'px-2.5 text-xs sm:px-3 sm:text-ui',
                 size: 'sm',
@@ -220,7 +220,7 @@ export function Navbar({
                       {labels.login}
                     </NextLink>
                     <NextLink
-                      href="/register"
+                      href="/onboarding"
                       onClick={() => setMobileMenuOpen(false)}
                       className={buttonVariants({
                         className: 'w-full',

@@ -1,3 +1,5 @@
+export { ChoosePlanStep, type ChoosePlanStepProps } from './components/choose-plan-step'
+export { DraftPreviewStep, type DraftPreviewStepProps } from './components/draft-preview-step'
 export { LoginForm } from './components/login-form'
 export { OnboardingWizard } from './components/onboarding-wizard'
 export { RegisterAccountView } from './components/register-form'
@@ -25,5 +27,6 @@ export {
   deriveUserNameFromEmail,
   generateSlug,
   getLegalRoutesForLocale,
+  getSupportRouteForLocale,
   sanitizePlanHint,
 } from './utils'

@@ -99,8 +99,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug,
     })
 
-    expect(result.data).toBeDefined()
-    if (!result.data) return
+    expect(result.data?.outcome).toBe('created')
+    if (result.data?.outcome !== 'created') return
     createdOrgIds.push(result.data.tenantId)
 
     expect(result.data.tenant.defaultLocale).toBe('id')
@@ -138,6 +138,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     }
 
     // Also verify empty fallback sections when OpenAI is unavailable
+    await createAuthenticatedUserSession()
     server.use(mockOpenAiError(500))
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const fallbackSlug = `locale-fallback-${crypto.randomUUID().slice(0, 8)}`
@@ -148,8 +149,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: fallbackSlug,
     })
     consoleErrorSpy.mockRestore()
-    expect(fallbackResult.data).toBeDefined()
-    if (!fallbackResult.data) return
+    expect(fallbackResult.data?.outcome).toBe('created')
+    if (fallbackResult.data?.outcome !== 'created') return
     createdOrgIds.push(fallbackResult.data.tenantId)
     expect(fallbackResult.data.aiSeedSucceeded).toBe(false)
 
@@ -181,8 +182,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug,
     })
 
-    expect(result.data).toBeDefined()
-    if (!result.data) return
+    expect(result.data?.outcome).toBe('created')
+    if (result.data?.outcome !== 'created') return
     createdOrgIds.push(result.data.tenantId)
 
     expect(result.data.tenant.defaultLocale).toBe('en')
@@ -208,11 +209,12 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: explicitEnSlug,
     })
 
-    expect(enResult.data).toBeDefined()
-    if (!enResult.data) return
+    expect(enResult.data?.outcome).toBe('created')
+    if (enResult.data?.outcome !== 'created') return
     createdOrgIds.push(enResult.data.tenantId)
     expect(enResult.data.tenant.defaultLocale).toBe('en')
 
+    await createAuthenticatedUserSession()
     mockCookieGet.mockImplementation(name =>
       name === NEXT_LOCALE_COOKIE ? { name, value: 'fr' } : undefined,
     )
@@ -225,8 +227,8 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       slug: fallbackSlug,
     })
 
-    expect(fallbackResult.data).toBeDefined()
-    if (!fallbackResult.data) return
+    expect(fallbackResult.data?.outcome).toBe('created')
+    if (fallbackResult.data?.outcome !== 'created') return
     createdOrgIds.push(fallbackResult.data.tenantId)
     expect(fallbackResult.data.tenant.defaultLocale).toBe('id')
   })
@@ -313,8 +315,10 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
         fieldErrors: {
           name: ['Nama usaha wajib diisi'],
           category: ['Tipe usaha wajib dipilih'],
-          phone: ['Nomor WhatsApp wajib diisi'],
-          slug: ['Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)'],
+          phone: ['Nomor telepon wajib diisi'],
+          slug: [
+            'Format alamat web etalase tidak valid (gunakan huruf kecil, angka, dan tanda hubung)',
+          ],
         },
       },
     })
@@ -332,8 +336,10 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
         fieldErrors: {
           name: ['Business name is required'],
           category: ['Business type is required'],
-          phone: ['WhatsApp number is required'],
-          slug: ['Invalid slug format (use lowercase letters, numbers, and hyphens)'],
+          phone: ['Phone number is required'],
+          slug: [
+            'Invalid storefront web address format (use lowercase letters, numbers, and hyphens)',
+          ],
         },
       },
     })
@@ -347,10 +353,10 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       phone: '081234567894',
       slug: takenSlug,
     })
-    expect(created.data).toBeDefined()
-    if (!created.data) return
+    expect(created.data?.outcome).toBe('created')
+    if (created.data?.outcome !== 'created') return
     createdOrgIds.push(created.data.tenantId)
-
+    await createAuthenticatedUserSession()
     const idSlugTaken = await createStoreOnboardingAction({
       name: 'Duplicate Shop',
       category: 'Retail',
@@ -362,7 +368,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       validationErrors: {
         formErrors: [],
         fieldErrors: {
-          slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+          slug: ['Alamat web etalase tersebut sudah digunakan. Pilih nama lain.'],
         },
       },
     })
@@ -378,7 +384,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
       validationErrors: {
         formErrors: [],
         fieldErrors: {
-          slug: ['That link slug is already in use. Please choose another.'],
+          slug: ['That storefront web address is already in use. Please choose another.'],
         },
       },
     })

@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { getTranslations } from 'next-intl/server'
 import { redirect } from 'next/navigation'
 
-import { OnboardingWizard, RegisterAccountView, sanitizePlanHint } from '@/features/auth'
+import { OnboardingWizard, sanitizePlanHint } from '@/features/auth'
 import { getMerchantTenants, getSession } from '@/features/auth/server'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
 
@@ -35,14 +35,8 @@ export default async function OnboardingPage({
       redirect('/dashboard')
     }
 
-    return (
-      <OnboardingWizard
-        initialStep={1}
-        userEmail={session.user.email}
-        userName={session.user.name}
-      />
-    )
+    return <OnboardingWizard initialPlan={planHint} initialStep={1} isAuthenticated={true} />
   }
 
-  return <RegisterAccountView initialPlan={planHint} onSuccessRedirect={false} />
+  return <OnboardingWizard initialPlan={planHint} initialStep={1} isAuthenticated={false} />
 }

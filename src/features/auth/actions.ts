@@ -37,7 +37,7 @@ import {
 } from '@/lib/safe-action'
 
 import { buildCreateStoreOnboardingSchema } from './schemas'
-import { isTenantSlugTaken } from './server'
+import { getMerchantTenants, isTenantSlugTaken } from './server'
 
 import 'server-only'
 
@@ -45,14 +45,52 @@ export type { CreateStoreOnboardingInput }
 
 const slugValidationErrorSchema = z.object({ slug: z.string() })
 
-export interface CreateStoreOnboardingData {
-  aiSeedSucceeded: boolean
-  redirectUrl: string
-  slug: string
-  tenant: Tenant
-  tenantId: string
-}
+export type CreateStoreOnboardingData =
+  | {
+      message: string
+      outcome: 'already_has_tenant'
+    }
+  | {
+      aiSeedSucceeded: boolean
+      outcome: 'created'
+      redirectUrl: string
+      slug: string
+      tenant: Tenant
+      tenantId: string
+    }
 
+async function generateOnboardingSeedSafely(params: {
+  address: string | null
+  businessName: string
+  businessType: CreateStoreOnboardingInput['businessType']
+  category: string
+  city: string | null
+  contentLanguage: 'en' | 'id'
+  primaryType: string | null
+  slug: string
+  transactionIntent: NonNullable<CreateStoreOnboardingInput['transactionIntent']>
+}): Promise<GeneratedSeed | null> {
+  try {
+    return await generateStorefrontSeed({
+      address: params.address,
+      businessName: params.businessName,
+      businessType: params.businessType ?? null,
+      category: params.category,
+      city: params.city,
+      contentLanguage: params.contentLanguage,
+      primaryType: params.primaryType,
+      transactionIntent: params.transactionIntent,
+    })
+  } catch (seedError) {
+    console.error('Failed to generate AI storefront seed during onboarding:', {
+      category: params.category,
+      error: seedError instanceof Error ? seedError.message : String(seedError),
+      locale: params.contentLanguage,
+      slug: params.slug,
+    })
+    return null
+  }
+}
 export const createStoreOnboardingAction = authActionClient
   .inputSchema(
     async (_prevSchema, { clientInput }) => {
@@ -105,6 +143,14 @@ export const createStoreOnboardingAction = authActionClient
       })
     const resolvedIntent = transactionIntent ?? getDefaultIntentForCategory(category)
 
+    const existingTenants = await getMerchantTenants(ctx.user.id)
+    if (existingTenants.length > 0) {
+      return {
+        message: t('onboarding.errors.alreadyHasTenant'),
+        outcome: 'already_has_tenant',
+      }
+    }
+
     if (isReservedSlug(normalizedSlug)) {
       returnValidationErrors(slugValidationErrorSchema, {
         slug: { _errors: [t('onboarding.errors.reservedSlug')] },
@@ -119,27 +165,17 @@ export const createStoreOnboardingAction = authActionClient
     }
 
     // 4. Generate AI storefront seed outside any DB transaction
-    let seed: GeneratedSeed | null = null
-    try {
-      seed = await generateStorefrontSeed({
-        address: normalizedAddress,
-        businessName: name,
-        businessType: resolvedBusinessType,
-        category,
-        city: normalizedCity,
-        contentLanguage: resolvedLocale,
-        primaryType: googlePlaceTypes?.primaryType ?? null,
-        transactionIntent: resolvedIntent,
-      })
-    } catch (seedError) {
-      console.error('Failed to generate AI storefront seed during onboarding:', {
-        category,
-        error: seedError instanceof Error ? seedError.message : String(seedError),
-        locale: resolvedLocale,
-        slug: normalizedSlug,
-      })
-      seed = null
-    }
+    const seed = await generateOnboardingSeedSafely({
+      address: normalizedAddress,
+      businessName: name,
+      businessType: resolvedBusinessType,
+      category,
+      city: normalizedCity,
+      contentLanguage: resolvedLocale,
+      primaryType: googlePlaceTypes?.primaryType ?? null,
+      slug: normalizedSlug,
+      transactionIntent: resolvedIntent,
+    })
 
     try {
       // 5. Commit organization, owner member, Roast Craft storefront configs, and AI catalog atomically
@@ -204,6 +240,8 @@ export const createStoreOnboardingAction = authActionClient
 
       try {
         revalidatePath('/dashboard')
+        revalidatePath('/onboarding/preview')
+        revalidatePath(`/preview/${createdOrg.slug}`)
         updateTag(`storefront-${createdOrg.slug}`)
       } catch {
         // Ignored outside Next.js request context
@@ -211,7 +249,8 @@ export const createStoreOnboardingAction = authActionClient
 
       return {
         aiSeedSucceeded: Boolean(seed),
-        redirectUrl: '/dashboard',
+        outcome: 'created',
+        redirectUrl: '/onboarding/preview',
         slug: createdOrg.slug,
         tenant: createdOrg,
         tenantId: createdOrg.id,

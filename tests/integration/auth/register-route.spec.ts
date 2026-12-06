@@ -99,7 +99,8 @@ describe('Auth registration and onboarding route gating', () => {
       expect(html).toContain('href="/terms"')
       expect(html).toContain('href="/privacy"')
       expect(html).not.toContain('Nama Lengkap')
-      expect(html).not.toContain('Langkah 1 dari 2')
+      expect(html).not.toContain('Langkah 1 dari 5')
+      expect(html).not.toContain('Langkah 3 dari 5')
     })
 
     it('redirects authenticated zero-tenant users to /onboarding and preserves valid ?plan=', async () => {
@@ -143,19 +144,19 @@ describe('Auth registration and onboarding route gating', () => {
   })
 
   describe('/onboarding route', () => {
-    it('renders unified registration form for unauthenticated visitors without Step badges', async () => {
+    it('renders business-first Step 1 onboarding wizard for unauthenticated visitors instead of registration form', async () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
       const element = await OnboardingPage({
-        searchParams: Promise.resolve({ plan: 'invalid-tier' }),
+        searchParams: Promise.resolve({ plan: 'growth' }),
       })
       const html = renderWithAuthIntl(element, 'en')
 
-      expect(html).toContain('Create your MeracikWeb account')
-      expect(html).toContain('href="/en/terms"')
-      expect(html).toContain('href="/en/privacy"')
-      expect(html).not.toContain('Full Name')
-      expect(html).not.toContain('Step 1 of 2')
+      expect(html).toContain('Step 1 of 5')
+      expect(html).toContain('Set up your business')
+      expect(html).toContain('Import from Google Maps')
+      expect(html).toContain('Enter business details manually')
+      expect(html).not.toContain('Create your MeracikWeb account')
     })
 
     it('renders post-auth onboarding wizard for authenticated zero-tenant users', async () => {
@@ -172,7 +173,7 @@ describe('Auth registration and onboarding route gating', () => {
       })
       const html = renderWithAuthIntl(element, 'id')
 
-      expect(html).toContain('Langkah 1 dari 2')
+      expect(html).toContain('Langkah 1 dari 5')
       expect(html).toContain('Siapkan usaha Anda')
       expect(html).toContain('Impor dari Google Maps')
       expect(html).toContain('Isi detail usaha secara manual')
@@ -195,7 +196,9 @@ describe('Auth registration and onboarding route gating', () => {
         }),
       )
 
-      await expect(OnboardingPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      await expect(
+        OnboardingPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
     })
   })
 })

@@ -45,6 +45,7 @@ interface ChoiceCardBaseProps {
   hideIndicator?: boolean
   id?: string
   indicatorPosition?: 'end' | 'start'
+  leading?: React.ReactNode
   orientation?: 'horizontal' | 'vertical'
   title?: React.ReactNode
 }
@@ -113,6 +114,7 @@ interface ChoiceCardFieldShellProps extends Omit<
   description?: React.ReactNode
   disabled: boolean
   indicatorPosition: 'end' | 'start'
+  leading?: React.ReactNode
   orientation: 'horizontal' | 'vertical'
   title?: React.ReactNode
   titleId: string
@@ -128,6 +130,7 @@ function ChoiceCardFieldShell({
   description,
   disabled,
   indicatorPosition,
+  leading,
   orientation,
   title,
   titleId,
@@ -160,11 +163,13 @@ function ChoiceCardFieldShell({
     indicatorPosition === 'start' ? (
       <>
         {control}
+        {leading}
         {children}
         {headerContent}
       </>
     ) : (
       <>
+        {leading}
         {children}
         {headerContent}
         {control}
@@ -264,6 +269,7 @@ function ChoiceCard(props: ChoiceCardProps) {
       id: _id,
       indeterminate,
       indicatorPosition = 'start',
+      leading,
       name,
       onCheckedChange,
       orientation = 'horizontal',
@@ -281,6 +287,7 @@ function ChoiceCard(props: ChoiceCardProps) {
         description={description}
         disabled={disabled}
         indicatorPosition={indicatorPosition}
+        leading={leading}
         orientation={orientation}
         title={title}
         titleId={titleId}
@@ -316,6 +323,7 @@ function ChoiceCard(props: ChoiceCardProps) {
     hideIndicator = false,
     id: _id,
     indicatorPosition = 'end',
+    leading,
     orientation = 'horizontal',
     radioProps,
     title,
@@ -331,6 +339,7 @@ function ChoiceCard(props: ChoiceCardProps) {
       description={description}
       disabled={disabled}
       indicatorPosition={indicatorPosition}
+      leading={leading}
       orientation={orientation}
       title={title}
       titleId={titleId}

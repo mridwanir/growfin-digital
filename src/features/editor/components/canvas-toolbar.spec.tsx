@@ -9,12 +9,24 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
+import { Toaster } from '@/components/ui/toast'
 import { ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
+import { publishStorefrontDraftAction, saveStorefrontDraftAction } from '../actions'
 import { StorefrontEditor } from './index'
 
 import '@/styles/globals.css'
+
+const mockRouterPush = vi.fn()
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: mockRouterPush,
+    refresh: vi.fn(),
+    replace: vi.fn(),
+  }),
+}))
 
 vi.mock('../actions', () => ({
   discardStorefrontDraftAction: vi.fn(),
@@ -85,14 +97,20 @@ const mockInitialConfig: StorefrontConfig = {
 }
 
 function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
+  const messages = getTestMessagesForLocale(locale)
   return render(ui, {
     wrapper: ({ children }) => (
       <NextIntlClientProvider
         locale={locale}
-        messages={{ editor: getTestMessagesForLocale(locale).editor }}
+        messages={{ editor: messages.editor }}
         timeZone="Asia/Jakarta"
       >
-        {children}
+        <Toaster
+          closeLabel={messages.common.toast.closeLabel}
+          viewportLabel={messages.common.toast.viewportLabel}
+        >
+          {children}
+        </Toaster>
       </NextIntlClientProvider>
     ),
   })
@@ -309,5 +327,96 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
     await expect.element(page.getByPlaceholder('Cari tema...')).toBeVisible()
     await expect.element(page.getByText('Aktif', { exact: true })).toBeVisible()
     expect(page.getByText('Segera', { exact: true }).elements()).toHaveLength(7)
+  })
+
+  it('saves draft without publishing and navigates to /onboarding/publish when unpaid draft merchant clicks Publish', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockRouterPush.mockReset()
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+    renderEditor(
+      <StorefrontEditor.Root
+        initialConfig={mockInitialConfig}
+        initialHasDraftChanges={true}
+        tenant={mockTenant}
+      >
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /publish/i }).click()
+
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    expect(mockPublish).not.toHaveBeenCalled()
+    expect(mockRouterPush).toHaveBeenCalledTimes(1)
+    expect(mockRouterPush).toHaveBeenCalledWith('/onboarding/publish')
+    await expect.element(page.getByTestId('draft-status-pill')).toBeVisible()
+    await expect
+      .element(page.getByText('Storefront published successfully'))
+      .not.toBeInTheDocument()
+  })
+
+  it('stays in editor and shows inline alert when draft save fails on unpaid Publish click', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockRouterPush.mockReset()
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ serverError: 'Failed to save draft before checkout' })
+
+    renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /publish/i }).click()
+
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    expect(mockPublish).not.toHaveBeenCalled()
+    expect(mockRouterPush).not.toHaveBeenCalled()
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('Failed to save draft before checkout')
+  })
+
+  it('publishes immediately with confirmation toast and no redirect when paid merchant clicks Publish', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    const mockPublish = vi.mocked(publishStorefrontDraftAction)
+    mockRouterPush.mockReset()
+    mockSave.mockReset()
+    mockPublish.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+    mockPublish.mockResolvedValue({ data: { ...mockInitialConfig, status: 'published' } })
+
+    const paidTenant: Tenant = {
+      ...mockTenant,
+      packageTier: 'growth',
+      status: 'published',
+    }
+
+    renderEditor(
+      <StorefrontEditor.Root
+        initialConfig={mockInitialConfig}
+        initialHasDraftChanges={true}
+        tenant={paidTenant}
+      >
+        <StorefrontEditor.Toolbar />
+      </StorefrontEditor.Root>,
+    )
+
+    await page.getByRole('button', { name: /publish/i }).click()
+
+    expect(mockSave).toHaveBeenCalledTimes(1)
+    expect(mockPublish).toHaveBeenCalledTimes(1)
+    expect(mockRouterPush).not.toHaveBeenCalled()
+    await expect.element(page.getByTestId('draft-status-pill')).not.toBeInTheDocument()
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport.getByText('Storefront published successfully')).toBeVisible()
   })
 })

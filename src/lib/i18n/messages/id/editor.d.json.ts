@@ -7,6 +7,7 @@ declare const messages: {
     draftNotFound: 'Konfigurasi draf tidak ditemukan'
     invalidInput: 'Data konfigurasi etalase tidak valid'
     publishDraftFailed: 'Gagal mempublikasikan draf etalase'
+    publishRequiresSubscription: 'Aktifkan paket langganan untuk mempublikasikan etalase Anda'
     publishedConfigNotFound: 'Tidak ada konfigurasi yang dipublikasikan untuk dipulihkan'
     saveBeforePublishFailed: 'Gagal menyimpan draf sebelum mempublikasikan'
     saveDraftFailed: 'Gagal menyimpan draf etalase'

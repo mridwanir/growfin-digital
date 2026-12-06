@@ -18,6 +18,7 @@ import MarketingLocaleLayout, { generateStaticParams } from '@/app/(marketing)/[
 import MarketingHomePage, {
   generateMetadata as generateMarketingHomeMetadata,
 } from '@/app/(marketing)/[locale]/page'
+import { useToastManager } from '@/components/ui/toast'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
@@ -194,35 +195,47 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
   })
 
   describe('(auth)/layout.tsx', () => {
-    it('exports instant = false and resolves <html lang> from NEXT_LOCALE cookie with id fallback', async () => {
+    it('exports instant = false, mounts Toaster without a global header, and resolves <html lang> from NEXT_LOCALE cookie with id fallback', async () => {
       const { default: AuthRootLayout, instant } = await import('@/app/(auth)/layout')
       expect(instant).toBe(false)
+
+      function AuthToasterProbe() {
+        const manager = useToastManager()
+        return React.createElement(
+          'div',
+          null,
+          typeof manager.add === 'function' ? 'toast-ready' : '',
+        )
+      }
 
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
       const enHtml = renderToStaticMarkup(
         await AuthRootLayout({
-          children: React.createElement('div', null, 'Login Form'),
+          children: React.createElement(AuthToasterProbe),
         }),
       )
       expect(enHtml).toContain('lang="en"')
-      expect(enHtml).toContain('href="/"')
-      expect(enHtml).toContain('Select language')
+      expect(enHtml).toContain('toast-ready')
+      expect(enHtml).not.toContain('<header')
+      expect(enHtml).not.toContain('Select language')
       expect(mockSetRequestLocale).toHaveBeenCalledWith('en')
 
       mockCookieGet.mockReturnValue(undefined)
       const fallbackHtml = renderToStaticMarkup(
         await AuthRootLayout({
-          children: React.createElement('div', null, 'Login Form'),
+          children: React.createElement(AuthToasterProbe),
         }),
       )
       expect(fallbackHtml).toContain('lang="id"')
-      expect(fallbackHtml).toContain('Pilih bahasa')
+      expect(fallbackHtml).toContain('toast-ready')
+      expect(fallbackHtml).not.toContain('<header')
+      expect(fallbackHtml).not.toContain('Pilih bahasa')
       expect(mockSetRequestLocale).toHaveBeenCalledWith('id')
     })
 
-    it('serializes only picked auth and common.validation sub-objects and Asia/Jakarta timeZone', async () => {
+    it('serializes only picked auth, billing, and common.validation sub-objects and Asia/Jakarta timeZone', async () => {
       function AuthPayloadProbe() {
         const messages = useMessages() as Record<string, Record<string, unknown>>
         const timeZone = useTimeZone()
@@ -231,6 +244,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
           { 'data-testid': 'auth-intl-probe' },
           JSON.stringify({
             authKeys: Object.keys(messages.auth ?? {}).sort(),
+            billingKeys: Object.keys(messages.billing ?? {}).sort(),
             commonKeys: Object.keys(messages.common ?? {}).sort(),
             namespaces: Object.keys(messages).sort(),
             timeZone,
@@ -250,14 +264,17 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(match).not.toBeNull()
       const parsed = JSON.parse(match![1]!.replaceAll('&quot;', '"')) as {
         authKeys: string[]
+        billingKeys: string[]
         commonKeys: string[]
         namespaces: string[]
         timeZone: string
       }
 
-      expect(parsed.namespaces).toEqual(['auth', 'common'])
-      expect(parsed.authKeys).toEqual(['login', 'onboarding', 'register'])
+      expect(parsed.namespaces).toEqual(['auth', 'billing', 'common'])
+      expect(parsed.authKeys).toEqual(['login', 'onboarding', 'register', 'shell'])
       expect(parsed.authKeys).not.toContain('emails')
+      expect(parsed.billingKeys).toEqual(['checkout', 'planBilling'])
+      expect(parsed.billingKeys).not.toContain('invoice')
       expect(parsed.commonKeys).toEqual(['validation'])
       expect(parsed.timeZone).toBe('Asia/Jakarta')
     })

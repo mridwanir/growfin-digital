@@ -45,9 +45,10 @@ export type OnboardingLookupResponse =
 export interface ResolveOnboardingMapsLinkParams {
   locale?: AppLocale
   lookupOptions?: Omit<LookupGoogleMapsBusinessOptions, 'locale'>
+  rateLimitIp?: string
   rawInput: string
   sessionId?: string | null
-  userId: string
+  userId?: string | null
 }
 
 function isCachedLookupValue(value: unknown): value is CachedLookupValue {
@@ -107,7 +108,8 @@ export async function resolveOnboardingMapsLink(
     }
     throw error
   }
-  const scopeKey = params.sessionId ?? params.userId
+  const rateLimitIdentifier = params.rateLimitIp || params.userId || '127.0.0.1'
+  const scopeKey = params.sessionId || params.userId || rateLimitIdentifier
   const primaryCacheKey = `${scopeKey}:${locale}:${parsed.normalizedInput}`
   const hintPlaceId = parsed.kind === 'place_id' ? parsed.placeId : parsed.hints.placeId
   const placeCacheKey = hintPlaceId ? `${scopeKey}:${locale}:place:${hintPlaceId}` : null
@@ -123,7 +125,7 @@ export async function resolveOnboardingMapsLink(
     }
   }
 
-  const rateLimit = await checkRateLimit('onboardingLookup', params.userId)
+  const rateLimit = await checkRateLimit('onboardingLookup', rateLimitIdentifier)
   if (!rateLimit.success) {
     const retryAfterSeconds = Math.max(1, Math.ceil((rateLimit.reset - Date.now()) / 1000))
     return {

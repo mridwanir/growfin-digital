@@ -11,7 +11,7 @@ import type { FormServerErrors } from '@/lib/safe-action-client'
 
 import { revalidateLogic, useForm } from '@tanstack/react-form'
 import { useTranslations } from 'next-intl'
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 
 import { normalizeWaNumber } from '@/features/storefront'
 import { hasStructuredWeeklySchedules, resolveWeeklySchedules } from '@/lib/config/operating-hours'
@@ -23,7 +23,7 @@ import { buildCreateStoreOnboardingSchema } from '../schemas'
 export type Step2OperatingHours = NonNullable<CreateStoreOnboardingInput['operatingHours']>
 
 export type Step2SubmitOutcome =
-  | { ok: true }
+  | { ok: true; preserveValues?: boolean }
   | {
       ok: false
       serverErrors?: FormServerErrors
@@ -140,11 +140,14 @@ export function useOnboardingStepTwoForm({
 }: UseOnboardingStepTwoFormOptions): OnboardingStepTwoFormApi {
   const t = useTranslations('auth')
   const tCommon = useTranslations('common')
+  const activeLocaleRef = useRef(activeLocale)
+  useLayoutEffect(() => {
+    activeLocaleRef.current = activeLocale
+  }, [activeLocale])
   const createStoreSchema = useMemo(
     () => buildCreateStoreOnboardingSchema(t, tCommon),
     [t, tCommon],
   )
-
   return useForm<
     CreateStoreOnboardingInput,
     undefined,
@@ -169,7 +172,7 @@ export function useOnboardingStepTwoForm({
         document.getElementById('store-phone')?.focus()
         return
       }
-
+      const currentLocale = activeLocaleRef.current
       const normalizedPhone = value.phone.trim() ? normalizeWaNumber(value.phone.trim()) : ''
       const candidatePayload: CreateStoreOnboardingInput = {
         name: value.name.trim(),
@@ -180,14 +183,13 @@ export function useOnboardingStepTwoForm({
         googleMapsUrl: value.googleMapsUrl,
         googlePlaceId: value.googlePlaceId,
         googlePlaceTypes: value.googlePlaceTypes,
-        locale: activeLocale,
+        locale: currentLocale,
         operatingHours: value.operatingHours,
         phone: normalizedPhone,
         slug: value.slug.trim().toLowerCase(),
         timeZone: value.timeZone ?? DEFAULT_TIME_ZONE,
         transactionIntent: value.transactionIntent,
       }
-
       const parsed = createStoreSchema.safeParse(candidatePayload)
       if (!parsed.success) {
         const fields = toFormFieldErrorsFromIssues(parsed.error.issues)
@@ -201,11 +203,16 @@ export function useOnboardingStepTwoForm({
       if (!outcome.ok) {
         if (outcome.serverErrors) {
           formApi.setErrorMap({ onServer: outcome.serverErrors })
+          focusFirstStep2ErrorField(fieldKey =>
+            Boolean(outcome.serverErrors?.fields[fieldKey]?.length),
+          )
         }
         return
       }
 
-      formApi.reset(createDefaultStep2Values(activeLocale))
+      if (!outcome.preserveValues) {
+        formApi.reset(createDefaultStep2Values(currentLocale))
+      }
       onSubmitSuccess()
     },
     onSubmitInvalid: ({ formApi }) => {

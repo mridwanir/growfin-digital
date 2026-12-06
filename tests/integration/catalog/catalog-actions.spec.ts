@@ -423,6 +423,58 @@ describe('reorderProductCategoriesAction seam', () => {
     ])
     expect(revalidatePath).toHaveBeenCalledWith('/dashboard/products/categories')
   })
+
+  it('persists batched 20-category Move-to-top and Move-to-bottom permutations atomically', async () => {
+    const paidUserId = crypto.randomUUID()
+    const paidFixture = await createTestTenant({
+      packageTier: 'growth',
+      status: 'published',
+      userId: paidUserId,
+    })
+    try {
+      const inserted = await db
+        .insert(categories)
+        .values(
+          Array.from({ length: 20 }, (_, idx) => ({
+            name: `Category ${String(idx + 1).padStart(2, '0')}`,
+            organizationId: paidFixture.tenantId,
+            slug: `category-${idx + 1}`,
+            sortOrder: idx,
+          })),
+        )
+        .returning()
+
+      vi.spyOn(auth, 'getSession').mockResolvedValue(
+        createMerchantSession({
+          activeOrganizationId: paidFixture.tenantId,
+          userId: paidUserId,
+        }),
+      )
+
+      const initialIds = inserted.map(row => row.id)
+      const moveLastToTopIds = [initialIds[19], ...initialIds.slice(0, 19)]
+      const topResult = await reorderProductCategoriesAction({ orderedIds: moveLastToTopIds })
+      expect(topResult.data?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual(
+        moveLastToTopIds.map((id, sortOrder) => ({ id, sortOrder })),
+      )
+
+      const moveTopToBottomIds = [...moveLastToTopIds.slice(1), moveLastToTopIds[0]]
+      const bottomResult = await reorderProductCategoriesAction({
+        orderedIds: moveTopToBottomIds,
+      })
+      expect(bottomResult.data?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual(
+        moveTopToBottomIds.map((id, sortOrder) => ({ id, sortOrder })),
+      )
+
+      const persisted = await getTenantCategories(paidFixture.tenantId, paidUserId)
+      expect(persisted?.map(item => ({ id: item.id, sortOrder: item.sortOrder }))).toEqual(
+        initialIds.map((id, sortOrder) => ({ id, sortOrder })),
+      )
+    } finally {
+      await paidFixture.cleanup()
+      await db.delete(user).where(eq(user.id, paidUserId))
+    }
+  })
 })
 
 describe('createProductAction & SKU uniqueness & foreign categoryId seam', () => {

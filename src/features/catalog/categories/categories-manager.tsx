@@ -5,11 +5,13 @@ import type { CatalogCategory } from '../types'
 import {
   AlertCircle,
   ArrowDown,
+  ArrowDownToLine,
   ArrowLeft,
   ArrowUp,
+  ArrowUpToLine,
   ChevronRight,
   FolderTree,
-  GripVertical,
+  MoreHorizontal,
   Pencil,
   Plus,
   Search,
@@ -17,12 +19,18 @@ import {
 } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { useMemo, useOptimistic, useState, useTransition } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Empty,
   EmptyContent,
@@ -40,6 +48,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { toast } from '@/components/ui/toast'
 import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
@@ -57,6 +66,9 @@ interface FormDialogState {
   mode: 'create' | 'edit'
   open: boolean
 }
+
+const REORDER_BATCH_DEBOUNCE_MS = 300
+const LONG_CATEGORY_LIST_THRESHOLD = 15
 
 function sortCategoriesByOrder(list: CatalogCategory[]): CatalogCategory[] {
   return [...list].toSorted((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
@@ -83,17 +95,13 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
   const [categories, setCategories] = useState<CatalogCategory[]>(() =>
     sortCategoriesByOrder(initialCategories),
   )
-  const [optimisticCategories, applyOptimisticReorder] = useOptimistic(
-    categories,
-    (_current, nextOrder: CatalogCategory[]) => nextOrder,
-  )
+  const committedCategoriesRef = useRef<CatalogCategory[]>(sortCategoriesByOrder(initialCategories))
+  const pendingTargetOrderRef = useRef<CatalogCategory[] | null>(null)
+  const reorderTimerRef = useRef<number | undefined>(undefined)
+  const isPersistingRef = useRef(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [reorderError, setReorderError] = useState<string | null>(null)
   const [statusAnnouncement, setStatusAnnouncement] = useState('')
-  const [isReordering, startReorderTransition] = useTransition()
-
-  const [draggedCategoryId, setDraggedCategoryId] = useState<string | null>(null)
-  const [dragOverCategoryId, setDragOverCategoryId] = useState<string | null>(null)
 
   const [formDialog, setFormDialog] = useState<FormDialogState>({
     mode: 'create',
@@ -101,111 +109,142 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
   })
   const [deletingCategory, setDeletingCategory] = useState<CatalogCategory | null>(null)
 
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(reorderTimerRef.current)
+      reorderTimerRef.current = undefined
+    }
+  }, [])
+
   const normalizedQuery = searchQuery.trim().toLowerCase()
   const isFiltered = normalizedQuery.length > 0
 
   const filteredCategories = useMemo(() => {
     if (!isFiltered) {
-      return optimisticCategories
+      return categories
     }
-    return optimisticCategories.filter(
+    return categories.filter(
       category =>
         category.name.toLowerCase().includes(normalizedQuery) ||
         category.slug.toLowerCase().includes(normalizedQuery),
     )
-  }, [isFiltered, normalizedQuery, optimisticCategories])
+  }, [categories, isFiltered, normalizedQuery])
 
   const categoryCount = categories.length
   const isAtCap = categoryCount >= maxCategories
+  const supportsJumpReorder =
+    maxCategories > LONG_CATEGORY_LIST_THRESHOLD || categories.length > LONG_CATEGORY_LIST_THRESHOLD
 
-  function commitReorder(nextOrdered: CatalogCategory[]) {
-    setReorderError(null)
+  async function flushPendingReorder() {
+    if (isPersistingRef.current) {
+      return
+    }
+    const targetOrder = pendingTargetOrderRef.current
+    if (!targetOrder) {
+      return
+    }
+
+    isPersistingRef.current = true
     setStatusAnnouncement(t('reorderSaving'))
 
-    startReorderTransition(async () => {
-      applyOptimisticReorder(nextOrdered)
-
+    try {
       const result = await reorderProductCategoriesAction({
-        orderedIds: nextOrdered.map(item => item.id),
+        orderedIds: targetOrder.map(item => item.id),
       })
+
       if (result.data === undefined) {
-        setReorderError(getActionErrorMessage(result, t('reorderErrorFallback')))
-        setStatusAnnouncement('')
+        if (pendingTargetOrderRef.current === targetOrder) {
+          pendingTargetOrderRef.current = null
+          setCategories(committedCategoriesRef.current)
+          setReorderError(getActionErrorMessage(result, t('reorderErrorFallback')))
+          setStatusAnnouncement('')
+        }
         return
       }
 
-      setCategories(sortCategoriesByOrder(result.data))
-      setStatusAnnouncement(t('reorderSaved'))
-    })
+      const persisted = sortCategoriesByOrder(result.data)
+      committedCategoriesRef.current = persisted
+
+      if (pendingTargetOrderRef.current === targetOrder) {
+        pendingTargetOrderRef.current = null
+        setCategories(persisted)
+        setStatusAnnouncement(t('reorderSaved'))
+        toast.add({
+          type: 'success',
+          title: t('reorderSaved'),
+        })
+      }
+    } finally {
+      isPersistingRef.current = false
+      if (pendingTargetOrderRef.current !== null && reorderTimerRef.current === undefined) {
+        void flushPendingReorder()
+      }
+    }
+  }
+
+  function scheduleReorderPersist(
+    nextOrder: CatalogCategory[],
+    movedName: string,
+    toIndex: number,
+  ) {
+    setCategories(nextOrder)
+    setReorderError(null)
+    setStatusAnnouncement(
+      t('reorderMoved', {
+        name: movedName,
+        position: formatter.number(toIndex + 1),
+        total: formatter.number(nextOrder.length),
+      }),
+    )
+
+    pendingTargetOrderRef.current = nextOrder
+    window.clearTimeout(reorderTimerRef.current)
+    reorderTimerRef.current = window.setTimeout(() => {
+      reorderTimerRef.current = undefined
+      void flushPendingReorder()
+    }, REORDER_BATCH_DEBOUNCE_MS)
   }
 
   function handleMove(index: number, direction: 'down' | 'up') {
-    if (isFiltered || isReordering) {
+    if (isFiltered) {
       return
     }
     const targetIndex = direction === 'up' ? index - 1 : index + 1
-    if (targetIndex < 0 || targetIndex >= optimisticCategories.length) {
+    const movedCategory = categories[index]
+    if (!movedCategory || targetIndex < 0 || targetIndex >= categories.length) {
       return
     }
-    const nextOrder = reorderListByIndices(optimisticCategories, index, targetIndex)
-    commitReorder(nextOrder)
+    const nextOrder = reorderListByIndices(categories, index, targetIndex)
+    scheduleReorderPersist(nextOrder, movedCategory.name, targetIndex)
   }
 
-  function handleDragStart(event: React.DragEvent<HTMLTableRowElement>, categoryId: string) {
-    if (isFiltered || isReordering) {
-      event.preventDefault()
+  function handleMoveToEdge(index: number, edge: 'bottom' | 'top') {
+    if (isFiltered) {
       return
     }
-    setDraggedCategoryId(categoryId)
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', categoryId)
-  }
-
-  function handleDragOver(event: React.DragEvent<HTMLTableRowElement>, categoryId: string) {
-    if (isFiltered || isReordering || !draggedCategoryId || draggedCategoryId === categoryId) {
+    const targetIndex = edge === 'top' ? 0 : categories.length - 1
+    const movedCategory = categories[index]
+    if (!movedCategory || index === targetIndex || targetIndex < 0) {
       return
     }
-    event.preventDefault()
-    event.dataTransfer.dropEffect = 'move'
-    if (dragOverCategoryId !== categoryId) {
-      setDragOverCategoryId(categoryId)
-    }
-  }
-
-  function handleDrop(event: React.DragEvent<HTMLTableRowElement>, targetCategoryId: string) {
-    event.preventDefault()
-    const sourceId = draggedCategoryId || event.dataTransfer.getData('text/plain')
-    setDraggedCategoryId(null)
-    setDragOverCategoryId(null)
-
-    if (isFiltered || isReordering || !sourceId || sourceId === targetCategoryId) {
-      return
-    }
-
-    const fromIndex = optimisticCategories.findIndex(item => item.id === sourceId)
-    const toIndex = optimisticCategories.findIndex(item => item.id === targetCategoryId)
-    if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
-      return
-    }
-
-    commitReorder(reorderListByIndices(optimisticCategories, fromIndex, toIndex))
-  }
-
-  function handleDragEnd() {
-    setDraggedCategoryId(null)
-    setDragOverCategoryId(null)
+    const nextOrder = reorderListByIndices(categories, index, targetIndex)
+    scheduleReorderPersist(nextOrder, movedCategory.name, targetIndex)
   }
 
   function handleCategorySaved(saved: CatalogCategory) {
-    setCategories(prev => {
+    const applySaved = (prev: CatalogCategory[]) => {
       const exists = prev.some(item => item.id === saved.id)
       const next = exists
         ? prev.map(item => (item.id === saved.id ? saved : item))
         : [...prev, saved]
       return sortCategoriesByOrder(next)
-    })
+    }
+    committedCategoriesRef.current = applySaved(committedCategoriesRef.current)
+    if (pendingTargetOrderRef.current !== null) {
+      pendingTargetOrderRef.current = applySaved(pendingTargetOrderRef.current)
+    }
+    setCategories(applySaved)
   }
-
   const nextSortOrder =
     categories.length > 0 ? Math.max(...categories.map(item => item.sortOrder)) + 1 : 0
 
@@ -395,43 +434,18 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
               </TableHeader>
               <TableBody>
                 {filteredCategories.map((category, visibleIndex) => {
-                  const isDraggable = !isFiltered && !isReordering
-                  const isDragged = draggedCategoryId === category.id
-                  const isDropTarget = dragOverCategoryId === category.id
                   const isFirst = isFiltered || visibleIndex === 0
                   const isLast = isFiltered || visibleIndex === filteredCategories.length - 1
 
                   return (
-                    <TableRow
-                      key={category.id}
-                      draggable={isDraggable}
-                      onDragEnd={handleDragEnd}
-                      onDragOver={event => handleDragOver(event, category.id)}
-                      onDragStart={event => handleDragStart(event, category.id)}
-                      onDrop={event => handleDrop(event, category.id)}
-                      className={[
-                        isDragged ? 'opacity-45' : '',
-                        isDropTarget ? 'bg-accent-subtle hover:bg-accent-subtle' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                    >
+                    <TableRow key={category.id}>
                       <TableCell className="py-3 pr-4 pl-0 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <span
-                            aria-hidden="true"
-                            className={
-                              isDraggable
-                                ? 'text-secondary cursor-grab p-1 active:cursor-grabbing'
-                                : 'text-disabled p-1'
-                            }
-                          >
-                            <GripVertical className="size-4" />
-                          </span>
                           <Button
+                            focusableWhenDisabled
                             aria-label={t('moveUpLabel', { name: category.name })}
                             className="text-secondary hover:text-primary"
-                            disabled={isFirst || isReordering}
+                            disabled={isFirst}
                             size="icon-sm"
                             type="button"
                             variant="ghost"
@@ -440,9 +454,10 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                             <ArrowUp aria-hidden="true" />
                           </Button>
                           <Button
+                            focusableWhenDisabled
                             aria-label={t('moveDownLabel', { name: category.name })}
                             className="text-secondary hover:text-primary"
-                            disabled={isLast || isReordering}
+                            disabled={isLast}
                             size="icon-sm"
                             type="button"
                             variant="ghost"
@@ -450,6 +465,41 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                           >
                             <ArrowDown aria-hidden="true" />
                           </Button>
+                          {supportsJumpReorder && (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    focusableWhenDisabled
+                                    aria-label={t('orderMenuLabel', { name: category.name })}
+                                    className="text-secondary hover:text-primary"
+                                    disabled={isFiltered}
+                                    size="icon-sm"
+                                    type="button"
+                                    variant="ghost"
+                                  >
+                                    <MoreHorizontal aria-hidden="true" />
+                                  </Button>
+                                }
+                              />
+                              <DropdownMenuContent align="start" className="w-auto min-w-44">
+                                <DropdownMenuItem
+                                  disabled={isFirst}
+                                  onClick={() => handleMoveToEdge(visibleIndex, 'top')}
+                                >
+                                  <ArrowUpToLine aria-hidden="true" />
+                                  <span>{t('moveToTop')}</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={isLast}
+                                  onClick={() => handleMoveToEdge(visibleIndex, 'bottom')}
+                                >
+                                  <ArrowDownToLine aria-hidden="true" />
+                                  <span>{t('moveToBottom')}</span>
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          )}
                         </div>
                       </TableCell>
 
@@ -515,7 +565,17 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
       <DeleteCategoryDialog
         category={deletingCategory}
         open={deletingCategory !== null}
-        onDeleted={deletedId => setCategories(prev => prev.filter(item => item.id !== deletedId))}
+        onDeleted={deletedId => {
+          committedCategoriesRef.current = committedCategoriesRef.current.filter(
+            item => item.id !== deletedId,
+          )
+          if (pendingTargetOrderRef.current !== null) {
+            pendingTargetOrderRef.current = pendingTargetOrderRef.current.filter(
+              item => item.id !== deletedId,
+            )
+          }
+          setCategories(prev => prev.filter(item => item.id !== deletedId))
+        }}
         onOpenChange={open => {
           if (!open) {
             setDeletingCategory(null)

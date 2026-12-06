@@ -10,7 +10,7 @@ import type {
 import type { Tenant } from '@/features/auth/server'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
-import { and, count, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
 
@@ -315,12 +315,17 @@ export const reorderProductCategoriesAction = tenantActionClient
         return true
       }
 
-      for (const [index, id] of ids.entries()) {
-        await tx
-          .update(categories)
-          .set({ sortOrder: index })
-          .where(and(eq(categories.id, id), eq(categories.organizationId, ctx.tenant.id)))
-      }
+      const sortOrderCases = sql.join(
+        ids.map((id, index) => sql`WHEN ${categories.id} = ${id} THEN CAST(${index} AS integer)`),
+        sql` `,
+      )
+
+      await tx
+        .update(categories)
+        .set({
+          sortOrder: sql<number>`CASE ${sortOrderCases} ELSE ${categories.sortOrder} END`,
+        })
+        .where(and(eq(categories.organizationId, ctx.tenant.id), inArray(categories.id, ids)))
 
       return false
     })

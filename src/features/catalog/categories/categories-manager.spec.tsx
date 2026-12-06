@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
+import { toast, Toaster } from '@/components/ui/toast'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import {
@@ -63,9 +64,14 @@ function renderCategoriesManager(
         common: messages.common,
       }}
     >
-      <div className="bg-page p-6">
-        <CategoriesManager initialCategories={initialCategories} maxCategories={maxCategories} />
-      </div>
+      <Toaster
+        closeLabel={messages.common.toast.closeLabel}
+        viewportLabel={messages.common.toast.viewportLabel}
+      >
+        <div className="bg-page p-6">
+          <CategoriesManager initialCategories={initialCategories} maxCategories={maxCategories} />
+        </div>
+      </Toaster>
     </NextIntlClientProvider>,
   )
 }
@@ -73,6 +79,7 @@ function renderCategoriesManager(
 describe('CategoriesManager component suite', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    toast.close()
   })
 
   it('renders quota badge, plain slugs without /categories/ prefix or visibility switches, and gates creation at cap', async () => {
@@ -99,6 +106,30 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByText('whole-bean-coffee')).toBeVisible()
     await expect.element(page.getByText('/categories/')).not.toBeInTheDocument()
     await expect.element(page.getByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('omits HTML5 draggable rows and decorative grip icons while keeping non-overlapping 44x44 mobile touch targets', async () => {
+    await page.viewport(375, 812)
+    await renderCategoriesManager(MOCK_CATEGORIES, 5)
+
+    expect(document.querySelectorAll('tr[draggable="true"]')).toHaveLength(0)
+    expect(document.querySelectorAll('svg.lucide-grip-vertical')).toHaveLength(0)
+
+    const moveUpBtn = page.getByRole('button', { name: 'Move Cold Drinks up' }).element()
+    const moveDownBtn = page.getByRole('button', { name: 'Move Cold Drinks down' }).element()
+
+    const upAfter = window.getComputedStyle(moveUpBtn, '::after')
+    const downAfter = window.getComputedStyle(moveDownBtn, '::after')
+    expect(Number.parseFloat(upAfter.width)).toBe(44)
+    expect(Number.parseFloat(upAfter.height)).toBe(44)
+    expect(Number.parseFloat(downAfter.width)).toBe(44)
+    expect(Number.parseFloat(downAfter.height)).toBe(44)
+
+    const upRect = moveUpBtn.getBoundingClientRect()
+    const downRect = moveDownBtn.getBoundingClientRect()
+    // 32px visible buttons + gap-3 (12px) => 6px + 6px = 12px overhang edge-to-edge without overlap
+    expect(downRect.left - upRect.right).toBeGreaterThanOrEqual(12)
+    await page.viewport(1280, 720)
   })
 
   it('filters categories client-side by name or slug and shows filtered empty state', async () => {
@@ -140,6 +171,7 @@ describe('CategoriesManager component suite', () => {
 
     await moveFirstDown.click()
 
+    await expect.poll(() => vi.mocked(reorderProductCategoriesAction).mock.calls.length).toBe(1)
     expect(reorderProductCategoriesAction).toHaveBeenCalledWith({
       orderedIds: ['cat-2', 'cat-1', 'cat-3'],
     })
@@ -154,11 +186,157 @@ describe('CategoriesManager component suite', () => {
 
     await page.getByRole('button', { name: 'Move Cold Drinks down' }).click()
 
+    await expect.poll(() => vi.mocked(reorderProductCategoriesAction).mock.calls.length).toBe(2)
     expect(reorderProductCategoriesAction).toHaveBeenLastCalledWith({
       orderedIds: ['cat-1', 'cat-2', 'cat-3'],
     })
     await expect.element(page.getByRole('alert')).toHaveTextContent('Failed to reorder categories')
     await expect.element(page.getByRole('button', { name: 'Move Cold Drinks up' })).toBeDisabled()
+  })
+
+  it('retains keyboard focus on ArrowUp/ArrowDown across async saving and list boundaries via aria-disabled', async () => {
+    const deferred = Promise.withResolvers<{ data: CatalogCategory[] }>()
+    vi.mocked(reorderProductCategoriesAction).mockReturnValueOnce(deferred.promise)
+
+    await renderCategoriesManager(MOCK_CATEGORIES, 5)
+
+    const moveFirstUp = page.getByRole('button', { name: 'Move Whole Bean Coffee up' })
+    await expect.element(moveFirstUp).toHaveAttribute('aria-disabled', 'true')
+    expect(moveFirstUp.element().hasAttribute('disabled')).toBe(false)
+
+    const moveColdUp = page.getByRole('button', { name: 'Move Cold Drinks up' })
+    moveColdUp.element().focus()
+    await expect.element(moveColdUp).toHaveFocus()
+
+    await userEvent.keyboard('{Enter}')
+
+    // Focus must remain on the button while async save is pending and after hitting top boundary
+    await expect.element(moveColdUp).toHaveAttribute('aria-disabled', 'true')
+    expect(moveColdUp.element().hasAttribute('disabled')).toBe(false)
+    expect(document.activeElement).toBe(moveColdUp.element())
+
+    // Guarded Enter at boundary must not trigger another reorder
+    await userEvent.keyboard('{Enter}')
+
+    deferred.resolve({
+      data: [
+        { ...MOCK_CATEGORIES[1], sortOrder: 0 },
+        { ...MOCK_CATEGORIES[0], sortOrder: 1 },
+        { ...MOCK_CATEGORIES[2], sortOrder: 2 },
+      ],
+    })
+
+    await expect.poll(() => vi.mocked(reorderProductCategoriesAction).mock.calls.length).toBe(1)
+    expect(reorderProductCategoriesAction).toHaveBeenCalledWith({
+      orderedIds: ['cat-2', 'cat-1', 'cat-3'],
+    })
+    expect(document.activeElement).toBe(moveColdUp.element())
+  })
+
+  it('batches rapid reorder steps into one action call with role=status announcements and Toaster confirmation', async () => {
+    vi.mocked(reorderProductCategoriesAction).mockResolvedValueOnce({
+      data: [
+        { ...MOCK_CATEGORIES[1], sortOrder: 0 },
+        { ...MOCK_CATEGORIES[2], sortOrder: 1 },
+        { ...MOCK_CATEGORIES[0], sortOrder: 2 },
+      ],
+    })
+
+    await renderCategoriesManager(MOCK_CATEGORIES, 5)
+
+    const moveFirstDown = page.getByRole('button', { name: 'Move Whole Bean Coffee down' })
+    moveFirstDown.element().focus()
+    await expect.element(moveFirstDown).toHaveFocus()
+
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved Whole Bean Coffee to position 2 of 3')
+
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved Whole Bean Coffee to position 3 of 3')
+    await expect.element(moveFirstDown).toHaveAttribute('aria-disabled', 'true')
+    expect(document.activeElement).toBe(moveFirstDown.element())
+
+    await expect.poll(() => vi.mocked(reorderProductCategoriesAction).mock.calls.length).toBe(1)
+    expect(reorderProductCategoriesAction).toHaveBeenCalledTimes(1)
+    expect(reorderProductCategoriesAction).toHaveBeenCalledWith({
+      orderedIds: ['cat-2', 'cat-3', 'cat-1'],
+    })
+
+    await expect.element(page.getByRole('status')).toHaveTextContent('Category order updated')
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport.getByText('Category order updated')).toBeVisible()
+  })
+
+  it('omits Move to top and Move to bottom menu on free-tier category lists', async () => {
+    await renderCategoriesManager(MOCK_CATEGORIES, 5)
+    await expect
+      .element(page.getByRole('button', { name: 'More reorder actions for Pastries' }))
+      .not.toBeInTheDocument()
+  })
+
+  it('exposes accessible Move to top and Move to bottom row actions on paid-tier lists alongside ArrowUp/ArrowDown', async () => {
+    vi.mocked(reorderProductCategoriesAction)
+      .mockResolvedValueOnce({
+        data: [
+          { ...MOCK_CATEGORIES[2], sortOrder: 0 },
+          { ...MOCK_CATEGORIES[0], sortOrder: 1 },
+          { ...MOCK_CATEGORIES[1], sortOrder: 2 },
+        ],
+      })
+      .mockResolvedValueOnce({
+        data: [
+          { ...MOCK_CATEGORIES[0], sortOrder: 0 },
+          { ...MOCK_CATEGORIES[1], sortOrder: 1 },
+          { ...MOCK_CATEGORIES[2], sortOrder: 2 },
+        ],
+      })
+
+    await renderCategoriesManager(MOCK_CATEGORIES, 20)
+    const firstRowMenu = page.getByRole('button', {
+      name: 'More reorder actions for Whole Bean Coffee',
+    })
+    await firstRowMenu.click()
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Move to top' }))
+      .toHaveAttribute('aria-disabled', 'true')
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Move to bottom' }))
+      .not.toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{Escape}')
+
+    const lastRowMenu = page.getByRole('button', { name: 'More reorder actions for Pastries' })
+    await lastRowMenu.click()
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Move to bottom' }))
+      .toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('menuitem', { name: 'Move to top' }).click()
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved Pastries to position 1 of 3')
+    await expect.poll(() => vi.mocked(reorderProductCategoriesAction).mock.calls.length).toBe(1)
+    expect(reorderProductCategoriesAction).toHaveBeenLastCalledWith({
+      orderedIds: ['cat-3', 'cat-1', 'cat-2'],
+    })
+
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport.getByText('Category order updated')).toBeVisible()
+
+    await page.getByRole('button', { name: 'More reorder actions for Pastries' }).click()
+    await page.getByRole('menuitem', { name: 'Move to bottom' }).click()
+
+    await expect.poll(() => vi.mocked(reorderProductCategoriesAction).mock.calls.length).toBe(2)
+    expect(reorderProductCategoriesAction).toHaveBeenLastCalledWith({
+      orderedIds: ['cat-1', 'cat-2', 'cat-3'],
+    })
   })
 
   it('auto-syncs slug in CategoryFormDialog until manually edited, submits create/edit, and renders duplicate slug fieldErrors', async () => {
@@ -346,6 +524,18 @@ describe('CategoriesManager component suite', () => {
     await page.getByRole('button', { name: 'Hapus Whole Bean Coffee' }).click()
     await expect
       .element(page.getByText("Hapus 'Whole Bean Coffee'? 3 produk akan menjadi Tanpa Kategori."))
+      .toBeVisible()
+  })
+
+  it('renders Indonesian Move to top/bottom menu copy on paid-tier category lists', async () => {
+    await renderCategoriesManager(MOCK_CATEGORIES, 20, 'id')
+
+    await page.getByRole('button', { name: 'Aksi urutan lainnya untuk Pastries' }).click()
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Pindah ke paling atas' }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('menuitem', { name: 'Pindah ke paling bawah' }))
       .toBeVisible()
   })
 })

@@ -16,6 +16,7 @@ import type {
 
 import { createStore } from 'zustand/vanilla'
 
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
   getThemeManifest,
   getTrustedPreviewOrigin,
@@ -43,6 +44,7 @@ export const EDITOR_AUTOSAVE_DELAY_MS = 800
 
 export type ViewportMode = 'desktop' | 'mobile'
 export type SaveStatus = 'idle' | 'saved' | 'saving' | 'error'
+export type PublishDraftResult = 'published' | 'requires_plan' | 'failed'
 
 export interface DiscardDraftMessages {
   discardDraftFailed?: string
@@ -97,7 +99,7 @@ export interface EditorStoreState {
   flushPendingAutosave: () => void
   getPreviewWindow: () => Window | null
   moveBlock: (blockId: string, direction: 'up' | 'down') => void
-  publishDraft: (messages?: PublishDraftMessages) => Promise<boolean>
+  publishDraft: (messages?: PublishDraftMessages) => Promise<PublishDraftResult>
   redo: () => void
   reorderBlocks: (blocks: StorefrontBlock[]) => void
   resetFromDiscard: (snapshot: EditorSnapshot, updatedAt: Date) => void
@@ -531,7 +533,7 @@ export function createEditorStore({
         })
 
         try {
-          const { blocks, theme } = get()
+          const { blocks, tenant: currentTenant, theme } = get()
           const saveRes = await saveStorefrontDraftAction({
             blocks,
             theme,
@@ -542,29 +544,34 @@ export function createEditorStore({
               publishError: getActionErrorMessage(saveRes, saveBeforePublishFailed),
               saveStatus: 'error',
             })
-            return false
+            return 'failed'
           }
 
           set({ saveStatus: 'saved' })
+          if (resolveTenantEntitlements(toTenantEntitlementInput(currentTenant)).isDraftPreview) {
+            set({ isPublishing: false })
+            return 'requires_plan'
+          }
+
           const res = await publishStorefrontDraftAction()
           if (res.data !== undefined) {
             set({
               hasUnpublishedEdits: false,
               isPublishing: false,
             })
-            return true
+            return 'published'
           }
           set({
             isPublishing: false,
             publishError: getActionErrorMessage(res, publishDraftFailed),
           })
-          return false
+          return 'failed'
         } catch (err) {
           set({
             isPublishing: false,
             publishError: err instanceof Error ? err.message : publishDraftFailed,
           })
-          return false
+          return 'failed'
         }
       },
 

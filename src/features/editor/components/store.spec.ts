@@ -368,7 +368,7 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
 
     const published = await store.getState().publishDraft()
 
-    expect(published).toBe(true)
+    expect(published).toBe('published')
     expect(saveStorefrontDraftAction).toHaveBeenCalledTimes(1)
     expect(publishStorefrontDraftAction).toHaveBeenCalledTimes(1)
     expect(store.getState().hasUnpublishedEdits).toBe(false)
@@ -383,9 +383,69 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
       serverError: 'Save failed before publish',
     })
     const failedPublish = await store.getState().publishDraft()
-    expect(failedPublish).toBe(false)
+    expect(failedPublish).toBe('failed')
     expect(store.getState().saveStatus).toBe('error')
     expect(store.getState().publishError).toBe('Save failed before publish')
     expect(publishStorefrontDraftAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves draft without publishing and returns requires_plan for unpaid or draft-preview tenants', async () => {
+    const draftCases: Array<Pick<Tenant, 'packageTier' | 'status'>> = [
+      { packageTier: null, status: 'draft' },
+      { packageTier: null, status: 'published' },
+      { packageTier: 'starter', status: 'draft' },
+    ]
+
+    for (const draftCase of draftCases) {
+      vi.mocked(saveStorefrontDraftAction).mockClear()
+      vi.mocked(publishStorefrontDraftAction).mockClear()
+
+      const store = createEditorStore({
+        initialConfig,
+        initialHasDraftChanges: true,
+        tenant: {
+          ...mockTenant,
+          packageTier: draftCase.packageTier,
+          status: draftCase.status,
+        },
+      })
+
+      store.getState().updateBlockContent('blk-hero', { title: 'Draft For Checkout' })
+      await vi.advanceTimersByTimeAsync(200)
+
+      const result = await store.getState().publishDraft()
+
+      expect(result).toBe('requires_plan')
+      expect(saveStorefrontDraftAction).toHaveBeenCalledTimes(1)
+      expect(publishStorefrontDraftAction).not.toHaveBeenCalled()
+      expect(store.getState().saveStatus).toBe('saved')
+      expect(store.getState().hasUnpublishedEdits).toBe(true)
+      expect(store.getState().isPublishing).toBe(false)
+      expect(store.getState().publishError).toBeNull()
+
+      // No trailing autosave timer fires after gated publish
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(saveStorefrontDraftAction).toHaveBeenCalledTimes(1)
+    }
+
+    // Save failure on unpaid tenant returns failed with inline error and skips navigation
+    const unpaidStore = createEditorStore({
+      initialConfig,
+      initialHasDraftChanges: true,
+      tenant: {
+        ...mockTenant,
+        packageTier: null,
+        status: 'draft',
+      },
+    })
+    vi.mocked(saveStorefrontDraftAction).mockResolvedValueOnce({
+      serverError: 'Unable to save draft',
+    })
+    const failedResult = await unpaidStore.getState().publishDraft()
+    expect(failedResult).toBe('failed')
+    expect(unpaidStore.getState().saveStatus).toBe('error')
+    expect(unpaidStore.getState().publishError).toBe('Unable to save draft')
+    expect(unpaidStore.getState().isPublishing).toBe(false)
+    expect(publishStorefrontDraftAction).not.toHaveBeenCalled()
   })
 })

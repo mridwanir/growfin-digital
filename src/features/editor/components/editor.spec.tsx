@@ -54,6 +54,14 @@ function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
   )
 }
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+    replace: vi.fn(),
+  }),
+}))
+
 vi.mock('../actions', () => ({
   discardStorefrontDraftAction: vi.fn(),
   publishStorefrontDraftAction: vi.fn(),
@@ -534,8 +542,10 @@ describe('StorefrontEditor compound components and context', () => {
       data: mockInitialConfig,
     })
 
+    const paidTenant: Tenant = { ...mockTenant, packageTier: 'growth', status: 'published' }
+
     renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={paidTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
     )
@@ -588,8 +598,10 @@ describe('StorefrontEditor compound components and context', () => {
       serverError: 'Network connection lost during publish',
     })
 
+    const paidTenant: Tenant = { ...mockTenant, packageTier: 'growth', status: 'published' }
+
     const { rerender } = await renderEditor(
-      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={paidTenant}>
         <StorefrontEditor.Toolbar />
       </StorefrontEditor.Root>,
     )
@@ -627,7 +639,7 @@ describe('StorefrontEditor compound components and context', () => {
           closeLabel={idMessages.common.toast.closeLabel}
           viewportLabel={idMessages.common.toast.viewportLabel}
         >
-          <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+          <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={paidTenant}>
             <StorefrontEditor.Toolbar />
           </StorefrontEditor.Root>
         </Toaster>
@@ -1287,7 +1299,7 @@ describe('StorefrontEditor compound components and context', () => {
     mockSave.mockResolvedValue({ data: mockInitialConfig })
     mockPublish.mockResolvedValue({ data: mockInitialConfig })
 
-    const publishedTenant: Tenant = { ...mockTenant, status: 'published' }
+    const publishedTenant: Tenant = { ...mockTenant, packageTier: 'growth', status: 'published' }
 
     await renderEditor(
       <StorefrontEditor.Root

@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
-import { resolveTenantEntitlements } from '@/features/billing'
+import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import {
   buildStorefrontConfigSchema,
   DEFAULT_STOREFRONT_BLOCKS,
@@ -263,6 +263,12 @@ export const saveStorefrontDraftAction = tenantActionClient
 
 export const publishStorefrontDraftAction = tenantActionClient.action(
   async ({ ctx }): Promise<StorefrontConfig> => {
+    const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(ctx.tenant))
+    if (entitlements.isDraftPreview) {
+      const editorT = createLocaleTranslator(ctx.locale, 'editor')
+      returnServerError(editorT('errors.publishRequiresSubscription'))
+    }
+
     const publishedRecord = await db.transaction(async tx => {
       const [draft] = await tx
         .select()

@@ -46,6 +46,14 @@ function renderEditor(ui: ReactNode) {
   })
 }
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+    replace: vi.fn(),
+  }),
+}))
+
 vi.mock('../actions', () => ({
   discardStorefrontDraftAction: vi.fn(),
   publishStorefrontDraftAction: vi.fn(),

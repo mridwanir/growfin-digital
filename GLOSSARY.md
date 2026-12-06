@@ -10,6 +10,10 @@ This glossary defines the ubiquitous language for MeracikWeb's multi-tenant stor
 A merchant business entity with a dedicated slug, subscription tier, branding, and operational configuration.
 _Avoid_: Store, shop, merchant account, client, organization
 
+**Tenant Timezone**:
+The canonical Indonesian IANA timezone assigned to a tenant, limited to `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), or `Asia/Jayapura` (WIT), defaulting to `Asia/Jakarta`.
+_Avoid_: UTC+7, WIB offset, server timezone
+
 **Merchant**:
 An authenticated user who owns and manages a tenant through the merchant dashboard.
 _Avoid_: Seller, vendor, business owner, shopkeeper
@@ -121,7 +125,7 @@ A recorded interaction on a storefront, identified by tenant, event name, and ti
 _Avoid_: Tracking event, signal, hit, beacon
 
 **Visitor Hash**:
-A daily-rotating, non-reversible server-side identifier derived from IP, user agent, tenant ID, and a secret salt. It is not a persistent identity.
+A non-reversible server-side identifier derived from IP, user agent, tenant ID, and a secret salt, rotating daily at midnight in the tenant timezone. It is not a persistent identity.
 _Avoid_: Visitor ID, fingerprint, session ID
 
 **Acquisition**:

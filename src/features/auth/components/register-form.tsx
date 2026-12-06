@@ -1,5 +1,7 @@
 'use client'
 
+import type { AuthStepNumber } from './auth-split-shell'
+
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -27,6 +29,7 @@ export interface RegisterAccountViewProps {
   onRegistered?: () => void
   onSuccessRedirect?: boolean
   onSwitchToLogin?: () => void
+  step?: AuthStepNumber | null
 }
 
 export function RegisterAccountView({
@@ -35,6 +38,7 @@ export function RegisterAccountView({
   onRegistered,
   onSuccessRedirect = true,
   onSwitchToLogin,
+  step = null,
 }: RegisterAccountViewProps) {
   const router = useRouter()
   const t = useTranslations('auth')
@@ -120,7 +124,7 @@ export function RegisterAccountView({
   }
 
   return (
-    <AuthSplitShell contentWidth="narrow" showcaseVariant="register" step={3} onBack={onBack}>
+    <AuthSplitShell contentWidth="narrow" showcaseVariant="register" step={step} onBack={onBack}>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <h1 className="font-heading text-h2 text-primary font-semibold">{t('register.title')}</h1>

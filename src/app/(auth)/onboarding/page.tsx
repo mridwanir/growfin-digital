@@ -35,15 +35,7 @@ export default async function OnboardingPage({
       redirect('/dashboard')
     }
 
-    return (
-      <OnboardingWizard
-        initialPlan={planHint}
-        initialStep={1}
-        isAuthenticated={true}
-        userEmail={session.user.email}
-        userName={session.user.name}
-      />
-    )
+    return <OnboardingWizard initialPlan={planHint} initialStep={1} isAuthenticated={true} />
   }
 
   return <OnboardingWizard initialPlan={planHint} initialStep={1} isAuthenticated={false} />

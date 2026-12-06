@@ -39,8 +39,7 @@ import {
   updateTenantSettingsAction,
 } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
-import idAuthMessages from '@/lib/i18n/messages/id/auth.json'
-import idBillingMessages from '@/lib/i18n/messages/id/billing.json'
+import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -989,23 +988,13 @@ describe('Route Protection & Authorization Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
       expect(notFound).not.toHaveBeenCalled()
 
-      const IntlProvider = NextIntlClientProvider as React.ComponentType<{
-        children?: React.ReactNode
-        locale: 'id'
-        messages: { auth: typeof idAuthMessages }
-        timeZone: string
-      }>
-      const html = renderToStaticMarkup(
-        React.createElement(
-          IntlProvider,
-          {
-            locale: 'id',
-            messages: { auth: idAuthMessages },
-            timeZone: 'Asia/Jakarta',
-          },
-          element,
-        ),
-      )
+      const previewProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: element,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
+      const html = renderToStaticMarkup(React.createElement(NextIntlClientProvider, previewProps))
 
       expect(html).toContain(`src="/preview/${draftFixture.slug}"`)
       expect(html).toContain('sandbox="allow-scripts allow-same-origin allow-forms"')
@@ -1025,16 +1014,14 @@ describe('Route Protection & Authorization Seam', () => {
       const invalidPlanElement = await OnboardingPreviewPage({
         searchParams: Promise.resolve({ plan: 'enterprise' }),
       })
+      const invalidPlanProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: invalidPlanElement,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
       const invalidPlanHtml = renderToStaticMarkup(
-        React.createElement(
-          IntlProvider,
-          {
-            locale: 'id',
-            messages: { auth: idAuthMessages },
-            timeZone: 'Asia/Jakarta',
-          },
-          invalidPlanElement,
-        ),
+        React.createElement(NextIntlClientProvider, invalidPlanProps),
       )
       expect(invalidPlanHtml).toContain('href="/onboarding/publish"')
       expect(invalidPlanHtml).not.toContain('?plan=enterprise')
@@ -1139,7 +1126,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(redirect).toHaveBeenCalledWith('/onboarding')
     })
 
-    it('redirects already-paid active tenants on /onboarding/publish to /dashboard', async () => {
+    it('redirects already-paid active and expired published tenants on /onboarding/publish to /dashboard', async () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: paidFixture.tenantId,
@@ -1149,16 +1136,19 @@ describe('Route Protection & Authorization Seam', () => {
 
       await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
       expect(redirect).toHaveBeenCalledWith('/dashboard')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: expiredFixture.tenantId,
+          userId: expiredOwnerId,
+        }),
+      )
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
     })
 
-    it('renders ChoosePlanStep for draft and expired tenants with sanitized ?plan= forwarding', async () => {
-      const IntlProvider = NextIntlClientProvider as React.ComponentType<{
-        children?: React.ReactNode
-        locale: 'id'
-        messages: { auth: typeof idAuthMessages; billing: typeof idBillingMessages }
-        timeZone: string
-      }>
-
+    it('renders ChoosePlanStep for draft tenants with sanitized ?plan= forwarding', async () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: draftFixture.tenantId,
@@ -1172,16 +1162,14 @@ describe('Route Protection & Authorization Seam', () => {
       expect(redirect).not.toHaveBeenCalled()
       expect(notFound).not.toHaveBeenCalled()
 
+      const draftProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: draftElement,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
       const draftHtml = renderToStaticMarkup(
-        React.createElement(
-          IntlProvider,
-          {
-            locale: 'id',
-            messages: { auth: idAuthMessages, billing: idBillingMessages },
-            timeZone: 'Asia/Jakarta',
-          },
-          draftElement,
-        ),
+        React.createElement(NextIntlClientProvider, draftProps),
       )
 
       expect(draftHtml).toContain('href="/onboarding/preview"')
@@ -1193,29 +1181,27 @@ describe('Route Protection & Authorization Seam', () => {
 
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
-          activeOrganizationId: expiredFixture.tenantId,
-          userId: expiredOwnerId,
+          activeOrganizationId: draftFixture.tenantId,
+          userId: draftOwnerId,
         }),
       )
 
-      const expiredElement = await OnboardingPublishPage({
+      const invalidPlanElement = await OnboardingPublishPage({
         searchParams: Promise.resolve({ plan: 'enterprise' }),
       })
-      const expiredHtml = renderToStaticMarkup(
-        React.createElement(
-          IntlProvider,
-          {
-            locale: 'id',
-            messages: { auth: idAuthMessages, billing: idBillingMessages },
-            timeZone: 'Asia/Jakarta',
-          },
-          expiredElement,
-        ),
+      const invalidPlanProps: React.ComponentProps<typeof NextIntlClientProvider> = {
+        children: invalidPlanElement,
+        locale: 'id',
+        messages: getTestMessagesForLocale('id'),
+        timeZone: 'Asia/Jakarta',
+      }
+      const invalidPlanHtml = renderToStaticMarkup(
+        React.createElement(NextIntlClientProvider, invalidPlanProps),
       )
 
-      expect(expiredHtml).toContain(expiredFixture.slug)
-      expect(expiredHtml).toContain('Dipilih · Scale')
-      expect(expiredHtml).toContain('Scale · Rp')
+      expect(invalidPlanHtml).toContain(draftFixture.slug)
+      expect(invalidPlanHtml).toContain('Dipilih · Scale')
+      expect(invalidPlanHtml).toContain('Scale · Rp')
     })
   })
 })

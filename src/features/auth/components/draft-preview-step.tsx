@@ -6,7 +6,7 @@ import type { RegisterablePlan } from '../utils'
 import { ArrowRight, Eye, Monitor, Pencil, Smartphone } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 
 import { BrandMark, MeracikWordmark } from '@/components/brand'
 import { PlatformLocaleSwitcher } from '@/components/shared/platform-locale-switcher'
@@ -16,7 +16,7 @@ import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 
-import { persistSelectedPlan, readSelectedPlan } from '../onboarding-draft'
+import { persistSelectedPlan, useSelectedPlan } from '../onboarding-draft'
 import { sanitizePlanHint } from '../utils'
 
 export interface DraftPreviewStepProps {
@@ -30,10 +30,6 @@ export interface DraftPreviewStepProps {
 
 type PreviewViewport = 'desktop' | 'mobile'
 
-function subscribeNoop() {
-  return () => {}
-}
-
 export function DraftPreviewStep({
   baseDomain = DEFAULT_BASE_DOMAIN,
   initialPlan = null,
@@ -44,7 +40,7 @@ export function DraftPreviewStep({
   const sanitizedInitialPlan = sanitizePlanHint(initialPlan)
 
   const [viewport, setViewport] = useState<PreviewViewport>('desktop')
-  const storedPlan = useSyncExternalStore(subscribeNoop, readSelectedPlan, () => null)
+  const storedPlan = useSelectedPlan()
   useEffect(() => {
     if (sanitizedInitialPlan) {
       persistSelectedPlan(sanitizedInitialPlan)

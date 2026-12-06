@@ -45,13 +45,19 @@ export type { CreateStoreOnboardingInput }
 
 const slugValidationErrorSchema = z.object({ slug: z.string() })
 
-export interface CreateStoreOnboardingData {
-  aiSeedSucceeded: boolean
-  redirectUrl: string
-  slug: string
-  tenant: Tenant
-  tenantId: string
-}
+export type CreateStoreOnboardingData =
+  | {
+      message: string
+      outcome: 'already_has_tenant'
+    }
+  | {
+      aiSeedSucceeded: boolean
+      outcome: 'created'
+      redirectUrl: string
+      slug: string
+      tenant: Tenant
+      tenantId: string
+    }
 
 async function generateOnboardingSeedSafely(params: {
   address: string | null
@@ -139,7 +145,10 @@ export const createStoreOnboardingAction = authActionClient
 
     const existingTenants = await getMerchantTenants(ctx.user.id)
     if (existingTenants.length > 0) {
-      throw new ActionTenantError(t('onboarding.errors.alreadyHasTenant'))
+      return {
+        message: t('onboarding.errors.alreadyHasTenant'),
+        outcome: 'already_has_tenant',
+      }
     }
 
     if (isReservedSlug(normalizedSlug)) {
@@ -240,6 +249,7 @@ export const createStoreOnboardingAction = authActionClient
 
       return {
         aiSeedSucceeded: Boolean(seed),
+        outcome: 'created',
         redirectUrl: '/onboarding/preview',
         slug: createdOrg.slug,
         tenant: createdOrg,

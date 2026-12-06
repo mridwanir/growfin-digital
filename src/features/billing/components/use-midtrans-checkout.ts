@@ -7,7 +7,7 @@ import type {
 } from '../snap-client'
 
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import {
   DEFAULT_VERIFY_POLL_INTERVAL_MS,
@@ -51,6 +51,12 @@ export function useMidtransCheckout({
     return () => {
       isMountedRef.current = false
       isCheckoutActiveRef.current = false
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    return () => {
+      setFeedback(null)
     }
   }, [])
 

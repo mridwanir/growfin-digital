@@ -60,7 +60,7 @@ declare const messages: {
     imageAlt: 'Tampilan 3D editor etalase MeracikWeb untuk menyesuaikan tema dan produk'
     primaryCta: 'Buat dan pratinjau gratis'
     secondaryCta: 'Lihat harga'
-    subhead: 'Siapkan detail usaha dari Google Maps, jelajahi Draft Preview etalase Anda, dan publikasikan dalam hitungan menit.'
+    subhead: 'Siapkan detail usaha dari Google Maps, jelajahi Pratinjau Draf etalase Anda, dan publikasikan dalam hitungan menit.'
   }
   footer: {
     contactEmail: 'Email'
@@ -101,7 +101,7 @@ declare const messages: {
         question: 'Bagaimana cara aktivasi dan perpanjangan domain kustom .com dan .id?'
       }
       draftStatus: {
-        answer: 'Setiap etalase baru dimulai dalam mode Draft Preview agar Anda bisa memeriksa katalog dan tampilan dengan aman. Pilih paket Starter, Growth, atau Scale di menu Paket & Tagihan, selesaikan pembayaran Midtrans, lalu klik Publikasikan di Editor Etalase untuk menayangkan tautan .meracikweb.id Anda.'
+        answer: 'Setiap etalase baru dimulai dalam mode Pratinjau Draf agar Anda bisa memeriksa katalog dan tampilan dengan aman. Pilih paket Starter, Growth, atau Scale di menu Paket & Tagihan, selesaikan pembayaran Midtrans, lalu klik Publikasikan di Editor Etalase untuk menayangkan tautan .meracikweb.id Anda.'
         question: 'Mengapa etalase saya masih berstatus Draft dan belum tayang di .meracikweb.id?'
       }
       whatsappButton: {
@@ -112,7 +112,7 @@ declare const messages: {
     guides: {
       billing: {
         ctaLabel: 'Lihat paket & tagihan'
-        description: 'Bandingkan Draft Preview, Starter, Growth, Scale, dan Enterprise, upgrade dengan selisih harga, dan klaim domain .com atau .id.'
+        description: 'Bandingkan Pratinjau Draf, Starter, Growth, Scale, dan Enterprise, upgrade dengan selisih harga, dan klaim domain .com atau .id.'
         title: 'Paket, pembayaran Midtrans & domain kustom'
       }
       editor: {

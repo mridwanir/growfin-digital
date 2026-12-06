@@ -1,7 +1,11 @@
 'use client'
 
 import type { TenantEntitlementSource } from '../policy'
-import type { CheckoutSettlementResult, SelfServeSubscriptionTier } from '../snap-client'
+import type {
+  CheckoutFeedbackState,
+  CheckoutSettlementResult,
+  SelfServeSubscriptionTier,
+} from '../snap-client'
 
 import {
   AlertCircle,
@@ -96,25 +100,16 @@ export interface SubscriptionPlanGridProps {
   verifyPollIntervalMs?: number
 }
 
-export function SubscriptionPlanGrid({
-  actionMode = 'checkout',
-  className,
-  featuredAppearance = 'default',
-  midtransClientKey = '',
-  midtransIsProduction = false,
-  onPaymentError,
-  onPaymentPending,
-  onPaymentSuccess,
-  onSelectTier,
-  pendingTier,
-  selectedBadgeLabel,
-  selectedButtonLabel,
-  selectedTier,
-  showFeedback = false,
-  tenant,
-  verifyPollIntervalMs = DEFAULT_VERIFY_POLL_INTERVAL_MS,
-}: SubscriptionPlanGridProps) {
-  const t = useTranslations('billing')
+function CheckoutSubscriptionPlanGrid(props: SubscriptionPlanGridProps) {
+  const {
+    midtransClientKey = '',
+    midtransIsProduction = false,
+    onPaymentError,
+    onPaymentPending,
+    onPaymentSuccess,
+    pendingTier,
+    verifyPollIntervalMs = DEFAULT_VERIFY_POLL_INTERVAL_MS,
+  } = props
   const internalCheckout = useMidtransCheckout({
     midtransClientKey,
     midtransIsProduction,
@@ -124,8 +119,46 @@ export function SubscriptionPlanGrid({
     onSuccess: onPaymentSuccess,
   })
 
-  const effectivePendingTier =
-    pendingTier !== undefined ? pendingTier : internalCheckout.pendingTier
+  return (
+    <SubscriptionPlanGridContent
+      {...props}
+      internalFeedback={internalCheckout.feedback}
+      pendingTier={pendingTier !== undefined ? pendingTier : internalCheckout.pendingTier}
+      onStartCheckout={tier => {
+        void internalCheckout.startCheckout(tier)
+      }}
+    />
+  )
+}
+
+export function SubscriptionPlanGrid(props: SubscriptionPlanGridProps) {
+  if (props.actionMode === 'select') {
+    return <SubscriptionPlanGridContent {...props} internalFeedback={null} />
+  }
+  return <CheckoutSubscriptionPlanGrid {...props} />
+}
+
+interface SubscriptionPlanGridContentProps extends SubscriptionPlanGridProps {
+  internalFeedback: CheckoutFeedbackState
+  onStartCheckout?: (tier: SelfServeSubscriptionTier) => void
+}
+
+function SubscriptionPlanGridContent({
+  actionMode = 'checkout',
+  className,
+  featuredAppearance = 'default',
+  internalFeedback,
+  onSelectTier,
+  onStartCheckout,
+  pendingTier,
+  selectedBadgeLabel,
+  selectedButtonLabel,
+  selectedTier,
+  showFeedback = false,
+  tenant,
+}: SubscriptionPlanGridContentProps) {
+  const t = useTranslations('billing')
+  const effectivePendingTier = pendingTier ?? null
   const entitlementInput = toTenantEntitlementInput(tenant)
   const entitlements = resolveTenantEntitlements(entitlementInput)
 
@@ -134,7 +167,7 @@ export function SubscriptionPlanGrid({
       onSelectTier(tier)
       return
     }
-    void internalCheckout.startCheckout(tier)
+    onStartCheckout?.(tier)
   }
 
   const isActiveLifetimePlan =
@@ -245,29 +278,29 @@ export function SubscriptionPlanGrid({
   }
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      {showFeedback && internalCheckout.feedback?.kind === 'success' && (
+      {showFeedback && internalFeedback?.kind === 'success' && (
         <Alert className="border-success-border bg-success-subtle text-success-text">
           <CheckCircle2 className="size-4" />
           <AlertTitle className="font-semibold">{t('checkout.success')}</AlertTitle>
         </Alert>
       )}
 
-      {showFeedback && internalCheckout.feedback?.kind === 'pending' && (
+      {showFeedback && internalFeedback?.kind === 'pending' && (
         <Alert className="border-warning-border bg-warning-subtle text-warning-text">
           <Clock className="size-4" />
           <AlertTitle className="font-semibold">
             {t('planBilling.paymentStatuses.pending')}
           </AlertTitle>
           <AlertDescription className="text-warning-text">
-            {internalCheckout.feedback.message}
+            {internalFeedback.message}
           </AlertDescription>
         </Alert>
       )}
 
-      {showFeedback && internalCheckout.feedback?.kind === 'error' && (
+      {showFeedback && internalFeedback?.kind === 'error' && (
         <Alert variant="destructive">
           <AlertCircle className="size-4" />
-          <AlertDescription>{internalCheckout.feedback.message}</AlertDescription>
+          <AlertDescription>{internalFeedback.message}</AlertDescription>
         </Alert>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">

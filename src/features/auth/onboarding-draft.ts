@@ -3,6 +3,7 @@ import type { RegisterablePlan } from './utils'
 import type { PlacesLookupWarning, VerifiedBusinessProfile } from '@/features/generator'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
+import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
 import { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
@@ -30,10 +31,15 @@ const placesLookupWarningSchema = z.object({
   message: z.string(),
 })
 
+const googleBusinessStatusSchema: z.ZodType<VerifiedBusinessProfile['businessStatus']> = z
+  .string()
+  .nullable()
+  .transform((value): VerifiedBusinessProfile['businessStatus'] => value)
+
 const verifiedBusinessProfileSchema = z.object({
   name: z.string(),
   address: z.string().nullable(),
-  businessStatus: z.string().nullable(),
+  businessStatus: googleBusinessStatusSchema,
   city: z.string().nullable(),
   googleMapsUrl: z.string().nullable(),
   googlePlaceId: z.string(),
@@ -122,6 +128,9 @@ export function clearSelectedPlan(): void {
     // Ignore cookie errors
   }
 }
+function subscribeNoop() {
+  return () => {}
+}
 
 export function readSelectedPlan(): RegisterablePlan | null {
   if (typeof window === 'undefined') {
@@ -134,6 +143,9 @@ export function readSelectedPlan(): RegisterablePlan | null {
   }
 }
 
+export function useSelectedPlan(): RegisterablePlan | null {
+  return useSyncExternalStore(subscribeNoop, readSelectedPlan, () => null)
+}
 export function clearOnboardingDraft(): void {
   if (typeof window === 'undefined') {
     return
@@ -183,7 +195,7 @@ export function readOnboardingDraft(
       clearOnboardingDraft()
       return null
     }
-    return result.data as OnboardingDraft
+    return result.data
   } catch {
     clearOnboardingDraft()
     return null

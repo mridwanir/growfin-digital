@@ -146,15 +146,18 @@ describe('DraftPreviewStep browser mode component', () => {
     window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'scale')
     await renderDraftPreview({ initialPlan: null, locale: 'en' })
 
-    await vi.waitFor(async () => {
-      await expect
-        .element(
-          page
-            .getByTestId('draft-preview-desktop-header')
-            .getByRole('link', { name: 'Choose plan & publish' }),
-        )
-        .toHaveAttribute('href', '/onboarding/publish?plan=scale')
-    })
+    await vi.waitFor(
+      async () => {
+        await expect
+          .element(
+            page
+              .getByTestId('draft-preview-desktop-header')
+              .getByRole('link', { name: 'Choose plan & publish' }),
+          )
+          .toHaveAttribute('href', '/onboarding/publish?plan=scale')
+      },
+      { interval: 25, timeout: 1000 },
+    )
   })
   it('renders mobile (< lg) compact top header and sticky bottom Edit + Choose plan & publish bar at 390x844 without horizontal overflow or clipping', async () => {
     await page.viewport(390, 844)

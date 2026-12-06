@@ -15,14 +15,11 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 import type { ActionResultLike } from '@/lib/safe-action-client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
-import { authClient } from '@/lib/auth/client'
+import { authClient, hasMerchantTenants } from '@/lib/auth/client'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { resolveDefaultTimeZoneForLocation } from '@/lib/i18n/timezone'
 import { getActionErrorMessage, toFormServerErrors } from '@/lib/safe-action-client'
@@ -39,7 +36,7 @@ import {
 } from '../onboarding-draft'
 import { generateSlug, sanitizePlanHint } from '../utils'
 import { AuthSplitShell } from './auth-split-shell'
-import { LoginForm } from './login-form'
+import { OnboardingAuthStep } from './onboarding-auth-step'
 import { OnboardingStepOne } from './onboarding-step-one'
 import { OnboardingStepTwo } from './onboarding-step-two'
 import {
@@ -47,7 +44,6 @@ import {
   normalizeStep2OperatingHours,
   useOnboardingStepTwoForm,
 } from './onboarding-step-two-form'
-import { RegisterAccountView } from './register-form'
 
 const KNOWN_LOOKUP_ERROR_CODES: Record<PlacesLookupErrorCode, true> = {
   INVALID_INPUT: true,
@@ -87,8 +83,6 @@ export interface OnboardingWizardProps {
   initialPlan?: string | null
   initialStep?: 1 | 2
   isAuthenticated?: boolean
-  userEmail?: string | null
-  userName?: string | null
 }
 
 function resolveLookupErrorText(t: LocaleTranslator<'auth'>, code?: unknown): string {
@@ -199,56 +193,10 @@ function resolveSetupStepTitle(
   return entryMode === 'maps' ? t('onboarding.step2.confirmTitle') : t('onboarding.step2.title')
 }
 
-function SingleTenantConflictStep({
-  isSigningOut,
-  t,
-  onBack,
-  onSignUpWithAnotherEmail,
-}: {
-  isSigningOut: boolean
-  t: LocaleTranslator<'auth'>
-  onBack: () => void
-  onSignUpWithAnotherEmail: () => void
-}) {
-  return (
-    <AuthSplitShell contentWidth="narrow" showcaseVariant="login" step={3} onBack={onBack}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <h1 className="font-heading text-h2 text-primary font-semibold">
-            {t('onboarding.singleTenant.title')}
-          </h1>
-          <p className="text-secondary text-base">{t('onboarding.singleTenant.description')}</p>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <Link className={buttonVariants({ className: 'w-full', size: 'xl' })} href="/dashboard">
-            {t('onboarding.singleTenant.openDashboard')}
-          </Link>
-          <Button
-            className="w-full"
-            disabled={isSigningOut}
-            size="xl"
-            type="button"
-            variant="outline"
-            onClick={onSignUpWithAnotherEmail}
-          >
-            {isSigningOut && <Spinner className="mr-2" />}
-            {isSigningOut
-              ? t('onboarding.singleTenant.signingOut')
-              : t('onboarding.singleTenant.useAnotherEmail')}
-          </Button>
-        </div>
-      </div>
-    </AuthSplitShell>
-  )
-}
-
 export function OnboardingWizard({
   initialPlan = null,
   initialStep = 1,
   isAuthenticated = false,
-  userEmail: _userEmail = null,
-  userName: _userName = null,
 }: OnboardingWizardProps) {
   const router = useRouter()
   const t = useTranslations('auth')
@@ -294,7 +242,11 @@ export function OnboardingWizard({
   const pendingStep3ConflictRef = useRef(false)
   const hasAutoSubmittedRef = useRef(false)
   const isMountedRef = useRef(true)
+  const activeLocaleRef = useRef(activeLocale)
 
+  useLayoutEffect(() => {
+    activeLocaleRef.current = activeLocale
+  }, [activeLocale])
   useLayoutEffect(() => {
     return () => {
       lookupAbortControllerRef.current?.abort()
@@ -348,6 +300,11 @@ export function OnboardingWizard({
   }
 
   const saveDraftForStep3 = (payload: CreateStoreOnboardingInput) => {
+    const currentLocale = activeLocaleRef.current
+    const localizedPayload: CreateStoreOnboardingInput = {
+      ...payload,
+      locale: currentLocale,
+    }
     const planHint = sanitizedInitialPlan ?? readSelectedPlan()
     const notices = buildStep2Notices({
       entryMode,
@@ -364,7 +321,7 @@ export function OnboardingWizard({
       landlineNotice,
       lookupWarnings,
       movedFromPlaceId,
-      payload,
+      payload: localizedPayload,
       pendingAutoSubmit: true,
       planHint,
       step2Notices: notices,
@@ -374,7 +331,7 @@ export function OnboardingWizard({
     writeOnboardingDraft(draft)
     pendingDraftRef.current = draft
     hasAutoSubmittedRef.current = false
-    setStep2DefaultValues(toStep2FormValues(payload, activeLocale))
+    setStep2DefaultValues(toStep2FormValues(localizedPayload, currentLocale))
   }
 
   const handleSubmitPayload = async (
@@ -408,17 +365,18 @@ export function OnboardingWizard({
       }
 
       if (result.serverError || !result.data) {
-        if (result.serverError === t('onboarding.errors.alreadyHasTenant')) {
-          saveDraftForStep3(payload)
-          pendingStep3ConflictRef.current = true
-          return { ok: true, preserveValues: true }
-        }
         const message = getActionErrorMessage(result, t('onboarding.errors.unexpectedStep2'))
         setSubmitError(message)
         return {
           ok: false,
           serverErrors: { fields: {}, form: message },
         }
+      }
+
+      if (result.data.outcome === 'already_has_tenant') {
+        saveDraftForStep3(payload)
+        pendingStep3ConflictRef.current = true
+        return { ok: true, preserveValues: true }
       }
 
       pendingRedirectUrlRef.current = resolvePostOnboardingUrl(result.data.redirectUrl)
@@ -454,6 +412,10 @@ export function OnboardingWizard({
       resetAfterTenantCreated(pendingRedirectUrlRef.current)
     },
   })
+
+  useEffect(() => {
+    step2Form.setFieldValue('locale', activeLocale)
+  }, [activeLocale, step2Form])
 
   const hydrateStep2FromDraft = (draft: OnboardingDraft) => {
     const hydratedFormValues = toStep2FormValues(draft.payload, activeLocale)
@@ -517,7 +479,11 @@ export function OnboardingWizard({
     setIsAutoSubmitting(true)
 
     try {
-      const result = await createStoreOnboardingAction(draft.payload)
+      const currentLocale = activeLocaleRef.current
+      const result = await createStoreOnboardingAction({
+        ...draft.payload,
+        locale: currentLocale,
+      })
       if (!isMountedRef.current) return
 
       if (result.validationErrors) {
@@ -527,12 +493,6 @@ export function OnboardingWizard({
 
       if (result.serverError || !result.data) {
         setIsAutoSubmitting(false)
-        if (result.serverError === t('onboarding.errors.alreadyHasTenant')) {
-          updatePendingAutoSubmitFlag(true)
-          setHasSingleTenantConflict(true)
-          setStep(3)
-          return
-        }
         if (deferStep2OnConflict) {
           restoreStep2ForRetry(draft)
         }
@@ -540,8 +500,16 @@ export function OnboardingWizard({
         return
       }
 
+      if (result.data.outcome === 'already_has_tenant') {
+        setIsAutoSubmitting(false)
+        updatePendingAutoSubmitFlag(true)
+        setHasSingleTenantConflict(true)
+        setStep(3)
+        return
+      }
+
       setIsAutoSubmitting(false)
-      step2Form.reset(createDefaultStep2Values(activeLocale))
+      step2Form.reset(createDefaultStep2Values(currentLocale))
       resetAfterTenantCreated(resolvePostOnboardingUrl(result.data.redirectUrl, draft.planHint))
     } catch {
       if (!isMountedRef.current) return
@@ -761,25 +729,18 @@ export function OnboardingWizard({
     setIsAutoSubmitting(true)
 
     try {
-      if (typeof authClient.organization?.list === 'function') {
-        const orgListResult = await authClient.organization.list()
-        if (!isMountedRef.current) {
-          return
-        }
-        if (
-          !orgListResult?.error &&
-          Array.isArray(orgListResult?.data) &&
-          orgListResult.data.length > 0
-        ) {
-          setIsAutoSubmitting(false)
-          setHasSingleTenantConflict(true)
-          return
-        }
+      const hasExistingTenant = await hasMerchantTenants()
+      if (!isMountedRef.current) {
+        return
+      }
+      if (hasExistingTenant) {
+        setIsAutoSubmitting(false)
+        setHasSingleTenantConflict(true)
+        return
       }
     } catch {
       // Fall back to server-side guard in createStoreOnboardingAction
     }
-
     const draft = pendingDraftRef.current ?? readOnboardingDraft(t, tCommon)
     if (!draft) {
       setIsAutoSubmitting(false)
@@ -826,38 +787,21 @@ export function OnboardingWizard({
 
   if (step === 3) {
     const effectivePlan = sanitizedInitialPlan ?? readSelectedPlan()
-    const onboardingTargetUrl = effectivePlan ? `/onboarding?plan=${effectivePlan}` : '/onboarding'
 
-    if (hasSingleTenantConflict) {
-      return (
-        <SingleTenantConflictStep
-          isSigningOut={isSigningOut}
-          t={t}
-          onBack={handleBackFromStep3}
-          onSignUpWithAnotherEmail={() => {
-            void handleSignUpWithAnotherEmail()
-          }}
-        />
-      )
-    }
-
-    return step3AuthMode === 'login' ? (
-      <LoginForm
-        googleCallbackUrl={onboardingTargetUrl}
-        isExternalPending={isAutoSubmitting}
-        step={3}
+    return (
+      <OnboardingAuthStep
+        effectivePlan={effectivePlan}
+        hasSingleTenantConflict={hasSingleTenantConflict}
+        isAutoSubmitting={isAutoSubmitting}
+        isSigningOut={isSigningOut}
+        mode={step3AuthMode}
         onBack={handleBackFromStep3}
         onLoggedIn={handleStep3LoggedIn}
-        onSuccessRedirect={false}
-        onSwitchToRegister={() => setStep3AuthMode('register')}
-      />
-    ) : (
-      <RegisterAccountView
-        initialPlan={effectivePlan}
-        onBack={handleBackFromStep3}
+        onModeChange={setStep3AuthMode}
         onRegistered={handleStep3Registered}
-        onSuccessRedirect={false}
-        onSwitchToLogin={() => setStep3AuthMode('login')}
+        onSignUpWithAnotherEmail={() => {
+          void handleSignUpWithAnotherEmail()
+        }}
       />
     )
   }

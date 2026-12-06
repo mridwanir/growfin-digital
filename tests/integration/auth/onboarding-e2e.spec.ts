@@ -320,8 +320,8 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
         transactionIntent: lookupPayload.profile.classification.transactionIntent,
       })
 
-      expect(createResult.data).toBeDefined()
-      if (!createResult.data) return
+      expect(createResult.data?.outcome).toBe('created')
+      if (createResult.data?.outcome !== 'created') return
       createdOrgIds.push(createResult.data.tenantId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(true)
@@ -437,8 +437,8 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       })
       consoleErrorSpy.mockRestore()
 
-      expect(createResult.data).toBeDefined()
-      if (!createResult.data) return
+      expect(createResult.data?.outcome).toBe('created')
+      if (createResult.data?.outcome !== 'created') return
       createdOrgIds.push(createResult.data.tenantId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(false)
@@ -608,7 +608,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
         validationErrors: {
           formErrors: [],
           fieldErrors: {
-            slug: ['That link slug is already in use. Please choose another.'],
+            slug: ['That storefront web address is already in use. Please choose another.'],
           },
         },
       })
@@ -630,8 +630,8 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
         transactionIntent: lookupBody.profile.classification.transactionIntent,
       })
 
-      expect(retryResult.data).toBeDefined()
-      if (!retryResult.data) return
+      expect(retryResult.data?.outcome).toBe('created')
+      if (retryResult.data?.outcome !== 'created') return
       createdOrgIds.push(retryResult.data.tenantId)
 
       expect(retryResult.data.aiSeedSucceeded).toBe(true)
@@ -704,10 +704,11 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
         transactionIntent: 'direct_order',
       })
 
-      expect(result.data).toBeUndefined()
-      expect(result.serverError).toBe(
-        'Akun ini sudah memiliki etalase. Buka dasbor Anda atau daftar dengan email lain.',
-      )
+      expect(result.serverError).toBeUndefined()
+      expect(result.data).toEqual({
+        message: 'Akun ini sudah memiliki etalase. Buka dasbor Anda atau daftar dengan email lain.',
+        outcome: 'already_has_tenant',
+      })
       expect(openAiCalled).toBe(false)
 
       const memberships = await db.select().from(member).where(eq(member.userId, ownerId))
@@ -787,8 +788,8 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       transactionIntent: 'direct_order',
     })
 
-    expect(createResult.data).toBeDefined()
-    if (!createResult.data) return
+    expect(createResult.data?.outcome).toBe('created')
+    if (createResult.data?.outcome !== 'created') return
     createdOrgIds.push(createResult.data.tenantId)
     expect(createResult.data.slug).toBe(slug)
   })

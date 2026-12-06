@@ -100,7 +100,7 @@ describe('Auth registration and onboarding route gating', () => {
       expect(html).toContain('href="/privacy"')
       expect(html).not.toContain('Nama Lengkap')
       expect(html).not.toContain('Langkah 1 dari 5')
-      expect(html).toContain('Langkah 3 dari 5')
+      expect(html).not.toContain('Langkah 3 dari 5')
     })
 
     it('redirects authenticated zero-tenant users to /onboarding and preserves valid ?plan=', async () => {

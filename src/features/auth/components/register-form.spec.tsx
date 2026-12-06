@@ -39,6 +39,7 @@ function renderRegisterView(
     disableSuccessRedirect?: boolean
     initialPlan?: string | null
     locale?: 'id' | 'en'
+    step?: 1 | 2 | 3 | null
     handleRegistered?: () => void
   } = {},
 ) {
@@ -57,12 +58,14 @@ function renderRegisterView(
       {options.disableSuccessRedirect ? (
         <RegisterAccountView
           initialPlan={options.initialPlan}
+          step={options.step}
           onRegistered={options.handleRegistered}
           onSuccessRedirect={false}
         />
       ) : (
         <RegisterAccountView
           initialPlan={options.initialPlan}
+          step={options.step}
           onRegistered={options.handleRegistered}
         />
       )}
@@ -78,11 +81,13 @@ describe('RegisterAccountView', () => {
     await page.viewport(1280, 800)
   })
 
-  it('renders email, password, localized /terms, /privacy, and footer links with Step 3 badge and without Full name', async () => {
+  it('renders email, password, localized /terms, /privacy, and footer links without Step badge on standalone /register and without Full name', async () => {
     const idRender = await renderRegisterView({ locale: 'id' })
 
     await expect.element(page.getByRole('heading', { name: 'Buat Akun MeracikWeb' })).toBeVisible()
-    await expect.element(page.getByText('Langkah 3 dari 5 · Simpan & pratinjau')).toBeVisible()
+    await expect
+      .element(page.getByText('Langkah 3 dari 5 · Simpan & pratinjau'))
+      .not.toBeInTheDocument()
     await expect.element(page.getByLabelText('Alamat Email')).toBeVisible()
     await expect.element(page.getByLabelText('Kata Sandi')).toBeVisible()
     await expect.element(page.getByRole('checkbox')).toBeVisible()
@@ -90,7 +95,6 @@ describe('RegisterAccountView', () => {
     await expect
       .element(page.getByText(/step 1 of|step 2 of|langkah 1 dari|langkah 2 dari/i))
       .not.toBeInTheDocument()
-
     await expect
       .element(page.getByRole('link', { name: 'Syarat & Ketentuan' }).first())
       .toHaveAttribute('href', '/terms')
@@ -117,7 +121,7 @@ describe('RegisterAccountView', () => {
     await expect
       .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
       .toBeVisible()
-    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).not.toBeInTheDocument()
     await expect
       .element(page.getByRole('link', { name: 'Terms' }).first())
       .toHaveAttribute('href', '/en/terms')
@@ -327,7 +331,7 @@ describe('RegisterAccountView', () => {
             common: messages.common,
           }}
         >
-          <RegisterAccountView initialPlan="growth" />
+          <RegisterAccountView initialPlan="growth" step={3} />
         </NextIntlClientProvider>
       )
     }
@@ -354,8 +358,11 @@ describe('RegisterAccountView', () => {
     await desktopRender.unmount()
 
     await page.viewport(390, 844)
-    await renderRegisterView({ locale: 'en' })
+    const standaloneMobileRender = await renderRegisterView({ locale: 'en' })
+    await expect.element(page.getByRole('banner').getByText('3/5')).not.toBeInTheDocument()
+    await standaloneMobileRender.unmount()
 
+    await renderRegisterView({ locale: 'en', step: 3 })
     await expect
       .element(page.getByRole('complementary', { name: 'MeracikWeb platform overview' }))
       .not.toBeInTheDocument()
@@ -385,7 +392,12 @@ describe('RegisterAccountView', () => {
           common: messages.common,
         }}
       >
-        <RegisterAccountView initialPlan="growth" onBack={handleBack} onSuccessRedirect={false} />
+        <RegisterAccountView
+          initialPlan="growth"
+          step={3}
+          onBack={handleBack}
+          onSuccessRedirect={false}
+        />
       </NextIntlClientProvider>,
     )
 
@@ -405,7 +417,12 @@ describe('RegisterAccountView', () => {
           common: getTestMessagesForLocale('id').common,
         }}
       >
-        <RegisterAccountView initialPlan="growth" onBack={handleBack} onSuccessRedirect={false} />
+        <RegisterAccountView
+          initialPlan="growth"
+          step={3}
+          onBack={handleBack}
+          onSuccessRedirect={false}
+        />
       </NextIntlClientProvider>,
     )
 
@@ -428,6 +445,7 @@ describe('RegisterAccountView', () => {
       >
         <RegisterAccountView
           initialPlan="growth"
+          step={3}
           onSuccessRedirect={false}
           onSwitchToLogin={handleSwitchToLogin}
         />

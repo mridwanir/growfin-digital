@@ -208,12 +208,15 @@ describe('SubscriptionPlanGrid component', () => {
 
     await page.getByRole('button', { name: 'Choose Growth' }).click()
 
-    await vi.waitFor(() => {
-      expect(onPaymentSuccess).toHaveBeenCalledWith({
-        paymentId: 'pay-settle',
-        tier: 'growth',
-      })
-    })
+    await vi.waitFor(
+      () => {
+        expect(onPaymentSuccess).toHaveBeenCalledWith({
+          paymentId: 'pay-settle',
+          tier: 'growth',
+        })
+      },
+      { interval: 25, timeout: 1000 },
+    )
     await expect
       .element(page.getByText('Payment succeeded and your subscription is now active.'))
       .toBeVisible()
@@ -221,12 +224,15 @@ describe('SubscriptionPlanGrid component', () => {
     mode = 'pending'
     await page.getByRole('button', { name: 'Choose Starter' }).click()
 
-    await vi.waitFor(() => {
-      expect(onPaymentPending).toHaveBeenCalledWith({
-        paymentId: 'pay-pending',
-        tier: 'starter',
-      })
-    })
+    await vi.waitFor(
+      () => {
+        expect(onPaymentPending).toHaveBeenCalledWith({
+          paymentId: 'pay-pending',
+          tier: 'starter',
+        })
+      },
+      { interval: 25, timeout: 1000 },
+    )
     await expect.element(page.getByText('Waiting for your payment to be completed.')).toBeVisible()
   })
 })

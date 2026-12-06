@@ -273,13 +273,7 @@ describe('i18n Root Layouts, Global Not Found, and Proxy Routing', () => {
       expect(parsed.namespaces).toEqual(['auth', 'billing', 'common'])
       expect(parsed.authKeys).toEqual(['login', 'onboarding', 'register', 'shell'])
       expect(parsed.authKeys).not.toContain('emails')
-      expect(parsed.billingKeys).toEqual([
-        'checkout',
-        'planBilling',
-        'statuses',
-        'tierBadges',
-        'tiers',
-      ])
+      expect(parsed.billingKeys).toEqual(['checkout', 'planBilling'])
       expect(parsed.billingKeys).not.toContain('invoice')
       expect(parsed.commonKeys).toEqual(['validation'])
       expect(parsed.timeZone).toBe('Asia/Jakarta')

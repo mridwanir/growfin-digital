@@ -10,3 +10,19 @@ export const authClient = createAuthClient({
     }),
   ],
 })
+
+export async function listMerchantTenants() {
+  if (typeof authClient.organization?.list !== 'function') {
+    return []
+  }
+  const result = await authClient.organization.list()
+  if (result?.error || !Array.isArray(result?.data)) {
+    return []
+  }
+  return result.data
+}
+
+export async function hasMerchantTenants(): Promise<boolean> {
+  const tenants = await listMerchantTenants()
+  return tenants.length > 0
+}

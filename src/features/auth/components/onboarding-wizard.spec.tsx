@@ -1,3 +1,4 @@
+import type { Tenant } from '../types'
 import type { VerifiedBusinessProfile } from '@/features/generator'
 
 import { NextIntlClientProvider } from 'next-intl'
@@ -6,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { authClient } from '@/lib/auth/client'
+import { authClient, hasMerchantTenants } from '@/lib/auth/client'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import { createStoreOnboardingAction } from '../actions'
@@ -26,12 +27,10 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/lib/auth/client', () => ({
+  hasMerchantTenants: vi.fn().mockResolvedValue(false),
   authClient: {
     requestPasswordReset: vi.fn().mockResolvedValue({ error: null }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
-    organization: {
-      list: vi.fn().mockResolvedValue({ data: [], error: null }),
-    },
     signIn: {
       email: vi.fn().mockResolvedValue({ data: { user: { id: 'u-123' } }, error: null }),
       social: vi
@@ -44,13 +43,71 @@ vi.mock('@/lib/auth/client', () => ({
   },
 }))
 
+function createMockTenant(overrides: Partial<Tenant> = {}): Tenant {
+  const now = new Date('2026-01-01T00:00:00.000Z')
+  return {
+    id: 'org-1',
+    name: 'Kopi Senja',
+    address: null,
+    businessType: 'fnb',
+    category: 'Coffee Shop & Roastery',
+    city: null,
+    createdAt: now,
+    customDomain: null,
+    defaultLocale: 'id',
+    domainActiveUntil: null,
+    googleMapsUrl: null,
+    googlePlaceId: null,
+    googlePlaceTypes: null,
+    logo: null,
+    metadata: null,
+    operatingHours: {},
+    packageTier: null,
+    phone: '6281234567890',
+    siteActiveUntil: null,
+    slug: 'kopi-senja',
+    status: 'draft',
+    timeZone: 'Asia/Jakarta',
+    transactionIntent: 'direct_order',
+    updatedAt: now,
+    ...overrides,
+  }
+}
+
 vi.mock('../actions', () => ({
   createStoreOnboardingAction: vi.fn().mockResolvedValue({
     data: {
       aiSeedSucceeded: true,
+      outcome: 'created',
       redirectUrl: '/onboarding/preview',
       slug: 'kopi-senja',
       tenantId: 'org-1',
+      tenant: {
+        id: 'org-1',
+        name: 'Kopi Senja',
+        address: null,
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        city: null,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        customDomain: null,
+        defaultLocale: 'id',
+        domainActiveUntil: null,
+        googleMapsUrl: null,
+        googlePlaceId: null,
+        googlePlaceTypes: null,
+        logo: null,
+        metadata: null,
+        operatingHours: {},
+        packageTier: null,
+        phone: '6281234567890',
+        siteActiveUntil: null,
+        slug: 'kopi-senja',
+        status: 'draft',
+        timeZone: 'Asia/Jakarta',
+        transactionIntent: 'direct_order',
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      },
     },
   }),
 }))
@@ -350,7 +407,7 @@ describe('OnboardingWizard browser mode component', () => {
     const cityRect = cityInput.element().getBoundingClientRect()
     expect(Math.abs(addressRect.top - cityRect.top)).toBeLessThan(8)
     expect(cityRect.left).toBeGreaterThan(addressRect.right)
-    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await expect
       .element(page.getByText('Creating your storefront and starter catalog...'))
@@ -681,7 +738,7 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.fill(phoneInput, '+6281234567899')
     await expect.element(phoneInput).toHaveValue('81234567899')
 
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -712,11 +769,11 @@ describe('OnboardingWizard browser mode component', () => {
     expect(
       page.getByText('Pilih cara tombol aksi utama melayani pelanggan di etalase Anda.').query(),
     ).toBeNull()
-    const idSubmitButton = page.getByRole('button', { name: 'Buat etalase' })
+    const idSubmitButton = page.getByRole('button', { name: 'Lanjut ke pratinjau' })
     await expect.element(idSubmitButton).toBeVisible()
     await idSubmitButton.click()
     await expect.element(page.getByText('Nama usaha wajib diisi')).toBeVisible()
-    await expect.element(page.getByText('Nomor WhatsApp wajib diisi')).toBeVisible()
+    await expect.element(page.getByText('Nomor telepon wajib diisi')).toBeVisible()
     expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
   })
 
@@ -826,10 +883,10 @@ describe('OnboardingWizard browser mode component', () => {
       .element(page.getByText('Pick a commercial business type below, or choose Other.'))
       .toBeVisible()
     await userEvent.clear(page.getByLabelText('Phone number'))
-    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await expect.element(page.getByText('Business type is required')).toBeVisible()
-    await expect.element(page.getByText('WhatsApp number is required')).toBeVisible()
+    await expect.element(page.getByText('Phone number is required')).toBeVisible()
     expect(createStoreOnboardingAction).not.toHaveBeenCalled()
   })
 
@@ -872,7 +929,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081299988877')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -917,7 +974,7 @@ describe('OnboardingWizard browser mode component', () => {
     expect(page.getByText(/Landlines are not supported/i).query()).toBeNull()
     await expect.element(phoneInput).toHaveValue('8123456789')
 
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
         phone: '628123456789',
@@ -953,7 +1010,7 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.click(page.getByRole('combobox', { name: /Business Type/i }))
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await expect
       .element(page.getByText('That link slug is already in use. Please choose another.').first())
@@ -963,7 +1020,7 @@ describe('OnboardingWizard browser mode component', () => {
       serverError: 'Failed to create storefront. Please try again.',
     })
 
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await expect
       .element(page.getByText('Failed to create storefront. Please try again.'))
@@ -1013,7 +1070,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
     await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await expect.element(page.getByText('Slug already exists').first()).toBeVisible()
     await page.getByRole('button', { name: 'Change' }).click()
@@ -1042,7 +1099,7 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
     await userEvent.fill(page.getByLabelText('City (Optional)'), 'Denpasar')
 
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1059,7 +1116,7 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.fill(page.getByLabelText('Address (Optional)'), 'Jl. Ahmad Yani, Jayapura')
     await userEvent.clear(page.getByLabelText('City (Optional)'))
 
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1218,7 +1275,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
 
     await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
-    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     // Unauthenticated visitors transition to Step 3 (Register) instead of calling createStoreOnboardingAction
     expect(createStoreOnboardingAction).not.toHaveBeenCalled()
@@ -1254,7 +1311,7 @@ describe('OnboardingWizard browser mode component', () => {
     await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Senja Roastery')
     await expect.element(page.getByText('Verified on Google Maps')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
     await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
 
     // Email signup on Step 3 triggers createStoreOnboardingAction exactly once (even in StrictMode)
@@ -1263,11 +1320,14 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.click(page.getByRole('checkbox'))
     await userEvent.click(page.getByRole('button', { name: 'Create account' }))
 
-    await vi.waitFor(() => {
-      expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
-    })
+    await vi.waitFor(
+      () => {
+        expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
+      },
+      { interval: 25, timeout: 1000 },
+    )
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1341,10 +1401,13 @@ describe('OnboardingWizard browser mode component', () => {
       strictMode: true,
     })
 
-    await vi.waitFor(() => {
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
-    })
+    await vi.waitFor(
+      () => {
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
+      },
+      { interval: 25, timeout: 1000 },
+    )
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1377,9 +1440,10 @@ describe('OnboardingWizard browser mode component', () => {
       .mockResolvedValueOnce({
         data: {
           aiSeedSucceeded: true,
+          outcome: 'created',
           redirectUrl: '/onboarding/preview',
           slug: 'kopi-senja-baru',
-          tenant: {} as never,
+          tenant: createMockTenant({ id: 'org-2', slug: 'kopi-senja-baru' }),
           tenantId: 'org-2',
         },
       })
@@ -1426,9 +1490,12 @@ describe('OnboardingWizard browser mode component', () => {
       locale: 'en',
     })
 
-    await vi.waitFor(() => {
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      },
+      { interval: 25, timeout: 1000 },
+    )
 
     // Returned to Step 2 with all values + imported card + notices restored, inline slug error, and slug input focused
     await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
@@ -1448,18 +1515,24 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
 
     const slugElement = page.getByLabelText('Storefront web address').element()
-    await vi.waitFor(() => {
-      expect(document.activeElement).toBe(slugElement)
-    })
+    await vi.waitFor(
+      () => {
+        expect(document.activeElement).toBe(slugElement)
+      },
+      { interval: 25, timeout: 1000 },
+    )
 
     // Remains signed in: editing slug and submitting skips Step 3 and calls createStoreOnboardingAction directly
     await userEvent.fill(page.getByLabelText('Storefront web address'), 'kopi-senja-baru')
-    await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
-    await vi.waitFor(() => {
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
-      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
-    })
+    await vi.waitFor(
+      () => {
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
+      },
+      { interval: 25, timeout: 1000 },
+    )
     expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
       expect.objectContaining({
         googlePlaceId: 'ChIJ_kopi_senja',
@@ -1489,7 +1562,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
     await expect
@@ -1542,18 +1615,21 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await page.getByRole('button', { name: 'Sign in here' }).click()
     await userEvent.fill(page.getByLabelText('Email address'), 'returning@kopizero.id')
     await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
     await page.getByRole('button', { name: 'Sign In', exact: true }).click()
 
-    await vi.waitFor(() => {
-      expect(authClient.signIn.email).toHaveBeenCalledTimes(1)
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
-    })
+    await vi.waitFor(
+      () => {
+        expect(authClient.signIn.email).toHaveBeenCalledTimes(1)
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
+      },
+      { interval: 25, timeout: 1000 },
+    )
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1573,10 +1649,7 @@ describe('OnboardingWizard browser mode component', () => {
       }),
     )
 
-    vi.mocked(authClient.organization.list).mockResolvedValueOnce({
-      data: [{ id: 'existing-org-1', name: 'Existing Store', slug: 'existing-store' }],
-      error: null,
-    } as never)
+    vi.mocked(hasMerchantTenants).mockResolvedValueOnce(true)
 
     await renderOnboardingWizard({
       initialPlan: 'growth',
@@ -1589,7 +1662,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await page.getByRole('button', { name: 'Sign in here' }).click()
     await userEvent.fill(page.getByLabelText('Email address'), 'existing-owner@kopi.id')
@@ -1608,9 +1681,12 @@ describe('OnboardingWizard browser mode component', () => {
 
     // Choose to sign up with another email -> signs out cleanly and returns to Register with draft intact
     await page.getByRole('button', { name: 'Sign up with another email' }).click()
-    await vi.waitFor(() => {
-      expect(authClient.signOut).toHaveBeenCalledTimes(1)
-    })
+    await vi.waitFor(
+      () => {
+        expect(authClient.signOut).toHaveBeenCalledTimes(1)
+      },
+      { interval: 25, timeout: 1000 },
+    )
     await expect
       .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
       .toBeVisible()
@@ -1622,11 +1698,14 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.click(page.getByRole('checkbox'))
     await userEvent.click(page.getByRole('button', { name: 'Create account' }))
 
-    await vi.waitFor(() => {
-      expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
-    })
+    await vi.waitFor(
+      () => {
+        expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
+      },
+      { interval: 25, timeout: 1000 },
+    )
     expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
   })
 
@@ -1639,8 +1718,11 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     vi.mocked(createStoreOnboardingAction).mockResolvedValueOnce({
-      serverError:
-        'This account already has an active storefront. Open your dashboard or sign up with a different email.',
+      data: {
+        outcome: 'already_has_tenant',
+        message:
+          'This account already has an active storefront. Open your dashboard or sign up with a different email.',
+      },
     })
 
     await renderOnboardingWizard({
@@ -1654,7 +1736,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await page.getByRole('button', { name: 'Sign in here' }).click()
     await userEvent.fill(page.getByLabelText('Email address'), 'owner-fallback@kopi.id')
@@ -1692,9 +1774,10 @@ describe('OnboardingWizard browser mode component', () => {
       .mockResolvedValueOnce({
         data: {
           aiSeedSucceeded: true,
+          outcome: 'created',
           redirectUrl: '/onboarding/preview',
           slug: 'kopi-login-retry',
-          tenant: {} as never,
+          tenant: createMockTenant({ id: 'org-99', slug: 'kopi-login-retry' }),
           tenantId: 'org-99',
         },
       })
@@ -1709,7 +1792,7 @@ describe('OnboardingWizard browser mode component', () => {
     await page.getByRole('combobox', { name: /Business Type/i }).click()
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
     await page.getByRole('button', { name: 'Sign in here' }).click()
     await userEvent.fill(page.getByLabelText('Email address'), 'zero-race@kopi.id')
@@ -1722,11 +1805,108 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
 
     await userEvent.fill(page.getByLabelText('Storefront web address'), 'kopi-login-retry')
-    await page.getByRole('button', { name: 'Create storefront' }).click()
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
 
-    await vi.waitFor(() => {
-      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
-      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview')
-    })
+    await vi.waitFor(
+      () => {
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview')
+      },
+      { interval: 25, timeout: 1000 },
+    )
+  })
+
+  it('submits the newly selected active locale after switching ID | EN on Step 2 and on Step 3', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-locale-fresh' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    function LocaleSwitchSubmissionHarness({ isAuthenticated }: { isAuthenticated: boolean }) {
+      const [locale, setLocale] = useState<'id' | 'en'>('en')
+      mockRefresh.mockImplementation(() => {
+        const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=(id|en)/)
+        if (match?.[1] === 'id' || match?.[1] === 'en') {
+          setLocale(match[1])
+        }
+      })
+      const messages = getTestMessagesForLocale(locale)
+      return (
+        <NextIntlClientProvider
+          locale={locale}
+          timeZone="Asia/Jakarta"
+          messages={{
+            auth: messages.auth,
+            common: messages.common,
+          }}
+        >
+          <OnboardingWizard initialStep={2} isAuthenticated={isAuthenticated} />
+        </NextIntlClientProvider>
+      )
+    }
+
+    // 1. Direct Step 2 submission after switching EN -> ID sends locale: 'id'
+    const step2Render = await render(<LocaleSwitchSubmissionHarness isAuthenticated={true} />)
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Locale Fresh')
+    await page.getByRole('combobox', { name: /Business type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+
+    await page.getByRole('button', { name: 'Switch to Indonesian' }).click()
+    await expect.element(page.getByText('Langkah 2 dari 5 · Detail usaha')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Lanjut ke pratinjau' }).click()
+
+    await vi.waitFor(
+      () => {
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      },
+      { interval: 25, timeout: 1000 },
+    )
+    expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        locale: 'id',
+        slug: 'kopi-locale-fresh',
+      }),
+    )
+
+    await step2Render.unmount()
+    vi.mocked(createStoreOnboardingAction).mockClear()
+    window.sessionStorage.clear()
+    document.cookie = 'NEXT_LOCALE=; Path=/; Max-Age=0'
+
+    // 2. Unauthenticated Step 2 submits in EN (saving locale: 'en' draft), then switching EN -> ID on Step 3 submits locale: 'id'
+    await render(<LocaleSwitchSubmissionHarness isAuthenticated={false} />)
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Step3 Locale')
+    await page.getByRole('combobox', { name: /Business type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Continue to preview' }).click()
+
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+    await page.getByRole('button', { name: 'Switch to Indonesian' }).click()
+    await expect.element(page.getByText('Langkah 3 dari 5 · Simpan & pratinjau')).toBeVisible()
+
+    await userEvent.fill(page.getByLabelText('Alamat Email'), 'locale-step3@kopi.id')
+    await userEvent.fill(page.getByLabelText('Kata Sandi'), 'SecurePass123!')
+    await userEvent.click(page.getByRole('checkbox'))
+    await userEvent.click(page.getByRole('button', { name: 'Buat Akun' }))
+
+    await vi.waitFor(
+      () => {
+        expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      },
+      { interval: 25, timeout: 1000 },
+    )
+    expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        locale: 'id',
+        slug: 'kopi-step3-locale',
+      }),
+    )
   })
 })

@@ -225,7 +225,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           validationErrors: {
             formErrors: [],
             fieldErrors: {
-              slug: ['Alamat link ini tidak dapat digunakan karena dipesan sistem.'],
+              slug: ['Alamat web etalase ini tidak dapat digunakan karena dipesan sistem.'],
             },
           },
         })
@@ -245,7 +245,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         validationErrors: {
           formErrors: [],
           fieldErrors: {
-            slug: ['This link slug is reserved by the system and cannot be used.'],
+            slug: ['This storefront web address is reserved by the system and cannot be used.'],
           },
         },
       })
@@ -426,8 +426,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(result).not.toHaveProperty('redirect')
       expect(result.serverError).toBeUndefined()
       expect(result.validationErrors).toBeUndefined()
-      expect(result.data).toBeDefined()
-      if (!result.data) return
+      expect(result.data?.outcome).toBe('created')
+      if (result.data?.outcome !== 'created') return
       expect(result.data.redirectUrl).toBe('/onboarding/preview')
       expect(result.data.aiSeedSucceeded).toBe(true)
       expect(result.data.tenantId).toBeDefined()
@@ -567,8 +567,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           slug: `live-cookie-${Date.now()}`,
         })
 
-        expect(result.data).toBeDefined()
-        if (!result.data) return
+        expect(result.data?.outcome).toBe('created')
+        if (result.data?.outcome !== 'created') return
         liveOrgId = result.data.tenantId
         expect(result.data.tenant.timeZone).toBe('Asia/Makassar')
 
@@ -615,8 +615,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         transactionIntent: 'appointment_booking',
       })
 
-      expect(result.data).toBeDefined()
-      if (!result.data) return
+      expect(result.data?.outcome).toBe('created')
+      if (result.data?.outcome !== 'created') return
 
       expect(result.data.aiSeedSucceeded).toBe(false)
       expect(result.data.redirectUrl).toBe('/onboarding/preview')
@@ -843,7 +843,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
           validationErrors: {
             formErrors: [],
             fieldErrors: {
-              slug: ['Alamat link tersebut sudah digunakan. Pilih nama lain.'],
+              slug: ['Alamat web etalase tersebut sudah digunakan. Pilih nama lain.'],
             },
           },
         })

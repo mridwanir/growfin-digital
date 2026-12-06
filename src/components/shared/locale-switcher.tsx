@@ -1,20 +1,18 @@
 'use client'
 
-import type {
-  LocaleSwitcherMode,
-  LocaleSwitcherVariant,
-  PlatformLocaleSwitcherProps,
-} from './platform-locale-switcher'
+import type { LocaleSwitcherVariant, PlatformLocaleSwitcherProps } from './platform-locale-switcher'
 
 import {
   usePathname as useMarketingPathname,
   useRouter as useMarketingRouter,
 } from '@/i18n/navigation'
-import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
+import { persistLocaleCookie } from '@/lib/i18n/locales'
 
 import { LocaleToggleView, PlatformLocaleSwitcher } from './platform-locale-switcher'
 
-export type { LocaleSwitcherMode, LocaleSwitcherVariant }
+export type { LocaleSwitcherVariant }
+
+type LocaleSwitcherMode = 'marketing' | 'platform'
 
 export interface LocaleSwitcherProps extends PlatformLocaleSwitcherProps {
   mode: LocaleSwitcherMode
@@ -33,7 +31,7 @@ function MarketingLocaleSwitcher({
       currentLocale={currentLocale}
       variant={variant}
       onSelectLocale={nextLocale => {
-        document.cookie = `${NEXT_LOCALE_COOKIE}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`
+        persistLocaleCookie(nextLocale)
         router.replace(pathname, { locale: nextLocale })
       }}
     />

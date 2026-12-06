@@ -35,9 +35,6 @@ export default async function AuthRootLayout({ children }: { children: ReactNode
             billing: {
               checkout: messages.billing.checkout,
               planBilling: messages.billing.planBilling,
-              statuses: messages.billing.statuses,
-              tierBadges: messages.billing.tierBadges,
-              tiers: messages.billing.tiers,
             },
             common: {
               validation: messages.common.validation,

@@ -36,7 +36,7 @@ export default async function OnboardingPublishPage({
   ])
 
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(currentTenant))
-  if (!entitlements.isDraftPreview && !entitlements.isPlanExpired) {
+  if (!entitlements.isDraftPreview) {
     redirect('/dashboard')
   }
 

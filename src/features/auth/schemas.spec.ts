@@ -89,8 +89,10 @@ describe('buildCreateStoreOnboardingSchema', () => {
       name: ['Nama usaha wajib diisi'],
       category: ['Tipe usaha wajib dipilih'],
       googleMapsUrl: ['Format tautan Google Maps tidak valid'],
-      phone: ['Nomor WhatsApp wajib diisi'],
-      slug: ['Format slug tidak valid (gunakan huruf kecil, angka, dan tanda hubung)'],
+      phone: ['Nomor telepon wajib diisi'],
+      slug: [
+        'Format alamat web etalase tidak valid (gunakan huruf kecil, angka, dan tanda hubung)',
+      ],
     })
 
     const overflowResult = schema.safeParse(
@@ -106,9 +108,9 @@ describe('buildCreateStoreOnboardingSchema', () => {
       overflowResult.error ? z.flattenError(overflowResult.error).fieldErrors : undefined,
     ).toEqual({
       name: ['Nama usaha maksimal 100 karakter'],
-      slug: ['Alamat link maksimal 50 karakter'],
+      slug: ['Alamat web etalase maksimal 50 karakter'],
       phone: [
-        'Nomor WhatsApp maksimal 32 karakter',
+        'Nomor telepon maksimal 32 karakter',
         'Masukkan nomor HP Indonesia yang valid diawali angka 8 (contoh: 81234567890)',
       ],
     })
@@ -133,8 +135,8 @@ describe('buildCreateStoreOnboardingSchema', () => {
       name: ['Business name is required'],
       category: ['Business type is required'],
       googleMapsUrl: ['Invalid Google Maps URL format'],
-      phone: ['WhatsApp number is required'],
-      slug: ['Invalid slug format (use lowercase letters, numbers, and hyphens)'],
+      phone: ['Phone number is required'],
+      slug: ['Invalid storefront web address format (use lowercase letters, numbers, and hyphens)'],
     })
 
     const overflowResult = schema.safeParse(
@@ -150,9 +152,9 @@ describe('buildCreateStoreOnboardingSchema', () => {
       overflowResult.error ? z.flattenError(overflowResult.error).fieldErrors : undefined,
     ).toEqual({
       name: ['Business name must be at most 100 characters'],
-      slug: ['Link slug must be at most 50 characters'],
+      slug: ['Storefront web address must be at most 50 characters'],
       phone: [
-        'WhatsApp number must be at most 32 characters',
+        'Phone number must be at most 32 characters',
         'Enter a valid Indonesian mobile number starting with 8 (for example: 81234567890)',
       ],
     })

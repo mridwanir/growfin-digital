@@ -4,10 +4,9 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { useRouter as usePlatformRouter } from 'next/navigation'
 
-import { NEXT_LOCALE_COOKIE, SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { persistLocaleCookie, SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 
-export type LocaleSwitcherMode = 'marketing' | 'platform'
 export type LocaleSwitcherVariant = 'default' | 'pill'
 
 export interface PlatformLocaleSwitcherProps {
@@ -32,10 +31,6 @@ const LOCALE_SWITCHER_LABELS = {
     switchToId: 'Switch to Indonesian',
   },
 } as const
-
-function persistLocaleCookie(nextLocale: AppLocale) {
-  document.cookie = `${NEXT_LOCALE_COOKIE}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax`
-}
 
 export interface LocaleToggleViewProps {
   className?: string

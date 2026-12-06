@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { BrandMark, MeracikWordmark } from '@/components/brand'
 import { PlatformLocaleSwitcher } from '@/components/shared/platform-locale-switcher'
@@ -42,7 +42,7 @@ import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { formatCurrency } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
-import { clearSelectedPlan, persistSelectedPlan, readSelectedPlan } from '../onboarding-draft'
+import { clearSelectedPlan, persistSelectedPlan, useSelectedPlan } from '../onboarding-draft'
 import { sanitizePlanHint } from '../utils'
 
 export interface ChoosePlanStepProps {
@@ -53,10 +53,6 @@ export interface ChoosePlanStepProps {
   tenant: SubscriptionPlanTenant
   userEmail?: string | null
   verifyPollIntervalMs?: number
-}
-
-function subscribeNoop() {
-  return () => {}
 }
 
 export function ChoosePlanStep({
@@ -72,8 +68,7 @@ export function ChoosePlanStep({
   const tBilling = useTranslations('billing')
   const activeLocale = resolveSupportedLocale(useLocale())
   const sanitizedInitialPlan = sanitizePlanHint(initialPlan)
-  const storedPlan = useSyncExternalStore(subscribeNoop, readSelectedPlan, () => null)
-
+  const storedPlan = useSelectedPlan()
   const [manualTier, setManualTier] = useState<SelfServeSubscriptionTier | null>(null)
   const [publishedResult, setPublishedResult] = useState<CheckoutSettlementResult | null>(null)
   const [isLinkCopied, setIsLinkCopied] = useState(false)

@@ -195,9 +195,12 @@ describe('ChoosePlanStep browser mode component', () => {
     await renderChoosePlanStep({ initialPlan: 'growth', locale: 'en' })
     await userEvent.click(page.getByRole('button', { name: 'Pay & publish storefront' }))
 
-    await vi.waitFor(async () => {
-      await expect.element(page.getByText('Your storefront is live!')).toBeVisible()
-    })
+    await vi.waitFor(
+      async () => {
+        await expect.element(page.getByText('Your storefront is live!')).toBeVisible()
+      },
+      { interval: 25, timeout: 1000 },
+    )
     expect(checkoutBodies).toEqual([JSON.stringify({ packageTier: 'growth' })])
 
     expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBeNull()
@@ -271,9 +274,12 @@ describe('ChoosePlanStep browser mode component', () => {
     await renderChoosePlanStep({ locale: 'en' })
     await userEvent.click(page.getByRole('button', { name: 'Pay & publish storefront' }))
 
-    await vi.waitFor(async () => {
-      await expect.element(page.getByText('Waiting for payment confirmation')).toBeVisible()
-    })
+    await vi.waitFor(
+      async () => {
+        await expect.element(page.getByText('Waiting for payment confirmation')).toBeVisible()
+      },
+      { interval: 25, timeout: 1000 },
+    )
     await expect
       .element(page.getByText(/Complete your payment using the Virtual Account/i))
       .toBeVisible()
@@ -284,9 +290,12 @@ describe('ChoosePlanStep browser mode component', () => {
     checkoutMode = 'error'
     await userEvent.click(page.getByRole('button', { name: 'Pay & publish storefront' }))
 
-    await vi.waitFor(async () => {
-      await expect.element(page.getByText('Payment could not be completed')).toBeVisible()
-    })
+    await vi.waitFor(
+      async () => {
+        await expect.element(page.getByText('Payment could not be completed')).toBeVisible()
+      },
+      { interval: 25, timeout: 1000 },
+    )
     await expect.element(page.getByText('Midtrans gateway temporarily unavailable')).toBeVisible()
   })
 

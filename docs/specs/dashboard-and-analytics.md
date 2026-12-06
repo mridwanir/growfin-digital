@@ -93,7 +93,7 @@ Because `src/proxy.ts` treats unknown single-segment root-domain paths outside `
 
 - **Header**: Renders the public `MeracikWeb` top bar (`MeracikWordmark` linking to `/`). On the server, `page.tsx` checks `getSession()` without redirecting:
   - When signed in: shows a `Back to Dashboard` primary link (`/dashboard`).
-  - When signed out: shows `Log in` (`/login`) and `Get started` (`/register`).
+  - When signed out: shows `Log in` (`/login`) and `Get started` (`/onboarding`).
 - **Quick-start guide grid (5 cards)**:
   1. `Google Maps import & business details`: Importing hours, address, and `Business Type`, plus choosing `Transaction Intent` (links to `/onboarding` or `/dashboard/settings?tab=general`).
   2. `Products, categories & +Rp variants`: Adding products, SKU, stock alerts, compare-at pricing, and `+Rp` variant modifiers (links to `/dashboard/products`).

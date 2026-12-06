@@ -50,6 +50,14 @@ _Avoid_: Page editor, site builder, visual composer, website designer
 The unpublished working configuration of a tenant's storefront blocks and theme kept separate from the live published storefront.
 _Avoid_: Preview config, working copy
 
+**Draft Preview**:
+The owner-only pre-publication view of a tenant's storefront draft before a subscription tier is activated.
+_Avoid_: Live preview, demo preview, unpublished preview
+
+**Published Storefront**:
+The live public storefront at `<slug>.meracikweb.id` or a custom mapped domain once a subscription payment activates a subscription tier.
+_Avoid_: Live deployment, deployed site, live site
+
 ### Catalog and pricing
 
 **Product**:

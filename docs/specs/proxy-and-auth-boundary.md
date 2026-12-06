@@ -1,6 +1,6 @@
 # Proxy routing, host canonicalization, and auth boundary specification
 
-> Status: Accepted specification (Wayfinder ticket #63; companions ADR-0007, ADR-0008, ADR-0011, ADR-0013, ADR-0014 / #66, docs/specs/i18n-and-localization.md, docs/specs/onboarding-and-ai-seeding.md, docs/specs/storefront-engine-and-editor.md, docs/specs/billing-and-tier-architecture.md, docs/specs/dashboard-and-analytics.md, and docs/specs/marketing-and-public-pages.md)
+> Status: Accepted specification (Wayfinder ticket #63, updated by `ADR-0021`; companions ADR-0007, ADR-0008, ADR-0011, ADR-0013, ADR-0014 / #66, ADR-0021, docs/specs/i18n-and-localization.md, docs/specs/onboarding-and-ai-seeding.md, docs/specs/storefront-engine-and-editor.md, docs/specs/billing-and-tier-architecture.md, docs/specs/dashboard-and-analytics.md, and docs/specs/marketing-and-public-pages.md)
 
 This specification defines the clean-slate `src/proxy.ts` request router, the shared routing registry at `src/lib/config/routing.ts`, Next.js 16 `config.matcher` exclusions, host canonicalization on `meracikweb.id`, owner authentication on `/preview/[tenantSlug]`, and cleanup of `src/lib/auth/server.ts` and `src/lib/env.ts`.
 
@@ -36,7 +36,7 @@ Create a pure, runtime-neutral module at `src/lib/config/routing.ts` with zero `
 ### Shared consumer contract
 
 1. **`src/proxy.ts`**: Imports `RESERVED_SLUGS`, `ROOT_PLATFORM_PREFIXES`, `TENANT_SLUG_REGEX`, and `STATIC_ASSET_EXTENSION_REGEX` to classify root-domain paths, validate subdomain labels, and mirror static exclusions inside `proxy()`.
-2. **`GET /api/onboarding/slug-availability`**: Validates the queried `slug` against `TENANT_SLUG_REGEX` and `RESERVED_SLUGS` before querying `organization.slug` and returns `{ available: false }` for any reserved or invalid slug.
+2. **`GET /api/onboarding/slug-availability`**: Validates the queried `slug` against `TENANT_SLUG_REGEX` and `RESERVED_SLUGS` before querying `organization.slug` and returns `{ available: false }` for any reserved or invalid slug (IP-rate-limited for pre-auth `Business Setup` per `ADR-0021`).
 3. **`createStoreOnboardingAction` in `src/features/auth/actions.ts`**: Rejects any normalized `slug` present in `RESERVED_SLUGS` with a field error before querying or inserting into `organization`. This blocks direct Server Action calls from claiming platform routes.
 
 ---
@@ -63,7 +63,7 @@ export const config = {
    - `pathname === '/api' || pathname.startsWith('/api/')` so API calls on root domains, `<slug>.meracikweb.id`, and custom domains pass directly to their Route Handlers without `/site/...` rewrites.
    - `pathname === '/_next' || pathname.startsWith('/_next/')`, `pathname === '/images' || pathname.startsWith('/images/')`, exact `/favicon.ico`, `/robots.txt`, `/sitemap.xml`, and `/manifest.webmanifest`.
    - `STATIC_ASSET_EXTENSION_REGEX.test(pathname)` and dotted path segments such as `/wp-login.php` or `/.env`, where any segment starts with `.` or the final segment contains a dot, so scanner probes pass through to Next.js `404` without querying `Tenant` records.
-4. **Handler-level `/api/*` authorization**: All `/api/*` routes enforce their own authorization through `requireActiveTenantContext()`, `getSession()`, or Midtrans SHA-512 signature verification and return JSON `401` or `403`.
+4. **Handler-level `/api/*` authorization**: Authenticated API routes enforce authorization through `requireActiveTenantContext()`, `getSession()`, or Midtrans SHA-512 signature verification and return JSON `401` or `403`, while pre-auth `Business Setup` lookup endpoints (`POST /api/onboarding/resolve-maps-link` and `GET /api/onboarding/slug-availability`) enforce Upstash IP rate limits (`ADR-0021`).
 
 ---
 
@@ -115,18 +115,18 @@ Once `proxy()` confirms the request targets a root domain (`meracikweb.id`, `loc
 
 ### Root-domain route map
 
-| Path pattern                                         | App Router owner                                                    | `proxy()` outcome                                                                             | Auth enforcement                                           |
-| :--------------------------------------------------- | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
-| `/`, `/help`, `/terms`, `/privacy`                   | `(marketing)/[locale]/{page,help/page,terms/page,privacy/page}.tsx` | `next-intl` middleware rewrite to `/id/...` with `hreflang` headers                           | Public static routes; `/help` checks optional session      |
-| `/en`, `/en/help`, `/en/terms`, `/en/privacy`        | `(marketing)/[locale]/{page,help/page,terms/page,privacy/page}.tsx` | `next-intl` middleware pass-through with `hreflang` headers                                   | Public static routes; `/en/help` checks optional session   |
-| `/id`, `/id/*`                                       | `(marketing)/[locale]/...`                                          | `next-intl` middleware redirect to unprefixed `/` or `/*` per `localePrefix: 'as-needed'`     | Public redirect                                            |
-| `/login`, `/register`, `/onboarding`                 | `(auth)/{login,register,onboarding}/page.tsx`                       | `NextResponse.next()`, bypasses `next-intl`                                                   | Page-level session and `Tenant` checks                     |
-| `/dashboard`, `/dashboard/*`                         | `(dashboard)/(workspace)/*`, `(dashboard)/dashboard/editor`         | Redirect to `/login` if cookie missing; else `NextResponse.next()`, bypasses `next-intl`      | `DashboardGuard` calls `requireActiveTenantContext()`      |
-| `/preview/[tenantSlug]`                              | `(storefront)/preview/[tenantSlug]/page.tsx`                        | `NextResponse.next()` with CSP `frame-ancestors 'self'` and `X-Robots-Tag: noindex, nofollow` | Page calls `requireActiveTenantContext()` and matches slug |
-| `/site/[slug]`, `/site/*`                            | `(storefront)/site/[slug]/page.tsx`                                 | `NextResponse.next()`, bypasses `next-intl`                                                   | Public published `Storefront` loader                       |
-| `/api/*`                                             | `src/app/api/*`                                                     | Excluded by `config.matcher` and `proxy()` pass-through                                       | Handler-level session, `Tenant`, or Midtrans HMAC          |
-| `/<single-slug>` outside `RESERVED_SLUGS`            | `(storefront)/site/[slug]/page.tsx`                                 | Rewrite to `/site/<single-slug>${search}`, bypasses `next-intl`                               | Public published `Storefront` loader                       |
-| `/<multi>/<segment>` or retired `/demo`, `/checkout` | Next.js `404` via `global-not-found.tsx`                            | `NextResponse.next()`                                                                         | Next.js returns `404`                                      |
+| Path pattern                                          | App Router owner                                                    | `proxy()` outcome                                                                             | Auth enforcement                                           |
+| :---------------------------------------------------- | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------- |
+| `/`, `/help`, `/terms`, `/privacy`                    | `(marketing)/[locale]/{page,help/page,terms/page,privacy/page}.tsx` | `next-intl` middleware rewrite to `/id/...` with `hreflang` headers                           | Public static routes; `/help` checks optional session      |
+| `/en`, `/en/help`, `/en/terms`, `/en/privacy`         | `(marketing)/[locale]/{page,help/page,terms/page,privacy/page}.tsx` | `next-intl` middleware pass-through with `hreflang` headers                                   | Public static routes; `/en/help` checks optional session   |
+| `/id`, `/id/*`                                        | `(marketing)/[locale]/...`                                          | `next-intl` middleware redirect to unprefixed `/` or `/*` per `localePrefix: 'as-needed'`     | Public redirect                                            |
+| `/login`, `/register`, `/onboarding`, `/onboarding/*` | `(auth)/{login,register,onboarding}/page.tsx`                       | `NextResponse.next()`, bypasses `next-intl`                                                   | Page-level session and `Tenant` checks                     |
+| `/dashboard`, `/dashboard/*`                          | `(dashboard)/(workspace)/*`, `(dashboard)/dashboard/editor`         | Redirect to `/login` if cookie missing; else `NextResponse.next()`, bypasses `next-intl`      | `DashboardGuard` calls `requireActiveTenantContext()`      |
+| `/preview/[tenantSlug]`                               | `(storefront)/preview/[tenantSlug]/page.tsx`                        | `NextResponse.next()` with CSP `frame-ancestors 'self'` and `X-Robots-Tag: noindex, nofollow` | Page calls `requireActiveTenantContext()` and matches slug |
+| `/site/[slug]`, `/site/*`                             | `(storefront)/site/[slug]/page.tsx`                                 | `NextResponse.next()`, bypasses `next-intl`                                                   | Public published `Storefront` loader                       |
+| `/api/*`                                              | `src/app/api/*`                                                     | Excluded by `config.matcher` and `proxy()` pass-through                                       | Handler-level session, `Tenant`, or Midtrans HMAC          |
+| `/<single-slug>` outside `RESERVED_SLUGS`             | `(storefront)/site/[slug]/page.tsx`                                 | Rewrite to `/site/<single-slug>${search}`, bypasses `next-intl`                               | Public published `Storefront` loader                       |
+| `/<multi>/<segment>` or retired `/demo`, `/checkout`  | Next.js `404` via `global-not-found.tsx`                            | `NextResponse.next()`                                                                         | Next.js returns `404`                                      |
 
 ---
 
@@ -138,7 +138,7 @@ Once `proxy()` confirms the request targets a root domain (`meracikweb.id`, `loc
    - Calls `const { currentTenant } = await requireActiveTenantContext()`, which redirects unauthenticated users to `/login` and users without a `Tenant` to `/onboarding`.
    - Verifies `currentTenant.slug === tenantSlug`. When slugs differ, calls `notFound()`.
    - Calls `await getStorefrontDraftDataBySlug(tenantSlug)` and invokes `notFound()` if no data returns.
-   - Renders `<StorefrontPreviewClient ... />` with serialized `categories`, `config`, `products`, and `tenant` props.
+   - Renders `<StorefrontPreviewClient ... />` with serialized `categories`, `config`, `products`, and `tenant` props (embedded both inside `Storefront Editor` and inside the post-auth `Draft Preview` launch step per `ADR-0021`).
 2. **`generateMetadata({ params })`**:
    - Calls `const context = await resolveActiveTenantContext()` without redirecting inside metadata generation.
    - If `context.status !== 'authenticated'` or `context.currentTenant.slug !== tenantSlug`, returns `{ title: 'Storefront Not Found', robots: { follow: false, index: false } }` so unauthenticated callers or other merchants never learn whether a draft slug exists.

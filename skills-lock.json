@@ -1,4 +1,5 @@
 {
+  "version": 2,
   "skills": {
     "better-accessibility": {
       "commit": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
@@ -108,11 +109,11 @@
       "via": "@ashtrath/skills"
     },
     "drizzle": {
-      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9",
-      "skillPath": "skills/drizzle/SKILL.md",
       "source": "drizzle-kit",
       "sourceType": "node_modules",
-      "version": "1.0.0-rc.5"
+      "skillPath": "skills/drizzle/SKILL.md",
+      "version": "1.0.0-rc.5",
+      "computedHash": "c91331769b0cf9a9f5592d9ea5cf0998fdfcd81c4ed1fb0d8784ada819a797e9"
     },
     "explain-interface": {
       "commit": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578",
@@ -319,6 +320,5 @@
       "sourceType": "github",
       "via": "@ashtrath/skills"
     }
-  },
-  "version": 2
+  }
 }

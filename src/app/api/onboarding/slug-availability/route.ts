@@ -3,19 +3,16 @@ import type { NextRequest } from 'next/server'
 import { unstable_rethrow } from 'next/navigation'
 import { NextResponse } from 'next/server'
 
-import { getSession, isTenantSlugTaken } from '@/features/auth/server'
+import { isTenantSlugTaken } from '@/features/auth/server'
 import { slugAvailabilityQuerySchema } from '@/features/generator'
 import { isReservedSlug } from '@/lib/config/routing'
+import { getTrustedClientIp } from '@/lib/http/client-ip'
 import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession(request.headers)
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const rateLimit = await checkRateLimit('slugAvailability', session.user.id)
+    const { rateLimitIp } = getTrustedClientIp(request.headers)
+    const rateLimit = await checkRateLimit('slugAvailability', rateLimitIp)
     if (!rateLimit.success) {
       return createRateLimitResponse(rateLimit)
     }

@@ -1,14 +1,11 @@
 import { delay, http, HttpResponse } from 'msw'
 import { NextRequest } from 'next/server'
-import crypto from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GET as slugAvailabilityHandler } from '@/app/api/onboarding/slug-availability/route'
-import { auth } from '@/lib/auth/server'
 import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
 import { resetRedisClientForTests } from '@/lib/redis'
 
-import { createMerchantSession } from '../../fixtures/session-fixture'
 import { server } from '../setup'
 
 describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-availability)', () => {
@@ -24,39 +21,37 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
     resetRateLimitFallbackForTests()
   })
 
-  it('enforces 60 req / 60s per userId and isolates separate users in offline fallback mode', async () => {
-    const userA = `slug-user-a-${crypto.randomUUID()}`
-    const userB = `slug-user-b-${crypto.randomUUID()}`
+  it('enforces 60 req / 60s per IP and isolates separate IPs in offline fallback mode', async () => {
+    const ipA = '203.0.113.10'
+    const ipB = '203.0.113.11'
 
     for (let i = 0; i < 60; i++) {
-      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ email: `${userA}@growfin.test`, userId: userA }),
-      )
       const res = await slugAvailabilityHandler(
         new NextRequest(
           'http://localhost:3000/api/onboarding/slug-availability?slug=kopi-nusantara',
+          { headers: { 'x-forwarded-for': ipA } },
         ),
       )
       expect(res.status).toBe(200)
     }
 
-    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-      createMerchantSession({ email: `${userA}@growfin.test`, userId: userA }),
-    )
     const blockedRes = await slugAvailabilityHandler(
-      new NextRequest('http://localhost:3000/api/onboarding/slug-availability?slug=kopi-nusantara'),
+      new NextRequest(
+        'http://localhost:3000/api/onboarding/slug-availability?slug=kopi-nusantara',
+        { headers: { 'x-forwarded-for': ipA } },
+      ),
     )
     expect(blockedRes.status).toBe(429)
     expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
     expect(await blockedRes.json()).toEqual({ error: 'Too Many Requests' })
 
-    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-      createMerchantSession({ email: `${userB}@growfin.test`, userId: userB }),
+    const otherIpRes = await slugAvailabilityHandler(
+      new NextRequest(
+        'http://localhost:3000/api/onboarding/slug-availability?slug=kopi-nusantara',
+        { headers: { 'x-forwarded-for': ipB } },
+      ),
     )
-    const otherUserRes = await slugAvailabilityHandler(
-      new NextRequest('http://localhost:3000/api/onboarding/slug-availability?slug=kopi-nusantara'),
-    )
-    expect(otherUserRes.status).toBe(200)
+    expect(otherIpRes.status).toBe(200)
   })
 
   describe('msw-mocked Upstash Redis mode', () => {
@@ -68,8 +63,9 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
       vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', UPSTASH_TOKEN)
     })
 
-    it('enforces 60 req / 60s fixedWindow via Upstash REST and emits Retry-After on 429', async () => {
-      const userId = `slug-redis-user-${crypto.randomUUID()}`
+    it('enforces 60 req / 60s fixedWindow per IP via Upstash REST and emits Retry-After on 429', async () => {
+      const ipA = '198.51.100.21'
+      const ipB = '198.51.100.22'
       const counters = new Map<string, number>()
 
       server.use(
@@ -88,27 +84,35 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
       )
 
       for (let i = 0; i < 60; i++) {
-        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-          createMerchantSession({ email: `${userId}@growfin.test`, userId }),
-        )
         const res = await slugAvailabilityHandler(
-          new NextRequest('http://localhost:3000/api/onboarding/slug-availability?slug=kedai-kopi'),
+          new NextRequest(
+            'http://localhost:3000/api/onboarding/slug-availability?slug=kedai-kopi',
+            {
+              headers: { 'x-forwarded-for': ipA },
+            },
+          ),
         )
         expect(res.status).toBe(200)
       }
 
-      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ email: `${userId}@growfin.test`, userId }),
-      )
       const blockedRes = await slugAvailabilityHandler(
-        new NextRequest('http://localhost:3000/api/onboarding/slug-availability?slug=kedai-kopi'),
+        new NextRequest('http://localhost:3000/api/onboarding/slug-availability?slug=kedai-kopi', {
+          headers: { 'x-forwarded-for': ipA },
+        }),
       )
       expect(blockedRes.status).toBe(429)
       expect(Number(blockedRes.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1)
+      expect([...counters.keys()].some(key => key.includes(ipA))).toBe(true)
+
+      const otherIpRes = await slugAvailabilityHandler(
+        new NextRequest('http://localhost:3000/api/onboarding/slug-availability?slug=kedai-kopi', {
+          headers: { 'x-forwarded-for': ipB },
+        }),
+      )
+      expect(otherIpRes.status).toBe(200)
     })
 
     it('fails open on Upstash REST 500 and timeout errors', async () => {
-      const userId = `slug-failopen-${crypto.randomUUID()}`
       let upstashCalled = false
 
       server.use(
@@ -118,12 +122,10 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
         }),
       )
 
-      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ email: `${userId}@growfin.test`, userId }),
-      )
       const res500 = await slugAvailabilityHandler(
         new NextRequest(
           'http://localhost:3000/api/onboarding/slug-availability?slug=toko-failopen',
+          { headers: { 'x-real-ip': '203.0.113.50' } },
         ),
       )
       expect(res500.status).toBe(200)
@@ -138,12 +140,10 @@ describe('Onboarding Slug Availability Rate Limiting (GET /api/onboarding/slug-a
         }),
       )
 
-      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
-        createMerchantSession({ email: `${userId}@growfin.test`, userId }),
-      )
       const resTimeout = await slugAvailabilityHandler(
         new NextRequest(
           'http://localhost:3000/api/onboarding/slug-availability?slug=toko-failopen-timeout',
+          { headers: { 'x-real-ip': '203.0.113.51' } },
         ),
       )
       expect(resTimeout.status).toBe(200)

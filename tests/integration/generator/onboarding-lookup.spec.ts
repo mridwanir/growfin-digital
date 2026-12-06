@@ -13,11 +13,10 @@ import {
   PLACES_API_BASE_URL,
   resetOnboardingLookupStateForTests,
 } from '@/features/generator/server'
-import { auth } from '@/lib/auth/server'
 import { RESERVED_SLUGS } from '@/lib/config/routing'
+import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
 import { resetRedisClientForTests } from '@/lib/redis'
 
-import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 import { server } from '../setup'
 
@@ -29,6 +28,8 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
 
   afterEach(async () => {
     vi.restoreAllMocks()
+    resetRedisClientForTests()
+    resetRateLimitFallbackForTests()
     while (cleanups.length > 0) {
       const cleanup = cleanups.pop()
       if (cleanup) {
@@ -37,28 +38,35 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
     }
   })
 
-  it('returns 401 JSON when unauthenticated', async () => {
-    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
-
+  it('allows unauthenticated visitors to check valid available slugs', async () => {
+    const freshSlug = `kopi-senja-${Date.now()}`
     const request = new NextRequest(
-      'http://localhost:3000/api/onboarding/slug-availability?slug=kopi-senja',
-      { method: 'GET' },
+      `http://localhost:3000/api/onboarding/slug-availability?slug=${encodeURIComponent(freshSlug)}`,
+      {
+        headers: { 'x-forwarded-for': '198.51.100.10' },
+        method: 'GET',
+      },
     )
     const response = await slugAvailabilityHandler(request)
 
-    expect(response.status).toBe(401)
-    expect(await response.json()).toEqual({ error: 'Unauthorized' })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      available: true,
+      reason: null,
+      slug: freshSlug,
+    })
   })
 
   it('returns available: false with reason invalid for empty, malformed, or overlong slugs', async () => {
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: `slug-invalid-user-${Date.now()}` }),
-    )
-
     for (const rawSlug of ['', '   ', 'INVALID SLUG', '-leading-hyphen', 'a'.repeat(51)]) {
       const url = new URL('http://localhost:3000/api/onboarding/slug-availability')
       url.searchParams.set('slug', rawSlug)
-      const response = await slugAvailabilityHandler(new NextRequest(url, { method: 'GET' }))
+      const response = await slugAvailabilityHandler(
+        new NextRequest(url, {
+          headers: { 'x-forwarded-for': '198.51.100.11' },
+          method: 'GET',
+        }),
+      )
 
       expect(response.status).toBe(200)
       expect(await response.json()).toEqual({
@@ -70,14 +78,13 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
   })
 
   it('rejects all RESERVED_SLUGS with available: false and reason reserved', async () => {
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: `slug-reserved-user-${Date.now()}` }),
-    )
-
     for (const reserved of RESERVED_SLUGS) {
       const request = new NextRequest(
         `http://localhost:3000/api/onboarding/slug-availability?slug=${encodeURIComponent(reserved.toUpperCase())}`,
-        { method: 'GET' },
+        {
+          headers: { 'x-forwarded-for': '198.51.100.12' },
+          method: 'GET',
+        },
       )
       const response = await slugAvailabilityHandler(request)
 
@@ -100,18 +107,15 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
     })
     cleanups.push(fixture.cleanup)
 
-    // Authenticated onboarding user with zero tenants can check slug availability
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: `onboarding-new-user-${Date.now()}` }),
-    )
-
     const takenResponse = await slugAvailabilityHandler(
       new NextRequest(
         `http://localhost:3000/api/onboarding/slug-availability?slug=${encodeURIComponent(` ${takenSlug.toUpperCase()} `)}`,
-        { method: 'GET' },
+        {
+          headers: { 'x-forwarded-for': '198.51.100.13' },
+          method: 'GET',
+        },
       ),
     )
-    expect(takenResponse.status).toBe(200)
     expect(await takenResponse.json()).toEqual({
       available: false,
       reason: 'taken',
@@ -121,10 +125,12 @@ describe('Onboarding Slug Availability API (GET /api/onboarding/slug-availabilit
     const freshResponse = await slugAvailabilityHandler(
       new NextRequest(
         `http://localhost:3000/api/onboarding/slug-availability?slug=${encodeURIComponent(freshSlug)}`,
-        { method: 'GET' },
+        {
+          headers: { 'x-forwarded-for': '198.51.100.13' },
+          method: 'GET',
+        },
       ),
     )
-    expect(freshResponse.status).toBe(200)
     expect(await freshResponse.json()).toEqual({
       available: true,
       reason: null,
@@ -140,38 +146,51 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     resetRedisClientForTests()
     resetOnboardingLookupStateForTests()
   })
-  it('returns 401 JSON when unauthenticated without invoking Google Places API', async () => {
-    let placesCalled = false
+  it('allows unauthenticated visitors to resolve a Place ID without a session', async () => {
     server.use(
-      http.get(PLACES_DETAILS_URL_PATTERN, () => {
-        placesCalled = true
-        return HttpResponse.json({})
+      http.get(PLACES_DETAILS_URL_PATTERN, ({ params }) => {
+        const placeId = decodeURIComponent(String(params[0] ?? ''))
+        return HttpResponse.json({
+          id: placeId,
+          businessStatus: 'OPERATIONAL',
+          displayName: { text: 'Kopi Pra-Daftar' },
+          formattedAddress: 'Jl. Senopati No. 5, Jakarta Selatan',
+          primaryType: 'coffee_shop',
+          types: ['coffee_shop', 'cafe'],
+        })
       }),
     )
-    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const request = new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
       body: JSON.stringify({ placeId: 'ChIJunauth123' }),
-      headers: { 'Content-Type': 'application/json' },
       method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': '203.0.113.5',
+      },
     })
     const response = await resolveMapsLinkHandler(request)
 
-    expect(response.status).toBe(401)
-    expect(await response.json()).toEqual({ error: 'Unauthorized' })
-    expect(placesCalled).toBe(false)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      cached: false,
+      status: 'resolved',
+      profile: {
+        name: 'Kopi Pra-Daftar',
+        googlePlaceId: 'ChIJunauth123',
+      },
+    })
   })
 
   it('returns 400 JSON on invalid JSON, empty input, http:// URLs, or non-Google Maps hosts', async () => {
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: `maps-validation-user-${Date.now()}` }),
-    )
-
     const invalidJsonResponse = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: '{bad-json',
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.6',
+        },
       }),
     )
     expect(invalidJsonResponse.status).toBe(400)
@@ -180,8 +199,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const emptyInputResponse = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ input: '   ' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.6',
+        },
       }),
     )
     expect(emptyInputResponse.status).toBe(400)
@@ -192,8 +214,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const httpUrlResponse = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ url: 'http://maps.google.com/?cid=1001' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.6',
+        },
       }),
     )
     expect(httpUrlResponse.status).toBe(400)
@@ -206,8 +231,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const nonGoogleHostResponse = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ url: 'https://evil.example/maps/place/Kopi' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.6',
+        },
       }),
     )
     expect(nonGoogleHostResponse.status).toBe(400)
@@ -218,12 +246,9 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     })
   })
 
-  it('deduplicates repeated URL and raw googlePlaceId lookups per session and locale via cache', async () => {
-    const userId = `cache-user-${Date.now()}`
-    const sessionA = createMerchantSession({ userId })
-    const sessionB = createMerchantSession({ userId })
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(sessionA)
-
+  it('deduplicates repeated URL and raw googlePlaceId lookups per IP and locale via cache', async () => {
+    const clientIpA = '203.0.113.10'
+    const clientIpB = '203.0.113.11'
     let resolveCalls = 0
     let detailsCalls = 0
     const capturedLanguages: Array<string | null> = []
@@ -263,6 +288,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
         headers: {
           'Content-Type': 'application/json',
           Cookie: 'NEXT_LOCALE=en',
+          'x-forwarded-for': clientIpA,
         },
       }),
     )
@@ -284,8 +310,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const secondRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ input: ftidUrl, locale: 'en' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': clientIpA,
+        },
       }),
     )
     expect(secondRes.status).toBe(200)
@@ -300,8 +329,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const thirdRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ locale: 'en', placeId: 'ChIJcachedCafe123' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': clientIpA,
+        },
       }),
     )
     expect(thirdRes.status).toBe(200)
@@ -313,16 +345,18 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     expect(resolveCalls).toBe(1)
     expect(detailsCalls).toBe(1)
 
-    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(sessionB)
-    const otherSessionRes = await resolveMapsLinkHandler(
+    const otherIpRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJcachedCafe123' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': clientIpB,
+        },
       }),
     )
-    expect(otherSessionRes.status).toBe(200)
-    expect(await otherSessionRes.json()).toMatchObject({
+    expect(otherIpRes.status).toBe(200)
+    expect(await otherIpRes.json()).toMatchObject({
       cached: false,
       status: 'resolved',
     })
@@ -331,10 +365,6 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
   })
 
   it('returns candidates for generic search URLs and caches repeated lookups', async () => {
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-      createMerchantSession({ userId: `candidates-user-${Date.now()}` }),
-    )
-
     let searchCalls = 0
     server.use(
       http.post(TEXT_SEARCH_ENDPOINT, () => {
@@ -390,10 +420,9 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     expect(searchCalls).toBe(1)
   })
 
-  it('enforces per-user rate limit with 429 fallbackToManual without calling Google Places', async () => {
-    const userId = `ratelimit-user-${Date.now()}`
-    const session = createMerchantSession({ userId })
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
+  it('enforces per-IP rate limit with 429 fallbackToManual without calling Google Places', async () => {
+    const ipA = '203.0.113.30'
+    const ipB = '203.0.113.31'
 
     let detailsCalls = 0
     server.use(
@@ -413,8 +442,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       const res = await resolveMapsLinkHandler(
         new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
           body: JSON.stringify({ placeId: `ChIJrateLimitItem${i}` }),
-          headers: { 'Content-Type': 'application/json' },
           method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': ipA,
+          },
         }),
       )
       expect(res.status).toBe(200)
@@ -424,8 +456,11 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const throttledRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJrateLimitOverflow' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': ipA,
+        },
       }),
     )
     expect(throttledRes.status).toBe(429)
@@ -436,11 +471,15 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       status: 'error',
     })
     expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
+
     const cachedRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJrateLimitItem0' }),
-        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': ipA,
+        },
       }),
     )
     expect(cachedRes.status).toBe(200)
@@ -448,12 +487,22 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       cached: true,
       status: 'resolved',
     })
+
+    const otherIpRes = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJrateLimitOtherIp' }),
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': ipB,
+        },
+      }),
+    )
+    expect(otherIpRes.status).toBe(200)
   })
 
   it('returns non-blocking fallbackToManual on NOT_FOUND and upstream 429/403/5xx/timeout without caching failures', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const session = createMerchantSession({ userId: `upstream-err-user-${Date.now()}` })
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
 
     try {
       server.use(
@@ -625,17 +674,15 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     }
   })
 
-  it('uses Upstash Redis for 15-minute lookup caching (ex: 900) and 15/60s sliding-window rate limiting with Retry-After', async () => {
+  it('uses Upstash Redis for 15-minute lookup caching (ex: 900) and 15/60s sliding-window IP rate limiting with Retry-After', async () => {
     expect(resolveMapsLinkMaxDuration).toBe(30)
 
     vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
     resetRedisClientForTests()
 
-    const userId = `redis-user-${Date.now()}`
-    const session = createMerchantSession({ userId })
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
-
+    const ipA = '203.0.113.40'
+    const ipB = '203.0.113.41'
     const redisStore = new Map<string, string>()
     const setTtls: Array<{ key: string; ttl: number | null }> = []
     const slidingCounters = new Map<string, number>()
@@ -701,7 +748,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const missRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJredisCache0' }),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
         method: 'POST',
       }),
     )
@@ -714,7 +761,8 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     expect(detailsCalls).toBe(1)
     expect(setTtls.length).toBeGreaterThanOrEqual(1)
     for (const entry of setTtls) {
-      expect(entry.key).toContain('onboarding:lookup:')
+      expect(entry.key).toContain(`onboarding:lookup:${ipA}:`)
+      expect(entry.key).not.toContain('undefined')
       expect(entry.ttl).toBe(900)
     }
 
@@ -723,7 +771,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const hitRes = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJredisCache0' }),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
         method: 'POST',
       }),
     )
@@ -740,7 +788,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       const res = await resolveMapsLinkHandler(
         new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
           body: JSON.stringify({ placeId: `ChIJredisCache${i}` }),
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
           method: 'POST',
         }),
       )
@@ -750,7 +798,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const throttled = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJredisOverflow' }),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
         method: 'POST',
       }),
     )
@@ -762,17 +810,25 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       status: 'error',
     })
     expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
+    expect([...slidingCounters.keys()].some(key => key.includes(ipA))).toBe(true)
+
+    const otherIpRes = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJredisOtherIp' }),
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipB },
+        method: 'POST',
+      }),
+    )
+    expect(otherIpRes.status).toBe(200)
   })
 
-  it('falls back to 15/60s per-isolate rate limit and bounded local cache on Upstash outage', async () => {
+  it('falls back to 15/60s per-isolate IP rate limit and bounded local cache on Upstash outage', async () => {
     vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://example.upstash.io')
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'test-token')
     resetRedisClientForTests()
 
-    const userId = `redis-outage-user-${Date.now()}`
-    const session = createMerchantSession({ userId })
-    vi.spyOn(auth.api, 'getSession').mockResolvedValue(session)
-
+    const ipA = '203.0.113.50'
+    const ipB = '203.0.113.51'
     let detailsCalls = 0
     server.use(
       http.post(/^https:\/\/example\.upstash\.io(?:\/.*)?$/, () =>
@@ -794,7 +850,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       const res = await resolveMapsLinkHandler(
         new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
           body: JSON.stringify({ placeId: `ChIJoutageItem${i}` }),
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
           method: 'POST',
         }),
       )
@@ -805,7 +861,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const throttled = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJoutageOverflow' }),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
         method: 'POST',
       }),
     )
@@ -820,7 +876,7 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
     const cachedHit = await resolveMapsLinkHandler(
       new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
         body: JSON.stringify({ placeId: 'ChIJoutageItem0' }),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipA },
         method: 'POST',
       }),
     )
@@ -830,5 +886,14 @@ describe('Onboarding Resolve Maps Link API (POST /api/onboarding/resolve-maps-li
       status: 'resolved',
     })
     expect(detailsCalls).toBe(ONBOARDING_LOOKUP_RATE_LIMIT_MAX)
+
+    const otherIpRes = await resolveMapsLinkHandler(
+      new NextRequest('http://localhost:3000/api/onboarding/resolve-maps-link', {
+        body: JSON.stringify({ placeId: 'ChIJoutageOtherIp' }),
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ipB },
+        method: 'POST',
+      }),
+    )
+    expect(otherIpRes.status).toBe(200)
   })
 })

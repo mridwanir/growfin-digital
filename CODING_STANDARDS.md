@@ -73,7 +73,7 @@ Route handlers under `src/app/api/` exist for external consumers and client look
 - Checkout session creation: `api/checkout`, `api/checkout/verify`
 - Storage: `api/storage/upload`, `api/storage/delete`
 - AI generation: `api/generate`
-- Authenticated onboarding lookups: `api/onboarding/resolve-maps-link`, `api/onboarding/slug-availability`
+- Pre-auth IP-rate-limited onboarding lookups: `api/onboarding/resolve-maps-link`, `api/onboarding/slug-availability`
 
 Validate request bodies with Zod, verify cryptographic signatures on webhooks, export `maxDuration = 30` on external API routes (`api/generate`, `api/onboarding/resolve-maps-link`, `api/checkout/verify`), and return typed responses using `NextResponse.json`.
 

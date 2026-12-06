@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 import { resolveMapsLinkInputSchema } from '@/features/generator'
 import { resolveOnboardingMapsLink } from '@/features/generator/server'
-import { getSession } from '@/lib/auth/server'
+import { getTrustedClientIp } from '@/lib/http/client-ip'
 import { parseJsonBody } from '@/lib/http/request'
 import { NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
 
@@ -37,11 +37,6 @@ async function resolveRequestLocale(
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession(request.headers)
-    if (!session?.user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
     const bodyResult = await parseJsonBody(request)
     if ('response' in bodyResult) {
       return bodyResult.response
@@ -61,12 +56,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const { rateLimitIp } = getTrustedClientIp(request.headers)
     const locale = await resolveRequestLocale(request, parsed.data.locale)
     const result = await resolveOnboardingMapsLink({
       locale,
+      rateLimitIp,
       rawInput: parsed.data.input,
-      sessionId: session.session?.id ?? null,
-      userId: session.user.id,
     })
 
     if (result.status === 'error') {

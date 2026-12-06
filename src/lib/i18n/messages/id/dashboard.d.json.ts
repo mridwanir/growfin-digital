@@ -39,7 +39,11 @@ declare const messages: {
       chartAriaLabel: 'Grafik aktivitas tayangan etalase dan pengiriman WhatsApp'
       dispatchesLabel: 'Pengiriman WhatsApp'
       empty: 'Belum ada aktivitas etalase tercatat pada rentang ini.'
+      periodLabel: 'Periode'
+      pointAriaLabel: '{label}: {views} tayangan etalase, {dispatches} pengiriman WhatsApp'
+      tableCaption: 'Tayangan etalase dan pengiriman WhatsApp per periode'
       title: 'Aktivitas Etalase'
+      tooltipGroupAriaLabel: 'Titik data grafik aktivitas'
       viewsLabel: 'Tayangan Etalase'
     }
     breadcrumbHome: 'Beranda'

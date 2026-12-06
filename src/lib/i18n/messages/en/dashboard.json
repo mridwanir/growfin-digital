@@ -36,7 +36,11 @@
       "chartAriaLabel": "Storefront views and WhatsApp dispatches activity chart",
       "dispatchesLabel": "WhatsApp Dispatches",
       "empty": "No storefront activity recorded in this range.",
+      "periodLabel": "Period",
+      "pointAriaLabel": "{label}: {views} storefront views, {dispatches} WhatsApp dispatches",
+      "tableCaption": "Storefront views and WhatsApp dispatches by period",
       "title": "Storefront Activity",
+      "tooltipGroupAriaLabel": "Activity chart data points",
       "viewsLabel": "Storefront Views"
     },
     "breadcrumbHome": "Home",

@@ -510,8 +510,8 @@ describe('DashboardOverview browser mode component', () => {
       name: 'Storefront views and WhatsApp dispatches activity chart',
     })
     await expect.element(activitySvg).toBeVisible()
-    await expect.element(page.getByText('Nov 28')).toBeVisible()
-    await expect.element(page.getByText('Nov 30')).toBeVisible()
+    await expect.element(page.getByText('Nov 28').first()).toBeVisible()
+    await expect.element(page.getByText('Nov 30').first()).toBeVisible()
 
     // Category Interest
     await expect.element(page.getByText('Category Interest')).toBeVisible()
@@ -583,8 +583,19 @@ describe('DashboardOverview browser mode component', () => {
       activitySvg.querySelectorAll('text[dominant-baseline="middle"]'),
     ).map(node => node.textContent)
     expect(zeroActivityYLabels).toEqual(['0', '1', '2'])
-    await expect.element(page.getByText('00:00')).toBeVisible()
-    await expect.element(page.getByText('23:00')).toBeVisible()
+    await expect.element(page.getByText('00:00').first()).toBeVisible()
+    await expect.element(page.getByText('23:00').first()).toBeVisible()
+    const srTable = page
+      .getByRole('table', { name: 'Storefront views and WhatsApp dispatches by period' })
+      .element()
+    const srRows = Array.from(srTable.querySelectorAll('tbody tr')).map(row =>
+      Array.from(row.querySelectorAll('th, td')).map(cell => cell.textContent),
+    )
+    expect(srRows).toEqual([
+      ['00:00', '0', '0'],
+      ['12:00', '0', '0'],
+      ['23:00', '0', '0'],
+    ])
 
     await expect.element(page.getByText('No category clicks yet')).toBeVisible()
     await expect.element(page.getByText('No traffic sources recorded in this range.')).toBeVisible()
@@ -629,6 +640,246 @@ describe('DashboardOverview browser mode component', () => {
       activitySvg.querySelectorAll('text[dominant-baseline="middle"]'),
     ).map(node => node.textContent)
     expect(yLabels).toEqual(['0', '1', '2'])
+  })
+
+  it('renders ActivityChart with responsive aspect-[640/240] sizing, padded edge X-axis labels, and sr-only data table parity', async () => {
+    await renderOverview(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
+        locale="en"
+        metrics={createRichAnalyticsMetrics()}
+        productCount={5}
+        range="7d"
+        userName="Sari"
+        tenant={{
+          id: 'tenant-activity-a11y',
+          name: 'Kopi Senja',
+          packageTier: 'growth',
+          phone: '081234567890',
+          slug: 'kopi-senja',
+          status: 'published',
+        }}
+      />,
+      { searchParams: { range: '7d' } },
+    )
+
+    const activitySvg = page
+      .getByRole('img', {
+        name: 'Storefront views and WhatsApp dispatches activity chart',
+      })
+      .element() as SVGSVGElement
+
+    expect(activitySvg.getAttribute('viewBox')).toBe('0 0 640 240')
+    expect(activitySvg.getAttribute('class')).not.toContain('h-60')
+    expect(getComputedStyle(activitySvg.parentElement!).aspectRatio).toBe('640 / 240')
+
+    const xLabels = Array.from(
+      activitySvg.querySelectorAll('text:not([dominant-baseline="middle"])'),
+    )
+    expect(xLabels.map(node => node.textContent)).toEqual(['Nov 28', 'Nov 29', 'Nov 30'])
+    const firstX = Number(xLabels[0]?.getAttribute('x'))
+    const lastX = Number(xLabels[xLabels.length - 1]?.getAttribute('x'))
+    expect(firstX).toBeGreaterThanOrEqual(40)
+    expect(lastX).toBeLessThanOrEqual(624)
+    expect(xLabels[0]?.getAttribute('text-anchor')).toBe('start')
+    expect(xLabels[xLabels.length - 1]?.getAttribute('text-anchor')).toBe('end')
+
+    const srTable = page.getByRole('table', {
+      name: 'Storefront views and WhatsApp dispatches by period',
+    })
+    await expect.element(srTable).toBeInTheDocument()
+    expect(srTable.element().className).toContain('sr-only')
+
+    const columnHeaders = Array.from(srTable.element().querySelectorAll('thead th'))
+    expect(columnHeaders.map(th => th.getAttribute('scope'))).toEqual(['col', 'col', 'col'])
+    expect(columnHeaders.map(th => th.textContent)).toEqual([
+      'Period',
+      'Storefront Views',
+      'WhatsApp Dispatches',
+    ])
+
+    const rows = Array.from(srTable.element().querySelectorAll('tbody tr')).map(row =>
+      Array.from(row.querySelectorAll('th, td')).map(cell => cell.textContent),
+    )
+    expect(rows).toEqual([
+      ['Nov 28', '30', '1'],
+      ['Nov 29', '55', '3'],
+      ['Nov 30', '115', '4'],
+    ])
+  })
+
+  it('inspects ActivityChart buckets via mouse hover with hoverable and Escape-dismissible Base UI tooltip (WCAG 1.4.13)', async () => {
+    await renderOverview(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
+        locale="en"
+        metrics={createRichAnalyticsMetrics()}
+        productCount={5}
+        range="7d"
+        userName="Sari"
+        tenant={{
+          id: 'tenant-activity-hover',
+          name: 'Kopi Senja',
+          packageTier: 'growth',
+          phone: '081234567890',
+          slug: 'kopi-senja',
+          status: 'published',
+        }}
+      />,
+      { searchParams: { range: '7d' } },
+    )
+
+    const pointsGroup = page.getByRole('group', { name: 'Activity chart data points' })
+    await expect.element(pointsGroup).toBeVisible()
+
+    const nov29Trigger = page.getByRole('button', {
+      name: 'Nov 29: 55 storefront views, 3 WhatsApp dispatches',
+    })
+    await expect.element(nov29Trigger).toBeVisible()
+    expect(page.getByRole('tooltip').query()).toBeNull()
+    ;(nov29Trigger.element() as HTMLElement).scrollIntoView({ block: 'center' })
+
+    await userEvent.hover(nov29Trigger)
+    const tooltip = page.getByRole('tooltip')
+    await expect.element(tooltip).toBeVisible()
+    await expect.element(tooltip.getByText('Nov 29')).toBeVisible()
+    await expect.element(tooltip.getByText('Storefront Views')).toBeVisible()
+    await expect.element(tooltip.getByText('55')).toBeVisible()
+    await expect.element(tooltip.getByText('WhatsApp Dispatches')).toBeVisible()
+    await expect.element(tooltip.getByText('3')).toBeVisible()
+
+    // WCAG 2.2 SC 1.4.13: Hoverable popup stays open when pointer moves onto the tooltip
+    await userEvent.hover(tooltip)
+    await expect.element(tooltip).toBeVisible()
+
+    // WCAG 2.2 SC 1.4.13: Dismissible via Escape without moving pointer
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('inspects ActivityChart buckets via touch tap (closeOnClick={false}) and outside/re-tap dismissal', async () => {
+    await renderOverview(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
+        locale="en"
+        metrics={createRichAnalyticsMetrics()}
+        productCount={5}
+        range="7d"
+        userName="Sari"
+        tenant={{
+          id: 'tenant-activity-tap',
+          name: 'Kopi Senja',
+          packageTier: 'growth',
+          phone: '081234567890',
+          slug: 'kopi-senja',
+          status: 'published',
+        }}
+      />,
+      { searchParams: { range: '7d' } },
+    )
+
+    const nov28Trigger = page.getByRole('button', {
+      name: 'Nov 28: 30 storefront views, 1 WhatsApp dispatches',
+    })
+    const nov30Trigger = page.getByRole('button', {
+      name: 'Nov 30: 115 storefront views, 4 WhatsApp dispatches',
+    })
+
+    const nov28El = nov28Trigger.element() as HTMLButtonElement
+    nov28El.scrollIntoView({ block: 'center' })
+    nov28El.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+    nov28El.click()
+
+    const tooltip = page.getByRole('tooltip')
+    await expect.element(tooltip).toBeVisible()
+    await expect.element(tooltip.getByText('Nov 28')).toBeVisible()
+    await expect.element(tooltip.getByText('30')).toBeVisible()
+    await expect.element(tooltip.getByText('1')).toBeVisible()
+
+    await userEvent.click(nov30Trigger)
+    await expect.element(tooltip.getByText('Nov 30')).toBeVisible()
+    await expect.element(tooltip.getByText('115')).toBeVisible()
+    await expect.element(tooltip.getByText('4')).toBeVisible()
+
+    await userEvent.click(nov30Trigger)
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
+
+    await userEvent.click(nov28Trigger)
+    await expect.element(page.getByRole('tooltip').getByText('Nov 28')).toBeVisible()
+
+    await userEvent.click(page.getByText('Storefront Activity'))
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('inspects ActivityChart buckets via keyboard Tab, ArrowLeft/ArrowRight roving focus, and Escape dismissal', async () => {
+    await renderOverview(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
+        locale="id"
+        metrics={createRichAnalyticsMetrics()}
+        productCount={5}
+        range="7d"
+        userName="Sari"
+        tenant={{
+          id: 'tenant-activity-kbd',
+          name: 'Kopi Senja',
+          packageTier: 'growth',
+          phone: '081234567890',
+          slug: 'kopi-senja',
+          status: 'published',
+        }}
+      />,
+      { searchParams: { range: '7d' } },
+    )
+
+    const infoButton = page.getByRole('button', { name: /Visitor Hash/i })
+    ;(infoButton.element() as HTMLElement).focus()
+
+    await userEvent.tab()
+
+    const nov28Trigger = page.getByRole('button', {
+      name: '28 Nov: 30 tayangan etalase, 1 pengiriman WhatsApp',
+    })
+    const nov29Trigger = page.getByRole('button', {
+      name: '29 Nov: 55 tayangan etalase, 3 pengiriman WhatsApp',
+    })
+    const nov30Trigger = page.getByRole('button', {
+      name: '30 Nov: 115 tayangan etalase, 4 pengiriman WhatsApp',
+    })
+
+    await expect.element(nov28Trigger).toHaveFocus()
+    const tooltip = page.getByRole('tooltip')
+    await expect.element(tooltip).toBeVisible()
+    await expect.element(tooltip.getByText('28 Nov')).toBeVisible()
+    await expect.element(tooltip.getByText('Tayangan Etalase')).toBeVisible()
+    await expect.element(tooltip.getByText('30')).toBeVisible()
+    await expect.element(tooltip.getByText('Pengiriman WhatsApp')).toBeVisible()
+    await expect.element(tooltip.getByText('1')).toBeVisible()
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(nov29Trigger).toHaveFocus()
+    await expect.element(tooltip.getByText('29 Nov')).toBeVisible()
+    await expect.element(tooltip.getByText('55')).toBeVisible()
+    await expect.element(tooltip.getByText('3')).toBeVisible()
+
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(nov30Trigger).toHaveFocus()
+    await expect.element(tooltip.getByText('30 Nov')).toBeVisible()
+    await expect.element(tooltip.getByText('115')).toBeVisible()
+    await expect.element(tooltip.getByText('4')).toBeVisible()
+
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.element(nov29Trigger).toHaveFocus()
+    await expect.element(tooltip.getByText('29 Nov')).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
+    await expect.element(nov29Trigger).toHaveFocus()
+
+    // Roving tabIndex exits the chart group in one Tab press
+    await userEvent.tab()
+    await expect.element(nov30Trigger).not.toHaveFocus()
+    await expect.element(nov28Trigger).not.toHaveFocus()
   })
 
   it('renders Storefront Profile & Readiness with valid WhatsApp vs missing/invalid WhatsApp warning alert', async () => {
@@ -718,7 +969,7 @@ describe('DashboardOverview browser mode component', () => {
     const allProductsLink = page.getByRole('link', { name: 'All products' })
     await expect.element(allProductsLink).toHaveAttribute('href', '/dashboard/products')
     expect(page.getByRole('button', { name: 'All products' }).query()).toBeNull()
-    const popularTable = page.getByRole('table')
+    const popularTable = page.getByRole('table').filter({ hasText: 'PRODUCT' })
     await expect.element(popularTable).toHaveAttribute('data-slot', 'table')
     const productHeader = page.getByRole('columnheader', { name: 'PRODUCT' })
     const priceHeader = page.getByRole('columnheader', { name: 'PRICE' })

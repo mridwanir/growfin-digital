@@ -10,6 +10,7 @@ import { createLocaleFormatter } from '@/lib/i18n/format'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 
+import { ActivityChartTooltipOverlay } from './activity-chart-tooltip-overlay'
 import { formatActivityBucketLabel } from './formatters'
 
 export interface ActivityChartProps {
@@ -20,8 +21,8 @@ export interface ActivityChartProps {
 
 const VIEWBOX_WIDTH = 640
 const VIEWBOX_HEIGHT = 240
-const PAD_LEFT = 40
-const PAD_RIGHT = 16
+const PAD_LEFT = 48
+const PAD_RIGHT = 24
 const PAD_TOP = 16
 const PAD_BOTTOM = 32
 const PLOT_WIDTH = VIEWBOX_WIDTH - PAD_LEFT - PAD_RIGHT
@@ -126,6 +127,32 @@ export function ActivityChart({ activitySeries, locale, range }: ActivityChartPr
   }))
 
   const xTickIndices = selectAxisTickIndices(activitySeries.length, range)
+  const formattedPoints = activitySeries.map((point, index) => {
+    const label = formatActivityBucketLabel(point.bucketKey, range, formatter)
+    const viewsFormatted = formatter.number(point.views)
+    const dispatchesFormatted = formatter.number(point.dispatches)
+    const viewsY = resolveY(point.views)
+    const dispatchesY = resolveY(point.dispatches)
+
+    return {
+      bucketKey: point.bucketKey,
+      dispatchesFormatted,
+      dispatchesPlotYPercent: Number((((dispatchesY - PAD_TOP) / PLOT_HEIGHT) * 100).toFixed(4)),
+      label,
+      viewsFormatted,
+      viewsPlotYPercent: Number((((viewsY - PAD_TOP) / PLOT_HEIGHT) * 100).toFixed(4)),
+      xPercent: Number(((resolveX(index) / VIEWBOX_WIDTH) * 100).toFixed(4)),
+      ariaLabel: t('overview.activity.pointAriaLabel', {
+        dispatches: dispatchesFormatted,
+        label,
+        views: viewsFormatted,
+      }),
+    }
+  })
+
+  const plotTopPercent = Number(((PAD_TOP / VIEWBOX_HEIGHT) * 100).toFixed(4))
+  const plotBottomPercent = Number(((PAD_BOTTOM / VIEWBOX_HEIGHT) * 100).toFixed(4))
+  const plotWidthPercent = Number(((PLOT_WIDTH / VIEWBOX_WIDTH) * 100).toFixed(4))
 
   return (
     <Card className="[--card-spacing:--spacing(6)]">
@@ -157,10 +184,10 @@ export function ActivityChart({ activitySeries, locale, range }: ActivityChartPr
       </CardHeader>
 
       <CardContent className="flex flex-col gap-2">
-        <div className="w-full overflow-hidden">
+        <div className="relative aspect-640/240 w-full">
           <svg
             aria-label={t('overview.activity.chartAriaLabel')}
-            className="h-60 w-full overflow-visible"
+            className="block size-full"
             role="img"
             viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
           >
@@ -256,7 +283,38 @@ export function ActivityChart({ activitySeries, locale, range }: ActivityChartPr
               )
             })}
           </svg>
+          <ActivityChartTooltipOverlay
+            plotBottomPercent={plotBottomPercent}
+            plotTopPercent={plotTopPercent}
+            plotWidthPercent={plotWidthPercent}
+            points={formattedPoints}
+            labels={{
+              dispatchesLabel: t('overview.activity.dispatchesLabel'),
+              groupAriaLabel: t('overview.activity.tooltipGroupAriaLabel'),
+              viewsLabel: t('overview.activity.viewsLabel'),
+            }}
+          />
         </div>
+
+        <table className="sr-only">
+          <caption>{t('overview.activity.tableCaption')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('overview.activity.periodLabel')}</th>
+              <th scope="col">{t('overview.activity.viewsLabel')}</th>
+              <th scope="col">{t('overview.activity.dispatchesLabel')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {formattedPoints.map(point => (
+              <tr key={point.bucketKey}>
+                <th scope="row">{point.label}</th>
+                <td>{point.viewsFormatted}</td>
+                <td>{point.dispatchesFormatted}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
         {maxObserved === 0 && (
           <p className="text-secondary text-center text-xs">{t('overview.activity.empty')}</p>

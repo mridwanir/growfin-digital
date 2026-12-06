@@ -161,7 +161,7 @@ describe('Billing Activation Storefront Cache Tag Invalidation', () => {
       ),
     )
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId }),
     )
 

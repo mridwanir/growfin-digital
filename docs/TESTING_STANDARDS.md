@@ -147,8 +147,8 @@ describe('tenant dashboard operations', () => {
 
 Use typed session helpers from `tests/fixtures/session-fixture.ts` instead of inline session mocks.
 
-- `createMerchantSession(options)`: generates a valid authenticated merchant session with a unique user id and token.
-- `createUnauthenticatedSession()`: generates a null session payload `{ data: null, error: null }`.
+- `createMerchantSession(options)`: generates a valid authenticated merchant `AuthSession` with a unique user id and token.
+- `createUnauthenticatedSession()`: returns `null` (`AuthSession | null`).
 
 ```typescript
 import { auth } from '@/lib/auth/server'
@@ -156,13 +156,15 @@ import { auth } from '@/lib/auth/server'
 import { createMerchantSession, createUnauthenticatedSession } from '../fixtures/session-fixture'
 
 it('rejects unauthenticated requests', async () => {
-  vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+  vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
   const result = await updateTenantSettingsAction(payload)
   expect(result).toEqual({ error: 'Unauthorized', success: false })
 })
 
 it('accepts authorized merchant requests', async () => {
-  vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: mockUserId }))
+  vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+    createMerchantSession({ userId: mockUserId }),
+  )
   const result = await updateTenantSettingsAction(payload)
   expect(result.success).toBe(true)
 })

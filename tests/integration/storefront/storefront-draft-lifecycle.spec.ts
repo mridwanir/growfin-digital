@@ -115,7 +115,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 1: autosave draft isolation', () => {
     it('verifies draft updates do not alter public storefront query results before publication', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -196,7 +196,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('preserves existing draft sections when only updating draft theme', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -227,7 +227,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('rejects invalid section schema inputs with bilingual validationErrors', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -372,7 +372,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('accepts empty or undefined input and rejects invalid block content via StorefrontConfigSchema in id and en', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -420,7 +420,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('retains published sections and theme when creating draft if none exists and input sections are omitted', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -479,7 +479,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 2: transactional publishing', () => {
     it('synchronizes draft payload to published record and updates public loader output immediately', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -540,7 +540,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('returns error when attempting to publish when draft record is missing', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -582,7 +582,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 3: discard draft changes', () => {
     it('restores draft configuration to match published baseline and preserves live storefront', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -655,7 +655,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('creates draft configuration from published record if draft config was absent before discard', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -702,7 +702,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('returns error when attempting to discard if no published configuration exists', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userAId }),
       )
 
@@ -744,7 +744,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
   describe('seam 4: cross-tenant isolation & authorization guard', () => {
     it('rejects unauthenticated requests across all draft lifecycle actions', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
       const saveRes = await saveStorefrontDraftAction({
         theme: { themeColor: '#000000' },
@@ -771,7 +771,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
     })
 
     it('rejects unauthenticated requests when session user id is missing', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
 
       const result = await saveStorefrontDraftAction({
         theme: { themeColor: '#ff0000' },
@@ -786,7 +786,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
     it('rejects cross-tenant draft mutations when merchant B attempts modifying merchant A tenant', async () => {
       // Authenticated as Merchant B
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: tenantA.tenantId, userId: userBId }),
       )
 
@@ -865,7 +865,7 @@ describe('storefront draft lifecycle integration suite (Ticket 05)', () => {
 
     it('rejects draft operations on non-existent tenants', async () => {
       const nonExistentTenantId = crypto.randomUUID()
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: nonExistentTenantId, userId: userAId }),
       )
 

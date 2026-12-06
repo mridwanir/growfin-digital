@@ -88,7 +88,7 @@ describe('Auth registration and onboarding route gating', () => {
 
   describe('/register route', () => {
     it('renders unified registration form for unauthenticated visitors without Full name and handles invalid ?plan= safely', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
       const element = await RegisterPage({
         searchParams: Promise.resolve({ plan: 'enterprise' }),
@@ -104,7 +104,7 @@ describe('Auth registration and onboarding route gating', () => {
 
     it('redirects authenticated zero-tenant users to /onboarding and preserves valid ?plan=', async () => {
       const userId = await createUserWithoutTenant()
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           email: `zero-tenant-${userId}@example.com`,
           userId,
@@ -129,7 +129,7 @@ describe('Auth registration and onboarding route gating', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           email: `existing-${userId}@example.com`,
           userId,
@@ -144,7 +144,7 @@ describe('Auth registration and onboarding route gating', () => {
 
   describe('/onboarding route', () => {
     it('renders unified registration form for unauthenticated visitors without Step badges', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
       const element = await OnboardingPage({
         searchParams: Promise.resolve({ plan: 'invalid-tier' }),
@@ -160,7 +160,7 @@ describe('Auth registration and onboarding route gating', () => {
 
     it('renders post-auth onboarding wizard for authenticated zero-tenant users', async () => {
       const userId = await createUserWithoutTenant()
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           email: `zero-tenant-${userId}@example.com`,
           userId,
@@ -188,7 +188,7 @@ describe('Auth registration and onboarding route gating', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           email: `existing-onboarding-${userId}@example.com`,
           userId,

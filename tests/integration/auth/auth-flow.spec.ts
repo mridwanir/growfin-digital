@@ -13,6 +13,7 @@ import { authClient } from '@/lib/auth/client'
 import {
   auth,
   createAuthServer,
+  getSession,
   resetAuthSecondaryStorageFallbackForTests,
 } from '@/lib/auth/server'
 import { resend } from '@/lib/email/resend'
@@ -383,9 +384,9 @@ describe('Self-Managed Better Auth Core Flow', () => {
     expect(apiSession).toBeDefined()
     expect(apiSession?.user.email).toBe(testEmail)
 
-    const sessionResult = await auth.getSession(headers)
-    expect(sessionResult.data).toBeDefined()
-    expect(sessionResult.data?.user.email).toBe(testEmail)
+    const sessionResult = await getSession(headers)
+    expect(sessionResult).toBeDefined()
+    expect(sessionResult?.user.email).toBe(testEmail)
   })
 
   describe('better Auth session activeOrganizationId initialization', () => {
@@ -421,8 +422,8 @@ describe('Self-Managed Better Auth Core Flow', () => {
         expect(createdSession.activeOrganizationId).toBeNull()
 
         const cookie = (signUpRes.headers.get('set-cookie') || '').split(';')[0]
-        const sessionResult = await auth.getSession(new Headers({ cookie }))
-        expect(sessionResult.data?.session.activeOrganizationId ?? null).toBeNull()
+        const sessionResult = await getSession(new Headers({ cookie }))
+        expect(sessionResult?.session.activeOrganizationId ?? null).toBeNull()
       } finally {
         await db.delete(user).where(eq(user.email, zeroTenantEmail))
       }
@@ -494,8 +495,8 @@ describe('Self-Managed Better Auth Core Flow', () => {
         expect(signInRes.status).toBe(200)
 
         const cookie = (signInRes.headers.get('set-cookie') || '').split(';')[0]
-        const sessionResult = await auth.getSession(new Headers({ cookie }))
-        expect(sessionResult.data?.session.activeOrganizationId).toBe(newerTenant.id)
+        const sessionResult = await getSession(new Headers({ cookie }))
+        expect(sessionResult?.session.activeOrganizationId).toBe(newerTenant.id)
       } finally {
         for (const orgId of createdOrgIds) {
           await db.delete(organization).where(eq(organization.id, orgId))
@@ -542,7 +543,7 @@ describe('Self-Managed Better Auth Core Flow', () => {
 
     it('redirects first-time Google OAuth merchants lacking an organization to /onboarding', async () => {
       const zeroOrgUserId = `google-user-zero-${Date.now()}`
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           email: 'first-time-google@growfin.test',
           userId: zeroOrgUserId,
@@ -565,7 +566,7 @@ describe('Self-Managed Better Auth Core Flow', () => {
         userId: orgUserId,
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           email: 'returning-google@growfin.test',

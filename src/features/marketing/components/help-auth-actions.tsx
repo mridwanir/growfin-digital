@@ -75,9 +75,9 @@ export async function HelpAuthActions({
   registerLabel,
   variant,
 }: HelpAuthActionsProps) {
-  const sessionResult = await getSession()
+  const session = await getSession()
 
-  if (sessionResult.data?.user) {
+  if (session?.user) {
     if (variant === 'mobile-header') {
       return (
         <NextLink

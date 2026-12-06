@@ -74,7 +74,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const result = await updateTenantSettingsAction({
       address: 'Jl. Merdeka No. 1',
@@ -88,7 +88,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects unauthenticated requests when session user id is missing', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
 
     const result = await updateTenantSettingsAction({
       address: 'Jl. Merdeka No. 1',
@@ -102,7 +102,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects invalid schema inputs with field error details', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -128,7 +128,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('rejects modification of tenant owned by another user or non-existent tenant', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: crypto.randomUUID(), userId: mockUserId }),
     )
 
@@ -146,7 +146,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('updates tenant settings, normalizes +62 phone, persists weekly schedules, and revalidates routes', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -220,7 +220,7 @@ describe('updateTenantSettingsAction seam', () => {
   })
 
   it('preserves weekly schedules when toggling temporarily closed (isOpen: false)', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -254,7 +254,7 @@ describe('updateTenantSettingsAction seam', () => {
   it.each(['0215551234', '0812', 'abc123'])(
     'rejects invalid Indonesian mobile phone %j with fieldErrors.phone',
     async badPhone => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -276,7 +276,7 @@ describe('updateTenantSettingsAction seam', () => {
   )
 
   it('resolves active organization from session.activeOrganizationId when tenantId is omitted', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -307,7 +307,7 @@ describe('updateTenantSettingsAction seam', () => {
       return undefined
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: mockUserId }),
     )
 
@@ -326,7 +326,7 @@ describe('updateTenantSettingsAction seam', () => {
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: mockUserId }),
     )
 
@@ -343,17 +343,17 @@ describe('updateTenantSettingsAction seam', () => {
   it('catches unexpected server errors during auth or revalidation and returns sanitized SafeActionResult', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockRejectedValueOnce(
         new Error('SELECT * FROM organization failed: ECONNREFUSED 10.0.0.5:5432'),
       )
 
       const authErrResult = await updateTenantSettingsAction({ city: 'Bandung' })
 
       expect(authErrResult).toEqual({
-        serverError: 'An error occurred',
+        serverError: 'Your session has expired. Please sign in again.',
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
       vi.mocked(revalidatePath).mockImplementationOnce(() => {
@@ -379,7 +379,7 @@ describe('updateTenantSettingsAction seam', () => {
     })
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: noDomainFixture.tenantId,
           userId: mockUserId,
@@ -408,13 +408,13 @@ describe('localized dashboard action errors (NEXT_LOCALE=id fallback)', () => {
   })
 
   it('returns Indonesian unauthorized, validation, and Zod error map messages when NEXT_LOCALE is id or absent', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     const unauth = await updateTenantSettingsAction({ city: 'Bandung' })
     expect(unauth).toEqual({
       serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 

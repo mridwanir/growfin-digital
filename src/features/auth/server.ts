@@ -6,7 +6,7 @@ import type {
   TenantContextResult,
   TenantStatus,
 } from './types'
-import type { AuthSession, AuthUser, SessionResult } from '@/lib/auth/server'
+import type { AuthSession, AuthUser } from '@/lib/auth/server'
 
 import { desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
@@ -25,7 +25,6 @@ export type {
   AuthUser,
   MerchantTenantSummary,
   NewTenant,
-  SessionResult,
   Tenant,
   TenantContextResult,
   TenantStatus,
@@ -66,7 +65,7 @@ export const getMerchantTenants = cache(
  * whenever `session.activeOrganizationId` is missing or not owned by the user.
  */
 export const resolveActiveTenantContext = cache(async (): Promise<TenantContextResult> => {
-  const { data: sessionData } = await getSession()
+  const sessionData = await getSession()
   if (!sessionData?.user?.id) {
     return { status: 'unauthenticated' }
   }

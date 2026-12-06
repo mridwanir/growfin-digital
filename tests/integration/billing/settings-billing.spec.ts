@@ -201,7 +201,7 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
       },
     ])
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: draftFixture.tenantId, userId }),
     )
 
@@ -261,7 +261,7 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
       userId,
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: starterFixture.tenantId, userId }),
     )
 

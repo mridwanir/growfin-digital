@@ -372,31 +372,9 @@ export function createAuthServer(options?: {
   })
 }
 
-const baseAuth = createAuthServer()
-export type AuthSession = typeof baseAuth.$Infer.Session
+export const auth = createAuthServer()
+export type AuthSession = typeof auth.$Infer.Session
 export type AuthUser = AuthSession['user']
-
-export interface SessionResult {
-  data: AuthSession | null
-  error: null
-}
-
-const getSessionFromHeaders = async (customHeaders?: Headers): Promise<SessionResult> => {
-  try {
-    const reqHeaders = customHeaders ?? (await headers())
-    const session = await baseAuth.api.getSession({ headers: reqHeaders })
-    return {
-      data: session,
-      error: null,
-    }
-  } catch {
-    return { data: null, error: null }
-  }
-}
-
-export const auth = Object.assign(baseAuth, {
-  getSession: getSessionFromHeaders,
-})
 
 function hasSessionCookie(reqHeaders: Headers): boolean {
   const cookieHeader = reqHeaders.get('cookie')
@@ -449,15 +427,29 @@ export async function setActiveTenantForSession(
  * Per-request cached helper to retrieve the authenticated session in React Server Components,
  * Server Actions, or Route Handlers.
  */
-export const getSession = cache(async (customHeaders?: Headers): Promise<SessionResult> => {
-  return auth.getSession(customHeaders)
+export const getSession = cache(async (customHeaders?: Headers): Promise<AuthSession | null> => {
+  try {
+    let reqHeaders: Headers
+    if (customHeaders) {
+      reqHeaders = customHeaders
+    } else {
+      try {
+        reqHeaders = await headers()
+      } catch {
+        reqHeaders = new Headers()
+      }
+    }
+    return await auth.api.getSession({ headers: reqHeaders })
+  } catch {
+    return null
+  }
 })
 /**
  * Server guard ensuring the request is authenticated. Redirects unauthenticated requests to
  * `/login`.
  */
 export const requireAuth = cache(async (customHeaders?: Headers) => {
-  const { data: session } = await getSession(customHeaders)
+  const session = await getSession(customHeaders)
   if (!session?.user) {
     redirect('/login')
   }

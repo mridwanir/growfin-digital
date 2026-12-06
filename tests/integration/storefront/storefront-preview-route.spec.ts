@@ -84,7 +84,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerId,
@@ -112,7 +112,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const metadata = await generateMetadata({
         params: Promise.resolve({ tenantSlug: fixture.slug }),
@@ -135,7 +135,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: null,
           userId: tenantlessUserId,
@@ -168,7 +168,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(tenantA, tenantB)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: tenantB.tenantId,
           userId: ownerBId,
@@ -194,7 +194,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerId,
@@ -244,7 +244,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerId,
@@ -274,7 +274,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         PreviewPage({
@@ -295,7 +295,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: null,
           userId: tenantlessUserId,
@@ -326,7 +326,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(tenantA, tenantB)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: tenantB.tenantId,
           userId: ownerBId,
@@ -350,7 +350,7 @@ describe('Isolated Storefront Preview Route (/preview/[tenantSlug])', () => {
       })
       fixtures.push(fixture)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: fixture.tenantId,
           userId: ownerId,

@@ -11,11 +11,11 @@ import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
 export async function GET(request: NextRequest) {
   try {
     const session = await getSession(request.headers)
-    if (!session.data?.user) {
+    if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const rateLimit = await checkRateLimit('slugAvailability', session.data.user.id)
+    const rateLimit = await checkRateLimit('slugAvailability', session.user.id)
     if (!rateLimit.success) {
       return createRateLimitResponse(rateLimit)
     }

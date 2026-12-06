@@ -27,7 +27,7 @@ export default async function OnboardingPage({
 }) {
   const resolvedSearchParams = searchParams ? await searchParams : {}
   const planHint = sanitizePlanHint(resolvedSearchParams.plan)
-  const { data: session } = await getSession()
+  const session = await getSession()
 
   if (session?.user) {
     const tenants = await getMerchantTenants(session.user.id)

@@ -327,7 +327,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         userId: ownerUserId,
       })
 
-      const sessionSpy = vi.spyOn(auth, 'getSession')
+      const sessionSpy = vi.spyOn(auth.api, 'getSession')
       sessionSpy.mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: persisted.tenant.id,
@@ -562,7 +562,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         userId: ownerId,
       })
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(ownerSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(ownerSession)
       const enPreview = await PreviewPage({
         params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
       })
@@ -577,7 +577,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .set({ defaultLocale: 'id' })
         .where(eq(tenants.id, persisted.tenant.id))
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(ownerSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(ownerSession)
       const idPreview = await PreviewPage({
         params: Promise.resolve({ tenantSlug: persisted.tenant.slug }),
       })

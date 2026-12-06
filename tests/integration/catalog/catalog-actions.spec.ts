@@ -113,7 +113,7 @@ describe('createProductCategoryAction seam', () => {
   })
 
   it('rejects unauthenticated requests with Unauthorized error', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     const result = await createProductCategoryAction({ name: 'Makanan' })
 
@@ -125,7 +125,7 @@ describe('createProductCategoryAction seam', () => {
   })
 
   it('rejects invalid schema inputs and invalid slug with field error details', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -151,7 +151,7 @@ describe('createProductCategoryAction seam', () => {
     expect(updateTag).not.toHaveBeenCalled()
   })
   it('rejects creation when tenant is not found or forbidden', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: crypto.randomUUID(), userId: mockUserId }),
     )
 
@@ -165,7 +165,7 @@ describe('createProductCategoryAction seam', () => {
   })
 
   it('creates category with serialized DTO, normalizes blank slug, and revalidates catalog routes', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -204,7 +204,7 @@ describe('createProductCategoryAction seam', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const duplicateSlug = `dup-cat-${Date.now()}`
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -245,7 +245,7 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
   it.each(['not-a-uuid', ''])(
     'rejects invalid categoryId (%j) before database query',
     async badId => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -272,7 +272,7 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
   )
 
   it('updates and deletes category cleanly while preventing cross-tenant access', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -356,7 +356,7 @@ describe('reorderProductCategoriesAction seam', () => {
   })
 
   it('rejects duplicate, incomplete, or foreign category IDs without mutating existing sortOrder', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: reorderFixture.tenantId,
         userId: reorderUserId,
@@ -402,7 +402,7 @@ describe('reorderProductCategoriesAction seam', () => {
   })
 
   it('updates sequential sortOrder atomically inside db.transaction and returns serialized categories', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: reorderFixture.tenantId,
         userId: reorderUserId,
@@ -444,7 +444,7 @@ describe('reorderProductCategoriesAction seam', () => {
         )
         .returning()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: paidFixture.tenantId,
           userId: paidUserId,
@@ -486,19 +486,19 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
   })
 
   it('rejects unauthenticated and empty userId sessions', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     expect(await createProductAction({ name: 'Test', basePrice: 10000 })).toEqual({
       serverError: 'Your session has expired. Please sign in again.',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId: '' }))
     expect(await createProductAction({ name: 'Test', basePrice: 10000 })).toEqual({
       serverError: 'Your session has expired. Please sign in again.',
     })
   })
 
   it('rejects foreign-tenant and non-existent categoryId with fieldErrors.categoryId', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -531,7 +531,7 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
   it('enforces case-insensitive per-tenant SKU uniqueness (23505) in id and en without leaking SQL, while allowing null SKUs and cross-tenant reuse', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -609,7 +609,7 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
       expect(blankSku2.data).toBeDefined()
 
       // Same SKU in a different tenant is allowed
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: foreignFixture.tenantId,
           userId: foreignUserId,
@@ -638,7 +638,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
   it.each(['not-a-uuid', ''])(
     'rejects invalid productId (%j) in updateProductAction and deleteProductAction before database query',
     async badId => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -662,7 +662,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
   )
 
   it('validates partial originalPrice > existing basePrice and clears lowStockThreshold when stock is null', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -716,7 +716,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
@@ -808,7 +808,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
   })
 
   it('performs atomic bulk status, category, and stock updates (clamping subtract at 0 and setting default threshold)', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -873,7 +873,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
   it('rolls back atomically when any productId in bulkUpdate or bulkDelete belongs to another tenant and runs S3 cleanup only on committed bulkDelete', async () => {
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: foreignFixture.tenantId,
           userId: foreignUserId,
@@ -885,7 +885,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
       })
       expect(foreignProd.data).toBeDefined()
       if (foreignProd.data === undefined) return
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
       const key1 = `uploads/${mockTenantId}/products/bulk-del-1.jpg`
@@ -986,7 +986,7 @@ describe('catalog cap enforcement seam', () => {
         )
         .returning()
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: draftFixture.tenantId, userId: draftUserId }),
       )
 
@@ -1052,7 +1052,7 @@ describe('catalog cap enforcement seam', () => {
         })),
       )
 
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: starterFixture.tenantId,
           userId: starterUserId,
@@ -1093,12 +1093,12 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
   })
 
   it('returns Indonesian validation and error messages when NEXT_LOCALE is absent', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     expect(await createProductCategoryAction({ name: 'Test' })).toEqual({
       serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
 
@@ -1220,7 +1220,7 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
     })
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: domainFixture.tenantId,
           userId: domainOwnerId,

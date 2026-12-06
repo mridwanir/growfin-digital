@@ -77,14 +77,14 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     await db
       .insert(sessionTable)
       .values({
-        id: sessionFixture.data!.session.id,
-        expiresAt: sessionFixture.data!.session.expiresAt,
-        token: sessionFixture.data!.session.token,
+        id: sessionFixture.session.id,
+        expiresAt: sessionFixture.session.expiresAt,
+        token: sessionFixture.session.token,
         userId,
       })
       .onConflictDoNothing()
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(sessionFixture)
     return sessionFixture
   }
 
@@ -283,7 +283,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
   it('returns localized validation, unauthorized, and slug-taken errors in "id" and "en"', async () => {
     // Unauthorized in English via NEXT_LOCALE cookie
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     mockCookieGet.mockImplementation(name =>
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )

@@ -11,6 +11,7 @@ import {
   auth,
   createAuthServer,
   createUpstashSecondaryStorage,
+  getSession,
   getSessionCookieDomain,
   resetAuthSecondaryStorageFallbackForTests,
 } from './server'
@@ -186,5 +187,46 @@ describe('Better Auth native inference and exports', () => {
     expectTypeOf<ClientOrg>().toHaveProperty('defaultLocale')
     expectTypeOf<ClientOrg>().toHaveProperty('packageTier')
     expectTypeOf<ClientOrg>().toHaveProperty('status')
+  })
+
+  it('does not attach a monkey-patched auth.getSession and returns AuthSession | null directly via auth.api.getSession', async () => {
+    expect('getSession' in auth).toBe(false)
+
+    const mockSession: AuthSession = {
+      session: {
+        id: 'sess-unit-1',
+        activeOrganizationId: 'org-unit-1',
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+        ipAddress: null,
+        token: 'tok-unit-1',
+        updatedAt: new Date(),
+        userAgent: null,
+        userId: 'user-unit-1',
+      },
+      user: {
+        id: 'user-unit-1',
+        name: 'Unit Merchant',
+        createdAt: new Date(),
+        email: 'unit@meracikweb.id',
+        emailVerified: true,
+        image: null,
+        updatedAt: new Date(),
+      },
+    }
+
+    const apiSpy = vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockSession)
+    const customHeaders = new Headers({ cookie: 'better-auth.session_token=unit' })
+    const result = await getSession(customHeaders)
+
+    expect(apiSpy).toHaveBeenCalledWith({ headers: customHeaders })
+    expect(result).toEqual(mockSession)
+    expectTypeOf(result).toEqualTypeOf<AuthSession | null>()
+
+    apiSpy.mockResolvedValueOnce(null)
+    expect(await getSession(new Headers())).toBeNull()
+
+    apiSpy.mockRejectedValueOnce(new Error('transient session error'))
+    expect(await getSession(new Headers())).toBeNull()
   })
 })

@@ -129,7 +129,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
   })
 
   it('mutates draft record with reordered sections and updated content via saveStorefrontDraftAction without touching published config', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
     )
 
@@ -296,7 +296,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
   })
 
   it('transactionally commits draft to published record on publishStorefrontDraftAction and updates tenants.updatedAt', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
     )
 
@@ -387,7 +387,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
   it('rejects unauthenticated and cross-tenant unauthorized draft operations with localized errors and zero database side-effects', async () => {
     // 1. Unauthenticated saveStorefrontDraftAction (default id locale)
-    vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
     const unauthSaveId = await saveStorefrontDraftAction({
       theme: { layoutId: 'intruder-layout' },
@@ -407,7 +407,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
     // 3. Cross-tenant merchant attempting to save draft (id locale)
     mockCookieGet.mockReturnValue(undefined)
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: otherUserId }),
     )
 
@@ -441,7 +441,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
   })
 
   it('resolves active organization from session when tenantId is omitted in draft actions', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
     )
 
@@ -460,9 +460,12 @@ describe('Storefront Editor draft save and transactional publish integration sui
   it('returns sanitized SafeActionResult serverError failures when server errors occur in save, publish, or discard actions', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
-        new Error('Postgres ECONNREFUSED internal stack'),
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
       )
+      vi.mocked(revalidatePath).mockImplementationOnce(() => {
+        throw new Error('Postgres ECONNREFUSED internal stack')
+      })
       const saveErrId = await saveStorefrontDraftAction({ theme: { layoutId: 'artisan' } })
       expect(saveErrId).toEqual({
         serverError: 'Terjadi kesalahan',
@@ -471,7 +474,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       mockCookieGet.mockImplementation(name =>
         name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
       )
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
       )
       vi.mocked(revalidatePath).mockImplementationOnce(() => {
@@ -483,9 +486,12 @@ describe('Storefront Editor draft save and transactional publish integration sui
       })
 
       mockCookieGet.mockReturnValue(undefined)
-      vi.spyOn(auth, 'getSession').mockRejectedValueOnce(
-        new Error('SELECT * FROM storefront_configs failed'),
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({ activeOrganizationId: fixture.tenantId, userId: merchantUserId }),
       )
+      vi.mocked(revalidatePath).mockImplementationOnce(() => {
+        throw new Error('SELECT * FROM storefront_configs failed')
+      })
       const discardErrId = await discardStorefrontDraftAction()
       expect(discardErrId).toEqual({
         serverError: 'Terjadi kesalahan',
@@ -512,7 +518,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
     })
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({
           activeOrganizationId: starterFixture.tenantId,
           userId: starterOwnerId,
@@ -666,7 +672,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
     })
 
     try {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: domainFixture.tenantId,
           userId: domainOwnerId,

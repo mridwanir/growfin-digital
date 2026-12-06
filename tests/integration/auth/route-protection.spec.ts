@@ -69,7 +69,7 @@ describe('Route Protection & Authorization Seam', () => {
   describe('server Actions Authorization Seam', () => {
     describe('unauthenticated requests (null session)', () => {
       beforeEach(() => {
-        vi.spyOn(auth, 'getSession').mockResolvedValue(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
       })
 
       it('rejects updateTenantSettingsAction with Unauthorized error', async () => {
@@ -133,7 +133,7 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('requests with missing session user or user id', () => {
       beforeEach(() => {
-        vi.spyOn(auth, 'getSession').mockResolvedValue(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValue(
           createMerchantSession({
             name: 'Missing User',
             email: 'missing@example.com',
@@ -206,7 +206,7 @@ describe('Route Protection & Authorization Seam', () => {
   describe('remaining Protected Route Handlers', () => {
     describe('POST /api/storage/upload', () => {
       it('returns 401 Unauthorized for unauthenticated requests', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         const req = new NextRequest('http://localhost:3000/api/storage/upload', {
           method: 'POST',
@@ -219,7 +219,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('returns 401 Unauthorized when session user is missing', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ user: null }))
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ user: null }),
+        )
         const req = new NextRequest('http://localhost:3000/api/storage/upload', {
           method: 'POST',
         })
@@ -233,7 +235,7 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('POST /api/storage/delete', () => {
       it('returns 401 Unauthorized for unauthenticated requests', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         const req = new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: 'test.jpg' }),
@@ -248,7 +250,9 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('returns 401 Unauthorized when session user is missing', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createMerchantSession({ user: null }))
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+          createMerchantSession({ user: null }),
+        )
         const req = new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: 'test.jpg' }),
           headers: { 'Content-Type': 'application/json' },
@@ -358,7 +362,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects unauthenticated caller to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         DashboardLayout({
@@ -369,7 +373,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects caller with missing session user id to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: '',
         }),
@@ -384,7 +388,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects caller accessing unowned or zero tenant to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: otherUserId,
         }),
@@ -399,7 +403,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('renders layout shell wrapping children for authorized merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: ownerFixture.tenantId,
           userId: ownerUserId,
@@ -421,7 +425,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('protects /dashboard/editor with DashboardGuard and renders full viewport without sidebar chrome', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(
         DashboardGuard({
@@ -430,7 +434,7 @@ describe('Route Protection & Authorization Seam', () => {
       ).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
 
-      vi.spyOn(auth, 'getSession')
+      vi.spyOn(auth.api, 'getSession')
         .mockResolvedValueOnce(
           createMerchantSession({
             activeOrganizationId: ownerFixture.tenantId,
@@ -514,14 +518,14 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects unauthenticated caller to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/login')
       expect(redirect).toHaveBeenCalledWith('/login')
     })
 
     it('redirects caller with missing session user id to /login', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: '',
         }),
@@ -532,7 +536,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('renders store overview without redirecting to slug for single-tenant merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: singleTenantFixture.tenantId,
           userId: singleTenantUserId,
@@ -551,7 +555,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('renders active store overview for multi-tenant merchant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: multiTenantFixtureA.tenantId,
           userId: multiTenantUserId,
@@ -570,7 +574,7 @@ describe('Route Protection & Authorization Seam', () => {
     })
 
     it('redirects zero-tenant merchant to /onboarding', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           userId: zeroTenantUserId,
         }),
@@ -681,14 +685,14 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('tenant overview page (/dashboard)', () => {
       it('redirects unauthenticated caller to /login', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/login')
         expect(redirect).toHaveBeenCalledWith('/login')
       })
 
       it('redirects caller with no store to /onboarding', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             userId: unownedUserId,
           }),
@@ -699,7 +703,7 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('renders tenant overview with analytics metrics and quick store links', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
@@ -724,14 +728,14 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('tenant settings page (/dashboard/settings)', () => {
       it('redirects unauthenticated caller to /login', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         await expect(TenantSettingsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
         expect(redirect).toHaveBeenCalledWith('/login')
       })
 
       it('redirects caller with no store to /onboarding', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             userId: unownedUserId,
           }),
@@ -742,7 +746,7 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('loads settings for active tenant', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,
@@ -764,14 +768,14 @@ describe('Route Protection & Authorization Seam', () => {
 
     describe('tenant products page (/dashboard/products)', () => {
       it('redirects unauthenticated caller to /login', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
         await expect(TenantProductsPage()).rejects.toThrow('NEXT_REDIRECT:/login')
         expect(redirect).toHaveBeenCalledWith('/login')
       })
 
       it('redirects caller with no store to /onboarding', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             userId: unownedUserId,
           }),
@@ -782,7 +786,7 @@ describe('Route Protection & Authorization Seam', () => {
       })
 
       it('loads categories and products for active tenant', async () => {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
             activeOrganizationId: singleTenantFixture.tenantId,
             userId: singleUserId,

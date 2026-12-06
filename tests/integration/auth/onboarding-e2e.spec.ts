@@ -198,14 +198,14 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
 
     const sessionFixture = createMerchantSession({ userId })
     await db.insert(sessionTable).values({
-      id: sessionFixture.data!.session.id,
-      expiresAt: sessionFixture.data!.session.expiresAt,
-      token: sessionFixture.data!.session.token,
+      id: sessionFixture.session.id,
+      expiresAt: sessionFixture.session.expiresAt,
+      token: sessionFixture.session.token,
       userId,
     })
-    createdSessionIds.push(sessionFixture.data!.session.id)
+    createdSessionIds.push(sessionFixture.session.id)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(sessionFixture)
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(sessionFixture)
     return sessionFixture
   }
 
@@ -439,14 +439,11 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       }
 
       // 4. Retry via POST /api/generate { replaceEmptyOnly: true } as called by CatalogRetryBanner
-      vi.spyOn(auth, 'getSession').mockResolvedValue({
-        error: null,
-        data: {
-          user: sessionFixture.data!.user,
-          session: {
-            ...sessionFixture.data!.session,
-            activeOrganizationId: createResult.data.tenantId,
-          },
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue({
+        user: sessionFixture.user,
+        session: {
+          ...sessionFixture.session,
+          activeOrganizationId: createResult.data.tenantId,
         },
       })
 

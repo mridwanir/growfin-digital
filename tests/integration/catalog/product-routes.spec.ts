@@ -171,11 +171,11 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('redirects unauthenticated requests to /login and zero-tenant users to /onboarding', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
     await expect(NewProductPage()).rejects.toThrow('NEXT_REDIRECT:/login')
     expect(redirect).toHaveBeenCalledWith('/login')
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: null, userId: zeroTenantUserId }),
     )
     await expect(NewProductPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
@@ -183,7 +183,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders ProductForm on /dashboard/products/new when below maxProducts cap', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -202,7 +202,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders capacity gate Card without ProductForm on /dashboard/products/new when at or above maxProducts', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: atCapTenant.tenantId, userId: merchantUserId }),
     )
 
@@ -221,7 +221,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders ProductForm on /dashboard/products/[id]/edit for grandfathered product even when over cap', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({ activeOrganizationId: atCapTenant.tenantId, userId: merchantUserId }),
     )
 
@@ -240,7 +240,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('renders existing product details on /dashboard/products/[id]/edit when below cap', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -260,7 +260,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
   })
 
   it('calls notFound() on /dashboard/products/[id]/edit for invalid UUID, missing product, or another tenant product', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -271,7 +271,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     ).rejects.toThrow('NEXT_NOT_FOUND')
     expect(notFound).toHaveBeenCalledTimes(1)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,
@@ -282,7 +282,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     ).rejects.toThrow('NEXT_NOT_FOUND')
     expect(notFound).toHaveBeenCalledTimes(2)
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: belowCapTenant.tenantId,
         userId: merchantUserId,

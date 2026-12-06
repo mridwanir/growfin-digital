@@ -91,7 +91,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
   })
 
   it('redirects unauthenticated caller to /login', async () => {
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
     await expect(ProductCategoriesPage()).rejects.toThrow('NEXT_REDIRECT:/login')
     expect(redirect).toHaveBeenCalledWith('/login')
@@ -107,7 +107,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       emailVerified: true,
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         userId: zeroTenantUserId,
       }),
@@ -157,7 +157,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       status: 'active',
     })
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,
@@ -186,7 +186,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       { name: 'Merchandise', organizationId: fixture.tenantId, slug: 'merchandise', sortOrder: 4 },
     ])
 
-    vi.spyOn(auth, 'getSession').mockResolvedValueOnce(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,
@@ -249,7 +249,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       })
       .returning()
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,
@@ -312,7 +312,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
       ])
       .returning()
 
-    vi.spyOn(auth, 'getSession').mockResolvedValue(
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({
         activeOrganizationId: fixture.tenantId,
         userId,

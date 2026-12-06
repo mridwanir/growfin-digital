@@ -1,5 +1,5 @@
-import type { MockSessionResult } from '../fixtures/session-fixture'
 import type { TestTenantFixture } from '../fixtures/tenant-fixture'
+import type { AuthSession } from '@/lib/auth/server'
 
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { inArray } from 'drizzle-orm'
@@ -27,9 +27,9 @@ describe('Storage API Seam (/api/storage)', () => {
 
   let tenantFixture: TestTenantFixture
   let otherTenantFixture: TestTenantFixture
-  let mockMerchantSession: MockSessionResult
-  let mockOtherMerchantSession: MockSessionResult
-  let mockNoTenantSession: MockSessionResult
+  let mockMerchantSession: AuthSession
+  let mockOtherMerchantSession: AuthSession
+  let mockNoTenantSession: AuthSession
 
   beforeAll(async () => {
     tenantFixture = await createTestTenant({ userId: merchantUserId })
@@ -84,7 +84,7 @@ describe('Storage API Seam (/api/storage)', () => {
 
   describe('POST /api/storage/upload', () => {
     it('returns 401 Unauthorized when user is not authenticated', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const formData = new FormData()
       formData.append(
@@ -104,7 +104,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 403 Forbidden when authenticated user has no active tenant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockNoTenantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockNoTenantSession)
 
       const formData = new FormData()
       formData.append(
@@ -124,7 +124,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 Bad Request when no file is provided', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const formData = new FormData()
       const request = new NextRequest('http://localhost:3000/api/storage/upload', {
@@ -140,7 +140,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 Bad Request when file is not an image', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const formData = new FormData()
       formData.append(
@@ -161,7 +161,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 Bad Request when file exceeds size limit (e.g. > 5MB)', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const largeBuffer = new Uint8Array(6 * 1024 * 1024)
       const formData = new FormData()
@@ -183,7 +183,7 @@ describe('Storage API Seam (/api/storage)', () => {
       const fileBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
 
       for (const badFolder of ['../escape', 'nested/path', 'bad folder!', 'a'.repeat(65)]) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
         const formData = new FormData()
         formData.append('file', new File([fileBytes], 'hero-banner.png', { type: 'image/png' }))
         formData.append('folder', badFolder)
@@ -203,7 +203,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('defaults folder to media when folder is omitted or empty whitespace', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as never)
 
       const fileBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
@@ -225,7 +225,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('uploads valid image to S3 bucket and returns url, key, and publicId', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as any)
 
@@ -259,7 +259,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 500 when S3 upload fails', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(
         new Error('S3 connection timed out'),
@@ -285,7 +285,7 @@ describe('Storage API Seam (/api/storage)', () => {
 
   describe('POST /api/storage/delete', () => {
     it('returns 401 Unauthorized when user is not authenticated', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({ key: 'uploads/hero/test.png' }),
@@ -300,7 +300,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 403 Forbidden when authenticated user has no active tenant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockNoTenantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockNoTenantSession)
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
@@ -317,7 +317,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 when request body is malformed JSON', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: '{invalid-json',
@@ -331,7 +331,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 with fieldErrors when unexpected extra keys are passed', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         headers: { 'Content-Type': 'application/json' },
@@ -349,7 +349,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 Bad Request when key or public_id is missing', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({}),
@@ -365,7 +365,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 400 Bad Request when key contains path traversal characters', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({ key: '../system/secret.key' }),
@@ -381,7 +381,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 403 Forbidden and skips S3 delete when key belongs to another tenant', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
       const otherTenantKey = `uploads/${otherTenantFixture.tenantId}/products/secret.jpg`
@@ -399,7 +399,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 403 Forbidden and skips S3 delete when key lacks active tenant prefix', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
       const request = new NextRequest('http://localhost:3000/api/storage/delete', {
@@ -416,7 +416,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('deletes object from S3 bucket and returns success with deleted key', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as any)
 
@@ -442,7 +442,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('accepts legacy public_id or storageKey payload fields', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValueOnce({} as any)
 
@@ -464,7 +464,7 @@ describe('Storage API Seam (/api/storage)', () => {
     })
 
     it('returns 500 when S3 deletion fails', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
 
       vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 access denied'))
 
@@ -483,7 +483,7 @@ describe('Storage API Seam (/api/storage)', () => {
 
   describe('end-to-end S3 object lifecycle', () => {
     it('uploads a test image file, confirms S3 object persistence, and verifies clean deletion from storage', async () => {
-      vi.spyOn(auth, 'getSession').mockResolvedValue(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValue(mockMerchantSession)
 
       const storageBucket = new Map<string, { body: Buffer; contentType: string }>()
 
@@ -527,7 +527,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(persisted.contentType).toBe('image/png')
       expect(Buffer.from(testImageBytes).equals(persisted.body)).toBe(true)
 
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockOtherMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockOtherMerchantSession)
       const crossTenantDeleteRequest = new NextRequest('http://localhost:3000/api/storage/delete', {
         body: JSON.stringify({ key: uploadResult.key }),
         headers: { 'Content-Type': 'application/json' },
@@ -580,7 +580,7 @@ describe('Storage API Seam (/api/storage)', () => {
       )
 
       for (let i = 0; i < 29; i++) {
-        vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+        vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
         const formData = new FormData()
         formData.append(
           'file',
@@ -596,7 +596,7 @@ describe('Storage API Seam (/api/storage)', () => {
       }
 
       // 30th request via delete shares the 30 req / 60s tenant quota
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const delete30 = await deleteRouteHandler(
         new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/logo.png` }),
@@ -607,7 +607,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(delete30.status).toBe(200)
 
       // 31st upload request is throttled BEFORE request.formData()
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const blockedFormData = new FormData()
       blockedFormData.append(
         'file',
@@ -625,7 +625,7 @@ describe('Storage API Seam (/api/storage)', () => {
       expect(formDataSpy).not.toHaveBeenCalled()
 
       // 32nd delete request is also throttled
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const blockedDeleteRes = await deleteRouteHandler(
         new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/logo.png` }),
@@ -642,7 +642,7 @@ describe('Storage API Seam (/api/storage)', () => {
           HttpResponse.json({ error: 'Redis 500' }, { status: 500 }),
         ),
       )
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const failOpenFormData = new FormData()
       failOpenFormData.append(
         'file',
@@ -662,7 +662,7 @@ describe('Storage API Seam (/api/storage)', () => {
           return HttpResponse.json([{ result: [29, 30] }])
         }),
       )
-      vi.spyOn(auth, 'getSession').mockResolvedValueOnce(mockMerchantSession)
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(mockMerchantSession)
       const deleteTimeoutRes = await deleteRouteHandler(
         new NextRequest('http://localhost:3000/api/storage/delete', {
           body: JSON.stringify({ key: `uploads/${tenantFixture.tenantId}/products/failopen.png` }),

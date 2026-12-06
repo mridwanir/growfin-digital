@@ -3,17 +3,17 @@
 > **Platform SaaS CMS instan untuk UMKM Indonesia**
 > _Dari profil Google Maps menjadi toko WhatsApp yang siap pesan, dalam hitungan menit._
 
-| Atribut                | Keterangan                                                                                                                                                                                                                                                           |
-| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Dokumen                | `docs/versioning.md`                                                                                                                                                                                                                                                 |
-| Revisi roadmap         | 6 Desember 2026, R2: tanpa codename (versi angka saja); urutan `v1.1.x` disusun ulang supaya user journey blueprint bisa dijalankan **lokal** secepatnya; verifikasi _local-first_                                                                                   |
-| Baseline produk        | **`v1.0`**: commit `e98476f` di `main` (tag `v1.0.0` dibuat bersama rilis `v1.1.0`, `KD-12`)                                                                                                                                                                         |
-| Milestone berikutnya   | **`v1.1.0` — Arsip Katalog & Kebersihan Rebrand** ([rancangan](v1.1/v1.1.0-design.md), brief [Agen A](v1.1/agent-prompt-v1.1.0-a.md) + [Agen B](v1.1/agent-prompt-v1.1.0-b.md), dua agen paralel), lalu **`v1.1.1`–`v1.1.2`: user journey blueprint berjalan lokal** |
-| Platform               | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui + Base UI, PostgreSQL + Drizzle ORM (PGlite untuk lokal), Better Auth, Midtrans, OpenAI, Google Places API (New), Resend, penyimpanan S3, Vercel                                            |
-| Domain                 | `meracikweb.id` (platform), `<slug>.meracikweb.id` (`Storefront`), domain kustom per `Tenant`. Lokal: `localhost:3000` dan `<slug>.localhost:3000`                                                                                                                   |
-| Zona waktu operasional | `Asia/Jakarta` (WIB)                                                                                                                                                                                                                                                 |
-| Status dokumen         | **DISETUJUI** owner, 6 Desember 2026 (codename ditolak, §7.2 `KD-13`)                                                                                                                                                                                                |
-| Pemilik keputusan      | Pemilik proyek (owner)                                                                                                                                                                                                                                               |
+| Atribut                | Keterangan                                                                                                                                                                                                                                                                  |
+| :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dokumen                | `docs/versioning.md`                                                                                                                                                                                                                                                        |
+| Revisi roadmap         | 6 Desember 2026, R2: tanpa codename (versi angka saja); urutan `v1.1.x` disusun ulang supaya user journey blueprint bisa dijalankan **lokal** secepatnya; verifikasi _local-first_. R3 (hari yang sama): rebaseline `v1.1.0` ke `main` `ef8ef14` setelah merge `dev` (§7.4) |
+| Baseline produk        | **`v1.0`**: commit `e98476f` di `main` (tag `v1.0.0` dibuat bersama rilis `v1.1.0`, `KD-12`). `main` sekarang `ef8ef14` = `v1.0` + merge `dev` (PR #230, #231), belum di-tag (§3.4)                                                                                         |
+| Milestone berikutnya   | **`v1.1.0` — Arsip Katalog & Kebersihan Rebrand** ([rancangan](v1.1/v1.1.0-design.md), brief [Agen A](v1.1/agent-prompt-v1.1.0-a.md) + [Agen B](v1.1/agent-prompt-v1.1.0-b.md), dua agen paralel), lalu **`v1.1.1`–`v1.1.2`: user journey blueprint berjalan lokal**        |
+| Platform               | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui + Base UI, PostgreSQL + Drizzle ORM (PGlite untuk lokal), Better Auth, Midtrans, OpenAI, Google Places API (New), Resend, penyimpanan S3, Vercel                                                   |
+| Domain                 | `meracikweb.id` (platform), `<slug>.meracikweb.id` (`Storefront`), domain kustom per `Tenant`. Lokal: `localhost:3000` dan `<slug>.localhost:3000`                                                                                                                          |
+| Zona waktu operasional | `Asia/Jakarta` (WIB)                                                                                                                                                                                                                                                        |
+| Status dokumen         | **DISETUJUI** owner, 6 Desember 2026 (codename ditolak, §7.2 `KD-13`)                                                                                                                                                                                                       |
+| Pemilik keputusan      | Pemilik proyek (owner)                                                                                                                                                                                                                                                      |
 
 > [!IMPORTANT]
 > Growfin Digital sudah berganti nama menjadi **MeracikWeb**. Mesin outreach Python (`/outreach_crew`, CrewAI) **dihentikan**. Semua pengembangan berfokus pada aplikasi Next.js di repositori ini. Blueprint Growfin v2.0/v2.1 tetap menjadi acuan **perilaku produk**. Arsitektur teknis mengikuti ADR 0001–0022 di repositori ini.
@@ -156,6 +156,21 @@ Perbandingan lengkap blueprint vs `0ef9edd` vs `v1.0` ada di [v1.1/blueprint.md 
 
 Repositori belum punya git tag, `README.md`, atau `CHANGELOG.md`. Disetujui (`KD-12`): tag `v1.0.0` pada `e98476f` dibuat bersama penutupan rilis `v1.1.0`, setelah OK tag owner. `CHANGELOG.md` dibuat di rilis `v1.1.0`. `README.md` menyusul (`F-09`).
 
+### 3.4 Perubahan setelah baseline (R3)
+
+Pada 6 Desember 2026, branch `dev` milik kolaborator di-merge ke `main` (PR #230, lalu PR #231). `main` sekarang `ef8ef14`. Isinya (PR #169, #184, #193, #194, #202, #217, #229, ADR-0015–0021):
+
+| Area          | Perubahan                                                                                                                                                                                                                                                                                              |
+| :------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Onboarding    | _Business-first_ (ADR-0021): data usaha diisi sebelum daftar; cek link Maps dan slug tanpa login (rate limit IP); seed AI dan `Tenant` dibuat setelah daftar; layar `Draft Preview` → `Choose Plan & Pay` → `Published Storefront`; Publish editor untuk `Tenant` belum bayar diarahkan ke pembayaran. |
+| Server Action | `next-safe-action` (`publicActionClient`, `authActionClient`, `tenantActionClient` di `src/lib/safe-action.ts`); hasil `SafeActionResult`, bukan `ActionResult<T>` (ADR-0019).                                                                                                                         |
+| Form & editor | TanStack Form; store editor Zustand per provider (ADR-0018).                                                                                                                                                                                                                                           |
+| Infrastruktur | Rate limit dan cache Upstash dengan fallback memori (ADR-0016); klien HTTP dan resolusi Maps yang diperkeras (ADR-0017); email React Email (ADR-0015).                                                                                                                                                 |
+| Data          | Migrasi `organization.time_zone` (WIB/WITA/WIT, ADR-0020).                                                                                                                                                                                                                                             |
+| Storefront    | Filter katalog lewat URL state (PR #184); event jendela `growfin:*` hilang.                                                                                                                                                                                                                            |
+| Kualitas      | CI dipecah per job; `knip` mengabaikan biner `playwright`.                                                                                                                                                                                                                                             |
+
+Perubahan ini dianggap bagian dari baseline `v1.1.0`. Tag `v1.0.0` tetap di `e98476f` (`KD-12`). `CHANGELOG.md` `v1.1.0` mencatatnya di bagian "Diwarisi dari `dev`" (R3-2).
 ---
 
 ## 4. Prinsip arsitektur dan Aturan Emas
@@ -197,15 +212,15 @@ Repositori belum punya git tag, `README.md`, atau `CHANGELOG.md`. Disetujui (`KD
 
 Detail lengkap ada di [v1.1/blueprint.md](v1.1/blueprint.md). Urutan disusun agar **user journey blueprint bisa dijalankan lokal setelah `v1.1.2`**.
 
-| Sub-versi    | Sasaran                                                                            | Status                                                   | Bergantung pada    |
-| :----------- | :--------------------------------------------------------------------------------- | :------------------------------------------------------- | :----------------- |
-| **`v1.1.0`** | **Arsip Katalog & Kebersihan Rebrand**                                             | **`NEXT`**: [rancangan](v1.1/v1.1.0-design.md) DISETUJUI | —                  |
-| `v1.1.1`     | Generate Tanpa Akun & Klaim _(journey fase 1–3)_                                   | `PLANNED` (rancangan disusun setelah `v1.1.0` di-tag)    | `v1.1.0`           |
-| `v1.1.2`     | Preview Window, Lock & Cron Siklus Hidup _(journey fase 4)_                        | `PLANNED`                                                | `v1.1.1`           |
-| `v1.1.3`     | Harga Blueprint, Perpanjangan Tahunan & Kunci Paket Habis _(journey fase 5 penuh)_ | `PLANNED`                                                | `v1.1.2`           |
-| `v1.1.4`     | Snapshot Katalog Terpublikasi (Aturan Emas #4)                                     | `PLANNED`                                                | `v1.1.0`, `v1.1.3` |
-| `v1.1.5`     | Multi-Bisnis per Akun                                                              | `PLANNED`                                                | `v1.1.1`           |
-| `v1.1.6`     | Paritas Impor Google Maps & Gambar Awal                                            | `PLANNED`                                                | `v1.1.1`           |
+| Sub-versi    | Sasaran                                                                            | Status                                                                               | Bergantung pada    |
+| :----------- | :--------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- | :----------------- |
+| **`v1.1.0`** | **Arsip Katalog & Kebersihan Rebrand**                                             | **`NEXT`**: [rancangan](v1.1/v1.1.0-design.md) DISETUJUI, rebaseline R3 ke `ef8ef14` | —                  |
+| `v1.1.1`     | Generate Tanpa Akun & Klaim _(journey fase 1–3)_                                   | `PLANNED` (rancangan disusun setelah `v1.1.0` di-tag **dan** keputusan `F-30`)       | `v1.1.0`           |
+| `v1.1.2`     | Preview Window, Lock & Cron Siklus Hidup _(journey fase 4)_                        | `PLANNED`                                                                            | `v1.1.1`           |
+| `v1.1.3`     | Harga Blueprint, Perpanjangan Tahunan & Kunci Paket Habis _(journey fase 5 penuh)_ | `PLANNED`                                                                            | `v1.1.2`           |
+| `v1.1.4`     | Snapshot Katalog Terpublikasi (Aturan Emas #4)                                     | `PLANNED`                                                                            | `v1.1.0`, `v1.1.3` |
+| `v1.1.5`     | Multi-Bisnis per Akun                                                              | `PLANNED`                                                                            | `v1.1.1`           |
+| `v1.1.6`     | Paritas Impor Google Maps & Gambar Awal                                            | `PLANNED`                                                                            | `v1.1.1`           |
 
 **Tonggak "journey lokal":** setelah `v1.1.2`, alur lengkap bisa dicoba di `pnpm dev` dengan harga yang ada sekarang:
 
@@ -292,6 +307,17 @@ Blueprint keluarga (`docs/v1.2/blueprint.md`) disusun saat `v1.1` mendekati sele
 | R2-3 | **Verifikasi _local-first_:** sesi uji owner dijalankan di `pnpm dev` lokal, bukan Vercel Preview. Push branch dan PR hanya dilakukan saat penutupan rilis setelah OK owner.                                                                                                           | Sesuai prioritas A11, dan menghindari risiko `F-08` selama pengembangan.                     |
 | R2-4 | `F-03`: jadwal cron basi dihapus di `v1.1.0`; cron baru dibuat di `v1.1.2`. `F-05`: item arsip tidak dihitung ke batas paket (D1 rancangan `v1.1.0`). `F-08`: sebelum **push pertama**, owner memastikan env Vercel Preview memakai `DATABASE_URL` berbeda dari produksi (gerbang G4). | Keputusan temuan yang didelegasikan owner.                                                   |
 | R2-5 | Email di lokal: transport `console` (tautan verifikasi dan klaim dicetak di log server), hanya di luar produksi. Dikerjakan sebagai perbaikan bawaan `v1.1.1` (`F-10`).                                                                                                                | Tanpa ini, klaim lintas perangkat dan email "website siap" tidak bisa dicoba lokal.          |
+
+### 7.4 Revisi R3: rebaseline setelah merge `dev`
+
+Atas permintaan owner (6 Desember 2026) untuk memperbarui rancangan dan brief ke `main` terbaru.
+
+| Id   | Keputusan                                                                                                                                                                                                                                             | Alasan                                                                                                                 |
+| :--- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
+| R3-1 | `v1.1.0` di-rebaseline ke `main` `ef8ef14`. Dua agen mengerjakan ulang di branch baru dari `main` terbaru. Branch putaran pertama (`feat/v1.1.0-arsip-katalog`, `feat/v1.1.0-rebrand`, basis `9655cc6`) dibekukan sebagai rujukan dan tidak di-merge. | Uji merge menghasilkan 38 file konflik, termasuk file yang dihapus di `main`. Arsitektur action dan form juga berubah. |
+| R3-2 | Tag `v1.0.0` tetap di `e98476f`. Perubahan `dev` dicatat di `CHANGELOG.md` `v1.1.0` bagian "Diwarisi dari `dev`".                                                                                                                                     | Tag tidak ditulis ulang; riwayat tetap jujur.                                                                          |
+| R3-3 | Setiap agen membandingkan `origin/main` dan `origin/dev` di preflight dan sebelum push. Bila ada perubahan baru yang menyentuh file miliknya: STOP dan lapor (`F-31`).                                                                                | Mencegah konflik besar terulang.                                                                                       |
+| R3-4 | `F-30` (ADR-0021 vs ADR-0022) diputuskan owner sebelum rancangan `v1.1.1`. Sampai saat itu `v1.1.0` tetap berjalan.                                                                                                                                   | `v1.1.0` tidak menyentuh onboarding.                                                                                   |
 
 ---
 
@@ -409,5 +435,5 @@ growfin-digital/
 
 ## Milestone berikutnya
 
-1. **`v1.1.0` — Arsip Katalog & Kebersihan Rebrand.** Rancangan disetujui; dikerjakan dua agen paralel (§8.1 rancangan). Langkah owner: buka dua sesi Claude Code, satu dengan [brief Agen A](v1.1/agent-prompt-v1.1.0-a.md) dan satu dengan [brief Agen B](v1.1/agent-prompt-v1.1.0-b.md), memakai nomor issue `v1.1.0`; teruskan laporan selesai Agen B ke Agen A.
-2. **`v1.1.1` — Generate Tanpa Akun & Klaim.** Rancangan dan brief disusun setelah `v1.1.0` di-tag, mengikuti pola dokumen `v1.1.0`, dengan isi dari [v1.1/blueprint.md §6.2](v1.1/blueprint.md#62-v111--generate-tanpa-akun--klaim-a1).
+1. **`v1.1.0` — Arsip Katalog & Kebersihan Rebrand.** Rancangan disetujui dan di-rebaseline ke `ef8ef14` (R3); dikerjakan ulang dua agen paralel di branch baru (§8.1–§8.2 rancangan). Sesi agen putaran pertama dihentikan. Langkah owner: buka dua sesi Claude Code, satu dengan [brief Agen A](v1.1/agent-prompt-v1.1.0-a.md) dan satu dengan [brief Agen B](v1.1/agent-prompt-v1.1.0-b.md), memakai nomor issue `v1.1.0`; teruskan laporan selesai Agen B ke Agen A.
+2. **`v1.1.1` — Generate Tanpa Akun & Klaim.** Owner memutuskan `F-30` (ADR-0021 vs ADR-0022) lebih dulu. Rancangan dan brief disusun setelah `v1.1.0` di-tag, mengikuti pola dokumen `v1.1.0`, dengan isi dari [v1.1/blueprint.md §6.2](v1.1/blueprint.md#62-v111--generate-tanpa-akun--klaim-a1).

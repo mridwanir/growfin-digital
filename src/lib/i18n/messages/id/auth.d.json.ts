@@ -47,6 +47,7 @@ declare const messages: {
   }
   onboarding: {
     errors: {
+      alreadyHasTenant: 'Akun ini sudah memiliki etalase. Buka dasbor Anda atau daftar dengan email lain.'
       createFailed: 'Gagal membuat etalase. Silakan coba lagi.'
       googleFailed: 'Gagal mendaftar dengan Google.'
       reservedSlug: 'Alamat link ini tidak dapat digunakan karena dipesan sistem.'
@@ -55,6 +56,13 @@ declare const messages: {
       unexpectedStep1: 'Terjadi kendala saat mendaftarkan akun. Silakan coba lagi.'
       unexpectedStep2: 'Terjadi kendala saat menyimpan informasi bisnis. Silakan coba lagi.'
       validationFailed: 'Validasi etalase gagal'
+    }
+    singleTenant: {
+      description: 'Setiap akun MeracikWeb mengelola satu etalase pada versi 1. Draf penyiapan usaha Anda tetap tersimpan di perangkat ini.'
+      openDashboard: 'Buka Dasbor'
+      signingOut: 'Sedang keluar...'
+      title: 'Anda sudah memiliki etalase'
+      useAnotherEmail: 'Daftar dengan email lain'
     }
     step1: {
       backButton: 'Kembali'

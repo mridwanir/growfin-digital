@@ -1,5 +1,7 @@
 'use client'
 
+import type { AuthStepNumber } from './auth-split-shell'
+
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -20,7 +22,25 @@ import { AuthSplitShell } from './auth-split-shell'
 
 type LoginStep = 'credentials' | 'reset_password_sent' | 'reset_password'
 
-export function LoginForm() {
+export interface LoginFormProps {
+  googleCallbackUrl?: string
+  isExternalPending?: boolean
+  onBack?: () => void
+  onLoggedIn?: () => Promise<void> | void
+  onSuccessRedirect?: boolean
+  onSwitchToRegister?: () => void
+  step?: AuthStepNumber | null
+}
+
+export function LoginForm({
+  googleCallbackUrl = '/dashboard',
+  isExternalPending = false,
+  onBack,
+  onLoggedIn,
+  onSuccessRedirect = true,
+  onSwitchToRegister,
+  step: shellStep = null,
+}: LoginFormProps = {}) {
   const router = useRouter()
   const tAuth = useTranslations('auth')
   const tCommon = useTranslations('common')
@@ -59,7 +79,7 @@ export function LoginForm() {
 
       try {
         const { error: authError } = await authClient.signIn.email({
-          callbackURL: '/dashboard',
+          callbackURL: googleCallbackUrl,
           email: parsed.data.email,
           password: parsed.data.password,
         })
@@ -68,7 +88,10 @@ export function LoginForm() {
           setFormError(authError.message || tAuth('login.signInError'))
         } else {
           loginForm.reset()
-          router.push('/dashboard')
+          await onLoggedIn?.()
+          if (onSuccessRedirect) {
+            router.push('/dashboard')
+          }
         }
       } catch (err) {
         setFormError(err instanceof Error ? err.message : tAuth('login.signInError'))
@@ -110,14 +133,14 @@ export function LoginForm() {
 
   const isLoginSubmitting = useSelector(loginForm.store, state => state.isSubmitting)
   const isResetSubmitting = useSelector(resetForm.store, state => state.isSubmitting)
-  const isCredentialsDisabled = isLoginSubmitting || googleLoading
+  const isCredentialsDisabled = isLoginSubmitting || googleLoading || isExternalPending
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true)
     setFormError(null)
     try {
       await authClient.signIn.social({
-        callbackURL: '/dashboard',
+        callbackURL: googleCallbackUrl,
         provider: 'google',
       })
     } catch (err) {
@@ -137,8 +160,8 @@ export function LoginForm() {
     <AuthSplitShell
       contentWidth="narrow"
       showcaseVariant="login"
-      step={null}
-      onBack={step !== 'credentials' ? returnToCredentials : undefined}
+      step={shellStep}
+      onBack={step !== 'credentials' ? returnToCredentials : onBack}
     >
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
@@ -281,12 +304,23 @@ export function LoginForm() {
               </Button>
               <div className="text-secondary text-center text-xs">
                 {tAuth('login.noAccountPrompt')}{' '}
-                <Link
-                  className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
-                  href="/onboarding"
-                >
-                  {tAuth('login.createAccountLink')}
-                </Link>
+                {onSwitchToRegister ? (
+                  <button
+                    className="text-accent-text focus-visible:outline-focus cursor-pointer font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                    disabled={isCredentialsDisabled}
+                    type="button"
+                    onClick={onSwitchToRegister}
+                  >
+                    {tAuth('login.createAccountLink')}
+                  </button>
+                ) : (
+                  <Link
+                    className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href="/onboarding"
+                  >
+                    {tAuth('login.createAccountLink')}
+                  </Link>
+                )}
               </div>
             </div>
           </form>

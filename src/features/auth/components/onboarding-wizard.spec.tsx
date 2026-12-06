@@ -27,7 +27,13 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/lib/auth/client', () => ({
   authClient: {
+    requestPasswordReset: vi.fn().mockResolvedValue({ error: null }),
+    signOut: vi.fn().mockResolvedValue({ error: null }),
+    organization: {
+      list: vi.fn().mockResolvedValue({ data: [], error: null }),
+    },
     signIn: {
+      email: vi.fn().mockResolvedValue({ data: { user: { id: 'u-123' } }, error: null }),
       social: vi
         .fn()
         .mockResolvedValue({ data: { url: 'https://accounts.google.com' }, error: null }),
@@ -1461,5 +1467,265 @@ describe('OnboardingWizard browser mode component', () => {
       }),
     )
     expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('switches between Register and Log in inside onboarding Step 3 while preserving sessionStorage draft and supporting Back to Step 2', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-login-switch' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    await renderOnboardingWizard({
+      initialPlan: 'growth',
+      isAuthenticated: false,
+      locale: 'en',
+    })
+
+    await page.getByRole('button', { name: 'Enter business details manually' }).click()
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Login Switch')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+    await expect
+      .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
+      .toBeVisible()
+
+    const draftBeforeSwitch = window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)
+    expect(draftBeforeSwitch).not.toBeNull()
+
+    // Switch to inline Log in mode
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+    await expect.element(page.getByRole('heading', { name: 'Sign in to MeracikWeb' })).toBeVisible()
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBe(draftBeforeSwitch)
+
+    // Switch back to Register mode
+    await page.getByRole('button', { name: 'Sign up here' }).click()
+    await expect
+      .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
+      .toBeVisible()
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBe(draftBeforeSwitch)
+
+    // Switch to Log in and click Back to return to Step 2 with draft values preserved
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    await expect.element(page.getByRole('heading', { name: 'Sign in to MeracikWeb' })).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
+
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    await expect.element(page.getByLabelText('Business name')).toHaveValue('Kopi Login Switch')
+    expect(createStoreOnboardingAction).not.toHaveBeenCalled()
+  })
+
+  it('logs into a zero-tenant account from Step 3 Log in and auto-submits the preserved draft', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-zero-login' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    await renderOnboardingWizard({
+      initialPlan: 'scale',
+      isAuthenticated: false,
+      locale: 'en',
+      strictMode: true,
+    })
+
+    await page.getByRole('button', { name: 'Enter business details manually' }).click()
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Zero Login')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    await userEvent.fill(page.getByLabelText('Email address'), 'returning@kopizero.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+    await vi.waitFor(() => {
+      expect(authClient.signIn.email).toHaveBeenCalledTimes(1)
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Kopi Zero Login',
+        phone: '6281234567890',
+        slug: 'kopi-zero-login',
+      }),
+    )
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('blocks second Tenant creation when logging into an existing owner account, prompts dashboard or new email, and allows signing up with another email while keeping the draft', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-owner-conflict' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    vi.mocked(authClient.organization.list).mockResolvedValueOnce({
+      data: [{ id: 'existing-org-1', name: 'Existing Store', slug: 'existing-store' }],
+      error: null,
+    } as never)
+
+    await renderOnboardingWizard({
+      initialPlan: 'growth',
+      isAuthenticated: false,
+      locale: 'en',
+    })
+
+    await page.getByRole('button', { name: 'Enter business details manually' }).click()
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Owner Conflict')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    await userEvent.fill(page.getByLabelText('Email address'), 'existing-owner@kopi.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+    await expect
+      .element(page.getByRole('heading', { name: 'You already have a storefront' }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Open Dashboard' }))
+      .toHaveAttribute('href', '/dashboard')
+    expect(createStoreOnboardingAction).not.toHaveBeenCalled()
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).not.toBeNull()
+
+    // Choose to sign up with another email -> signs out cleanly and returns to Register with draft intact
+    await page.getByRole('button', { name: 'Sign up with another email' }).click()
+    await vi.waitFor(() => {
+      expect(authClient.signOut).toHaveBeenCalledTimes(1)
+    })
+    await expect
+      .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
+      .toBeVisible()
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).not.toBeNull()
+
+    // Registering with a fresh email now completes Tenant creation from the preserved draft
+    await userEvent.fill(page.getByLabelText('Email address'), 'fresh-owner@kopi.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
+    await userEvent.click(page.getByRole('checkbox'))
+    await userEvent.click(page.getByRole('button', { name: 'Create account' }))
+
+    await vi.waitFor(() => {
+      expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+  })
+
+  it('also surfaces single-tenant prompt without jumping to Step 2 when createStoreOnboardingAction rejects with alreadyHasTenant', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-server-guard' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    vi.mocked(createStoreOnboardingAction).mockResolvedValueOnce({
+      serverError:
+        'This account already has an active storefront. Open your dashboard or sign up with a different email.',
+    })
+
+    await renderOnboardingWizard({
+      initialPlan: 'starter',
+      isAuthenticated: false,
+      locale: 'en',
+    })
+
+    await page.getByRole('button', { name: 'Enter business details manually' }).click()
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Server Guard')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    await userEvent.fill(page.getByLabelText('Email address'), 'owner-fallback@kopi.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+    await expect
+      .element(page.getByRole('heading', { name: 'You already have a storefront' }))
+      .toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Open Dashboard' }))
+      .toHaveAttribute('href', '/dashboard')
+    expect(page.getByText('Step 2 of 5 · Business details').query()).toBeNull()
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('recovers from slug race after zero-tenant Step 3 Log in by returning to Step 2, focusing slug, and retrying while authenticated', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-login-retry' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    vi.mocked(createStoreOnboardingAction)
+      .mockResolvedValueOnce({
+        validationErrors: {
+          formErrors: [],
+          fieldErrors: {
+            slug: ['That link slug is already in use. Please choose another.'],
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          aiSeedSucceeded: true,
+          redirectUrl: '/dashboard',
+          slug: 'kopi-login-retry',
+          tenant: {} as never,
+          tenantId: 'org-99',
+        },
+      })
+
+    await renderOnboardingWizard({
+      isAuthenticated: false,
+      locale: 'en',
+    })
+
+    await page.getByRole('button', { name: 'Enter business details manually' }).click()
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Login Race')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    await userEvent.fill(page.getByLabelText('Email address'), 'zero-race@kopi.id')
+    await userEvent.fill(page.getByLabelText('Password'), 'SecurePass123!')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    await expect
+      .element(page.getByText('That link slug is already in use. Please choose another.').first())
+      .toBeVisible()
+
+    await userEvent.fill(page.getByLabelText('Storefront web address'), 'kopi-login-retry')
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    await vi.waitFor(() => {
+      expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
+      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+    })
   })
 })

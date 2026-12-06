@@ -26,6 +26,7 @@ export interface RegisterAccountViewProps {
   onBack?: () => void
   onRegistered?: () => void
   onSuccessRedirect?: boolean
+  onSwitchToLogin?: () => void
 }
 
 export function RegisterAccountView({
@@ -33,6 +34,7 @@ export function RegisterAccountView({
   onBack,
   onRegistered,
   onSuccessRedirect = true,
+  onSwitchToLogin,
 }: RegisterAccountViewProps) {
   const router = useRouter()
   const t = useTranslations('auth')
@@ -295,12 +297,23 @@ export function RegisterAccountView({
           </Button>
           <div className="text-secondary text-center text-xs">
             {t('register.haveAccountPrompt')}{' '}
-            <Link
-              className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
-              href="/login"
-            >
-              {t('register.signInLink')}
-            </Link>
+            {onSwitchToLogin ? (
+              <button
+                className="text-accent-text focus-visible:outline-focus cursor-pointer font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                disabled={isDisabled}
+                type="button"
+                onClick={onSwitchToLogin}
+              >
+                {t('register.signInLink')}
+              </button>
+            ) : (
+              <Link
+                className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                href="/login"
+              >
+                {t('register.signInLink')}
+              </Link>
+            )}
           </div>
         </form>
       </div>

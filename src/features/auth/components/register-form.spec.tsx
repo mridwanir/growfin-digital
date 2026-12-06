@@ -412,4 +412,30 @@ describe('RegisterAccountView', () => {
     await page.getByRole('button', { name: 'Kembali' }).click()
     expect(handleBack).toHaveBeenCalledTimes(2)
   })
+
+  it('invokes onSwitchToLogin instead of linking to /login when rendered inside onboarding Step 3', async () => {
+    const handleSwitchToLogin = vi.fn()
+    const messages = getTestMessagesForLocale('en')
+
+    await render(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Jakarta"
+        messages={{
+          auth: messages.auth,
+          common: messages.common,
+        }}
+      >
+        <RegisterAccountView
+          initialPlan="growth"
+          onSuccessRedirect={false}
+          onSwitchToLogin={handleSwitchToLogin}
+        />
+      </NextIntlClientProvider>,
+    )
+
+    expect(page.getByRole('link', { name: 'Sign in here' }).query()).toBeNull()
+    await page.getByRole('button', { name: 'Sign in here' }).click()
+    expect(handleSwitchToLogin).toHaveBeenCalledTimes(1)
+  })
 })

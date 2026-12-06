@@ -9,6 +9,8 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import OnboardingPage from '@/app/(auth)/onboarding/page'
+import RegisterPage from '@/app/(auth)/register/page'
 import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
 import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
 import TenantSettingsPage from '@/app/(dashboard)/(workspace)/dashboard/settings/page'
@@ -582,6 +584,46 @@ describe('Route Protection & Authorization Seam', () => {
 
       await expect(DashboardPage()).rejects.toThrow('NEXT_REDIRECT:/onboarding')
       expect(redirect).toHaveBeenCalledWith('/onboarding')
+    })
+
+    it('redirects signed-in Tenant owners visiting /onboarding or /register straight to /dashboard even when activeOrganizationId is null', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: singleTenantUserId,
+        }),
+      )
+
+      await expect(
+        OnboardingPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: singleTenantUserId,
+        }),
+      )
+
+      await expect(
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it('redirects zero-tenant signed-in user visiting /register?plan=scale to /onboarding?plan=scale', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: zeroTenantUserId,
+        }),
+      )
+
+      await expect(
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'scale' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/onboarding?plan=scale')
+      expect(redirect).toHaveBeenCalledWith('/onboarding?plan=scale')
     })
   })
 

@@ -196,7 +196,9 @@ describe('Auth registration and onboarding route gating', () => {
         }),
       )
 
-      await expect(OnboardingPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      await expect(
+        OnboardingPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
     })
   })
 })

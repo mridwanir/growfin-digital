@@ -306,4 +306,66 @@ describe('LoginForm component', () => {
       .toBeVisible()
     await expect.element(page.getByLabelText('Email address')).toHaveValue('owner@kopinusantara.id')
   })
+
+  it('supports onboarding Step 3 inline mode with step badge, Back callback, Google onboarding callbackURL, onSwitchToRegister, and onLoggedIn without /dashboard redirect', async () => {
+    const handleBack = vi.fn()
+    const handleSwitchToRegister = vi.fn()
+    const handleLoggedIn = vi.fn()
+    const messages = getTestMessagesForLocale('en')
+
+    await render(
+      <NextIntlClientProvider
+        locale="en"
+        timeZone="Asia/Jakarta"
+        messages={{
+          auth: messages.auth,
+          common: messages.common,
+        }}
+      >
+        <LoginForm
+          googleCallbackUrl="/onboarding?plan=growth"
+          step={3}
+          onBack={handleBack}
+          onLoggedIn={handleLoggedIn}
+          onSuccessRedirect={false}
+          onSwitchToRegister={handleSwitchToRegister}
+        />
+      </NextIntlClientProvider>,
+    )
+
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
+
+    // Back in credentials step invokes onBack; Back in forgot-password step returns to credentials
+    await page.getByRole('button', { name: 'Forgot password?' }).click()
+    await expect.element(page.getByText('Reset password')).toBeVisible()
+    await page.getByRole('button', { name: 'Back' }).click()
+    expect(handleBack).not.toHaveBeenCalled()
+    await expect.element(page.getByText('Sign in to MeracikWeb')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Back' }).click()
+    expect(handleBack).toHaveBeenCalledTimes(1)
+
+    expect(page.getByRole('link', { name: 'Sign up here' }).query()).toBeNull()
+    await page.getByRole('button', { name: 'Sign up here' }).click()
+    expect(handleSwitchToRegister).toHaveBeenCalledTimes(1)
+
+    await userEvent.fill(page.getByLabelText('Email address'), 'merchant@example.com')
+    await userEvent.fill(page.getByLabelText('Password'), 'Password123!')
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+    expect(authClient.signIn.email).toHaveBeenCalledWith({
+      callbackURL: '/onboarding?plan=growth',
+      email: 'merchant@example.com',
+      password: 'Password123!',
+    })
+    expect(handleLoggedIn).toHaveBeenCalledTimes(1)
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(mockRefresh).not.toHaveBeenCalled()
+
+    await page.getByRole('button', { name: /Sign in with Google/i }).click()
+    expect(authClient.signIn.social).toHaveBeenCalledWith({
+      callbackURL: '/onboarding?plan=growth',
+      provider: 'google',
+    })
+  })
 })

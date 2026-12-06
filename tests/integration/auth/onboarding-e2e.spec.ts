@@ -12,7 +12,7 @@ import { POST as generateHandler } from '@/app/api/generate/route'
 import { POST as resolveMapsLinkHandler } from '@/app/api/onboarding/resolve-maps-link/route'
 import { GET as slugAvailabilityHandler } from '@/app/api/onboarding/slug-availability/route'
 import { db } from '@/db'
-import { organization, session as sessionTable, user } from '@/db/schema/auth'
+import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { deriveUserNameFromEmail } from '@/features/auth'
@@ -654,5 +654,142 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
     } finally {
       await competitorFixture.cleanup()
     }
+  })
+
+  it('blocks createStoreOnboardingAction for an authenticated user who already owns a Tenant without invoking OpenAI or mutating the existing Tenant', async () => {
+    const ownerId = crypto.randomUUID()
+    createdUserIds.push(ownerId)
+    const existingFixture = await createTestTenant({
+      name: 'Existing Owner Coffee',
+      slug: `existing-owner-${Date.now()}`,
+      userId: ownerId,
+    })
+    await db
+      .insert(user)
+      .values({
+        id: ownerId,
+        name: 'Existing Owner',
+        email: `existing-owner-${ownerId}@meracikweb.test`,
+        emailVerified: true,
+      })
+      .onConflictDoNothing()
+
+    let openAiCalled = false
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        openAiCalled = true
+        return HttpResponse.json({
+          output_text: JSON.stringify(buildOpenAiSeedForLocale('id', 'Second Store')),
+        })
+      }),
+    )
+
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({
+        activeOrganizationId: existingFixture.tenantId,
+        email: `existing-owner-${ownerId}@meracikweb.test`,
+        userId: ownerId,
+      }),
+    )
+
+    try {
+      const secondSlug = `second-store-${Date.now()}`
+      const result = await createStoreOnboardingAction({
+        name: 'Second Store Attempt',
+        businessType: 'fnb',
+        category: 'Coffee Shop & Roastery',
+        locale: 'id',
+        phone: '081299988877',
+        slug: secondSlug,
+        transactionIntent: 'direct_order',
+      })
+
+      expect(result.data).toBeUndefined()
+      expect(result.serverError).toBe(
+        'Akun ini sudah memiliki etalase. Buka dasbor Anda atau daftar dengan email lain.',
+      )
+      expect(openAiCalled).toBe(false)
+
+      const memberships = await db.select().from(member).where(eq(member.userId, ownerId))
+      expect(memberships).toHaveLength(1)
+      expect(memberships[0]?.organizationId).toBe(existingFixture.tenantId)
+
+      const [existingOrg] = await db
+        .select()
+        .from(organization)
+        .where(eq(organization.id, existingFixture.tenantId))
+      expect(existingOrg?.name).toBe('Existing Owner Coffee')
+      expect(existingOrg?.slug).toBe(existingFixture.slug)
+
+      const [blockedOrg] = await db
+        .select()
+        .from(organization)
+        .where(eq(organization.slug, secondSlug))
+      expect(blockedOrg).toBeUndefined()
+    } finally {
+      await existingFixture.cleanup()
+    }
+  })
+
+  it('allows signing into a zero-tenant account via Better Auth sign-in and completing onboarding', async () => {
+    const suffix = `zero-login-${Date.now()}`
+    const email = `returning-${suffix}@meracikweb.test`
+    const password = 'ReturningPassword123!'
+    const slug = `returning-coffee-${suffix}`
+
+    vi.spyOn(resend.emails, 'send').mockResolvedValue({
+      data: { id: `verify_${suffix}` },
+      error: null,
+      headers: null,
+    })
+
+    server.use(
+      http.post(OPENAI_RESPONSES_API_URL, () => {
+        return HttpResponse.json({
+          output_text: JSON.stringify(buildOpenAiSeedForLocale('en', 'Returning Coffee')),
+        })
+      }),
+    )
+
+    const signUpRes = await authRouteHandler(
+      new Request('http://localhost:3000/api/auth/sign-up/email', {
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+        body: JSON.stringify({
+          name: deriveUserNameFromEmail(email),
+          email,
+          password,
+        }),
+      }),
+    )
+    expect(signUpRes.status).toBe(200)
+    const signUpBody = (await signUpRes.json()) as { user: { id: string } }
+    createdUserIds.push(signUpBody.user.id)
+
+    const signInRes = await authRouteHandler(
+      new Request('http://localhost:3000/api/auth/sign-in/email', {
+        body: JSON.stringify({ email, password }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST',
+      }),
+    )
+    expect(signInRes.status).toBe(200)
+    const sessionCookie = (signInRes.headers.get('set-cookie') || '').split(';')[0]
+    vi.mocked(headers).mockResolvedValue(new Headers({ cookie: sessionCookie }))
+
+    const createResult = await createStoreOnboardingAction({
+      name: 'Returning Coffee',
+      businessType: 'fnb',
+      category: 'Coffee Shop & Roastery',
+      locale: 'en',
+      phone: '6281234567890',
+      slug,
+      transactionIntent: 'direct_order',
+    })
+
+    expect(createResult.data).toBeDefined()
+    if (!createResult.data) return
+    createdOrgIds.push(createResult.data.tenantId)
+    expect(createResult.data.slug).toBe(slug)
   })
 })

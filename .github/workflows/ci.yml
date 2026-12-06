@@ -9,32 +9,84 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  lint:
+  quality-check:
+    name: Typecheck, lint, format, knip
     runs-on: ubuntu-latest
     steps:
-      - name: Setup JS
-        uses: sxzz/workflows/setup-js@main
+      - uses: sxzz/workflows/setup-js@main
+        with:
+          node-version: 26
 
-      - name: Type Check
-        run: pnpm run typecheck
+      - name: Cache tsbuildinfo and knip
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache
+          key: static-${{ runner.os }}-${{ github.sha }}
+          restore-keys: static-${{ runner.os }}-
 
-      - name: Lint
-        run: pnpm run lint
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+      - run: pnpm run fmt:check
+      - run: pnpm run knip
 
-      - name: Format Check
-        run: pnpm run fmt:check
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: sxzz/workflows/setup-js@main
+        with:
+          node-version: 26
 
-      - name: Knip
-        run: pnpm run knip
+      - run: pnpm exec vitest run -p unit -p integration
 
-      - name: Install Playwright Browsers
+  test-browser:
+    name: Component tests (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: sxzz/workflows/setup-js@main
+        with:
+          node-version: 26
+
+      - name: Get Playwright version
+        id: pw
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Playwright browsers
+        if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Test
-        run: pnpm run test
+      - name: Install Playwright system deps
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
 
-      - name: Build
-        run: pnpm run build:local
+      - run: pnpm run test:components
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: sxzz/workflows/setup-js@main
+        with:
+          node-version: 26
+
+      - name: Cache Next.js build
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - run: pnpm run build:local
         env:
           SKIP_ENV_VALIDATION: '1'

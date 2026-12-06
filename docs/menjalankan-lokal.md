@@ -46,6 +46,8 @@ Copy-Item .env.example .env.local
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                  | Opsional                        | Kosongkan. Login Google tidak tersedia di lokal; gunakan email/password.                                                                                       |
 | `EMAIL_TRANSPORT` _(mulai `v1.1.1`)_                                        | Disarankan                      | `console`: email tidak dikirim, tautan dicetak di log server. Ditolak di produksi.                                                                             |
 | `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` _(mulai `v1.1.1`)_ | Wajib untuk generate tanpa akun | Kunci uji resmi Cloudflare yang selalu lulus: site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`.                               |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                        | Opsional                        | **Kosongkan.** Rate limit dan cache memakai fallback memori dalam proses (`src/lib/rate-limit.ts`).                                                            |
+| `TRUSTED_PROXIES`, `TRUSTED_PROXY_HEADER`                                   | Opsional                        | Kosongkan di lokal.                                                                                                                                            |
 
 Membuat string acak di PowerShell:
 
@@ -71,7 +73,7 @@ pnpm dev
 Menguji branch rilis dari agen (contoh `v1.1.0`):
 
 ```powershell
-git fetch; git switch feat/v1.1.0-arsip-katalog
+git fetch; git switch feat/v1.1.0-r3-katalog
 ```
 
 Lalu jalankan `pnpm install` dan `pnpm dev`. Migrasi rilis tersebut diterapkan ke `.temp/db` milik Anda. Migrasi bersifat aditif, sehingga data uji lama tetap ada.
@@ -97,7 +99,7 @@ Lalu jalankan `pnpm install` dan `pnpm dev`. Migrasi rilis tersebut diterapkan k
   curl.exe -H "Authorization: Bearer <CRON_SECRET dari .env.local>" http://localhost:3000/api/cron/lifecycle
   ```
 
-- **Mengulang dari nol:** hentikan `pnpm dev`, hapus folder `.temp/db`, lalu jalankan `pnpm dev` lagi. Semua data lokal hilang dan migrasi diterapkan ulang.
+- **Mengulang dari nol:** hentikan `pnpm dev`, hapus folder `.temp/db`, lalu jalankan `pnpm dev` lagi. Semua data lokal hilang dan migrasi diterapkan ulang. Wajib dilakukan sebelum menguji `v1.1.0` R3 bila Anda pernah menjalankan branch putaran pertama (`feat/v1.1.0-arsip-katalog`), karena database lokal sudah berisi migrasi yang tidak ada di R3.
 - **Untuk agen:** verifikasi uji owner dilakukan dengan query **read-only** ke `postgresql://postgres:postgres@127.0.0.1:5432/postgres` selama `pnpm dev` owner berjalan. Agen tidak menulis ke database owner.
 
 ## 6. Kemampuan journey lokal per versi

@@ -151,11 +151,11 @@
       "via": "@ashtrath/skills"
     },
     "i-have-adhd": {
-      "commit": "08ef2113990e2578f5f3097763211f0d53dc0f87",
-      "computedHash": "894c54f32643b3ff9f626bbb758f12a704c354dbf8ce6b4939f7971a16827ae1",
-      "skillPath": "skills/i-have-adhd/SKILL.md",
       "source": "ayghri/i-have-adhd",
+      "commit": "cac5dd3efd9edbc241056c5059e0d7cf6da89311",
       "sourceType": "github",
+      "skillPath": "skills/i-have-adhd/SKILL.md",
+      "computedHash": "ed8a5a24b2cdcb2097e582aea04729f82bef426401428f0a0bf5364606ca793d",
       "via": "@ashtrath/skills"
     },
     "implement": {

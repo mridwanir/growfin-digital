@@ -3,6 +3,7 @@
 import type { TenantSettingsData } from '../settings-client'
 import type { SubscriptionTier, TenantEntitlements } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import {
   AlertCircle,
@@ -76,11 +77,15 @@ function validateRequestedDomain(
   return null
 }
 
-function formatDomainActiveUntil(value: Date | null | undefined, locale: AppLocale): string | null {
+function formatDomainActiveUntil(
+  value: Date | null | undefined,
+  locale: AppLocale,
+  timeZone?: IndonesianTimeZone | null,
+): string | null {
   if (!value || Number.isNaN(value.getTime())) {
     return null
   }
-  return createLocaleFormatter(locale).dateTime(value, {
+  return createLocaleFormatter(locale, timeZone).dateTime(value, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -325,7 +330,11 @@ function ConnectedCustomDomainCard({
   tenant: TenantSettingsData
 }) {
   const t = useTranslations('dashboard')
-  const formattedExpiryDate = formatDomainActiveUntil(tenant.domainActiveUntil, activeLocale)
+  const formattedExpiryDate = formatDomainActiveUntil(
+    tenant.domainActiveUntil,
+    activeLocale,
+    tenant.timeZone,
+  )
   const renewalWhatsappUrl = isDomainExpired
     ? buildSupportWhatsAppUrl(
         t('settings.customDomain.renewWhatsappMessage', {

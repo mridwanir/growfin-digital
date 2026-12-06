@@ -8,6 +8,7 @@ import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 import { buildGooglePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
 import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
+import { buildIndonesianTimeZoneSchema } from '@/lib/schemas/timezone'
 
 export const BUSINESS_TYPE_VALUES = [
   'fnb',
@@ -57,6 +58,7 @@ export function buildCreateStoreOnboardingSchema(
     googlePlaceTypes: buildGooglePlaceTypesSchema(tCommon).nullable().optional(),
     locale: z.enum(SUPPORTED_LOCALES, { error: invalidValueError }).optional(),
     operatingHours: buildOperatingHoursSchema(tCommon).nullable().optional(),
+    timeZone: buildIndonesianTimeZoneSchema(tCommon).optional(),
     transactionIntent: z.enum(TRANSACTION_INTENT_VALUES, { error: invalidValueError }).optional(),
     address: z
       .string({ error: invalidStringError })

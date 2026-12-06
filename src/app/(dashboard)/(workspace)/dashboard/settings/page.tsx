@@ -60,6 +60,7 @@ export default async function TenantSettingsPage() {
     siteActiveUntil: fullSettings.siteActiveUntil,
     slug: fullSettings.slug,
     status: fullSettings.status,
+    timeZone: fullSettings.timeZone,
     transactionIntent: fullSettings.transactionIntent,
   }
 

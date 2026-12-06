@@ -1,10 +1,13 @@
 import type { SubscriptionTier } from '@/features/billing/plans'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 import type { GooglePlaceTypesPayload } from '@/lib/schemas/auth-place-types'
 import type { DailySchedule, OperatingHours } from '@/lib/schemas/operating-hours'
 
+import { sql } from 'drizzle-orm'
 import {
   boolean,
+  check,
   index,
   jsonb,
   pgTable,
@@ -16,6 +19,7 @@ import {
 
 export type StoreStatus = 'draft' | 'published' | 'suspended' | 'locked'
 export type { DailySchedule, GooglePlaceTypesPayload, OperatingHours, SubscriptionTier }
+export type { IndonesianTimeZone }
 
 export const BUSINESS_TYPES = [
   'fnb',
@@ -64,36 +68,46 @@ export const session = pgTable(
   ],
 )
 
-export const organization = pgTable('organization', {
-  id: text('id')
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  name: text('name').notNull(),
-  address: text('address'),
-  businessType: text('business_type').$type<BusinessType | null>(),
-  category: text('category'),
-  city: varchar('city', { length: 100 }),
-  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
-  customDomain: varchar('custom_domain', { length: 255 }).unique(),
-  defaultLocale: text('default_locale').$type<AppLocale>().default('id').notNull(),
-  domainActiveUntil: timestamp('domain_active_until', { mode: 'date', withTimezone: true }),
-  googleMapsUrl: text('google_maps_url'),
-  googlePlaceId: text('google_place_id'),
-  googlePlaceTypes: jsonb('google_place_types').$type<GooglePlaceTypesPayload | null>(),
-  logo: text('logo'),
-  metadata: text('metadata'),
-  operatingHours: jsonb('operating_hours').$type<OperatingHours>().default({}),
-  packageTier: text('package_tier').$type<SubscriptionTier | null>(),
-  phone: varchar('phone', { length: 32 }),
-  siteActiveUntil: timestamp('site_active_until', { mode: 'date', withTimezone: true }),
-  slug: text('slug').notNull().unique(),
-  status: text('status').$type<StoreStatus>().default('draft').notNull(),
-  updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
-  transactionIntent: text('transaction_intent')
-    .$type<TransactionIntent>()
-    .default('direct_order')
-    .notNull(),
-})
+export const organization = pgTable(
+  'organization',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    name: text('name').notNull(),
+    address: text('address'),
+    businessType: text('business_type').$type<BusinessType | null>(),
+    category: text('category'),
+    city: varchar('city', { length: 100 }),
+    createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
+    customDomain: varchar('custom_domain', { length: 255 }).unique(),
+    defaultLocale: text('default_locale').$type<AppLocale>().default('id').notNull(),
+    domainActiveUntil: timestamp('domain_active_until', { mode: 'date', withTimezone: true }),
+    googleMapsUrl: text('google_maps_url'),
+    googlePlaceId: text('google_place_id'),
+    googlePlaceTypes: jsonb('google_place_types').$type<GooglePlaceTypesPayload | null>(),
+    logo: text('logo'),
+    metadata: text('metadata'),
+    operatingHours: jsonb('operating_hours').$type<OperatingHours>().default({}),
+    packageTier: text('package_tier').$type<SubscriptionTier | null>(),
+    phone: varchar('phone', { length: 32 }),
+    siteActiveUntil: timestamp('site_active_until', { mode: 'date', withTimezone: true }),
+    slug: text('slug').notNull().unique(),
+    status: text('status').$type<StoreStatus>().default('draft').notNull(),
+    timeZone: text('time_zone').$type<IndonesianTimeZone>().default('Asia/Jakarta').notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
+    transactionIntent: text('transaction_intent')
+      .$type<TransactionIntent>()
+      .default('direct_order')
+      .notNull(),
+  },
+  table => [
+    check(
+      'organization_time_zone_check',
+      sql`${table.timeZone} IN ('Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura')`,
+    ),
+  ],
+)
 export type Tenant = typeof organization.$inferSelect
 export type NewTenant = typeof organization.$inferInsert
 export type TenantStatus = StoreStatus

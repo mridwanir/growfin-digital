@@ -502,6 +502,27 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idMarkup).toContain('Kopi Senja Nusantara')
       expect(idMarkup).toContain('Single Origin Artisans')
       expect(idMarkup).toContain('Kopi Susu Gula Aren')
+
+      // Switching timeZone to Asia/Makassar and Asia/Jayapura updates operating-hours label dynamically
+      await db
+        .update(tenants)
+        .set({ defaultLocale: 'id', timeZone: 'Asia/Makassar' })
+        .where(eq(tenants.id, persisted.tenant.id))
+      const witaMarkup = renderToStaticMarkup(
+        await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) }),
+      )
+      expect(witaMarkup).toContain('Waktu Indonesia Tengah (WITA)')
+      expect(witaMarkup).not.toContain('Waktu Indonesia Barat (WIB)')
+
+      await db
+        .update(tenants)
+        .set({ defaultLocale: 'en', timeZone: 'Asia/Jayapura' })
+        .where(eq(tenants.id, persisted.tenant.id))
+      const witMarkup = renderToStaticMarkup(
+        await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) }),
+      )
+      expect(witMarkup).toContain('Eastern Indonesia Time (WIT)')
+      expect(witMarkup).not.toContain('Western Indonesia Time (WIB)')
     })
 
     it('renders localized ExpiredSiteScreen and locked metadata in "en" when defaultLocale is "en"', async () => {
@@ -900,6 +921,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             siteActiveUntil: null,
             slug: 'kopi-senja',
             status: 'published' as const,
+            timeZone: 'Asia/Jakarta' as const,
             transactionIntent: 'direct_order' as const,
             updatedAt: new Date(),
           },
@@ -953,6 +975,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             siteActiveUntil: null,
             slug: 'kopi-senja',
             status: 'published',
+            timeZone: 'Asia/Jakarta',
             transactionIntent: 'direct_order',
             updatedAt: new Date(),
           },
@@ -1001,6 +1024,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             siteActiveUntil: null,
             slug: 'kopi-senja',
             status: 'published',
+            timeZone: 'Asia/Jakarta',
             transactionIntent: 'direct_order',
             updatedAt: new Date(),
           },

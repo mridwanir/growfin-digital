@@ -1,8 +1,9 @@
 import type { AppLocale } from './locales'
+import type { IndonesianTimeZone } from './timezone'
 
 import { createFormatter } from 'use-intl/core'
 
-const JAKARTA_TIME_ZONE = 'Asia/Jakarta' as const
+import { DEFAULT_TIME_ZONE, resolveIndonesianTimeZone } from './timezone'
 
 /**
  * Formats an integer IDR amount using uniform dot-separated grouping (`Rp 299.000`) across both
@@ -19,11 +20,15 @@ export function formatCurrency(amount: number): string {
 }
 
 /**
- * Creates a non-React `use-intl/core` formatter bound to `Asia/Jakarta` (`WIB`).
+ * Creates a non-React `use-intl/core` formatter bound to the active Indonesian `Tenant Timezone`
+ * (`Asia/Jakarta` default).
  */
-export function createLocaleFormatter(locale: AppLocale) {
+export function createLocaleFormatter(
+  locale: AppLocale,
+  timeZone: IndonesianTimeZone | string | null = DEFAULT_TIME_ZONE,
+) {
   return createFormatter({
     locale,
-    timeZone: JAKARTA_TIME_ZONE,
+    timeZone: resolveIndonesianTimeZone(timeZone),
   })
 }

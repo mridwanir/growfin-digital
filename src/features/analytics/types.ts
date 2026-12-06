@@ -1,3 +1,4 @@
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 import type {
   Acquisition,
   AnalyticsEventData,
@@ -5,6 +6,7 @@ import type {
   TrackEventPayload,
 } from '@/lib/schemas/analytics'
 
+import { DEFAULT_TIME_ZONE, resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
 import {
   acquisitionSchema,
   ANALYTICS_EVENTS,
@@ -124,14 +126,19 @@ export interface TenantAnalyticsMetrics {
   kpis: AnalyticsKpiSummary
   popularProducts: PopularProductItem[]
   range: AnalyticsRange
+  timeZone: IndonesianTimeZone
   trafficSources: TrafficSourcesSummary
 }
 
-export function createEmptyAnalyticsMetrics(range: AnalyticsRange = '30d'): TenantAnalyticsMetrics {
+export function createEmptyAnalyticsMetrics(
+  range: AnalyticsRange = '30d',
+  timeZone: IndonesianTimeZone | string | null = DEFAULT_TIME_ZONE,
+): TenantAnalyticsMetrics {
   return {
     activitySeries: [],
     popularProducts: [],
     range,
+    timeZone: resolveIndonesianTimeZone(timeZone),
     categoryInterest: {
       items: [],
       totalClicks: 0,

@@ -147,4 +147,21 @@ describe('buildUpdateSettingsSchema', () => {
       }).success,
     ).toBe(false)
   })
+
+  it('validates allowlisted Indonesian timeZone values and rejects invalid zones', () => {
+    const schema = buildUpdateSettingsSchema(
+      createTestLocaleTranslator('en', 'dashboard'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+
+    const valid = schema.safeParse({ timeZone: 'Asia/Jayapura' })
+    expect(valid.success).toBe(true)
+    expect(valid.data?.timeZone).toBe('Asia/Jayapura')
+
+    const invalid = schema.safeParse({ timeZone: 'Asia/Pontianak' })
+    expect(invalid.success).toBe(false)
+    expect(invalid.error ? z.flattenError(invalid.error).fieldErrors.timeZone : undefined).toEqual([
+      'Invalid selection',
+    ])
+  })
 })

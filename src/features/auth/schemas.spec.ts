@@ -255,6 +255,23 @@ describe('buildCreateStoreOnboardingSchema', () => {
       ).success,
     ).toBe(false)
   })
+
+  it('accepts allowlisted Indonesian timeZone values and rejects invalid zones', () => {
+    const schema = buildCreateStoreOnboardingSchema(
+      createTestLocaleTranslator('en', 'auth'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+
+    const valid = schema.safeParse(makeValidPayload({ timeZone: 'Asia/Makassar' }))
+    expect(valid.success).toBe(true)
+    expect(valid.data?.timeZone).toBe('Asia/Makassar')
+
+    const invalid = schema.safeParse(makeValidPayload({ timeZone: 'UTC' as never }))
+    expect(invalid.success).toBe(false)
+    expect(invalid.error ? z.flattenError(invalid.error).fieldErrors.timeZone : undefined).toEqual([
+      'Invalid selection',
+    ])
+  })
 })
 
 describe('buildLoginSchema', () => {

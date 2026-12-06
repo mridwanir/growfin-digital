@@ -23,6 +23,7 @@ import {
 } from '@/lib/config/business-types'
 import { isReservedSlug } from '@/lib/config/routing'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
+import { resolveDefaultTimeZoneForLocation } from '@/lib/i18n/timezone'
 import {
   ActionAuthError,
   ActionServerError,
@@ -83,6 +84,7 @@ export const createStoreOnboardingAction = authActionClient
       operatingHours,
       phone,
       slug,
+      timeZone,
       transactionIntent,
     } = parsedInput
 
@@ -95,6 +97,12 @@ export const createStoreOnboardingAction = authActionClient
     const normalizedGoogleMapsUrl = googleMapsUrl || null
     const resolvedBusinessType =
       businessType !== undefined ? businessType : resolveBusinessTypeForCategory(category)
+    const resolvedTimeZone =
+      timeZone ??
+      resolveDefaultTimeZoneForLocation({
+        address: normalizedAddress,
+        city: normalizedCity,
+      })
     const resolvedIntent = transactionIntent ?? getDefaultIntentForCategory(category)
 
     if (isReservedSlug(normalizedSlug)) {
@@ -154,6 +162,7 @@ export const createStoreOnboardingAction = authActionClient
             siteActiveUntil: null,
             slug: normalizedSlug,
             status: 'draft',
+            timeZone: resolvedTimeZone,
             transactionIntent: resolvedIntent,
           })
           .returning()

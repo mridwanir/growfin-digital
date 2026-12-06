@@ -414,6 +414,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         googlePlaceTypes: { primaryType: 'coffee_shop', types: ['coffee_shop', 'cafe'] },
         phone,
         slug,
+        timeZone: 'Asia/Makassar',
         transactionIntent: 'direct_order',
         operatingHours: {
           isOpen: true,
@@ -446,6 +447,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       expect(org.phone).toBe('6281298765432')
       expect(org.address).toBe('Jl. Braga No. 12')
       expect(org.city).toBe('Bandung')
+      expect(org.timeZone).toBe('Asia/Makassar')
       expect(org.googlePlaceId).toBe('ChIJ_test_place_123')
       expect(org.googleMapsUrl).toBe('https://maps.google.com/?cid=998877')
       expect(org.googlePlaceTypes).toEqual({

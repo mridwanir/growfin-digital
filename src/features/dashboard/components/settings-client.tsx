@@ -3,7 +3,13 @@
 import type { ReactNode } from 'react'
 
 import type { TenantSettings } from '../types'
-import type { BusinessType, OperatingHours, StoreStatus, TransactionIntent } from '@/db/schema/auth'
+import type {
+  BusinessType,
+  IndonesianTimeZone,
+  OperatingHours,
+  StoreStatus,
+  TransactionIntent,
+} from '@/db/schema/auth'
 import type { SubscriptionTier } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -38,6 +44,7 @@ export interface TenantSettingsData {
   siteActiveUntil?: Date | null
   slug: string
   status?: StoreStatus | null
+  timeZone?: IndonesianTimeZone | null
   transactionIntent?: TransactionIntent
 }
 

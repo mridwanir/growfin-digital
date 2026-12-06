@@ -42,6 +42,7 @@ export async function getTenantBySlug(slug: string, userId: string) {
       siteActiveUntil: tenants.siteActiveUntil,
       slug: tenants.slug,
       status: tenants.status,
+      timeZone: tenants.timeZone,
       transactionIntent: tenants.transactionIntent,
       updatedAt: tenants.updatedAt,
       userId: member.userId,
@@ -76,6 +77,7 @@ export async function getTenantSettings(tenantId: string, userId: string) {
       siteActiveUntil: tenants.siteActiveUntil,
       slug: tenants.slug,
       status: tenants.status,
+      timeZone: tenants.timeZone,
       transactionIntent: tenants.transactionIntent,
       updatedAt: tenants.updatedAt,
       userId: member.userId,
@@ -101,7 +103,7 @@ export async function getDashboardOverviewData(
   const metrics = await getTenantAnalyticsMetrics(currentTenant.id, session.user.id, resolvedRange)
 
   return {
-    metrics: metrics ?? createEmptyAnalyticsMetrics(resolvedRange),
+    metrics: metrics ?? createEmptyAnalyticsMetrics(resolvedRange, currentTenant.timeZone),
     range: resolvedRange,
     userName: session.user.name ?? '',
     tenant: {
@@ -118,6 +120,7 @@ export async function getDashboardOverviewData(
       siteActiveUntil: currentTenant.siteActiveUntil,
       slug: currentTenant.slug,
       status: currentTenant.status,
+      timeZone: currentTenant.timeZone,
       transactionIntent: currentTenant.transactionIntent,
     },
   }

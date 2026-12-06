@@ -4,6 +4,7 @@ import type { Options } from 'nuqs'
 
 import type { CatalogCategory, CatalogFilterState, CatalogProduct } from '../types'
 import type { ProductStatus } from '@/db/schema/catalog'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { ChevronRightIcon, DownloadIcon, FolderTreeIcon, PackageIcon, PlusIcon } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -39,12 +40,14 @@ export interface ProductsWorkspaceProps {
   initialCategories: CatalogCategory[]
   initialProducts: CatalogProduct[]
   maxProducts: number
+  timeZone?: IndonesianTimeZone | null
 }
 
 export function ProductsWorkspace({
   initialCategories,
   initialProducts,
   maxProducts,
+  timeZone,
 }: ProductsWorkspaceProps) {
   const t = useTranslations('catalog')
   const formatter = useFormatter()
@@ -320,6 +323,7 @@ export function ProductsWorkspace({
         filteredProducts={filteredProducts}
         open={isExportDialogOpen}
         products={products}
+        timeZone={timeZone}
         onOpenChange={setIsExportDialogOpen}
       />
 

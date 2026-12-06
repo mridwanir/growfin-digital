@@ -69,6 +69,7 @@ const mockTenant: Tenant = {
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'published',
+  timeZone: 'Asia/Jakarta',
   updatedAt: new Date(),
   userId: null,
 } as unknown as Tenant

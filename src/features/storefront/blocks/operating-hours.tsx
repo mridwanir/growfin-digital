@@ -5,6 +5,8 @@ import type { DailySchedule, OperatingHours, Tenant } from '@/db/schema/auth'
 import { cn } from 'cn'
 import { Clock, ExternalLink, MapPin, Phone } from 'lucide-react'
 
+import { resolveIndonesianTimeZone } from '@/lib/i18n/timezone'
+
 const WEEKDAY_INDEX_BY_KEY: Record<string, number> = {
   friday: 4,
   monday: 0,
@@ -62,6 +64,9 @@ export function OperatingHoursBlock({
   const city = tenant.city || null
   const phone = tenant.phone || null
   const googleMapsUrl = tenant.googleMapsUrl || null
+  const resolvedTimeZone = resolveIndonesianTimeZone(tenant.timeZone)
+  const timezoneLabel =
+    resolvedLabels.timezoneLabels?.[resolvedTimeZone] ?? resolvedLabels.timezoneLabel
   return (
     <section
       className={cn('w-full border-t border-(--rc-border,#E8E1D7) font-sans', className)}
@@ -99,7 +104,7 @@ export function OperatingHoursBlock({
             {sectionDescription && (
               <p className="mt-2 text-sm leading-relaxed text-white/75">{sectionDescription}</p>
             )}
-            <p className="mt-2 text-xs text-white/50">{resolvedLabels.timezoneLabel}</p>
+            <p className="mt-2 text-xs text-white/50">{timezoneLabel}</p>
 
             <div className="mt-8 flex flex-col gap-2">
               {schedules.length > 0

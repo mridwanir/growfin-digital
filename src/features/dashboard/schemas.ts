@@ -6,6 +6,7 @@ import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/db/schema/auth'
 import { INDONESIAN_MOBILE_REGEX, normalizeWaNumber } from '@/features/storefront'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
 import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
+import { buildIndonesianTimeZoneSchema } from '@/lib/schemas/timezone'
 
 function typeError(tCommon: LocaleTranslator<'common'>, expected: string) {
   return (issue: z.core.$ZodRawIssue) =>
@@ -33,6 +34,7 @@ export function buildUpdateSettingsSchema(
     businessType: z.enum(BUSINESS_TYPES, { error: invalidValue }).nullable().optional(),
     defaultLocale: z.enum(SUPPORTED_LOCALES, { error: invalidValue }).optional(),
     operatingHours: buildOperatingHoursSchema(tCommon).optional(),
+    timeZone: buildIndonesianTimeZoneSchema(tCommon).optional(),
     transactionIntent: z.enum(TRANSACTION_INTENTS, { error: invalidValue }).optional(),
     category: z
       .string({ error: stringError })

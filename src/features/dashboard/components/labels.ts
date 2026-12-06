@@ -1,8 +1,10 @@
 import type { AnalyticsRange } from '@/features/analytics'
 import type { SubscriptionTier } from '@/features/billing'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { isSubscriptionTier } from '@/features/billing'
+import { DEFAULT_TIME_ZONE, getTimeZoneAbbreviation } from '@/lib/i18n/timezone'
 
 export type TenantStatusBadgeKey = 'draft' | 'expired' | 'live' | 'locked'
 
@@ -191,7 +193,11 @@ export function buildDashboardSidebarLabels(
   }
 }
 
-export function buildOverviewCsvLabels(t: LocaleTranslator<'dashboard'>): OverviewCsvLabels {
+export function buildOverviewCsvLabels(
+  t: LocaleTranslator<'dashboard'>,
+  timeZone: IndonesianTimeZone | string | null = DEFAULT_TIME_ZONE,
+): OverviewCsvLabels {
+  const tzAbbr = getTimeZoneAbbreviation(timeZone)
   return {
     reportTitle: t('overview.csv.reportTitle'),
     uncategorized: t('overview.popularProducts.uncategorized'),
@@ -204,7 +210,7 @@ export function buildOverviewCsvLabels(t: LocaleTranslator<'dashboard'>): Overvi
     },
     headers: {
       basePrice: t('overview.csv.headers.basePrice'),
-      bucket: t('overview.csv.headers.bucket'),
+      bucket: t('overview.csv.headers.bucket', { tzAbbr }),
       category: t('overview.csv.headers.category'),
       channel: t('overview.csv.headers.channel'),
       clicks: t('overview.csv.headers.clicks'),
@@ -220,7 +226,7 @@ export function buildOverviewCsvLabels(t: LocaleTranslator<'dashboard'>): Overvi
       whatsapp: t('overview.csv.headers.whatsapp'),
     },
     meta: {
-      generatedAt: t('overview.csv.meta.generatedAt'),
+      generatedAt: t('overview.csv.meta.generatedAt', { tzAbbr }),
       range: t('overview.csv.meta.range'),
       tenant: t('overview.csv.meta.tenant'),
     },

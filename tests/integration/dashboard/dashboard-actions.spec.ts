@@ -168,6 +168,7 @@ describe('updateTenantSettingsAction seam', () => {
       city: 'Jakarta Selatan',
       defaultLocale: 'en' as const,
       phone: '08123456789',
+      timeZone: 'Asia/Jayapura' as const,
       transactionIntent: 'appointment_booking' as const,
       operatingHours: {
         isOpen: true,
@@ -198,6 +199,7 @@ describe('updateTenantSettingsAction seam', () => {
         city: 'Jakarta Selatan',
         defaultLocale: 'en',
         phone: '628123456789',
+        timeZone: 'Asia/Jayapura',
         transactionIntent: 'appointment_booking',
         operatingHours: expect.objectContaining({
           isOpen: true,
@@ -216,6 +218,7 @@ describe('updateTenantSettingsAction seam', () => {
     expect(updated.address).toBe('Jl. Senopati No. 42')
     expect(updated.city).toBe('Jakarta Selatan')
     expect(updated.phone).toBe('628123456789')
+    expect(updated.timeZone).toBe('Asia/Jayapura')
     expect(updated.operatingHours?.schedules).toEqual(weeklySchedules)
   })
 

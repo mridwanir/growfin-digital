@@ -177,6 +177,11 @@
     "openNow": "Open Now",
     "phoneLabel": "Phone Number",
     "timezoneLabel": "Western Indonesia Time (WIB)",
+    "timezoneLabels": {
+      "Asia/Jayapura": "Eastern Indonesia Time (WIT)",
+      "Asia/Jakarta": "Western Indonesia Time (WIB)",
+      "Asia/Makassar": "Central Indonesia Time (WITA)"
+    },
     "weekdays": {
       "friday": "Friday",
       "monday": "Monday",

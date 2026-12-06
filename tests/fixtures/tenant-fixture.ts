@@ -1,6 +1,7 @@
 import type {
   BusinessType,
   GooglePlaceTypesPayload,
+  IndonesianTimeZone,
   OperatingHours,
   SubscriptionTier,
   Tenant,
@@ -44,6 +45,7 @@ export interface CreateTestTenantOptions {
   siteActiveUntil?: Date | null
   slug?: string
   status?: TenantStatus
+  timeZone?: IndonesianTimeZone
   transactionIntent?: TransactionIntent
   userId?: string | null
   // Storefront config overrides
@@ -122,6 +124,7 @@ export async function createTestTenant(
       siteActiveUntil: options.siteActiveUntil ?? null,
       slug,
       status: options.status ?? 'published',
+      timeZone: options.timeZone ?? 'Asia/Jakarta',
       transactionIntent: options.transactionIntent ?? 'direct_order',
     })
     .returning()

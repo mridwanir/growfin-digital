@@ -1,7 +1,7 @@
 'use client'
 
 import type { TenantSettingsData } from '../settings-client'
-import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
+import type { BusinessType, IndonesianTimeZone, TransactionIntent } from '@/db/schema/auth'
 import type { TenantSettings } from '@/features/dashboard/types'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -45,6 +45,11 @@ import {
   findBusinessPreset,
   OTHER_BUSINESS_CATEGORY,
 } from '@/lib/config/business-types'
+import {
+  DEFAULT_TIME_ZONE,
+  INDONESIAN_TIME_ZONES,
+  resolveIndonesianTimeZone,
+} from '@/lib/i18n/timezone'
 import { getActionErrorMessage, getActionFieldErrors } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
@@ -81,6 +86,9 @@ export function GeneralSettingsTab({
   const [phoneDigits, setPhoneDigits] = useState(() => stripIndonesianPhonePrefix(tenant.phone))
   const [city, setCity] = useState(tenant.city || '')
   const [address, setAddress] = useState(tenant.address || '')
+  const [timeZone, setTimeZone] = useState<IndonesianTimeZone>(() =>
+    resolveIndonesianTimeZone(tenant.timeZone ?? DEFAULT_TIME_ZONE),
+  )
 
   const [phoneError, setPhoneError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({})
@@ -150,6 +158,7 @@ export function GeneralSettingsTab({
       city: city.trim() || null,
       defaultLocale,
       phone: normalizedPhone,
+      timeZone,
       transactionIntent,
     }
 
@@ -393,6 +402,41 @@ export function GeneralSettingsTab({
               onChange={e => setAddress(e.target.value)}
             />
             <FieldError id="address-error">{fieldErrors.address?.join(', ')}</FieldError>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <Label htmlFor="timeZone" id="timeZoneLabel">
+              {t('settings.contact.timeZoneLabel')}
+            </Label>
+            <Select
+              value={timeZone}
+              onValueChange={nextValue => {
+                if (nextValue) {
+                  setTimeZone(resolveIndonesianTimeZone(nextValue))
+                }
+              }}
+            >
+              <SelectTrigger
+                aria-describedby={fieldErrors.timeZone ? 'timeZone-error' : 'timeZone-hint'}
+                aria-invalid={Boolean(fieldErrors.timeZone)}
+                aria-labelledby="timeZoneLabel"
+                className="w-full"
+                id="timeZone"
+              >
+                <SelectValue>{t(`settings.contact.timeZoneOptions.${timeZone}`)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {INDONESIAN_TIME_ZONES.map(zone => (
+                  <SelectItem key={zone} value={zone}>
+                    {t(`settings.contact.timeZoneOptions.${zone}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-secondary text-xs" id="timeZone-hint">
+              {t('settings.contact.timeZoneHint')}
+            </p>
+            <FieldError id="timeZone-error">{fieldErrors.timeZone?.join(', ')}</FieldError>
           </div>
         </CardContent>
       </Card>

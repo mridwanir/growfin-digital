@@ -42,6 +42,7 @@ function createRendererTenant(overrides: Partial<Tenant> = {}): Tenant {
     siteActiveUntil: null,
     slug: 'kopi-artisan-nusantara',
     status: 'published',
+    timeZone: 'Asia/Jakarta',
     transactionIntent: 'direct_order',
     updatedAt: new Date(),
     operatingHours: {
@@ -56,14 +57,16 @@ function createRendererTenant(overrides: Partial<Tenant> = {}): Tenant {
 }
 
 function renderStorefront({
-  categories,
+  categories = [],
   config,
-  products,
+  locale = 'id',
+  products = [],
   tenant,
 }: {
-  categories: Category[]
+  categories?: Category[]
   config?: StorefrontConfig
-  products: ProductWithVariants[]
+  locale?: 'id' | 'en'
+  products?: ProductWithVariants[]
   tenant: Tenant
 }) {
   return renderToStaticMarkup(
@@ -73,11 +76,13 @@ function renderStorefront({
       React.createElement(RoastCraftRenderer, {
         categories,
         config,
+        locale,
         products,
         tenant,
         chrome: createTestStorefrontChromeLabels({
-          locale: 'id',
+          locale,
           tenantName: tenant.name,
+          timeZone: tenant.timeZone,
         }),
       }),
     ),
@@ -194,5 +199,41 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
     expect(markup).toContain('Legacy Coffee Roasters')
     expect(markup).toContain('Bandung Origin')
     expect(markup).toContain('Kopi Susu Gula Aren')
+  })
+
+  it('renders WITA and WIT operating hours timezone labels from tenant.timeZone', () => {
+    const operatingHoursConfig: StorefrontConfig = {
+      id: 'cfg-tz-1',
+      organizationId: 'tenant-tz-1',
+      status: 'published',
+      theme: { layoutId: 'modern' },
+      updatedAt: new Date(),
+      blocks: [
+        {
+          id: 'blk-hours',
+          type: 'operating_hours',
+          content: {},
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 1,
+        },
+      ],
+    }
+
+    const witaIdMarkup = renderStorefront({
+      config: operatingHoursConfig,
+      locale: 'id',
+      tenant: createRendererTenant({ id: 'tenant-tz-1', timeZone: 'Asia/Makassar' }),
+    })
+    expect(witaIdMarkup).toContain('Waktu Indonesia Tengah (WITA)')
+    expect(witaIdMarkup).not.toContain('Waktu Indonesia Barat (WIB)')
+
+    const witEnMarkup = renderStorefront({
+      config: operatingHoursConfig,
+      locale: 'en',
+      tenant: createRendererTenant({ id: 'tenant-tz-1', timeZone: 'Asia/Jayapura' }),
+    })
+    expect(witEnMarkup).toContain('Eastern Indonesia Time (WIT)')
+    expect(witEnMarkup).not.toContain('Western Indonesia Time (WIB)')
   })
 })

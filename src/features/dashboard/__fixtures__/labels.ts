@@ -6,6 +6,7 @@ import type {
   OverviewRangeSelectLabels,
 } from '../components/labels'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { createTestLocaleTranslator } from '@/lib/i18n/__fixtures__/messages'
 
@@ -24,8 +25,11 @@ export function createTestDashboardSidebarLabels(locale: AppLocale = 'id'): Dash
   )
 }
 
-export function createTestOverviewCsvLabels(locale: AppLocale = 'id'): OverviewCsvLabels {
-  return buildOverviewCsvLabels(createTestLocaleTranslator(locale, 'dashboard'))
+export function createTestOverviewCsvLabels(
+  locale: AppLocale = 'id',
+  timeZone?: IndonesianTimeZone,
+): OverviewCsvLabels {
+  return buildOverviewCsvLabels(createTestLocaleTranslator(locale, 'dashboard'), timeZone)
 }
 
 export function createTestOverviewRangeSelectLabels(

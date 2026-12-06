@@ -1,7 +1,7 @@
 'use client'
 
 import type { OnboardingStepTwoFormApi } from './onboarding-step-two-form'
-import type { TransactionIntent } from '@/db/schema/auth'
+import type { IndonesianTimeZone, TransactionIntent } from '@/db/schema/auth'
 import type { VerifiedBusinessProfile } from '@/features/generator'
 import type { BusinessPresetKey } from '@/lib/config/business-types'
 import type { WeekdayKey } from '@/lib/config/operating-hours'
@@ -26,6 +26,13 @@ import {
 } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { RadioGroup } from '@/components/ui/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
@@ -37,6 +44,12 @@ import {
   WEEKDAY_KEYS,
 } from '@/lib/config/operating-hours'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
+import {
+  DEFAULT_TIME_ZONE,
+  INDONESIAN_TIME_ZONES,
+  resolveDefaultTimeZoneForLocation,
+  resolveIndonesianTimeZone,
+} from '@/lib/i18n/timezone'
 
 import { TRANSACTION_INTENT_VALUES } from '../schemas'
 import { generateSlug } from '../utils'
@@ -64,11 +77,13 @@ export interface OnboardingStepTwoProps {
   importedProfile: VerifiedBusinessProfile | null
   isIntentManuallyEdited: boolean
   isSlugManuallyEdited: boolean
+  isTimeZoneManuallyEdited: boolean
   step2Notices: string[]
   submitError: string | null
   onBackToStep1: () => void
   onMarkIntentManuallyEdited: () => void
   onMarkSlugManuallyEdited: () => void
+  onMarkTimeZoneManuallyEdited: () => void
 }
 
 function getBusinessStatusBadgeTone(businessStatus: string | null | undefined): {
@@ -508,11 +523,13 @@ export function OnboardingStepTwo({
   importedProfile,
   isIntentManuallyEdited,
   isSlugManuallyEdited,
+  isTimeZoneManuallyEdited,
   step2Notices,
   submitError,
   onBackToStep1,
   onMarkIntentManuallyEdited,
   onMarkSlugManuallyEdited,
+  onMarkTimeZoneManuallyEdited,
 }: OnboardingStepTwoProps) {
   const t = useTranslations('auth')
 
@@ -810,7 +827,19 @@ export function OnboardingStepTwo({
                   placeholder={t('onboarding.step2.cityPlaceholder')}
                   value={field.state.value ?? ''}
                   onBlur={field.handleBlur}
-                  onChange={event => field.handleChange(event.target.value)}
+                  onChange={event => {
+                    const nextCity = event.target.value
+                    field.handleChange(nextCity)
+                    if (!isTimeZoneManuallyEdited) {
+                      form.setFieldValue(
+                        'timeZone',
+                        resolveDefaultTimeZoneForLocation({
+                          address: form.state.values.address,
+                          city: nextCity,
+                        }),
+                      )
+                    }
+                  }}
                 />
                 <FieldError errors={field.state.meta.errors} id="store-city-error" />
               </Field>
@@ -818,6 +847,51 @@ export function OnboardingStepTwo({
           }}
         </form.Field>
 
+        <form.Field name="timeZone">
+          {field => {
+            const currentZone = resolveIndonesianTimeZone(field.state.value ?? DEFAULT_TIME_ZONE)
+            const isInvalid = field.state.meta.errors.length > 0
+            return (
+              <Field data-invalid={isInvalid ? true : undefined}>
+                <FieldLabel htmlFor="store-timezone" id="store-timezone-label">
+                  {t('onboarding.step2.timeZoneLabel')}
+                </FieldLabel>
+                <Select
+                  disabled={isSubmitting}
+                  value={currentZone}
+                  onValueChange={nextZone => {
+                    if (!nextZone) return
+                    onMarkTimeZoneManuallyEdited()
+                    field.handleChange(nextZone as IndonesianTimeZone)
+                  }}
+                >
+                  <SelectTrigger
+                    aria-describedby={isInvalid ? 'store-timezone-error' : 'store-timezone-hint'}
+                    aria-invalid={isInvalid ? true : undefined}
+                    aria-labelledby="store-timezone-label"
+                    className="w-full"
+                    id="store-timezone"
+                  >
+                    <SelectValue>
+                      {t(`onboarding.step2.timeZoneOptions.${currentZone}`)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INDONESIAN_TIME_ZONES.map(zone => (
+                      <SelectItem key={zone} value={zone}>
+                        {t(`onboarding.step2.timeZoneOptions.${zone}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldDescription id="store-timezone-hint">
+                  {t('onboarding.step2.timeZoneHint')}
+                </FieldDescription>
+                <FieldError errors={field.state.meta.errors} id="store-timezone-error" />
+              </Field>
+            )
+          }}
+        </form.Field>
         <Step2OperatingHoursSection disabled={isSubmitting} form={form} />
       </FieldGroup>
 

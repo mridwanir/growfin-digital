@@ -39,6 +39,7 @@ export async function updateTenantSettings(
       city: input.city !== undefined ? input.city : current.city,
       operatingHours: updatedOperatingHours,
       phone: input.phone !== undefined ? input.phone : current.phone,
+      timeZone: input.timeZone !== undefined ? input.timeZone : current.timeZone,
       updatedAt: new Date(),
       defaultLocale:
         input.defaultLocale !== undefined ? input.defaultLocale : current.defaultLocale,

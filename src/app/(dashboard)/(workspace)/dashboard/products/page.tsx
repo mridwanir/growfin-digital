@@ -73,6 +73,7 @@ export default async function TenantProductsPage() {
           initialCategories={categories ?? []}
           initialProducts={products ?? []}
           maxProducts={entitlements.capabilities.maxProducts}
+          timeZone={tenant.timeZone}
         />
       </Suspense>
     </NextIntlClientProvider>

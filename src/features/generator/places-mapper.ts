@@ -1,5 +1,6 @@
 import type { PlaceTypeClassificationStatus } from './place-types'
 import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 import type { GooglePlaceTypesPayload } from '@/lib/schemas/auth-place-types'
 import type { DailySchedule, OperatingHours } from '@/lib/schemas/operating-hours'
 
@@ -8,6 +9,7 @@ import {
   normalizeWaNumber,
   stripIndonesianPhonePrefix,
 } from '@/features/storefront'
+import { resolveDefaultTimeZoneForLocation } from '@/lib/i18n/timezone'
 import { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
 import { operatingHoursSchema } from '@/lib/schemas/operating-hours'
 
@@ -97,6 +99,7 @@ export interface VerifiedBusinessProfile {
   name: string
   operatingHours?: OperatingHours
   primaryTypeDisplayName: string | null
+  timeZone?: IndonesianTimeZone
 }
 
 const CITY_COMPONENT_PRECEDENCE = [
@@ -252,11 +255,18 @@ export function mapGooglePlaceToProfile(place: GooglePlaceApiResponse): Verified
   const operatingHours = normalizeRegularOpeningHours(place.regularOpeningHours)
   const movedPlaceId = place.movedPlaceId?.trim().replace(/^places\//, '') || null
 
+  const city = extractCityFromAddressComponents(place.addressComponents)
+  const address = place.formattedAddress?.trim() || null
+  const timeZone = resolveDefaultTimeZoneForLocation({
+    address,
+    addressComponents: place.addressComponents,
+    city,
+  })
   return {
     name: place.displayName?.text?.trim() || '',
-    address: place.formattedAddress?.trim() || null,
+    address,
     businessStatus: place.businessStatus ?? null,
-    city: extractCityFromAddressComponents(place.addressComponents),
+    city,
     googleMapsUrl: place.googleMapsUri?.trim() || null,
     googlePlaceId: place.id.trim().replace(/^places\//, ''),
     googlePlaceTypes,
@@ -265,6 +275,7 @@ export function mapGooglePlaceToProfile(place: GooglePlaceApiResponse): Verified
     mobilePhone: phone.mobilePhone,
     movedPlaceId,
     primaryTypeDisplayName: place.primaryTypeDisplayName?.text?.trim() || null,
+    timeZone,
     classification: {
       ...classificationResult,
       isUnclassifiedNonMerchant: classificationResult.status === 'unclassified_non_merchant',

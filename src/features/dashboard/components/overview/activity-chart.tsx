@@ -1,5 +1,6 @@
 import type { AnalyticsActivityPoint, AnalyticsRange } from '@/features/analytics'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
 import { Activity } from 'lucide-react'
 import { useId } from 'react'
@@ -17,6 +18,7 @@ export interface ActivityChartProps {
   activitySeries: AnalyticsActivityPoint[]
   locale?: AppLocale
   range: AnalyticsRange
+  timeZone?: IndonesianTimeZone | null
 }
 
 const VIEWBOX_WIDTH = 640
@@ -51,11 +53,11 @@ function selectAxisTickIndices(length: number, range: AnalyticsRange): number[] 
   return Array.from(indices).sort((a, b) => a - b)
 }
 
-export function ActivityChart({ activitySeries, locale, range }: ActivityChartProps) {
+export function ActivityChart({ activitySeries, locale, range, timeZone }: ActivityChartProps) {
   const gradientId = useId()
   const resolvedLocale = resolveSupportedLocale(locale)
   const t = createLocaleTranslator(resolvedLocale, 'dashboard')
-  const formatter = createLocaleFormatter(resolvedLocale)
+  const formatter = createLocaleFormatter(resolvedLocale, timeZone)
 
   if (activitySeries.length === 0) {
     return (

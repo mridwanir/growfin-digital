@@ -42,7 +42,10 @@ export async function generateMetadata({ params }: SitePageProps): Promise<Metad
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
-    const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
+    const chrome = getStorefrontChromeLabels(tenantLocale, {
+      tenantName: tenant.name,
+      timeZone: tenant.timeZone,
+    })
     return {
       description: chrome.expired.description,
       robots: { follow: false, index: false },
@@ -76,7 +79,10 @@ export default async function SitePage({ params }: SitePageProps) {
 
   const { categories, config, products, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
-  const chrome = getStorefrontChromeLabels(tenantLocale, { tenantName: tenant.name })
+  const chrome = getStorefrontChromeLabels(tenantLocale, {
+    tenantName: tenant.name,
+    timeZone: tenant.timeZone,
+  })
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {

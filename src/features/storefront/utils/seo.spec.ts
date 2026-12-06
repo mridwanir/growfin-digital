@@ -29,6 +29,7 @@ const baseMockTenant: Tenant = {
   siteActiveUntil: null,
   slug: 'toko-keren',
   status: 'published',
+  timeZone: 'Asia/Jakarta',
   transactionIntent: 'direct_order',
   updatedAt: new Date('2025-01-01T00:00:00Z'),
   operatingHours: {

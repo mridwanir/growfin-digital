@@ -3,7 +3,10 @@ import type { AnalyticsRange, TrafficSourceItem } from '@/features/analytics'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 export interface ActivityDateFormatter {
-  dateTime: (value: Date, options?: { day?: 'numeric'; month?: 'short' }) => string
+  dateTime: (
+    value: Date,
+    options?: { day?: 'numeric'; month?: 'short'; timeZone?: string },
+  ) => string
 }
 
 const ISO_DAY_BUCKET_REGEX = /^\d{4}-\d{2}-\d{2}$/
@@ -19,9 +22,9 @@ export function formatActivityBucketLabel(
   }
 
   if (ISO_DAY_BUCKET_REGEX.test(bucketKey)) {
-    const parsed = new Date(`${bucketKey}T00:00:00+07:00`)
+    const parsed = new Date(`${bucketKey}T12:00:00Z`)
     if (!Number.isNaN(parsed.getTime())) {
-      return formatter.dateTime(parsed, { day: 'numeric', month: 'short' })
+      return formatter.dateTime(parsed, { day: 'numeric', month: 'short', timeZone: 'UTC' })
     }
   }
 

@@ -15,6 +15,7 @@ import { useMemo } from 'react'
 
 import { normalizeWaNumber } from '@/features/storefront'
 import { hasStructuredWeeklySchedules, resolveWeeklySchedules } from '@/lib/config/operating-hours'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/timezone'
 import { toFormFieldErrorsFromIssues } from '@/lib/safe-action-client'
 
 import { buildCreateStoreOnboardingSchema } from '../schemas'
@@ -67,6 +68,7 @@ export function createDefaultStep2Values(locale: AppLocale): CreateStoreOnboardi
     operatingHours: null,
     phone: '',
     slug: '',
+    timeZone: DEFAULT_TIME_ZONE,
     transactionIntent: 'direct_order',
   }
 }
@@ -182,6 +184,7 @@ export function useOnboardingStepTwoForm({
         operatingHours: value.operatingHours,
         phone: normalizedPhone,
         slug: value.slug.trim().toLowerCase(),
+        timeZone: value.timeZone ?? DEFAULT_TIME_ZONE,
         transactionIntent: value.transactionIntent,
       }
 

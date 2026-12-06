@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { POST as trackHandler } from '@/app/api/analytics/track/route'
 import { db } from '@/db'
 import { analyticsEvents } from '@/db/schema/analytics'
+import { organization } from '@/db/schema/auth'
 import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
 import { resetRedisClientForTests } from '@/lib/redis'
 
@@ -426,6 +427,61 @@ describe('Analytics tracking API seam: POST /api/analytics/track', () => {
 
     expect(rows).toHaveLength(2)
     expect(rows[0].visitorHash).toBe(rows[1].visitorHash)
+  })
+
+  it('keeps visitor_hash continuous across 00:00 UTC (07:00 WIB) and rotates at Tenant Timezone local midnight', async () => {
+    const ip = '198.51.100.10'
+    const ua = 'Mozilla/5.0 MidnightCheck'
+    const makeRequest = () =>
+      new NextRequest('http://localhost:3000/api/analytics/track', {
+        body: JSON.stringify({ event: 'page_view', slug: testSlug }),
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'user-agent': ua,
+          'x-forwarded-for': ip,
+        },
+      })
+
+    vi.useFakeTimers()
+    try {
+      // WIB (Asia/Jakarta): 06:45 WIB (23:45 UTC Nov 30) and 07:15 WIB (00:15 UTC Dec 1) share the same WIB day
+      vi.setSystemTime(new Date('2026-11-30T23:45:00.000Z'))
+      await trackHandler(makeRequest())
+      vi.setSystemTime(new Date('2026-12-01T00:15:00.000Z'))
+      await trackHandler(makeRequest())
+
+      const wibRows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, tenantId))
+      expect(wibRows).toHaveLength(2)
+      expect(wibRows[0].visitorHash).toBe(wibRows[1].visitorHash)
+
+      // Switch tenant to WITA (Asia/Makassar): rotates at 16:00 UTC (00:00 WITA)
+      await db
+        .update(organization)
+        .set({ timeZone: 'Asia/Makassar' })
+        .where(eq(organization.id, tenantId))
+
+      vi.setSystemTime(new Date('2026-12-01T15:55:00.000Z')) // 23:55 WITA Dec 1
+      await trackHandler(makeRequest())
+      vi.setSystemTime(new Date('2026-12-01T16:05:00.000Z')) // 00:05 WITA Dec 2
+      await trackHandler(makeRequest())
+
+      const allRows = await db
+        .select()
+        .from(analyticsEvents)
+        .where(eq(analyticsEvents.organizationId, tenantId))
+      expect(allRows).toHaveLength(4)
+      expect(allRows[2].visitorHash).not.toBe(allRows[3].visitorHash)
+    } finally {
+      vi.useRealTimers()
+      await db
+        .update(organization)
+        .set({ timeZone: 'Asia/Jakarta' })
+        .where(eq(organization.id, tenantId))
+    }
   })
 
   it('returns 429 after 60 requests from the same IP within one minute', async () => {

@@ -353,6 +353,7 @@ export function createAuthServer(options?: {
               phone: { type: 'string', required: false },
               siteActiveUntil: { type: 'date', required: false },
               status: { type: 'string', defaultValue: 'draft', required: false },
+              timeZone: { type: 'string', defaultValue: 'Asia/Jakarta', required: false },
               transactionIntent: { type: 'string', defaultValue: 'direct_order', required: false },
             },
           },

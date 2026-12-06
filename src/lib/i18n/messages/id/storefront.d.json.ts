@@ -180,6 +180,11 @@ declare const messages: {
     openNow: 'Buka Sekarang'
     phoneLabel: 'Nomor Telepon'
     timezoneLabel: 'Waktu Indonesia Barat (WIB)'
+    timezoneLabels: {
+      'Asia/Jayapura': 'Waktu Indonesia Timur (WIT)'
+      'Asia/Jakarta': 'Waktu Indonesia Barat (WIB)'
+      'Asia/Makassar': 'Waktu Indonesia Tengah (WITA)'
+    }
     weekdays: {
       friday: 'Jumat'
       monday: 'Senin'

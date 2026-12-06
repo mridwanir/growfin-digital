@@ -191,6 +191,13 @@ declare const messages: {
       title: 'Ceritakan tentang usaha Anda'
       transactionIntentAutoHelper: 'Dipilih otomatis untuk {category} — Anda dapat mengubahnya kapan saja.'
       transactionIntentDescription: 'Pilih cara tombol aksi utama melayani pelanggan di etalase Anda.'
+      timeZoneHint: 'Digunakan untuk analitik harian, laporan, dan jam operasional etalase.'
+      timeZoneLabel: 'Zona waktu bisnis'
+      timeZoneOptions: {
+        'Asia/Jayapura': 'WIT — Waktu Indonesia Timur (Papua, Maluku)'
+        'Asia/Jakarta': 'WIB — Waktu Indonesia Barat (Jakarta, Sumatra, Jawa)'
+        'Asia/Makassar': 'WITA — Waktu Indonesia Tengah (Bali, Makassar, Balikpapan)'
+      }
       transactionIntentLabel: 'Tujuan Transaksi'
       transactionIntents: {
         appointment_booking: {

@@ -67,7 +67,7 @@
     "csv": {
       "headers": {
         "basePrice": "Base Price (IDR)",
-        "bucket": "Bucket (WIB)",
+        "bucket": "Bucket ({tzAbbr})",
         "category": "Category",
         "channel": "Acquisition Channel",
         "clicks": "Clicks",
@@ -83,7 +83,7 @@
         "whatsapp": "WhatsApp"
       },
       "meta": {
-        "generatedAt": "Generated at (WIB)",
+        "generatedAt": "Generated at ({tzAbbr})",
         "range": "Range",
         "tenant": "Tenant"
       },
@@ -222,6 +222,13 @@
       "phoneInvalid": "Enter a valid Indonesian mobile number (starts with 8, 9–15 digits including 62).",
       "phoneLabel": "Phone number",
       "phonePlaceholder": "81234567890",
+      "timeZoneHint": "Controls daily analytics cutoffs, report exports, and storefront hours label.",
+      "timeZoneLabel": "Timezone",
+      "timeZoneOptions": {
+        "Asia/Jayapura": "WIT — Eastern Indonesia (Jayapura)",
+        "Asia/Jakarta": "WIB — Western Indonesia (Jakarta)",
+        "Asia/Makassar": "WITA — Central Indonesia (Makassar / Bali)"
+      },
       "title": "Contact & Business Location"
     },
     "customDomain": {

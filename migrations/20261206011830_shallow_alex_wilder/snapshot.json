@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "18d1f546-ab35-43d5-8255-8b9c3cf5a074",
+  "prevIds": [
+    "745ed8f5-3b56-4d94-ba6e-f089f6c5ed42"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization",
+        "time_zone"
+      ],
+      "writes": [
+        "s|col|public.organization.time_zone",
+        "n|col|public.organization.time_zone",
+        "e|col|public.organization.time_zone"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "organization"
+      ],
+      "writes": [
+        "s|ck|public.organization.organization_time_zone_check",
+        "n|ck|public.organization.organization_time_zone_check",
+        "e|ck|public.organization.organization_time_zone_check",
+        "n|con|public.organization.organization_time_zone_check"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.organization.time_zone"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization",
+        "name": "time_zone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'Asia/Jakarta'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization",
+        "name": "organization_time_zone_check",
+        "value": "\"time_zone\" IN ('Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

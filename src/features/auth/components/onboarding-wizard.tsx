@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
+import { resolveDefaultTimeZoneForLocation } from '@/lib/i18n/timezone'
 import { getActionErrorMessage, toFormServerErrors } from '@/lib/safe-action-client'
 
 import { createStoreOnboardingAction } from '../actions'
@@ -258,6 +259,7 @@ export function OnboardingWizard({
   )
   const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false)
   const [isIntentManuallyEdited, setIsIntentManuallyEdited] = useState(false)
+  const [isTimeZoneManuallyEdited, setIsTimeZoneManuallyEdited] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const lookupAbortControllerRef = useRef<AbortController | null>(null)
   const pendingRedirectUrlRef = useRef<string>('/dashboard')
@@ -338,6 +340,7 @@ export function OnboardingWizard({
       setSubmitError(null)
       setIsSlugManuallyEdited(false)
       setIsIntentManuallyEdited(false)
+      setIsTimeZoneManuallyEdited(false)
       setEntryMode(initialStep === 2 ? 'manual' : null)
       router.push(targetUrl)
     },
@@ -379,10 +382,14 @@ export function OnboardingWizard({
       phone: stripIndonesianPhonePrefix(profile.localMobileInput || profile.mobilePhone || ''),
       slug: generateSlug(profile.name),
       transactionIntent: profile.classification.transactionIntent,
+      timeZone:
+        profile.timeZone ??
+        resolveDefaultTimeZoneForLocation({ address: profile.address, city: profile.city }),
     }
 
     setIsSlugManuallyEdited(false)
     setIsIntentManuallyEdited(false)
+    setIsTimeZoneManuallyEdited(false)
     setStep2DefaultValues(hydratedValues)
     step2Form.reset(hydratedValues)
     setCandidates([])
@@ -472,6 +479,7 @@ export function OnboardingWizard({
       const emptyValues = createDefaultStep2Values(activeLocale)
       setIsSlugManuallyEdited(false)
       setIsIntentManuallyEdited(false)
+      setIsTimeZoneManuallyEdited(false)
       setStep2DefaultValues(emptyValues)
       step2Form.reset(emptyValues)
       setEntryMode('manual')
@@ -526,11 +534,13 @@ export function OnboardingWizard({
               importedProfile={importedProfile}
               isIntentManuallyEdited={isIntentManuallyEdited}
               isSlugManuallyEdited={isSlugManuallyEdited}
+              isTimeZoneManuallyEdited={isTimeZoneManuallyEdited}
               step2Notices={step2Notices}
               submitError={submitError}
               onBackToStep1={handleBackToStep1}
               onMarkIntentManuallyEdited={() => setIsIntentManuallyEdited(true)}
               onMarkSlugManuallyEdited={() => setIsSlugManuallyEdited(true)}
+              onMarkTimeZoneManuallyEdited={() => setIsTimeZoneManuallyEdited(true)}
             />
           )}
         </CardContent>

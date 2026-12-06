@@ -613,4 +613,28 @@ describe('places-mapper', () => {
       transactionIntent: 'direct_order',
     })
   })
+
+  it('infers Indonesian Tenant Timezone from addressComponents and formattedAddress', () => {
+    const baliProfile = mapGooglePlaceToProfile({
+      id: 'ChIJbali123',
+      displayName: { text: 'Warung Canggu' },
+      formattedAddress: 'Jl. Pantai Berawa, Badung, Bali',
+      addressComponents: [
+        { longText: 'Kabupaten Badung', types: ['administrative_area_level_2', 'political'] },
+        { longText: 'Bali', types: ['administrative_area_level_1', 'political'] },
+      ],
+    })
+    expect(baliProfile.timeZone).toBe('Asia/Makassar')
+
+    const papuaProfile = mapGooglePlaceToProfile({
+      id: 'ChIJpapua123',
+      displayName: { text: 'Kopi Jayapura' },
+      formattedAddress: 'Jayapura, Papua',
+      addressComponents: [
+        { longText: 'Kota Jayapura', types: ['administrative_area_level_2', 'political'] },
+        { longText: 'Papua', types: ['administrative_area_level_1', 'political'] },
+      ],
+    })
+    expect(papuaProfile.timeZone).toBe('Asia/Jayapura')
+  })
 })

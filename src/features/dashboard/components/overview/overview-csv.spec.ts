@@ -8,6 +8,7 @@ import { serializeOverviewReportToCsv } from './overview-csv'
 function createMetricsFixture(): TenantAnalyticsMetrics {
   return {
     range: '7d',
+    timeZone: 'Asia/Jakarta',
     activitySeries: [
       {
         bucketKey: '2026-11-29',
@@ -191,5 +192,48 @@ describe('serializeOverviewReportToCsv', () => {
 
     expect(csv).toContain("Tenant,'=CMD() (evil-shop)")
     expect(csv).toContain(`"'=HYPERLINK(""https://evil.test"",""Click"")",'@cat,15000,3,1`)
+  })
+
+  it('formats generatedAt and CSV headers for Asia/Makassar (WITA) and Asia/Jayapura (WIT)', () => {
+    // 2026-11-30 16:30 UTC == 2026-12-01 00:30 WITA == 2026-12-01 01:30 WIT
+    const generatedAt = new Date('2026-11-30T16:30:00.000Z')
+    const witaMetrics = { ...createMetricsFixture(), timeZone: 'Asia/Makassar' as const }
+    const witMetrics = { ...createMetricsFixture(), timeZone: 'Asia/Jayapura' as const }
+
+    const witaCsv = serializeOverviewReportToCsv(
+      {
+        generatedAt,
+        metrics: witaMetrics,
+        tenantName: 'Kopi Bali',
+        tenantSlug: 'kopi-bali',
+      },
+      {
+        labels: createTestOverviewCsvLabels('en', 'Asia/Makassar'),
+        locale: 'en',
+        timeZone: 'Asia/Makassar',
+      },
+    )
+    expect(witaCsv).toContain('Generated at (WITA)')
+    expect(witaCsv).toContain('Bucket (WITA),Storefront Views,WhatsApp Dispatches')
+    expect(witaCsv).toContain('Dec 1, 2026')
+    expect(witaCsv).toMatch(/12:30 AM|00:30/)
+
+    const witCsv = serializeOverviewReportToCsv(
+      {
+        generatedAt,
+        metrics: witMetrics,
+        tenantName: 'Kopi Papua',
+        tenantSlug: 'kopi-papua',
+      },
+      {
+        labels: createTestOverviewCsvLabels('id', 'Asia/Jayapura'),
+        locale: 'id',
+        timeZone: 'Asia/Jayapura',
+      },
+    )
+    expect(witCsv).toContain('Dibuat pada (WIT)')
+    expect(witCsv).toContain('Waktu (WIT),Tayangan Etalase,Pengiriman WhatsApp')
+    expect(witCsv).toContain('1 Des 2026')
+    expect(witCsv).toMatch(/01[.:]30/)
   })
 })

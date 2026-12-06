@@ -1039,4 +1039,41 @@ describe('OnboardingWizard browser mode component', () => {
     expect(page.getByText('Invalid Monday open time').query()).toBeNull()
     expect(page.getByText('Slug already exists').query()).toBeNull()
   })
+
+  it('infers Business Timezone from city and allows manual selection of WIB, WITA, or WIT', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ available: true, reason: null, slug: 'kopi-bali' }), {
+        headers: { 'Content-Type': 'application/json' },
+        status: 200,
+      }),
+    )
+
+    renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Bali')
+    await page.getByRole('combobox', { name: /Business Type/i }).click()
+    await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
+    await userEvent.fill(page.getByLabelText('Phone number'), '081234567890')
+    await userEvent.fill(page.getByLabelText('City (Optional)'), 'Denpasar')
+
+    const tzTrigger = page.getByRole('combobox', { name: /Business timezone/i })
+    await expect.element(tzTrigger).toMatchTextContent(/WITA/)
+
+    await tzTrigger.click()
+    await page.getByRole('option', { name: /WIT — Eastern Indonesia/i }).click()
+    await expect.element(tzTrigger).toMatchTextContent(/WIT — Eastern Indonesia/)
+
+    // Changing city after manual timezone selection preserves the manual selection
+    await userEvent.fill(page.getByLabelText('City (Optional)'), 'Jakarta Selatan')
+    await expect.element(tzTrigger).toMatchTextContent(/WIT — Eastern Indonesia/)
+
+    await page.getByRole('button', { name: 'Create storefront' }).click()
+
+    expect(createStoreOnboardingAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        city: 'Jakarta Selatan',
+        timeZone: 'Asia/Jayapura',
+      }),
+    )
+  })
 })

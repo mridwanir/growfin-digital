@@ -82,6 +82,7 @@ const mockTenant: Tenant = {
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
   status: 'draft',
+  timeZone: 'Asia/Jakarta',
   transactionIntent: 'direct_order',
   updatedAt: new Date(),
 }

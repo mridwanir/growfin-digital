@@ -56,6 +56,7 @@ function createSampleMetrics(
 function createRichAnalyticsMetrics(): TenantAnalyticsMetrics {
   return {
     range: '7d',
+    timeZone: 'Asia/Jakarta',
     activitySeries: [
       { bucketKey: '2026-11-28', bucketLabel: '2026-11-28', dispatches: 1, views: 30 },
       { bucketKey: '2026-11-29', bucketLabel: '2026-11-29', dispatches: 3, views: 55 },
@@ -1067,5 +1068,57 @@ describe('DashboardOverview browser mode component', () => {
       />,
     )
     await expect.element(page.getByText('Starter catalog is empty')).toBeVisible()
+  })
+
+  it('uses tenant timeZone (WITA) for CSV filename stamp, CSV headers, and chart rendering', async () => {
+    let capturedBlob: Blob | null = null
+    let capturedFilename = ''
+
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(obj => {
+      capturedBlob = obj as Blob
+      return 'blob:wita-csv-url'
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      capturedFilename = this.download
+    })
+
+    await renderOverview(
+      <DashboardOverview
+        baseDomain="meracikweb.id"
+        locale="en"
+        metrics={{ ...createRichAnalyticsMetrics(), timeZone: 'Asia/Makassar' }}
+        productCount={2}
+        range="7d"
+        userName="Made"
+        tenant={{
+          id: 'tenant-wita',
+          name: 'Kopi Bali',
+          packageTier: 'growth',
+          phone: '081234567890',
+          slug: 'kopi-bali',
+          status: 'published',
+          timeZone: 'Asia/Makassar',
+        }}
+      />,
+      { searchParams: { range: '7d' } },
+    )
+
+    // 16:30 UTC is 23:30 WIB (Nov 30) vs 00:30 WITA (Dec 1)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T16:30:00.000Z'))
+    try {
+      const exportButton = page.getByRole('button', { name: 'Export CSV' })
+      await userEvent.click(exportButton)
+
+      expect(capturedFilename).toBe('overview-kopi-bali-7d-2026-12-01.csv')
+      const csvContent = await capturedBlob!.text()
+      expect(csvContent).toContain('Generated at (WITA)')
+      expect(csvContent).toContain('Bucket (WITA),Storefront Views,WhatsApp Dispatches')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

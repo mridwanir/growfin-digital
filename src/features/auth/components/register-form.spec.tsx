@@ -71,25 +71,28 @@ function renderRegisterView(
 }
 
 describe('RegisterAccountView', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
     window.sessionStorage.clear()
+    document.cookie = 'NEXT_LOCALE=; Path=/; Max-Age=0'
+    await page.viewport(1280, 800)
   })
 
-  it('renders email, password, localized /terms and /privacy links without Full name or Step badges', async () => {
+  it('renders email, password, localized /terms, /privacy, and footer links with Step 3 badge and without Full name', async () => {
     const idRender = await renderRegisterView({ locale: 'id' })
 
     await expect.element(page.getByRole('heading', { name: 'Buat Akun MeracikWeb' })).toBeVisible()
+    await expect.element(page.getByText('Langkah 3 dari 5 · Simpan & pratinjau')).toBeVisible()
     await expect.element(page.getByLabelText('Alamat Email')).toBeVisible()
     await expect.element(page.getByLabelText('Kata Sandi')).toBeVisible()
     await expect.element(page.getByRole('checkbox')).toBeVisible()
     await expect.element(page.getByLabelText(/nama lengkap|full name/i)).not.toBeInTheDocument()
     await expect
-      .element(page.getByText(/step 1 of 2|step 2 of 2|langkah 1 dari 2|langkah 2 dari 2/i))
+      .element(page.getByText(/step 1 of|step 2 of|langkah 1 dari|langkah 2 dari/i))
       .not.toBeInTheDocument()
 
     await expect
-      .element(page.getByRole('link', { name: 'Syarat & Ketentuan' }))
+      .element(page.getByRole('link', { name: 'Syarat & Ketentuan' }).first())
       .toHaveAttribute('href', '/terms')
     await expect
       .element(page.getByRole('link', { name: 'Kebijakan Privasi' }))
@@ -97,6 +100,16 @@ describe('RegisterAccountView', () => {
     await expect
       .element(page.getByRole('link', { name: 'Masuk di sini' }))
       .toHaveAttribute('href', '/login')
+    const idFooter = page.getByRole('contentinfo')
+    await expect
+      .element(idFooter.getByRole('link', { name: 'Bantuan' }))
+      .toHaveAttribute('href', '/help')
+    await expect
+      .element(idFooter.getByRole('link', { name: 'Syarat & Ketentuan' }))
+      .toHaveAttribute('href', '/terms')
+    await expect
+      .element(idFooter.getByRole('link', { name: 'Privasi' }))
+      .toHaveAttribute('href', '/privacy')
 
     await idRender.unmount()
 
@@ -104,8 +117,9 @@ describe('RegisterAccountView', () => {
     await expect
       .element(page.getByRole('heading', { name: 'Create your MeracikWeb account' }))
       .toBeVisible()
+    await expect.element(page.getByText('Step 3 of 5 · Save & preview')).toBeVisible()
     await expect
-      .element(page.getByRole('link', { name: 'Terms' }))
+      .element(page.getByRole('link', { name: 'Terms' }).first())
       .toHaveAttribute('href', '/en/terms')
     await expect
       .element(page.getByRole('link', { name: 'Privacy Policy' }))
@@ -113,6 +127,16 @@ describe('RegisterAccountView', () => {
     await expect
       .element(page.getByRole('link', { name: 'Sign in here' }))
       .toHaveAttribute('href', '/login')
+    const enFooter = page.getByRole('contentinfo')
+    await expect
+      .element(enFooter.getByRole('link', { name: 'Support' }))
+      .toHaveAttribute('href', '/en/help')
+    await expect
+      .element(enFooter.getByRole('link', { name: 'Terms' }))
+      .toHaveAttribute('href', '/en/terms')
+    await expect
+      .element(enFooter.getByRole('link', { name: 'Privacy' }))
+      .toHaveAttribute('href', '/en/privacy')
   })
   it('enforces consent checkbox before email sign-up and clears error once checked', async () => {
     await renderRegisterView({ locale: 'id' })
@@ -280,5 +304,70 @@ describe('RegisterAccountView', () => {
     await expect.element(page.getByLabelText('Email address')).toHaveValue('')
     await expect.element(page.getByLabelText('Password')).toHaveValue('')
     await expect.element(page.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  it('renders desktop showcase copy on >= lg, hides showcase behind compact 3/5 header on < lg, and switches ID | EN copy', async () => {
+    await page.viewport(1280, 800)
+
+    function LocaleSwitchHarness() {
+      const [locale, setLocale] = useState<'id' | 'en'>('en')
+      mockRefresh.mockImplementation(() => {
+        const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=(id|en)/)
+        if (match?.[1] === 'id' || match?.[1] === 'en') {
+          setLocale(match[1])
+        }
+      })
+      const messages = getTestMessagesForLocale(locale)
+      return (
+        <NextIntlClientProvider
+          locale={locale}
+          timeZone="Asia/Jakarta"
+          messages={{
+            auth: messages.auth,
+            common: messages.common,
+          }}
+        >
+          <RegisterAccountView initialPlan="growth" />
+        </NextIntlClientProvider>
+      )
+    }
+
+    const desktopRender = await render(<LocaleSwitchHarness />)
+
+    await expect
+      .element(page.getByRole('heading', { name: 'Preview your storefront before you publish.' }))
+      .toBeVisible()
+    await expect.element(page.getByText('Raka Aditama · Founder, Kopi Nusantara')).toBeVisible()
+
+    await userEvent.fill(page.getByLabelText('Email address'), 'founder@kopi.id')
+    await page.getByRole('button', { name: 'Switch to Indonesian' }).click()
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    await expect
+      .element(
+        page.getByRole('heading', { name: 'Pratinjau etalase Anda sebelum dipublikasikan.' }),
+      )
+      .toBeVisible()
+    await expect.element(page.getByText('Langkah 3 dari 5 · Simpan & pratinjau')).toBeVisible()
+    await expect.element(page.getByLabelText('Alamat Email')).toHaveValue('founder@kopi.id')
+
+    await desktopRender.unmount()
+
+    await page.viewport(390, 844)
+    await renderRegisterView({ locale: 'en' })
+
+    await expect
+      .element(page.getByRole('complementary', { name: 'MeracikWeb platform overview' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(page.getByText('Preview your storefront before you publish.'))
+      .not.toBeVisible()
+
+    const mobileHeader = page.getByRole('banner')
+    await expect.element(mobileHeader).toBeVisible()
+    expect(mobileHeader.element().getBoundingClientRect().height).toBe(56)
+    await expect.element(mobileHeader.getByRole('img', { name: 'MeracikWeb' })).toBeVisible()
+    await expect.element(mobileHeader.getByText('3/5')).toBeVisible()
+    await expect.element(mobileHeader.getByRole('group', { name: 'Select language' })).toBeVisible()
   })
 })

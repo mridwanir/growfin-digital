@@ -1,7 +1,7 @@
 'use client'
 
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form'
-import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -10,14 +10,13 @@ import { useLayoutEffect, useMemo, useState } from 'react'
 import { GoogleIcon } from '@/components/brand'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyContent, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { authClient } from '@/lib/auth/client'
 
 import { buildLoginSchema, buildPasswordResetSchema } from '../schemas'
+import { AuthSplitShell } from './auth-split-shell'
 
 type LoginStep = 'credentials' | 'reset_password_sent' | 'reset_password'
 
@@ -135,243 +134,230 @@ export function LoginForm() {
   }
 
   return (
-    <div className="bg-page flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="bg-accent-solid text-on-accent mx-auto flex size-12 items-center justify-center rounded-xl">
-            <Mail className="size-6" />
-          </div>
-          <CardTitle className="text-2xl font-bold tracking-tight">
+    <AuthSplitShell
+      contentWidth="narrow"
+      showcaseVariant="login"
+      step={null}
+      onBack={step !== 'credentials' ? returnToCredentials : undefined}
+    >
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-h2 text-primary font-semibold">
             {step === 'credentials' && tAuth('login.signInTitle')}
             {step === 'reset_password' && tAuth('login.resetTitle')}
             {step === 'reset_password_sent' && tAuth('login.checkEmail')}
-          </CardTitle>
-          <CardDescription>
+          </h1>
+          <p className="text-secondary text-base">
             {step === 'credentials' && tAuth('login.signInDescription')}
             {step === 'reset_password' && tAuth('login.resetDescription')}
             {step === 'reset_password_sent' &&
               tAuth('login.resetSentDescription', { email: sentEmail })}
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </div>
 
-        <CardContent className="flex flex-col gap-6">
-          {formError && (
-            <Alert variant="destructive">
-              <AlertDescription>{formError}</AlertDescription>
-            </Alert>
-          )}
+        {formError && (
+          <Alert variant="destructive">
+            <AlertDescription>{formError}</AlertDescription>
+          </Alert>
+        )}
+        {step === 'credentials' && (
+          <form
+            noValidate
+            className="flex flex-col gap-6"
+            onSubmit={e => {
+              e.preventDefault()
+              e.stopPropagation()
+              void loginForm.handleSubmit()
+            }}
+          >
+            <FieldGroup>
+              <loginForm.Field name="email">
+                {field => {
+                  const isInvalid = field.state.meta.errors.length > 0
+                  return (
+                    <Field data-invalid={isInvalid ? true : undefined}>
+                      <FieldLabel htmlFor="login-email">{tAuth('login.emailLabel')}</FieldLabel>
+                      <Input
+                        required
+                        aria-describedby={isInvalid ? 'login-email-error' : undefined}
+                        aria-invalid={isInvalid ? true : undefined}
+                        autoComplete="email"
+                        disabled={isCredentialsDisabled}
+                        id="login-email"
+                        name={field.name}
+                        placeholder={tAuth('login.emailPlaceholder')}
+                        type="email"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={e => {
+                          field.handleChange(e.target.value)
+                          if (formError) setFormError(null)
+                        }}
+                      />
+                      <FieldError errors={field.state.meta.errors} id="login-email-error" />
+                    </Field>
+                  )
+                }}
+              </loginForm.Field>
 
-          {step === 'credentials' && (
-            <form
-              noValidate
-              className="flex flex-col gap-6"
-              onSubmit={e => {
-                e.preventDefault()
-                e.stopPropagation()
-                void loginForm.handleSubmit()
-              }}
-            >
-              <FieldGroup>
-                <loginForm.Field name="email">
-                  {field => {
-                    const isInvalid = field.state.meta.errors.length > 0
-                    return (
-                      <Field data-invalid={isInvalid ? true : undefined}>
-                        <FieldLabel htmlFor="login-email">{tAuth('login.emailLabel')}</FieldLabel>
-                        <Input
-                          required
-                          aria-describedby={isInvalid ? 'login-email-error' : undefined}
-                          aria-invalid={isInvalid ? true : undefined}
-                          autoComplete="email"
+              <loginForm.Field name="password">
+                {field => {
+                  const isInvalid = field.state.meta.errors.length > 0
+                  return (
+                    <Field data-invalid={isInvalid ? true : undefined}>
+                      <div className="flex items-center justify-between">
+                        <FieldLabel htmlFor="login-password">
+                          {tAuth('login.passwordLabel')}
+                        </FieldLabel>
+                        <Button
+                          className="text-xs"
                           disabled={isCredentialsDisabled}
-                          id="login-email"
-                          name={field.name}
-                          placeholder={tAuth('login.emailPlaceholder')}
-                          type="email"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={e => {
-                            field.handleChange(e.target.value)
-                            if (formError) setFormError(null)
+                          type="button"
+                          variant="link"
+                          onClick={() => {
+                            setFormError(null)
+                            resetForm.setFieldValue('email', loginForm.getFieldValue('email'))
+                            setStep('reset_password')
                           }}
-                        />
-                        <FieldError errors={field.state.meta.errors} id="login-email-error" />
-                      </Field>
-                    )
-                  }}
-                </loginForm.Field>
+                        >
+                          {tAuth('login.forgotPassword')}
+                        </Button>
+                      </div>
+                      <Input
+                        required
+                        aria-describedby={isInvalid ? 'login-password-error' : undefined}
+                        aria-invalid={isInvalid ? true : undefined}
+                        autoComplete="current-password"
+                        disabled={isCredentialsDisabled}
+                        id="login-password"
+                        name={field.name}
+                        placeholder={tAuth('login.passwordPlaceholder')}
+                        type="password"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={e => {
+                          field.handleChange(e.target.value)
+                          if (formError) setFormError(null)
+                        }}
+                      />
+                      <FieldError errors={field.state.meta.errors} id="login-password-error" />
+                    </Field>
+                  )
+                }}
+              </loginForm.Field>
+            </FieldGroup>
 
-                <loginForm.Field name="password">
-                  {field => {
-                    const isInvalid = field.state.meta.errors.length > 0
-                    return (
-                      <Field data-invalid={isInvalid ? true : undefined}>
-                        <div className="flex items-center justify-between">
-                          <FieldLabel htmlFor="login-password">
-                            {tAuth('login.passwordLabel')}
-                          </FieldLabel>
-                          <Button
-                            className="text-xs"
-                            disabled={isCredentialsDisabled}
-                            type="button"
-                            variant="link"
-                            onClick={() => {
-                              setFormError(null)
-                              resetForm.setFieldValue('email', loginForm.getFieldValue('email'))
-                              setStep('reset_password')
-                            }}
-                          >
-                            {tAuth('login.forgotPassword')}
-                          </Button>
-                        </div>
-                        <Input
-                          required
-                          aria-describedby={isInvalid ? 'login-password-error' : undefined}
-                          aria-invalid={isInvalid ? true : undefined}
-                          autoComplete="current-password"
-                          disabled={isCredentialsDisabled}
-                          id="login-password"
-                          name={field.name}
-                          placeholder={tAuth('login.passwordPlaceholder')}
-                          type="password"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={e => {
-                            field.handleChange(e.target.value)
-                            if (formError) setFormError(null)
-                          }}
-                        />
-                        <FieldError errors={field.state.meta.errors} id="login-password-error" />
-                      </Field>
-                    )
-                  }}
-                </loginForm.Field>
-              </FieldGroup>
+            <div className="flex flex-col gap-3">
+              <Button className="w-full" disabled={isCredentialsDisabled} size="xl" type="submit">
+                {isLoginSubmitting && <Spinner data-icon="inline-start" />}
+                {isLoginSubmitting ? tAuth('login.signInSubmitting') : tAuth('login.signInSubmit')}
+              </Button>
 
-              <div className="flex flex-col gap-3">
-                <Button className="w-full" disabled={isCredentialsDisabled} size="lg" type="submit">
-                  {isLoginSubmitting && <Spinner data-icon="inline-start" />}
-                  {isLoginSubmitting
-                    ? tAuth('login.signInSubmitting')
-                    : tAuth('login.signInSubmit')}
-                </Button>
-
-                <div className="relative my-1">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="border-separator w-full border-t" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-card text-secondary px-2">{tAuth('login.orDivider')}</span>
-                  </div>
+              <div className="relative my-1">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="border-separator w-full border-t" />
                 </div>
-
-                <Button
-                  className="w-full"
-                  disabled={isCredentialsDisabled}
-                  size="lg"
-                  type="button"
-                  variant="outline"
-                  onClick={handleGoogleSignIn}
-                >
-                  {googleLoading ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <GoogleIcon className="mr-2 size-4" />
-                  )}
-                  <span>
-                    {googleLoading ? tAuth('login.googleLoading') : tAuth('login.googleButton')}
-                  </span>
-                </Button>
-
-                <div className="text-secondary text-center text-xs">
-                  {tAuth('login.noAccountPrompt')}{' '}
-                  <Link
-                    className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
-                    href="/onboarding"
-                  >
-                    {tAuth('login.createAccountLink')}
-                  </Link>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-page text-secondary px-3">{tAuth('login.orDivider')}</span>
                 </div>
               </div>
-            </form>
-          )}
 
-          {step === 'reset_password_sent' && (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <CheckCircle2 className="text-accent-text" />
-                </EmptyMedia>
-              </EmptyHeader>
-              <EmptyContent className="flex flex-col gap-3">
-                <Button className="w-full" variant="ghost" onClick={returnToCredentials}>
-                  <ArrowLeft data-icon="inline-start" />
-                  {tAuth('login.backToSignIn')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          )}
-
-          {step === 'reset_password' && (
-            <form
-              noValidate
-              className="flex flex-col gap-6"
-              onSubmit={e => {
-                e.preventDefault()
-                e.stopPropagation()
-                void resetForm.handleSubmit()
-              }}
-            >
-              <FieldGroup>
-                <resetForm.Field name="email">
-                  {field => {
-                    const isInvalid = field.state.meta.errors.length > 0
-                    return (
-                      <Field data-invalid={isInvalid ? true : undefined}>
-                        <FieldLabel htmlFor="reset-email">{tAuth('login.emailLabel')}</FieldLabel>
-                        <Input
-                          required
-                          aria-describedby={isInvalid ? 'reset-email-error' : undefined}
-                          aria-invalid={isInvalid ? true : undefined}
-                          autoComplete="email"
-                          disabled={isResetSubmitting}
-                          id="reset-email"
-                          name={field.name}
-                          placeholder={tAuth('login.emailPlaceholder')}
-                          type="email"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={e => {
-                            field.handleChange(e.target.value)
-                            if (formError) setFormError(null)
-                          }}
-                        />
-                        <FieldError errors={field.state.meta.errors} id="reset-email-error" />
-                      </Field>
-                    )
-                  }}
-                </resetForm.Field>
-              </FieldGroup>
-
-              <div className="flex flex-col gap-3">
-                <Button className="w-full" disabled={isResetSubmitting} size="lg" type="submit">
-                  {isResetSubmitting && <Spinner data-icon="inline-start" />}
-                  {isResetSubmitting ? tAuth('login.resetSubmitting') : tAuth('login.resetSubmit')}
-                </Button>
-                <Button
-                  className="w-full"
-                  type="button"
-                  variant="ghost"
-                  onClick={returnToCredentials}
+              <Button
+                className="w-full"
+                disabled={isCredentialsDisabled}
+                size="xl"
+                type="button"
+                variant="outline"
+                onClick={handleGoogleSignIn}
+              >
+                {googleLoading ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <GoogleIcon className="mr-2 size-4" />
+                )}
+                <span>
+                  {googleLoading ? tAuth('login.googleLoading') : tAuth('login.googleButton')}
+                </span>
+              </Button>
+              <div className="text-secondary text-center text-xs">
+                {tAuth('login.noAccountPrompt')}{' '}
+                <Link
+                  className="text-accent-text focus-visible:outline-focus font-medium hover:underline focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                  href="/onboarding"
                 >
-                  <ArrowLeft data-icon="inline-start" />
-                  {tAuth('login.backToSignIn')}
-                </Button>
+                  {tAuth('login.createAccountLink')}
+                </Link>
               </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            </div>
+          </form>
+        )}
+
+        {step === 'reset_password_sent' && (
+          <Button className="w-full" size="xl" variant="outline" onClick={returnToCredentials}>
+            <ArrowLeft data-icon="inline-start" />
+            {tAuth('login.backToSignIn')}
+          </Button>
+        )}
+        {step === 'reset_password' && (
+          <form
+            noValidate
+            className="flex flex-col gap-6"
+            onSubmit={e => {
+              e.preventDefault()
+              e.stopPropagation()
+              void resetForm.handleSubmit()
+            }}
+          >
+            <FieldGroup>
+              <resetForm.Field name="email">
+                {field => {
+                  const isInvalid = field.state.meta.errors.length > 0
+                  return (
+                    <Field data-invalid={isInvalid ? true : undefined}>
+                      <FieldLabel htmlFor="reset-email">{tAuth('login.emailLabel')}</FieldLabel>
+                      <Input
+                        required
+                        aria-describedby={isInvalid ? 'reset-email-error' : undefined}
+                        aria-invalid={isInvalid ? true : undefined}
+                        autoComplete="email"
+                        disabled={isResetSubmitting}
+                        id="reset-email"
+                        name={field.name}
+                        placeholder={tAuth('login.emailPlaceholder')}
+                        type="email"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={e => {
+                          field.handleChange(e.target.value)
+                          if (formError) setFormError(null)
+                        }}
+                      />
+                      <FieldError errors={field.state.meta.errors} id="reset-email-error" />
+                    </Field>
+                  )
+                }}
+              </resetForm.Field>
+            </FieldGroup>
+
+            <div className="flex flex-col gap-3">
+              <Button className="w-full" disabled={isResetSubmitting} size="xl" type="submit">
+                {isResetSubmitting && <Spinner data-icon="inline-start" />}
+                {isResetSubmitting ? tAuth('login.resetSubmitting') : tAuth('login.resetSubmit')}
+              </Button>
+              <Button
+                className="w-full"
+                size="lg"
+                type="button"
+                variant="ghost"
+                onClick={returnToCredentials}
+              >
+                <ArrowLeft data-icon="inline-start" />
+                {tAuth('login.backToSignIn')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </AuthSplitShell>
   )
 }

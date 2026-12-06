@@ -96,4 +96,15 @@ describe('LocaleSwitcher component', () => {
     expect(platformRefreshMock).not.toHaveBeenCalled()
     expect(marketingReplaceMock).not.toHaveBeenCalled()
   })
+
+  it('supports pill variant styling in platform mode', async () => {
+    render(<LocaleSwitcher currentLocale="id" mode="platform" variant="pill" />)
+
+    const group = page.getByRole('group', { name: 'Pilih bahasa' })
+    await expect.element(group).toHaveClass('rounded-full')
+
+    await page.getByRole('button', { name: 'Ganti ke English' }).click()
+    expect(writtenCookies).toEqual(['NEXT_LOCALE=en; Path=/; Max-Age=31536000; SameSite=Lax'])
+    expect(platformRefreshMock).toHaveBeenCalledTimes(1)
+  })
 })

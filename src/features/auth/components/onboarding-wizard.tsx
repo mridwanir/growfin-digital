@@ -10,21 +10,19 @@ import type {
 } from '@/features/generator'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
-import { ArrowLeft, ChevronRight, MapPin, Store } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { resolveSupportedLocale } from '@/lib/i18n/locales'
 import { resolveDefaultTimeZoneForLocation } from '@/lib/i18n/timezone'
 import { getActionErrorMessage, toFormServerErrors } from '@/lib/safe-action-client'
+import { cn } from '@/lib/utils'
 
 import { createStoreOnboardingAction } from '../actions'
 import { generateSlug } from '../utils'
+import { AuthSplitShell } from './auth-split-shell'
 import { OnboardingStepOne } from './onboarding-step-one'
 import { OnboardingStepTwo } from './onboarding-step-two'
 import {
@@ -149,82 +147,6 @@ function buildStep2Notices(params: {
   }
 
   return notices
-}
-
-function WizardHeader({
-  entryMode,
-  step,
-  onBack,
-}: {
-  entryMode: EntryMode
-  step: 1 | 2
-  onBack: () => void
-}) {
-  const t = useTranslations('auth')
-  const isStep1 = step === 1
-  const stepTitle = isStep1
-    ? t('onboarding.step1.title')
-    : entryMode === 'maps'
-      ? t('onboarding.step2.confirmTitle')
-      : t('onboarding.step2.title')
-
-  return (
-    <CardHeader className="text-center">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-16 justify-start">
-          {!isStep1 && (
-            <Button size="sm" type="button" variant="ghost" onClick={onBack}>
-              <ArrowLeft aria-hidden="true" className="mr-1.5 size-4" />
-              {t('onboarding.step1.backButton')}
-            </Button>
-          )}
-        </div>
-        <Badge tone="accent">
-          {isStep1 ? t('onboarding.step1.stepIndicator') : t('onboarding.step2.stepIndicator')}
-        </Badge>
-        <div aria-hidden="true" className="min-w-16" />
-      </div>
-
-      <div className="bg-accent-subtle text-accent-text mx-auto flex size-12 items-center justify-center rounded-xl">
-        {isStep1 ? (
-          <MapPin aria-hidden="true" className="size-6" />
-        ) : (
-          <Store aria-hidden="true" className="size-6" />
-        )}
-      </div>
-
-      <div className="mt-4 flex items-center justify-center gap-2">
-        <span
-          className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${
-            isStep1 ? 'bg-accent-solid text-on-accent' : 'bg-sunken text-secondary'
-          }`}
-        >
-          1
-        </span>
-        <span className="text-secondary text-xs font-medium">
-          {t('onboarding.step1.stepBadge')}
-        </span>
-        <ChevronRight aria-hidden="true" className="text-secondary size-3.5" />
-        <span
-          className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold ${
-            !isStep1 ? 'bg-accent-solid text-on-accent' : 'bg-sunken text-secondary'
-          }`}
-        >
-          2
-        </span>
-        <span className="text-secondary text-xs font-medium">
-          {t('onboarding.step2.stepBadge')}
-        </span>
-      </div>
-
-      <CardTitle aria-level={1} className="mt-4 text-2xl font-bold tracking-tight" role="heading">
-        {stepTitle}
-      </CardTitle>
-      <CardDescription>
-        {isStep1 ? t('onboarding.step1.subtitle') : t('onboarding.step2.subtitle')}
-      </CardDescription>
-    </CardHeader>
-  )
 }
 
 export function OnboardingWizard({
@@ -504,47 +426,63 @@ export function OnboardingWizard({
     t,
   })
 
+  const isStep1 = step === 1
+  const stepTitle = isStep1
+    ? t('onboarding.step1.title')
+    : entryMode === 'maps'
+      ? t('onboarding.step2.confirmTitle')
+      : t('onboarding.step2.title')
+
   return (
-    <div className="bg-page flex min-h-screen items-center justify-center px-4 py-12">
-      <Card className={`w-full ${step === 2 ? 'max-w-xl' : 'max-w-lg'}`}>
-        <WizardHeader entryMode={entryMode} step={step} onBack={handleBackToStep1} />
+    <AuthSplitShell
+      contentWidth={step === 2 ? 'wide' : 'medium'}
+      dense={step === 2}
+      showcaseVariant="setup"
+      step={step}
+      onBack={step === 2 ? handleBackToStep1 : undefined}
+    >
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-h2 text-primary font-semibold">{stepTitle}</h1>
+          <p className={cn('text-secondary', step === 2 ? 'text-ui' : 'text-base')}>
+            {isStep1 ? t('onboarding.step1.subtitle') : t('onboarding.step2.subtitle')}
+          </p>
+        </div>
 
-        <CardContent className="flex flex-col gap-6">
-          {step === 1 && (
-            <OnboardingStepOne
-              candidates={candidates}
-              defaultMapsInput={mapsInput}
-              errorMessage={lookupError}
-              isLookupPending={isLookupPending}
-              resolvingCandidateId={resolvingCandidateId}
-              onLookupSubmit={handleLookupSubmit}
-              onManualSetup={handleManualSetup}
-              onMapsInputChange={value => {
-                setMapsInput(value)
-                if (lookupError) setLookupError(null)
-              }}
-              onSelectCandidate={handleSelectCandidate}
-            />
-          )}
+        {step === 1 && (
+          <OnboardingStepOne
+            candidates={candidates}
+            defaultMapsInput={mapsInput}
+            errorMessage={lookupError}
+            isLookupPending={isLookupPending}
+            resolvingCandidateId={resolvingCandidateId}
+            onLookupSubmit={handleLookupSubmit}
+            onManualSetup={handleManualSetup}
+            onMapsInputChange={value => {
+              setMapsInput(value)
+              if (lookupError) setLookupError(null)
+            }}
+            onSelectCandidate={handleSelectCandidate}
+          />
+        )}
 
-          {step === 2 && (
-            <OnboardingStepTwo
-              entryMode={entryMode}
-              form={step2Form}
-              importedProfile={importedProfile}
-              isIntentManuallyEdited={isIntentManuallyEdited}
-              isSlugManuallyEdited={isSlugManuallyEdited}
-              isTimeZoneManuallyEdited={isTimeZoneManuallyEdited}
-              step2Notices={step2Notices}
-              submitError={submitError}
-              onBackToStep1={handleBackToStep1}
-              onMarkIntentManuallyEdited={() => setIsIntentManuallyEdited(true)}
-              onMarkSlugManuallyEdited={() => setIsSlugManuallyEdited(true)}
-              onMarkTimeZoneManuallyEdited={() => setIsTimeZoneManuallyEdited(true)}
-            />
-          )}
-        </CardContent>
-      </Card>
-    </div>
+        {step === 2 && (
+          <OnboardingStepTwo
+            entryMode={entryMode}
+            form={step2Form}
+            importedProfile={importedProfile}
+            isIntentManuallyEdited={isIntentManuallyEdited}
+            isSlugManuallyEdited={isSlugManuallyEdited}
+            isTimeZoneManuallyEdited={isTimeZoneManuallyEdited}
+            step2Notices={step2Notices}
+            submitError={submitError}
+            onBackToStep1={handleBackToStep1}
+            onMarkIntentManuallyEdited={() => setIsIntentManuallyEdited(true)}
+            onMarkSlugManuallyEdited={() => setIsSlugManuallyEdited(true)}
+            onMarkTimeZoneManuallyEdited={() => setIsTimeZoneManuallyEdited(true)}
+          />
+        )}
+      </div>
+    </AuthSplitShell>
   )
 }

@@ -99,7 +99,8 @@ describe('Auth registration and onboarding route gating', () => {
       expect(html).toContain('href="/terms"')
       expect(html).toContain('href="/privacy"')
       expect(html).not.toContain('Nama Lengkap')
-      expect(html).not.toContain('Langkah 1 dari 2')
+      expect(html).not.toContain('Langkah 1 dari 5')
+      expect(html).toContain('Langkah 3 dari 5')
     })
 
     it('redirects authenticated zero-tenant users to /onboarding and preserves valid ?plan=', async () => {
@@ -155,7 +156,8 @@ describe('Auth registration and onboarding route gating', () => {
       expect(html).toContain('href="/en/terms"')
       expect(html).toContain('href="/en/privacy"')
       expect(html).not.toContain('Full Name')
-      expect(html).not.toContain('Step 1 of 2')
+      expect(html).not.toContain('Step 1 of 5')
+      expect(html).toContain('Step 3 of 5')
     })
 
     it('renders post-auth onboarding wizard for authenticated zero-tenant users', async () => {
@@ -172,7 +174,7 @@ describe('Auth registration and onboarding route gating', () => {
       })
       const html = renderWithAuthIntl(element, 'id')
 
-      expect(html).toContain('Langkah 1 dari 2')
+      expect(html).toContain('Langkah 1 dari 5')
       expect(html).toContain('Siapkan usaha Anda')
       expect(html).toContain('Impor dari Google Maps')
       expect(html).toContain('Isi detail usaha secara manual')

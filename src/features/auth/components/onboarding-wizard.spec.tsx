@@ -1,6 +1,7 @@
 import type { VerifiedBusinessProfile } from '@/features/generator'
 
 import { NextIntlClientProvider } from 'next-intl'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -12,10 +13,13 @@ import { OnboardingWizard } from './onboarding-wizard'
 
 import '@/styles/globals.css'
 
+const mockPush = vi.fn()
+const mockRefresh = vi.fn()
+
 vi.mock('next/navigation', () => ({
   useRouter: vi.fn(() => ({
-    push: vi.fn(),
-    refresh: vi.fn(),
+    push: mockPush,
+    refresh: mockRefresh,
   })),
 }))
 
@@ -102,8 +106,10 @@ const SAMPLE_VERIFIED_PROFILE: VerifiedBusinessProfile = {
 }
 
 describe('OnboardingWizard browser mode component', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
+    document.cookie = 'NEXT_LOCALE=; Path=/; Max-Age=0'
+    await page.viewport(1280, 800)
   })
 
   afterEach(() => {
@@ -111,10 +117,10 @@ describe('OnboardingWizard browser mode component', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders Step 1 of 2 post-auth Maps setup in id and en without account registration fields', async () => {
+  it('renders Step 1 of 5 post-auth Maps setup in id and en without account registration fields', async () => {
     const idRender = await renderOnboardingWizard({ locale: 'id' })
 
-    await expect.element(page.getByText('Langkah 1 dari 2')).toBeVisible()
+    await expect.element(page.getByText('Langkah 1 dari 5 · Penyiapan usaha')).toBeVisible()
     await expect.element(page.getByRole('heading', { name: 'Siapkan usaha Anda' })).toBeVisible()
     await expect.element(page.getByLabelText('Tautan Google Maps')).toBeVisible()
     await expect.element(page.getByRole('button', { name: 'Impor dari Google Maps' })).toBeVisible()
@@ -129,7 +135,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     await renderOnboardingWizard({ locale: 'en' })
 
-    await expect.element(page.getByText('Step 1 of 2')).toBeVisible()
+    await expect.element(page.getByText('Step 1 of 5 · Business setup')).toBeVisible()
     await expect.element(page.getByRole('heading', { name: 'Set up your business' })).toBeVisible()
     await expect.element(page.getByLabelText('Google Maps link')).toBeVisible()
     await expect
@@ -206,7 +212,7 @@ describe('OnboardingWizard browser mode component', () => {
     ).toBeNull()
 
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
-    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
     expect(fetchSpy).toHaveBeenCalledTimes(1)
   })
 
@@ -265,7 +271,7 @@ describe('OnboardingWizard browser mode component', () => {
       ),
     )
 
-    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
     await expect
       .element(page.getByRole('heading', { name: 'Confirm your business details' }))
       .toBeVisible()
@@ -439,7 +445,7 @@ describe('OnboardingWizard browser mode component', () => {
       ),
     )
 
-    await expect.element(page.getByText('Langkah 2 dari 2')).toBeVisible()
+    await expect.element(page.getByText('Langkah 2 dari 5 · Detail usaha')).toBeVisible()
     await expect.element(page.getByText('Tutup sementara')).toBeVisible()
     await expect.element(page.getByLabelText('Nama Usaha')).toHaveValue('Bakmi Dago Asli')
     await expect.element(page.getByLabelText('Alamat Web Etalase')).toHaveValue('bakmi-dago-asli')
@@ -449,9 +455,9 @@ describe('OnboardingWizard browser mode component', () => {
       .toHaveValue('Kota Bandung')
     await expect.element(page.getByText(/\(022\) 555-0199/)).toBeVisible()
 
-    // Verified Card Change button returns to Step 1 of 2
+    // Verified Card Change button returns to Step 1 of 5
     await page.getByRole('button', { name: 'Ubah' }).click()
-    await expect.element(page.getByText('Langkah 1 dari 2')).toBeVisible()
+    await expect.element(page.getByText('Langkah 1 dari 5 · Penyiapan usaha')).toBeVisible()
   })
 
   it('shows non-blocking alerts on 400, 429, 502, network errors, and empty candidates while keeping manual setup active', async () => {
@@ -533,7 +539,7 @@ describe('OnboardingWizard browser mode component', () => {
     await expect.element(page.getByRole('alert')).toBeVisible()
     await expect.element(page.getByText(/No matching business was found/i)).toBeVisible()
     await manualBtn.click()
-    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
     await expect
       .element(page.getByRole('heading', { name: 'Tell us about your business' }))
       .toBeVisible()
@@ -766,7 +772,7 @@ describe('OnboardingWizard browser mode component', () => {
     await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_park')
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
 
-    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
     await expect
       .element(page.getByText('Pick a commercial business type below, or choose Other.'))
       .toBeVisible()
@@ -1012,7 +1018,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     await userEvent.fill(page.getByLabelText('Google Maps link'), 'ChIJ_kopi_senja')
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
-    await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
 
     await page.getByRole('button', { name: 'Confirm & launch storefront' }).click()
 
@@ -1075,5 +1081,99 @@ describe('OnboardingWizard browser mode component', () => {
         timeZone: 'Asia/Jayapura',
       }),
     )
+  })
+
+  it('renders 50/50 split shell on >= lg, compact 1/5 & 2/5 mobile header on < lg, Back navigation, glossary labels, and ID | EN switching', async () => {
+    await page.viewport(1280, 800)
+
+    function LocaleSwitchHarness() {
+      const [locale, setLocale] = useState<'id' | 'en'>('en')
+      mockRefresh.mockImplementation(() => {
+        const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=(id|en)/)
+        if (match?.[1] === 'id' || match?.[1] === 'en') {
+          setLocale(match[1])
+        }
+      })
+      const messages = getTestMessagesForLocale(locale)
+      return (
+        <NextIntlClientProvider
+          locale={locale}
+          timeZone="Asia/Jakarta"
+          messages={{
+            auth: messages.auth,
+            common: messages.common,
+          }}
+        >
+          <OnboardingWizard initialStep={1} />
+        </NextIntlClientProvider>
+      )
+    }
+
+    const desktopRender = await render(<LocaleSwitchHarness />)
+
+    await expect.element(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/')
+    await expect.element(page.getByText('Step 1 of 5 · Business setup')).toBeVisible()
+    await expect
+      .element(page.getByRole('heading', { name: 'Set up your online storefront in minutes.' }))
+      .toBeVisible()
+    await expect.element(page.getByText('Raka Aditama · Founder, Kopi Nusantara')).toBeVisible()
+    await expect
+      .element(page.getByText(/daily payout|manage orders|order management|inventory/i))
+      .not.toBeInTheDocument()
+
+    const footer = page.getByRole('contentinfo')
+    await expect
+      .element(footer.getByRole('link', { name: 'Support' }))
+      .toHaveAttribute('href', '/en/help')
+    await expect
+      .element(footer.getByRole('link', { name: 'Terms' }))
+      .toHaveAttribute('href', '/en/terms')
+    await expect
+      .element(footer.getByRole('link', { name: 'Privacy' }))
+      .toHaveAttribute('href', '/en/privacy')
+
+    await page.getByRole('button', { name: 'Enter business details manually' }).click()
+    await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
+    await expect.element(page.getByLabelText('Storefront web address')).toBeVisible()
+    await expect.element(page.getByText('.meracikweb.id', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Business type', { exact: true })).toBeVisible()
+    await expect.element(page.getByRole('combobox', { name: /Business type/ })).toBeVisible()
+    await expect.element(page.getByLabelText('Phone number')).toBeVisible()
+
+    await userEvent.fill(page.getByLabelText('Business name'), 'Kopi Nusantara')
+    await page.getByRole('button', { name: 'Switch to Indonesian' }).click()
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    await expect.element(page.getByText('Langkah 2 dari 5 · Detail usaha')).toBeVisible()
+    await expect
+      .element(
+        page.getByRole('heading', { name: 'Siapkan etalase online Anda dalam hitungan menit.' }),
+      )
+      .toBeVisible()
+    await expect.element(page.getByLabelText('Nama Usaha')).toHaveValue('Kopi Nusantara')
+    await expect.element(page.getByLabelText('Alamat Web Etalase')).toHaveValue('kopi-nusantara')
+    await expect.element(page.getByText('Tipe Usaha', { exact: true })).toBeVisible()
+    await expect.element(page.getByRole('combobox', { name: /Tipe Usaha/ })).toBeVisible()
+    await expect.element(page.getByLabelText('Nomor Telepon')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Kembali' }).click()
+    await expect.element(page.getByText('Langkah 1 dari 5 · Penyiapan usaha')).toBeVisible()
+
+    await desktopRender.unmount()
+
+    await page.viewport(390, 844)
+    await renderOnboardingWizard({ initialStep: 2, locale: 'en' })
+    await expect
+      .element(page.getByRole('complementary', { name: 'MeracikWeb platform overview' }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(page.getByText('Set up your online storefront in minutes.'))
+      .not.toBeVisible()
+
+    const mobileHeader = page.getByRole('banner')
+    await expect.element(mobileHeader).toBeVisible()
+    expect(mobileHeader.element().getBoundingClientRect().height).toBe(56)
+    await expect.element(mobileHeader.getByRole('img', { name: 'MeracikWeb' })).toBeVisible()
+    await expect.element(mobileHeader.getByText('2/5')).toBeVisible()
+    await expect.element(mobileHeader.getByRole('group', { name: 'Select language' })).toBeVisible()
   })
 })

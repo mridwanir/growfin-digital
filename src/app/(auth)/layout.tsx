@@ -3,10 +3,7 @@ import type { ReactNode } from 'react'
 import { NextIntlClientProvider } from 'next-intl'
 import { setRequestLocale } from 'next-intl/server'
 import { cookies } from 'next/headers'
-import Link from 'next/link'
 
-import { MeracikWordmark } from '@/components/brand'
-import { LocaleSwitcher } from '@/components/shared/locale-switcher'
 import { Toaster } from '@/components/ui/toast'
 import { rootFontClassName } from '@/lib/fonts'
 import { NEXT_LOCALE_COOKIE, resolveSupportedLocale } from '@/lib/i18n/locales'
@@ -33,6 +30,14 @@ export default async function AuthRootLayout({ children }: { children: ReactNode
               login: messages.auth.login,
               onboarding: messages.auth.onboarding,
               register: messages.auth.register,
+              shell: messages.auth.shell,
+            },
+            billing: {
+              checkout: messages.billing.checkout,
+              planBilling: messages.billing.planBilling,
+              statuses: messages.billing.statuses,
+              tierBadges: messages.billing.tierBadges,
+              tiers: messages.billing.tiers,
             },
             common: {
               validation: messages.common.validation,
@@ -43,14 +48,6 @@ export default async function AuthRootLayout({ children }: { children: ReactNode
             closeLabel={messages.common.toast.closeLabel}
             viewportLabel={messages.common.toast.viewportLabel}
           >
-            <header className="border-separator bg-card border-b">
-              <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-                <Link aria-label={messages.common.brand.name} href="/">
-                  <MeracikWordmark size="md" />
-                </Link>
-                <LocaleSwitcher currentLocale={platformLocale} mode="platform" />
-              </div>
-            </header>
             {children}
           </Toaster>
         </NextIntlClientProvider>

@@ -4,6 +4,7 @@ import {
   deriveUserNameFromEmail,
   generateSlug,
   getLegalRoutesForLocale,
+  getSupportRouteForLocale,
   sanitizePlanHint,
 } from './utils'
 
@@ -77,5 +78,12 @@ describe('getLegalRoutesForLocale', () => {
       privacyHref: '/en/privacy',
       termsHref: '/en/terms',
     })
+  })
+})
+
+describe('getSupportRouteForLocale', () => {
+  it('returns /help for Indonesian and /en/help for English', () => {
+    expect(getSupportRouteForLocale('id')).toBe('/help')
+    expect(getSupportRouteForLocale('en')).toBe('/en/help')
   })
 })

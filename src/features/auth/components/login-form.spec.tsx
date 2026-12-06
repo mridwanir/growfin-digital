@@ -41,12 +41,8 @@ function renderLoginForm(locale: 'id' | 'en' = 'id') {
       locale={locale}
       timeZone="Asia/Jakarta"
       messages={{
-        auth: {
-          login: messages.auth.login,
-        },
-        common: {
-          validation: messages.common.validation,
-        },
+        auth: messages.auth,
+        common: messages.common,
       }}
     >
       <LoginForm />
@@ -55,8 +51,10 @@ function renderLoginForm(locale: 'id' | 'en' = 'id') {
 }
 
 describe('LoginForm component', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks()
+    document.cookie = 'NEXT_LOCALE=; Path=/; Max-Age=0'
+    await page.viewport(1280, 800)
   })
 
   it('renders localized credentials form in Indonesian and English without hardcoded strings', async () => {
@@ -170,8 +168,8 @@ describe('LoginForm component', () => {
           locale="en"
           timeZone="Asia/Jakarta"
           messages={{
-            auth: { login: messages.auth.login },
-            common: { validation: messages.common.validation },
+            auth: messages.auth,
+            common: messages.common,
           }}
         >
           <button type="button" onClick={() => setVisible(prev => !prev)}>
@@ -214,5 +212,98 @@ describe('LoginForm component', () => {
     await page.getByRole('button', { name: 'Toggle activity' }).click()
     await expect.element(page.getByLabelText('Email address')).toHaveValue('')
     await expect.element(page.getByLabelText('Password')).toHaveValue('')
+  })
+
+  it('renders 50/50 split shell on desktop >= lg with borderless form, v1 showcase copy, footer, and no step badge', async () => {
+    await page.viewport(1280, 800)
+    await renderLoginForm('en')
+
+    await expect.element(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/')
+    await expect.element(page.getByRole('group', { name: 'Select language' })).toBeVisible()
+    await expect.element(page.getByText(/Step \d+ of 5/)).not.toBeInTheDocument()
+
+    const showcase = page.getByRole('complementary', { name: 'MeracikWeb platform overview' })
+    await expect.element(showcase).toBeVisible()
+    await expect
+      .element(
+        page.getByRole('heading', { name: 'Manage your storefront and catalog in one place.' }),
+      )
+      .toBeVisible()
+    await expect.element(page.getByText('Raka Aditama · Founder, Kopi Nusantara')).toBeVisible()
+    await expect
+      .element(page.getByText(/daily payout|manage orders|order management|inventory/i))
+      .not.toBeInTheDocument()
+
+    const footer = page.getByRole('contentinfo')
+    await expect.element(footer).toBeVisible()
+    await expect.element(page.getByText('© 2026 MeracikWeb')).toBeVisible()
+    await expect
+      .element(page.getByRole('link', { name: 'Support' }))
+      .toHaveAttribute('href', '/en/help')
+    await expect
+      .element(page.getByRole('link', { name: 'Terms' }))
+      .toHaveAttribute('href', '/en/terms')
+    await expect
+      .element(page.getByRole('link', { name: 'Privacy' }))
+      .toHaveAttribute('href', '/en/privacy')
+  })
+
+  it('hides blue showcase panel on mobile < lg and renders compact 56px header with Back, MeracikWeb mark, and ID | EN switcher', async () => {
+    await page.viewport(390, 844)
+    await renderLoginForm('id')
+
+    const showcase = page.getByRole('complementary', { name: 'Ringkasan platform MeracikWeb' })
+    await expect.element(showcase).not.toBeInTheDocument()
+    await expect
+      .element(page.getByText('Kelola etalase dan katalog Anda di satu tempat.'))
+      .not.toBeVisible()
+
+    const mobileHeader = page.getByRole('banner')
+    await expect.element(mobileHeader).toBeVisible()
+    expect(mobileHeader.element().getBoundingClientRect().height).toBe(56)
+    await expect.element(page.getByRole('img', { name: 'MeracikWeb' })).toBeVisible()
+    await expect.element(page.getByRole('group', { name: 'Pilih bahasa' })).toBeVisible()
+    await expect.element(page.getByText(/^\d\/5$/)).not.toBeInTheDocument()
+  })
+
+  it('switches Platform UI copy between ID and EN via LocaleSwitcher without losing form context', async () => {
+    await page.viewport(1280, 800)
+
+    function LocaleSwitchHarness() {
+      const [locale, setLocale] = useState<'id' | 'en'>('id')
+      mockRefresh.mockImplementation(() => {
+        const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=(id|en)/)
+        if (match?.[1] === 'id' || match?.[1] === 'en') {
+          setLocale(match[1])
+        }
+      })
+      const messages = getTestMessagesForLocale(locale)
+      return (
+        <NextIntlClientProvider
+          locale={locale}
+          timeZone="Asia/Jakarta"
+          messages={{
+            auth: messages.auth,
+            common: messages.common,
+          }}
+        >
+          <LoginForm />
+        </NextIntlClientProvider>
+      )
+    }
+
+    await render(<LocaleSwitchHarness />)
+    await userEvent.fill(page.getByLabelText('Alamat Email'), 'owner@kopinusantara.id')
+
+    await page.getByRole('button', { name: 'Ganti ke English' }).click()
+
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+    await expect.element(page.getByText('Sign in to MeracikWeb')).toBeVisible()
+    await expect
+      .element(
+        page.getByRole('heading', { name: 'Manage your storefront and catalog in one place.' }),
+      )
+      .toBeVisible()
+    await expect.element(page.getByLabelText('Email address')).toHaveValue('owner@kopinusantara.id')
   })
 })

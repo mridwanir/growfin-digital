@@ -54,7 +54,7 @@ declare const messages: {
       unauthorized: 'Akses ditolak. Silakan masuk terlebih dahulu.'
       unexpectedStep1: 'Terjadi kendala saat mendaftarkan akun. Silakan coba lagi.'
       unexpectedStep2: 'Terjadi kendala saat menyimpan informasi bisnis. Silakan coba lagi.'
-      validationFailed: 'Validasi input toko gagal'
+      validationFailed: 'Validasi etalase gagal'
     }
     step1: {
       backButton: 'Kembali'
@@ -79,8 +79,8 @@ declare const messages: {
       mapsPlaceholder: 'https://maps.app.goo.gl/... atau ChIJ...'
       orDivider: 'atau'
       selectCandidate: 'Pilih'
-      stepBadge: 'Siapkan Usaha'
-      stepIndicator: 'Langkah 1 dari 2'
+      stepBadge: 'Penyiapan usaha'
+      stepIndicator: 'Langkah 1 dari 5 · Penyiapan usaha'
       subtitle: 'Impor profil usaha Anda dari Google Maps atau masukkan detailnya secara manual.'
       title: 'Siapkan usaha Anda'
     }
@@ -121,7 +121,7 @@ declare const messages: {
         services: 'Jasa & Layanan'
       }
       categoryEmpty: 'Tidak ada jenis usaha yang cocok.'
-      categoryHint: 'Pilih kategori yang paling sesuai untuk menyesuaikan katalog awal dan etalase Anda.'
+      categoryHint: 'Pilih tipe usaha yang paling sesuai untuk menyiapkan katalog awal etalase Anda.'
       categoryLabel: 'Tipe Usaha'
       categoryPlaceholder: 'Pilih tipe usaha'
       categorySearchLabel: 'Cari tipe usaha'
@@ -163,8 +163,8 @@ declare const messages: {
       phonePlaceholder: '81234567890'
       slugDomainPreview: '{slug}.meracikweb.id'
       slugDomainSuffix: '.meracikweb.id'
-      slugEmptyPreview: 'namatoko.meracikweb.id'
-      slugHint: 'Alamat publik etalase Anda: {domain}/{slug}'
+      slugEmptyPreview: 'usahaanda.meracikweb.id'
+      slugHint: 'Alamat web etalase publik Anda: {slug}.meracikweb.id'
       slugLabel: 'Alamat Web Etalase'
       slugPlaceholder: 'kopi-senja'
       slugPreviewLabel: 'Alamat etalase online Anda:'
@@ -181,13 +181,13 @@ declare const messages: {
         CLOSED_TEMPORARILY: 'Tutup sementara'
         OPERATIONAL: 'Beroperasi'
       }
-      stepBadge: 'Detail Usaha'
-      stepIndicator: 'Langkah 2 dari 2'
+      stepBadge: 'Detail usaha'
+      stepIndicator: 'Langkah 2 dari 5 · Detail usaha'
       submit: 'Buat etalase'
       submitConfirm: 'Konfirmasi & luncurkan etalase'
       submitManual: 'Buat etalase'
       submitting: 'Membuat etalase dan katalog awal Anda...'
-      subtitle: 'Langkah 2 dari 2: Tinjau dan lengkapi detail usaha untuk meluncurkan etalase Anda'
+      subtitle: 'Lengkapi detail usaha di bawah ini untuk menyiapkan etalase online Anda.'
       title: 'Ceritakan tentang usaha Anda'
       transactionIntentAutoHelper: 'Dipilih otomatis untuk {category} — Anda dapat mengubahnya kapan saja.'
       transactionIntentDescription: 'Pilih cara tombol aksi utama melayani pelanggan di etalase Anda.'
@@ -269,6 +269,42 @@ declare const messages: {
     subtitle: 'Daftar untuk mulai membuat etalase online usaha Anda'
     termsLink: 'Syarat & Ketentuan'
     title: 'Buat Akun MeracikWeb'
+  }
+  shell: {
+    back: 'Kembali'
+    footer: {
+      copyright: '© 2026 MeracikWeb'
+      navLabel: 'Tautan bantuan dan legal'
+      privacy: 'Privasi'
+      support: 'Bantuan'
+      terms: 'Syarat & Ketentuan'
+    }
+    mobileStepBadge: '{current}/{total}'
+    showcase: {
+      previewAlt: 'Dasbor merchant MeracikWeb yang menampilkan kunjungan etalase dan pengiriman WhatsApp'
+      quoteAuthor: 'Raka Aditama · Founder, Kopi Nusantara'
+      quoteText: '“MeracikWeb menyatukan etalase, katalog, dan ringkasan pesanan WhatsApp sehingga pelanggan dapat menghubungi kami dengan mudah.”'
+      regionLabel: 'Ringkasan platform MeracikWeb'
+      variants: {
+        login: {
+          headline: 'Kelola etalase dan katalog Anda di satu tempat.'
+          lead: 'Ubah blok etalase, perbarui produk, dan pantau analitik pengunjung dari dasbor Anda.'
+        }
+        register: {
+          headline: 'Pratinjau etalase Anda sebelum dipublikasikan.'
+          lead: 'Simpan draf etalase Anda, sesuaikan katalog, dan pratinjau tampilan pelanggan di ponsel maupun desktop.'
+        }
+        setup: {
+          headline: 'Siapkan etalase online Anda dalam hitungan menit.'
+          lead: 'Masukkan detail usaha Anda sekali untuk menyiapkan katalog, tema etalase, dan alur ringkasan WhatsApp.'
+        }
+      }
+    }
+    steps: {
+      '1': 'Langkah 1 dari 5 · Penyiapan usaha'
+      '2': 'Langkah 2 dari 5 · Detail usaha'
+      '3': 'Langkah 3 dari 5 · Simpan & pratinjau'
+    }
   }
 }
 export default messages

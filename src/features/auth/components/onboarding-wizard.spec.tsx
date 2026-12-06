@@ -275,17 +275,27 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
     expect(fetchSpy).not.toHaveBeenCalled()
 
-    fetchSpy.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          cached: false,
-          profile: SAMPLE_VERIFIED_PROFILE,
-          status: 'resolved',
-          warnings: [],
-        }),
-        { headers: { 'Content-Type': 'application/json' }, status: 200 },
-      ),
-    )
+    fetchSpy.mockImplementation(async input => {
+      const url = getRequestUrl(input)
+      if (url.includes('/api/onboarding/resolve-maps-link')) {
+        return new Response(
+          JSON.stringify({
+            cached: false,
+            profile: SAMPLE_VERIFIED_PROFILE,
+            status: 'resolved',
+            warnings: [],
+          }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      if (url.includes('/api/onboarding/slug-availability')) {
+        return new Response(
+          JSON.stringify({ available: true, reason: null, slug: 'kopi-senja-roastery' }),
+          { headers: { 'Content-Type': 'application/json' }, status: 200 },
+        )
+      }
+      return new Response('{}', { headers: { 'Content-Type': 'application/json' }, status: 200 })
+    })
 
     await userEvent.fill(
       page.getByLabelText('Google Maps link'),
@@ -301,7 +311,10 @@ describe('OnboardingWizard browser mode component', () => {
 
     await page.getByRole('button', { name: 'Import from Google Maps' }).click()
     await expect.element(page.getByText('Step 2 of 5 · Business details')).toBeVisible()
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const resolveMapsCalls = fetchSpy.mock.calls.filter(([input]) =>
+      getRequestUrl(input).includes('/api/onboarding/resolve-maps-link'),
+    )
+    expect(resolveMapsCalls).toHaveLength(1)
   })
 
   it('resolves a Google Maps link, renders Verified Card with imported-hours notice and zero ratings/reviews, omits manual hours/timezone UI, and silently submits inferred timeZone, operatingHours, and normalized 628...', async () => {

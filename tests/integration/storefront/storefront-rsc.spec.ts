@@ -76,9 +76,8 @@ const mockWebsiteData: GeneratedWebsiteData = {
       themeColor: '#00b894',
     },
     operatingHours: {
-      closeTime: '22:00',
-      openTime: '08:00',
-      text: 'Setiap Hari 08:00 - 22:00',
+      raw: 'Setiap Hari 08:00 - 22:00',
+      schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
     themeConfig: {
       fbType: 'DINE_IN',
@@ -748,7 +747,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
           sortOrder: 6,
           content: {
             isOpen: false,
-            schedules: [{ close: '20:00', day: 'monday', open: '08:00' }],
+            schedules: [{ close: '20:00', day: 'monday', isClosed: false, open: '08:00' }],
           },
         },
         {
@@ -921,7 +920,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).not.toContain('Duplicate Candidate Title')
     })
 
-    it('renders OperatingHoursBlock with canonical isClosed as well as legacy closed/isOpen flags', () => {
+    it('renders OperatingHoursBlock with canonical schedules and isClosed flags plus raw fallback', () => {
       const enChrome = getStorefrontChromeLabels('en')
       const markup = renderToStaticMarkup(
         createElement(OperatingHoursBlock, {
@@ -936,8 +935,8 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
               schedules: [
                 { close: '21:00', day: 'monday', isClosed: false, open: '08:00' },
                 { close: '21:00', day: 'tuesday', isClosed: true, open: '08:00' },
-                { close: '21:00', closed: true, day: 'wednesday', open: '08:00' },
-                { close: '21:00', day: 'thursday', isOpen: false, open: '08:00' },
+                { close: '21:00', day: 'wednesday', isClosed: true, open: '08:00' },
+                { close: '21:00', day: 'thursday', isClosed: true, open: '08:00' },
               ],
             },
           },
@@ -975,6 +974,48 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Wednesday')
       expect(markup).toContain('Thursday')
       expect(markup.match(/>Closed</g)?.length).toBeGreaterThanOrEqual(3)
+
+      const rawFallbackMarkup = renderToStaticMarkup(
+        createElement(OperatingHoursBlock, {
+          labels: enChrome.operatingHours,
+          block: {
+            id: 'blk-hours-raw',
+            type: 'operating_hours',
+            isVisible: true,
+            region: 'sections',
+            sortOrder: 1,
+            content: {
+              raw: 'Mon-Sun 09:00 - 20:00',
+            },
+          },
+          tenant: {
+            id: 't-hours-2',
+            name: 'Kopi Senja',
+            address: null,
+            businessType: 'fnb',
+            category: 'Coffee',
+            city: null,
+            createdAt: new Date(),
+            customDomain: null,
+            defaultLocale: 'en',
+            domainActiveUntil: null,
+            googleMapsUrl: null,
+            googlePlaceId: null,
+            googlePlaceTypes: null,
+            logo: null,
+            metadata: null,
+            operatingHours: {},
+            packageTier: 'starter',
+            phone: null,
+            siteActiveUntil: null,
+            slug: 'kopi-senja',
+            status: 'published',
+            transactionIntent: 'direct_order',
+            updatedAt: new Date(),
+          },
+        }),
+      )
+      expect(rawFallbackMarkup).toContain('Mon-Sun 09:00 - 20:00')
     })
 
     it('scopes pickStorefrontIntentChrome strictly to client island slices without RSC block dictionaries', () => {

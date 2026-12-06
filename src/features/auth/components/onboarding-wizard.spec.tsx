@@ -90,13 +90,13 @@ const SAMPLE_VERIFIED_PROFILE: VerifiedBusinessProfile = {
   operatingHours: {
     raw: 'Monday: 08:00 - 22:00',
     schedules: [
-      { close: '22:00', closed: false, day: 'monday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'tuesday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'wednesday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'thursday', open: '08:00' },
-      { close: '23:00', closed: false, day: 'friday', open: '08:00' },
-      { close: '23:00', closed: false, day: 'saturday', open: '09:00' },
-      { close: '', closed: true, day: 'sunday', open: '' },
+      { close: '22:00', day: 'monday', isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'tuesday', isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'wednesday', isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'thursday', isClosed: false, open: '08:00' },
+      { close: '23:00', day: 'friday', isClosed: false, open: '08:00' },
+      { close: '23:00', day: 'saturday', isClosed: false, open: '09:00' },
+      { close: '', day: 'sunday', isClosed: true, open: '' },
     ],
   },
 }
@@ -326,8 +326,8 @@ describe('OnboardingWizard browser mode component', () => {
           schedules: expect.arrayContaining([
             expect.objectContaining({
               close: '22:00',
-              closed: false,
               day: 'monday',
+              isClosed: false,
               open: '08:00',
             }),
           ]),
@@ -955,13 +955,13 @@ describe('OnboardingWizard browser mode component', () => {
           schedules: expect.arrayContaining([
             expect.objectContaining({
               close: '20:00',
-              closed: false,
               day: 'monday',
+              isClosed: false,
               open: '09:30',
             }),
             expect.objectContaining({
-              closed: true,
               day: 'sunday',
+              isClosed: true,
             }),
           ]),
         }),

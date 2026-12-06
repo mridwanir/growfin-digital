@@ -23,7 +23,7 @@ describe('buildUpdateSettingsSchema', () => {
       transactionIntent: 'direct_order',
       operatingHours: {
         isOpen: true,
-        schedules: [{ close: '21:00', closed: false, day: 'monday', open: '08:00' }],
+        schedules: [{ close: '21:00', day: 'monday', isClosed: false, open: '08:00' }],
       },
     })
 
@@ -42,7 +42,7 @@ describe('buildUpdateSettingsSchema', () => {
       transactionIntent: 'direct_order',
       operatingHours: {
         isOpen: true,
-        schedules: [{ close: '21:00', closed: false, day: 'monday', open: '08:00' }],
+        schedules: [{ close: '21:00', day: 'monday', isClosed: false, open: '08:00' }],
       },
     })
   })
@@ -117,5 +117,34 @@ describe('buildUpdateSettingsSchema', () => {
       phone: ['Invalid Indonesian mobile number'],
       transactionIntent: ['Invalid selection'],
     })
+  })
+
+  it('rejects legacy OperatingHours keys (openTime, closeTime, monday..sunday, closed, item isOpen)', () => {
+    const schema = buildUpdateSettingsSchema(
+      createTestLocaleTranslator('en', 'dashboard'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+
+    expect(
+      schema.safeParse({
+        operatingHours: { closeTime: '21:00', openTime: '08:00' },
+      }).success,
+    ).toBe(false)
+    expect(
+      schema.safeParse({
+        operatingHours: {
+          schedules: [{ close: '21:00', closed: false, day: 'monday', open: '08:00' }],
+        },
+      }).success,
+    ).toBe(false)
+    expect(
+      schema.safeParse({
+        operatingHours: {
+          schedules: [
+            { close: '21:00', day: 'monday', isClosed: false, isOpen: true, open: '08:00' },
+          ],
+        },
+      }).success,
+    ).toBe(false)
   })
 })

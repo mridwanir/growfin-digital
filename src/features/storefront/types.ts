@@ -1,10 +1,10 @@
-import type { DailySchedule } from '@/db/schema/auth'
 import type {
   FooterSocialLinks,
   StorefrontBlock,
   StorefrontBlockType,
   StorefrontRegion,
 } from '@/db/schema/storefront'
+import type { DailySchedule } from '@/lib/schemas/operating-hours'
 
 export type { StorefrontBlock, StorefrontBlockType, StorefrontRegion }
 
@@ -87,8 +87,6 @@ export interface OperatingHoursBlockContent {
   schedules?: DailySchedule[]
   raw?: string
   isOpen?: boolean
-  openTime?: string
-  closeTime?: string
   [key: string]: unknown
 }
 

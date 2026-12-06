@@ -1,10 +1,20 @@
+import type { z } from 'zod'
+
 import type {
   Acquisition,
   AnalyticsEvent,
   AnalyticsEventData,
   NewAnalyticsEvent,
 } from './analytics'
-import type { BusinessType, SubscriptionTier, Tenant, TransactionIntent } from './auth'
+import type {
+  BusinessType,
+  DailySchedule,
+  GooglePlaceTypesPayload,
+  OperatingHours,
+  SubscriptionTier,
+  Tenant,
+  TransactionIntent,
+} from './auth'
 import type {
   Category,
   NewCategory,
@@ -13,12 +23,17 @@ import type {
   ProductStatus,
   ProductVariant,
   productVariants,
+  SpecificationItem,
   VariantOption,
   variantOptions,
 } from './catalog'
 import type { NewStorefrontConfig, StorefrontConfig } from './storefront'
 import type { NewSubscriptionPayment, SubscriptionPayment } from './subscription-payments'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { acquisitionSchema, analyticsEventDataSchema } from '@/lib/schemas/analytics'
+import type { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import type { specificationItemSchema } from '@/lib/schemas/catalog'
+import type { operatingHoursSchema } from '@/lib/schemas/operating-hours'
 
 import { getTableColumns } from 'drizzle-orm'
 import { getTableConfig } from 'drizzle-orm/pg-core'
@@ -92,7 +107,16 @@ describe('Organization schema definition (Issue 12)', () => {
 
     expect(columns).toHaveProperty('operatingHours')
     expect(columns.operatingHours.dataType).toBe('object json')
-
+    expectTypeOf<Tenant['operatingHours']>().toEqualTypeOf<z.infer<
+      typeof operatingHoursSchema
+    > | null>()
+    expectTypeOf<Tenant['googlePlaceTypes']>().toEqualTypeOf<z.infer<
+      typeof googlePlaceTypesSchema
+    > | null>()
+    expectTypeOf<OperatingHours>().toEqualTypeOf<z.infer<typeof operatingHoursSchema>>()
+    expectTypeOf<GooglePlaceTypesPayload>().toEqualTypeOf<z.infer<typeof googlePlaceTypesSchema>>()
+    expectTypeOf<keyof DailySchedule>().toEqualTypeOf<'day' | 'open' | 'close' | 'isClosed'>()
+    expectTypeOf<keyof OperatingHours>().toEqualTypeOf<'isOpen' | 'raw' | 'schedules'>()
     expect(columns).toHaveProperty('phone')
     expect(columns).toHaveProperty('city')
     expect(columns).toHaveProperty('address')
@@ -429,6 +453,16 @@ describe('Schema indexes, constraints, and integrity (Issue 21)', () => {
 
     expectTypeOf<AnalyticsEvent['acquisition']>().toEqualTypeOf<Acquisition | null>()
     expectTypeOf<AnalyticsEvent['eventData']>().toEqualTypeOf<AnalyticsEventData | null>()
+    expectTypeOf<AnalyticsEvent['acquisition']>().toEqualTypeOf<z.infer<
+      typeof acquisitionSchema
+    > | null>()
+    expectTypeOf<AnalyticsEvent['eventData']>().toEqualTypeOf<z.infer<
+      typeof analyticsEventDataSchema
+    > | null>()
+    expectTypeOf<Product['specifications']>().toEqualTypeOf<SpecificationItem[] | null>()
+    expectTypeOf<Product['specifications']>().toEqualTypeOf<Array<
+      z.infer<typeof specificationItemSchema>
+    > | null>()
 
     const columns = getTableColumns(analyticsEvents)
     expect(columns.acquisition.dataType).toBe('object json')

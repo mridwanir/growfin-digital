@@ -49,7 +49,7 @@ describe('buildCreateStoreOnboardingSchema', () => {
         types: ['coffee_shop', 'cafe'],
       },
       operatingHours: {
-        schedules: [{ close: '22:00', closed: false, day: 'monday', open: '08:00' }],
+        schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
       },
     })
 
@@ -181,7 +181,7 @@ describe('buildCreateStoreOnboardingSchema', () => {
       slug: 'kopi-uji',
       transactionIntent: 'invalid_intent',
       operatingHours: {
-        schedules: [{ close: '22:00', day: 'monday', open: 800 }],
+        schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: 800 }],
       },
     }
 
@@ -212,6 +212,48 @@ describe('buildCreateStoreOnboardingSchema', () => {
       phone: ['Enter a valid Indonesian mobile number starting with 8 (for example: 81234567890)'],
       transactionIntent: ['Invalid selection'],
     })
+  })
+
+  it('rejects legacy OperatingHours shapes (monday..sunday, openTime/closeTime, closed, item isOpen, Indonesian day)', () => {
+    const schema = buildCreateStoreOnboardingSchema(
+      createTestLocaleTranslator('en', 'auth'),
+      createTestLocaleTranslator('en', 'common'),
+    )
+
+    expect(
+      schema.safeParse(
+        makeValidPayload({
+          operatingHours: { closeTime: '21:00', openTime: '08:00' } as never,
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      schema.safeParse(
+        makeValidPayload({
+          operatingHours: {
+            monday: { close: '21:00', isClosed: false, open: '08:00' },
+          } as never,
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      schema.safeParse(
+        makeValidPayload({
+          operatingHours: {
+            schedules: [{ close: '21:00', closed: false, day: 'monday', open: '08:00' }],
+          } as never,
+        }),
+      ).success,
+    ).toBe(false)
+    expect(
+      schema.safeParse(
+        makeValidPayload({
+          operatingHours: {
+            schedules: [{ close: '21:00', day: 'Senin', isClosed: false, open: '08:00' }],
+          } as never,
+        }),
+      ).success,
+    ).toBe(false)
   })
 })
 

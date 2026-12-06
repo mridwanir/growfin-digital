@@ -14,10 +14,7 @@ import { useTranslations } from 'next-intl'
 import { useMemo } from 'react'
 
 import { normalizeWaNumber } from '@/features/storefront'
-import {
-  hasStructuredWeeklySchedules,
-  normalizeWeeklySchedules,
-} from '@/lib/config/operating-hours'
+import { hasStructuredWeeklySchedules, resolveWeeklySchedules } from '@/lib/config/operating-hours'
 import { toFormFieldErrorsFromIssues } from '@/lib/safe-action-client'
 
 import { buildCreateStoreOnboardingSchema } from '../schemas'
@@ -84,14 +81,14 @@ export function normalizeStep2OperatingHours(
   const raw = typeof hours.raw === 'string' && hours.raw.trim() ? hours.raw.trim() : undefined
 
   if (hasStructuredWeeklySchedules(hours)) {
-    const schedules = normalizeWeeklySchedules(hours)
+    const schedules = resolveWeeklySchedules(hours)
     return {
       isOpen: hours.isOpen ?? true,
       ...(raw ? { raw } : {}),
       schedules: schedules.map(row => ({
         close: row.close,
-        closed: row.closed,
         day: row.day,
+        isClosed: row.isClosed,
         open: row.open,
       })),
     }

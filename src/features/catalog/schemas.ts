@@ -3,6 +3,7 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 import { z } from 'zod'
 
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
+import { buildSpecificationItemSchema } from '@/lib/schemas/catalog'
 
 export const CATALOG_PAGE_SIZE = 20
 export const DEFAULT_LOW_STOCK_THRESHOLD = 15
@@ -125,12 +126,7 @@ export function buildSkuSchema(
     .optional()
 }
 
-export function buildSpecificationItemSchema(tCommon: LocaleTranslator<'common'>) {
-  return z.object({
-    label: requiredTextSchema(tCommon('validation.required'), tCommon),
-    value: requiredTextSchema(tCommon('validation.required'), tCommon),
-  })
-}
+export { buildSpecificationItemSchema }
 
 export function buildVariantOptionSchema(
   tCatalog: LocaleTranslator<'catalog'>,

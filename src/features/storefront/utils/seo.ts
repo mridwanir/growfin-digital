@@ -13,6 +13,7 @@ import type {
   StorefrontConfig,
 } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { Weekday } from '@/lib/schemas/operating-hours'
 
 import { findBusinessPreset } from '@/lib/config/business-types'
 import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
@@ -231,6 +232,53 @@ function resolveSchemaOrgFromGooglePlaceTypes(
   }
   return umbrellaMatch
 }
+const SCHEMA_ORG_DAY_OF_WEEK: Record<Weekday, string> = {
+  friday: 'Friday',
+  monday: 'Monday',
+  saturday: 'Saturday',
+  sunday: 'Sunday',
+  thursday: 'Thursday',
+  tuesday: 'Tuesday',
+  wednesday: 'Wednesday',
+}
+
+function buildOpeningHoursJsonLd(
+  tenantHours: OperatingHours,
+  blockHours?: OperatingHoursSectionContent,
+) {
+  const schedules =
+    Array.isArray(blockHours?.schedules) && blockHours.schedules.length > 0
+      ? blockHours.schedules
+      : (tenantHours.schedules ?? [])
+
+  const grouped = new Map<string, { closes: string; dayOfWeek: string[]; opens: string }>()
+  for (const row of schedules) {
+    if (row.isClosed || !row.open || !row.close) continue
+    const key = `${row.open}|${row.close}`
+    const dayName = SCHEMA_ORG_DAY_OF_WEEK[row.day]
+    if (!dayName) continue
+    const existing = grouped.get(key)
+    if (existing) {
+      existing.dayOfWeek.push(dayName)
+    } else {
+      grouped.set(key, { closes: row.close, dayOfWeek: [dayName], opens: row.open })
+    }
+  }
+
+  if (grouped.size > 0) {
+    return {
+      openingHoursSpecification: Array.from(grouped.values()).map(entry => ({
+        '@type': 'OpeningHoursSpecification',
+        closes: entry.closes,
+        dayOfWeek: entry.dayOfWeek,
+        opens: entry.opens,
+      })),
+    }
+  }
+
+  const rawFallback = blockHours?.raw?.trim() || tenantHours.raw?.trim()
+  return rawFallback ? { openingHours: rawFallback } : {}
+}
 
 export function getLocalBusinessType(input: LocalBusinessTypeInput): string {
   const matchedPreset = findBusinessPreset(input.category)
@@ -367,8 +415,6 @@ export function buildLocalBusinessJsonLd(
   const operatingHours = (tenant.operatingHours as OperatingHours | null) || {}
   const hoursSection = config?.sections?.find(s => s.type === 'operating_hours')
   const hoursContent = hoursSection?.content as OperatingHoursSectionContent | undefined
-  const openTime = hoursContent?.openTime || operatingHours.openTime
-  const closeTime = hoursContent?.closeTime || operatingHours.closeTime
 
   const description =
     footerContent?.tagline ||
@@ -396,25 +442,6 @@ export function buildLocalBusinessJsonLd(
       streetAddress: tenant.address || (tenant.city ? `${tenant.city}, Indonesia` : 'Indonesia'),
     },
     ...(tenant.googleMapsUrl ? { hasMap: tenant.googleMapsUrl } : {}),
-    ...(openTime && closeTime
-      ? {
-          openingHoursSpecification: [
-            {
-              '@type': 'OpeningHoursSpecification',
-              closes: closeTime,
-              opens: openTime,
-              dayOfWeek: [
-                'Monday',
-                'Tuesday',
-                'Wednesday',
-                'Thursday',
-                'Friday',
-                'Saturday',
-                'Sunday',
-              ],
-            },
-          ],
-        }
-      : {}),
+    ...buildOpeningHoursJsonLd(operatingHours, hoursContent),
   }
 }

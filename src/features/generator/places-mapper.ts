@@ -1,17 +1,15 @@
 import type { PlaceTypeClassificationStatus } from './place-types'
-import type {
-  BusinessType,
-  DailySchedule,
-  GooglePlaceTypesPayload,
-  OperatingHours,
-  TransactionIntent,
-} from '@/db/schema/auth'
+import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
+import type { GooglePlaceTypesPayload } from '@/lib/schemas/auth-place-types'
+import type { DailySchedule, OperatingHours } from '@/lib/schemas/operating-hours'
 
 import {
   isIndonesianMobileNumber,
   normalizeWaNumber,
   stripIndonesianPhonePrefix,
 } from '@/features/storefront'
+import { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import { operatingHoursSchema } from '@/lib/schemas/operating-hours'
 
 import { classifyGooglePlaceTypes } from './place-types'
 
@@ -143,8 +141,8 @@ function formatTimePoint(point: GoogleOpeningHoursPoint): string {
 
 function buildDayScheduleMap(
   periods: readonly GoogleOpeningHoursPeriod[],
-): Map<number, { close: string; closed: boolean; open: string }> {
-  const daySchedules = new Map<number, { close: string; closed: boolean; open: string }>()
+): Map<number, { close: string; isClosed: boolean; open: string }> {
+  const daySchedules = new Map<number, { close: string; isClosed: boolean; open: string }>()
   const isAlwaysOpen =
     periods.length === 1 &&
     periods[0].open.day === 0 &&
@@ -154,7 +152,7 @@ function buildDayScheduleMap(
 
   if (isAlwaysOpen) {
     for (const { googleDay } of ORDERED_WEEKDAYS) {
-      daySchedules.set(googleDay, { close: '23:59', closed: false, open: '00:00' })
+      daySchedules.set(googleDay, { close: '23:59', isClosed: false, open: '00:00' })
     }
     return daySchedules
   }
@@ -167,7 +165,7 @@ function buildDayScheduleMap(
 
     daySchedules.set(dayIndex, {
       close: closeTime,
-      closed: false,
+      isClosed: false,
       open: existing && existing.open < openTime ? existing.open : openTime,
     })
   }
@@ -193,25 +191,21 @@ export function normalizeRegularOpeningHours(
 
   const raw = descriptions.length > 0 ? descriptions.join(' | ') : undefined
   if (periods.length === 0) {
-    return { raw }
+    return operatingHoursSchema.parse({ raw })
   }
 
   const daySchedules = buildDayScheduleMap(periods)
-  const schedules: DailySchedule[] = []
-  const result: OperatingHours = raw ? { raw, schedules } : { schedules }
-
-  for (const { googleDay, key } of ORDERED_WEEKDAYS) {
-    const entry = daySchedules.get(googleDay) ?? { close: '', closed: true, open: '' }
-    result[key] = entry
-    schedules.push({
+  const schedules: DailySchedule[] = ORDERED_WEEKDAYS.map(({ googleDay, key }) => {
+    const entry = daySchedules.get(googleDay) ?? { close: '', isClosed: true, open: '' }
+    return {
       close: entry.close,
-      closed: entry.closed,
       day: key,
+      isClosed: entry.isClosed,
       open: entry.open,
-    })
-  }
+    }
+  })
 
-  return result
+  return operatingHoursSchema.parse(raw ? { raw, schedules } : { schedules })
 }
 
 export function normalizeGooglePhoneCandidate(
@@ -243,9 +237,9 @@ export function normalizeGooglePhoneCandidate(
 export function mapGooglePlaceToProfile(place: GooglePlaceApiResponse): VerifiedBusinessProfile {
   const normalizedTypes = (place.types ?? []).map(type => type.trim()).filter(Boolean)
   const primaryType = place.primaryType?.trim() || undefined
-  const googlePlaceTypes: GooglePlaceTypesPayload = primaryType
-    ? { primaryType, types: normalizedTypes }
-    : { types: normalizedTypes }
+  const googlePlaceTypes: GooglePlaceTypesPayload = googlePlaceTypesSchema.parse(
+    primaryType ? { primaryType, types: normalizedTypes } : { types: normalizedTypes },
+  )
 
   const classificationResult = classifyGooglePlaceTypes({
     primaryType,

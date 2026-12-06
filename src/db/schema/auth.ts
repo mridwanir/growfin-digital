@@ -1,5 +1,7 @@
 import type { SubscriptionTier } from '@/features/billing/plans'
 import type { AppLocale } from '@/lib/i18n/locales'
+import type { GooglePlaceTypesPayload } from '@/lib/schemas/auth-place-types'
+import type { DailySchedule, OperatingHours } from '@/lib/schemas/operating-hours'
 
 import {
   boolean,
@@ -13,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 export type StoreStatus = 'draft' | 'published' | 'suspended' | 'locked'
-export type { SubscriptionTier }
+export type { DailySchedule, GooglePlaceTypesPayload, OperatingHours, SubscriptionTier }
 
 export const BUSINESS_TYPES = [
   'fnb',
@@ -31,36 +33,6 @@ export const TRANSACTION_INTENTS = [
   'reservation',
 ] as const
 export type TransactionIntent = (typeof TRANSACTION_INTENTS)[number]
-export interface DailySchedule {
-  day?: string
-  open: string
-  close: string
-  closed?: boolean
-  isClosed?: boolean
-  isOpen?: boolean
-}
-
-export interface OperatingHours {
-  friday?: DailySchedule
-  monday?: DailySchedule
-  saturday?: DailySchedule
-  sunday?: DailySchedule
-  thursday?: DailySchedule
-  tuesday?: DailySchedule
-  wednesday?: DailySchedule
-  closeTime?: string
-  isOpen?: boolean
-  openTime?: string
-  raw?: string
-  schedules?: DailySchedule[]
-  [key: string]: unknown
-}
-
-export interface GooglePlaceTypesPayload {
-  primaryType?: string
-  types: string[]
-}
-
 export const user = pgTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),

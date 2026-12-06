@@ -1,4 +1,4 @@
-import type { BusinessType, OperatingHours, TransactionIntent } from '@/db/schema/auth'
+import type { BusinessType, TransactionIntent } from '@/db/schema/auth'
 import type { BrandingContent, ThemeConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
@@ -6,6 +6,8 @@ import { z } from 'zod'
 
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { specificationItemSchema } from '@/lib/schemas/catalog'
+import { operatingHoursSchema } from '@/lib/schemas/operating-hours'
 
 export interface StorefrontSeedInput {
   address?: string | null
@@ -172,17 +174,9 @@ const generatedProductSchema = z.object({
   imageUrl: z.string().nullable().optional(),
   originalPrice: numericPriceSchema.nullable().optional(),
   sortOrder: z.number().int().optional().default(0),
+  specifications: z.array(specificationItemSchema).optional().default([]),
   stock: z.number().int().nullable().optional(),
   variants: z.array(generatedVariantSchema).optional().default([]),
-  specifications: z
-    .array(
-      z.object({
-        label: z.string().trim(),
-        value: z.string().trim(),
-      }),
-    )
-    .optional()
-    .default([]),
 })
 
 const generatedCategorySchema = z.object({
@@ -199,7 +193,7 @@ const generatedBusinessMetadataSchema = z.object({
   city: z.string().trim().optional().default(''),
   defaultLocale: z.enum(SUPPORTED_LOCALES).optional(),
   googleMapsUrl: z.string().trim().optional(),
-  operatingHours: z.custom<OperatingHours>().optional().default({}),
+  operatingHours: operatingHoursSchema.optional().default({}),
   phone: z.string().trim().optional().default(''),
   tagline: z.string().trim().optional(),
   themeConfig: z.custom<ThemeConfig>().optional().default({}),

@@ -11,6 +11,7 @@ import {
   ENTERPRISE_PLACE_FIELD_MASK,
   generateCategorySlug,
   generatedSeedSchema,
+  generatedWebsiteSchema,
   generateRequestSchema,
   generateTenantSlug,
   lookupGoogleMapsBusiness,
@@ -455,6 +456,39 @@ describe('Generator feature slice - domain unit logic', () => {
       expect(slugAvailabilityQuerySchema.safeParse({ slug: '' }).success).toBe(false)
       expect(slugAvailabilityQuerySchema.safeParse({ slug: 'INVALID SLUG' }).success).toBe(false)
       expect(slugAvailabilityQuerySchema.safeParse({ slug: 'a'.repeat(51) }).success).toBe(false)
+    })
+  })
+
+  describe('generatedWebsiteSchema', () => {
+    it('validates canonical OperatingHours and SpecificationItem while rejecting legacy OperatingHours keys', () => {
+      const valid = generatedWebsiteSchema.safeParse({
+        categories: [{ name: 'Coffee' }],
+        business: {
+          name: 'Kopi Senja',
+          operatingHours: {
+            isOpen: true,
+            schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
+          },
+        },
+        products: [
+          {
+            name: 'Espresso',
+            basePrice: 20000,
+            specifications: [{ label: 'Origin', value: 'Gayo' }],
+          },
+        ],
+      })
+      expect(valid.success).toBe(true)
+
+      const legacy = generatedWebsiteSchema.safeParse({
+        categories: [{ name: 'Coffee' }],
+        products: [{ name: 'Espresso', basePrice: 20000 }],
+        business: {
+          name: 'Kopi Senja',
+          operatingHours: { closeTime: '22:00', openTime: '08:00' },
+        },
+      })
+      expect(legacy.success).toBe(false)
     })
   })
 })

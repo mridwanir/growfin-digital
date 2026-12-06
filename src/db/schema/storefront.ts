@@ -64,8 +64,6 @@ export interface OperatingHoursSectionContent {
   description?: string
   raw?: string
   isOpen?: boolean
-  openTime?: string
-  closeTime?: string
   schedules?: DailySchedule[]
   [key: string]: unknown
 }

@@ -53,10 +53,9 @@ beforeAll(async () => {
     transactionIntent: 'direct_order',
     userId: mockUserId,
     operatingHours: {
-      closeTime: '21:00',
       isOpen: true,
-      openTime: '08:00',
       raw: '08:00 - 21:00',
+      schedules: [{ close: '21:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
   })
 })
@@ -152,13 +151,13 @@ describe('updateTenantSettingsAction seam', () => {
     )
 
     const weeklySchedules = [
-      { close: '21:00', closed: false, day: 'monday', open: '08:00' },
-      { close: '21:00', closed: false, day: 'tuesday', open: '08:00' },
-      { close: '21:00', closed: false, day: 'wednesday', open: '08:00' },
-      { close: '21:00', closed: false, day: 'thursday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'friday', open: '08:00' },
-      { close: '22:00', closed: false, day: 'saturday', open: '09:00' },
-      { close: '18:00', closed: true, day: 'sunday', open: '09:00' },
+      { close: '21:00', day: 'monday' as const, isClosed: false, open: '08:00' },
+      { close: '21:00', day: 'tuesday' as const, isClosed: false, open: '08:00' },
+      { close: '21:00', day: 'wednesday' as const, isClosed: false, open: '08:00' },
+      { close: '21:00', day: 'thursday' as const, isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'friday' as const, isClosed: false, open: '08:00' },
+      { close: '22:00', day: 'saturday' as const, isClosed: false, open: '09:00' },
+      { close: '18:00', day: 'sunday' as const, isClosed: true, open: '09:00' },
     ]
 
     const payload = {
@@ -238,8 +237,8 @@ describe('updateTenantSettingsAction seam', () => {
           schedules: expect.arrayContaining([
             expect.objectContaining({
               close: '21:00',
-              closed: false,
               day: 'monday',
+              isClosed: false,
               open: '08:00',
             }),
           ]),

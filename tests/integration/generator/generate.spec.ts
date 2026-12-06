@@ -99,9 +99,8 @@ const mockWebsiteOutput: GeneratedWebsiteData = generatedWebsiteSchema.parse({
       tagline: 'Secangkir Kopi Terbaik di Jakarta',
     },
     operatingHours: {
-      closeTime: '22:00',
-      openTime: '08:00',
       raw: 'Senin - Minggu: 08:00 - 22:00',
+      schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
     },
     themeConfig: {
       fbType: 'DINE_IN',

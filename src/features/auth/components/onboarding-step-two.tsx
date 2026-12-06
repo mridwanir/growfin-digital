@@ -32,8 +32,8 @@ import { stripIndonesianPhonePrefix } from '@/features/storefront'
 import { findBusinessPreset, OTHER_BUSINESS_CATEGORY } from '@/lib/config/business-types'
 import {
   hasStructuredWeeklySchedules,
-  normalizeWeekdayKey,
-  normalizeWeeklySchedules,
+  isWeekday,
+  resolveWeeklySchedules,
   WEEKDAY_KEYS,
 } from '@/lib/config/operating-hours'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
@@ -208,14 +208,14 @@ function Step2OperatingHoursSection({
             : undefined
 
         const handleEnableOperatingHours = () => {
-          const initial = normalizeWeeklySchedules(operatingHours)
+          const initial = resolveWeeklySchedules(operatingHours)
           operatingHoursField.handleChange({
             isOpen: operatingHours?.isOpen ?? true,
             ...(rawSummary ? { raw: rawSummary } : {}),
             schedules: initial.map(row => ({
               close: row.close,
-              closed: row.closed,
               day: row.day,
+              isClosed: row.isClosed,
               open: row.open,
             })),
           })
@@ -245,14 +245,16 @@ function Step2OperatingHoursSection({
             {hasHoursEditor ? (
               <div className="divide-separator border-subtle divide-y rounded-lg border">
                 {schedules.map((row, index) => {
-                  const weekdayKey = normalizeWeekdayKey(row.day) ?? WEEKDAY_KEYS[index] ?? 'monday'
+                  const weekdayKey = isWeekday(row.day)
+                    ? row.day
+                    : (WEEKDAY_KEYS[index] ?? 'monday')
                   const dayLabel = t(getWeekdayLabelKey(weekdayKey))
                   return (
                     <div
                       key={weekdayKey}
                       className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <form.Field name={`operatingHours.schedules[${index}].closed`}>
+                      <form.Field name={`operatingHours.schedules[${index}].isClosed`}>
                         {closedField => {
                           const isClosed = Boolean(closedField.state.value)
                           return (

@@ -7,6 +7,8 @@ import type { BrandingContent } from '@/db/schema/storefront'
 import { cn } from 'cn'
 import { ArrowRight, ShoppingBag } from 'lucide-react'
 
+import { summarizeOperatingHours } from '@/lib/config/operating-hours'
+
 import { resolveTenantWhatsAppNumber } from '../utils/whatsapp-client'
 
 export interface HeroBlockProps {
@@ -42,9 +44,7 @@ export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) 
   const showOperationalBadge = block.content?.showOperationalBadge ?? true
 
   const isOpen = operatingHours.isOpen !== false
-  const openTime = operatingHours.openTime || '08:00'
-  const closeTime = operatingHours.closeTime || '21:00'
-  const hoursText = operatingHours.raw || `${openTime} - ${closeTime}`
+  const hoursText = summarizeOperatingHours(operatingHours)
 
   const waNumber = resolveTenantWhatsAppNumber(tenant)
   const secondaryHref = waNumber ? `https://wa.me/${waNumber}` : '#operating-hours'
@@ -73,7 +73,11 @@ export function HeroBlock({ block, tenant, labels, className }: HeroBlockProps) 
                 )}
               />
               <span>
-                {isOpen ? `${resolvedLabels.openNow} • ${hoursText}` : resolvedLabels.closed}
+                {isOpen
+                  ? hoursText
+                    ? `${resolvedLabels.openNow} • ${hoursText}`
+                    : resolvedLabels.openNow
+                  : resolvedLabels.closed}
               </span>
             </div>
           )}

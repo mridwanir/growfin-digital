@@ -2,6 +2,8 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { z } from 'zod'
 
+import { buildDailyScheduleSchema } from '@/lib/schemas/operating-hours'
+
 export const STOREFRONT_REGIONS = ['header', 'sections', 'footer'] as const
 export const StorefrontRegionSchema = z.enum(STOREFRONT_REGIONS)
 
@@ -87,18 +89,7 @@ function buildContentSchemas(tCommon?: LocaleTranslator<'common'>) {
     err.object,
   )
 
-  const dailyScheduleSchema = z.object(
-    {
-      close: z.string(err.string),
-      isClosed: z.boolean(err.boolean).optional(),
-      open: z.string(err.string),
-      day: z.enum(
-        ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'],
-        err.invalidValue,
-      ),
-    },
-    err.object,
-  )
+  const dailyScheduleSchema = buildDailyScheduleSchema(tCommon)
 
   const footerSocialLinksSchema = z
     .object(
@@ -229,10 +220,8 @@ function buildContentSchemas(tCommon?: LocaleTranslator<'common'>) {
   const operatingHoursBlockContentSchema = z
     .object(
       {
-        closeTime: z.string(err.string).optional(),
         description: z.string(err.string).optional(),
         isOpen: z.boolean(err.boolean).optional(),
-        openTime: z.string(err.string).optional(),
         raw: z.string(err.string).optional(),
         schedules: z.array(dailyScheduleSchema, err.array).optional(),
         title: z.string(err.string).optional(),

@@ -2,6 +2,8 @@ import type { NextRequest } from 'next/server'
 
 import type { Acquisition } from './types'
 
+import { acquisitionSchema } from '@/lib/schemas/analytics'
+
 import 'server-only'
 
 export function parseAcquisition(request: NextRequest, event: string): Acquisition | null {
@@ -54,5 +56,9 @@ export function parseAcquisition(request: NextRequest, event: string): Acquisiti
     acquisition.referrer = externalReferrer
   }
 
-  return Object.keys(acquisition).length > 0 ? acquisition : null
+  if (Object.keys(acquisition).length === 0) {
+    return null
+  }
+  const parsed = acquisitionSchema.safeParse(acquisition)
+  return parsed.success ? parsed.data : null
 }

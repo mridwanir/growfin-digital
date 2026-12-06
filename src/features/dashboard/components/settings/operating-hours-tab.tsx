@@ -2,7 +2,7 @@
 
 import type { TenantSettingsData } from '../settings-client'
 import type { TenantSettings } from '@/features/dashboard/types'
-import type { NormalizedDailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
+import type { DailySchedule, WeekdayKey } from '@/lib/config/operating-hours'
 
 import { Clock, Loader2, Save } from 'lucide-react'
 import { useTranslations } from 'next-intl'
@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { normalizeWeeklySchedules } from '@/lib/config/operating-hours'
+import { resolveWeeklySchedules } from '@/lib/config/operating-hours'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { updateTenantSettingsAction } from '../../actions'
@@ -31,14 +31,14 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
   const [temporarilyClosed, setTemporarilyClosed] = useState(
     tenant.operatingHours?.isOpen === false,
   )
-  const [schedules, setSchedules] = useState<NormalizedDailySchedule[]>(() =>
-    normalizeWeeklySchedules(tenant.operatingHours),
+  const [schedules, setSchedules] = useState<DailySchedule[]>(() =>
+    resolveWeeklySchedules(tenant.operatingHours),
   )
   const [isPending, startTransition] = useTransition()
 
   const handleUpdateSchedule = (
     dayKey: WeekdayKey,
-    patch: Partial<Pick<NormalizedDailySchedule, 'close' | 'closed' | 'open'>>,
+    patch: Partial<Pick<DailySchedule, 'close' | 'isClosed' | 'open'>>,
   ) => {
     setSchedules(prev => prev.map(row => (row.day === dayKey ? { ...row, ...patch } : row)))
   }
@@ -52,8 +52,8 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
           isOpen: !temporarilyClosed,
           schedules: schedules.map(row => ({
             close: row.close,
-            closed: row.closed,
             day: row.day,
+            isClosed: row.isClosed,
             open: row.open,
           })),
         },
@@ -110,18 +110,18 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
                     <div className="flex items-center gap-2">
                       <Switch
                         aria-label={`${dayLabel} ${t('settings.hours.closedDayLabel')}`}
-                        checked={row.closed}
+                        checked={row.isClosed}
                         id={`closed-${row.day}`}
                         size="sm"
                         onCheckedChange={checked =>
-                          handleUpdateSchedule(row.day, { closed: checked })
+                          handleUpdateSchedule(row.day, { isClosed: checked })
                         }
                       />
                       <Label
                         className="text-secondary cursor-pointer text-xs font-medium"
                         htmlFor={`closed-${row.day}`}
                       >
-                        {row.closed
+                        {row.isClosed
                           ? t('settings.hours.closedDayLabel')
                           : t('settings.hours.openDayLabel')}
                       </Label>
@@ -132,7 +132,7 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
                     <Input
                       aria-label={`${dayLabel} ${t('settings.hours.openLabel')}`}
                       className="w-full tabular-nums sm:w-40"
-                      disabled={row.closed}
+                      disabled={row.isClosed}
                       type="time"
                       value={row.open}
                       onChange={e => handleUpdateSchedule(row.day, { open: e.target.value })}
@@ -141,7 +141,7 @@ export function OperatingHoursTab({ onSaveError, onSaveSuccess, tenant }: Operat
                     <Input
                       aria-label={`${dayLabel} ${t('settings.hours.closeLabel')}`}
                       className="w-full tabular-nums sm:w-40"
-                      disabled={row.closed}
+                      disabled={row.isClosed}
                       type="time"
                       value={row.close}
                       onChange={e => handleUpdateSchedule(row.day, { close: e.target.value })}

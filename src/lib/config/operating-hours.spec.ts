@@ -3,60 +3,71 @@ import { describe, expect, it } from 'vitest'
 import {
   buildOperatingHoursPayload,
   hasStructuredWeeklySchedules,
-  normalizeWeeklySchedules,
+  isWeekday,
+  resolveWeeklySchedules,
+  summarizeOperatingHours,
   WEEKDAY_KEYS,
 } from './operating-hours'
 
 describe('operating-hours config', () => {
-  it('normalizes missing hours into Monday-Sunday defaults and detects absence', () => {
+  it('detects structured weekly schedules and fills missing days with canonical defaults', () => {
     expect(hasStructuredWeeklySchedules(null)).toBe(false)
+    expect(hasStructuredWeeklySchedules({})).toBe(false)
     expect(hasStructuredWeeklySchedules({ raw: 'Mon-Fri 09:00-17:00' })).toBe(false)
+    expect(hasStructuredWeeklySchedules({ isOpen: false })).toBe(false)
 
-    const normalized = normalizeWeeklySchedules(null)
-    expect(normalized).toHaveLength(7)
-    expect(normalized.map(item => item.day)).toEqual([...WEEKDAY_KEYS])
-    expect(normalized[0]).toEqual({
+    const resolved = resolveWeeklySchedules(null)
+    expect(resolved).toHaveLength(7)
+    expect(resolved.map(item => item.day)).toEqual([...WEEKDAY_KEYS])
+    expect(resolved[0]).toEqual({
       close: '21:00',
-      closed: false,
       day: 'monday',
+      isClosed: false,
       open: '08:00',
     })
   })
 
-  it('normalizes Indonesian weekday aliases, closed days, and Google Places schedules', () => {
+  it('resolves canonical schedules preserving isClosed and open/close times', () => {
     const hours = {
-      thursday: { close: '20:00', isOpen: false, open: '10:00' },
+      isOpen: true,
       schedules: [
-        { close: '17:00', closed: false, day: 'Senin', open: '09:00' },
-        { close: '', closed: true, day: 'Minggu', open: '' },
+        { close: '17:00', day: 'monday' as const, isClosed: false, open: '09:00' },
+        { close: '', day: 'sunday' as const, isClosed: true, open: '' },
       ],
     }
 
     expect(hasStructuredWeeklySchedules(hours)).toBe(true)
 
-    const normalized = normalizeWeeklySchedules(hours)
-    expect(normalized.find(row => row.day === 'monday')).toEqual({
+    const resolved = resolveWeeklySchedules(hours)
+    expect(resolved.find(row => row.day === 'monday')).toEqual({
       close: '17:00',
-      closed: false,
       day: 'monday',
+      isClosed: false,
       open: '09:00',
     })
-    expect(normalized.find(row => row.day === 'thursday')).toEqual({
-      close: '20:00',
-      closed: true,
-      day: 'thursday',
-      open: '10:00',
-    })
-    expect(normalized.find(row => row.day === 'sunday')).toEqual({
+    expect(resolved.find(row => row.day === 'tuesday')).toEqual({
       close: '21:00',
-      closed: true,
-      day: 'sunday',
+      day: 'tuesday',
+      isClosed: false,
       open: '08:00',
+    })
+    expect(resolved.find(row => row.day === 'sunday')).toEqual({
+      close: '',
+      day: 'sunday',
+      isClosed: true,
+      open: '',
     })
   })
 
-  it('builds OperatingHours payloads preserving optional raw text', () => {
-    const schedules = normalizeWeeklySchedules(null)
+  it('validates canonical weekday keys without Indonesian aliases', () => {
+    expect(isWeekday('monday')).toBe(true)
+    expect(isWeekday('sunday')).toBe(true)
+    expect(isWeekday('senin')).toBe(false)
+    expect(isWeekday('Senin')).toBe(false)
+  })
+
+  it('builds canonical OperatingHours payloads and summarizes schedules with raw fallback', () => {
+    const schedules = resolveWeeklySchedules(null)
     const payload = buildOperatingHoursPayload(schedules, {
       isOpen: true,
       raw: 'Senin - Minggu: 08:00 - 21:00',
@@ -65,5 +76,20 @@ describe('operating-hours config', () => {
     expect(payload.isOpen).toBe(true)
     expect(payload.raw).toBe('Senin - Minggu: 08:00 - 21:00')
     expect(payload.schedules).toHaveLength(7)
+    expect(payload.schedules?.[0]).toEqual({
+      close: '21:00',
+      day: 'monday',
+      isClosed: false,
+      open: '08:00',
+    })
+
+    expect(summarizeOperatingHours(payload)).toBe('08:00 - 21:00')
+    expect(
+      summarizeOperatingHours({
+        raw: 'Mon-Fri 09:00-17:00',
+        schedules: [{ close: '', day: 'monday', isClosed: true, open: '' }],
+      }),
+    ).toBe('Mon-Fri 09:00-17:00')
+    expect(summarizeOperatingHours({})).toBe('')
   })
 })

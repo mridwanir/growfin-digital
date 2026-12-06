@@ -166,7 +166,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         phone: '081234567890',
         slug: invalidSlug,
         operatingHours: {
-          schedules: [{ close: '22:00', day: 'monday', open: 800 as never }],
+          schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: 800 as never }],
         },
       })
 
@@ -416,7 +416,8 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         slug,
         transactionIntent: 'direct_order',
         operatingHours: {
-          monday: { close: '22:00', isOpen: true, open: '08:00' },
+          isOpen: true,
+          schedules: [{ close: '22:00', day: 'monday', isClosed: false, open: '08:00' }],
         },
       })
 

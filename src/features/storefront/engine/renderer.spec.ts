@@ -45,9 +45,11 @@ function createRendererTenant(overrides: Partial<Tenant> = {}): Tenant {
     transactionIntent: 'direct_order',
     updatedAt: new Date(),
     operatingHours: {
-      closeTime: '22:00',
       isOpen: true,
-      openTime: '08:00',
+      schedules: [
+        { close: '22:00', day: 'monday', isClosed: false, open: '08:00' },
+        { close: '', day: 'sunday', isClosed: true, open: '' },
+      ],
     },
     ...overrides,
   }
@@ -96,6 +98,7 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
     expect(markup).toContain('Kopi Susu Gula Aren')
     expect(markup).toContain('data-slot="storefront-layout-shell"')
     expect(markup).toContain('data-theme="roast-craft"')
+    expect(markup).toContain('08:00 - 22:00')
   })
 
   it('renders Retail tenant storefront using the same RoastCraftRenderer without businessType coupling', () => {

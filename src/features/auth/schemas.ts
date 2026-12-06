@@ -6,6 +6,8 @@ import { z } from 'zod'
 import { isIndonesianMobileNumber } from '@/features/storefront'
 import { TENANT_SLUG_REGEX } from '@/lib/config/routing'
 import { SUPPORTED_LOCALES } from '@/lib/i18n/locales'
+import { buildGooglePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
+import { buildOperatingHoursSchema } from '@/lib/schemas/operating-hours'
 
 export const BUSINESS_TYPE_VALUES = [
   'fnb',
@@ -31,67 +33,6 @@ function createTypeError(
     issue.input === undefined
       ? (requiredMessage ?? tCommon('validation.required'))
       : tCommon('validation.invalidType', { expected })
-}
-
-function buildGooglePlaceTypesSchema(tCommon: LocaleTranslator<'common'>) {
-  const stringError = createTypeError(tCommon, 'string')
-  const requiredMessage = tCommon('validation.required')
-
-  return z.object(
-    {
-      primaryType: z.string({ error: stringError }).trim().min(1, requiredMessage).optional(),
-      types: z.array(z.string({ error: stringError }).trim().min(1, requiredMessage), {
-        error: createTypeError(tCommon, 'array'),
-      }),
-    },
-    { error: createTypeError(tCommon, 'object') },
-  )
-}
-
-function buildDailyScheduleSchema(tCommon: LocaleTranslator<'common'>) {
-  const stringError = createTypeError(tCommon, 'string')
-  const booleanError = createTypeError(tCommon, 'boolean')
-
-  return z.object(
-    {
-      close: z.string({ error: stringError }).trim(),
-      closed: z.boolean({ error: booleanError }).optional(),
-      isOpen: z.boolean({ error: booleanError }).optional(),
-      open: z.string({ error: stringError }).trim(),
-      day: z
-        .string({ error: stringError })
-        .trim()
-        .min(1, tCommon('validation.required'))
-        .optional(),
-    },
-    { error: createTypeError(tCommon, 'object') },
-  )
-}
-
-function buildOperatingHoursSchema(tCommon: LocaleTranslator<'common'>) {
-  const stringError = createTypeError(tCommon, 'string')
-  const booleanError = createTypeError(tCommon, 'boolean')
-  const dailyScheduleSchema = buildDailyScheduleSchema(tCommon)
-
-  return z.object(
-    {
-      closeTime: z.string({ error: stringError }).trim().optional(),
-      friday: dailyScheduleSchema.optional(),
-      isOpen: z.boolean({ error: booleanError }).optional(),
-      monday: dailyScheduleSchema.optional(),
-      openTime: z.string({ error: stringError }).trim().optional(),
-      raw: z.string({ error: stringError }).trim().optional(),
-      saturday: dailyScheduleSchema.optional(),
-      sunday: dailyScheduleSchema.optional(),
-      thursday: dailyScheduleSchema.optional(),
-      tuesday: dailyScheduleSchema.optional(),
-      wednesday: dailyScheduleSchema.optional(),
-      schedules: z
-        .array(dailyScheduleSchema, { error: createTypeError(tCommon, 'array') })
-        .optional(),
-    },
-    { error: createTypeError(tCommon, 'object') },
-  )
 }
 
 export function buildCreateStoreOnboardingSchema(

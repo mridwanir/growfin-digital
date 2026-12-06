@@ -41,7 +41,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
 import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getThemeManifest, ROAST_CRAFT_MANIFEST } from '@/features/storefront'
-import { normalizeWeekdayKey, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
+import { isWeekday, WEEKDAY_KEYS } from '@/lib/config/operating-hours'
 
 import { useEditorActions, useEditorStore, useSelectedBlock } from './context'
 
@@ -174,13 +174,9 @@ function normalizeSchedules(raw: unknown): CanonicalDailySchedule[] {
   if (!Array.isArray(raw)) return []
   return raw.map(item => {
     const record = readBlockRecord(item)
-    const normalizedDay = normalizeWeekdayKey(readString(record, 'day')) ?? 'monday'
-    const isClosed =
-      record.isClosed !== undefined
-        ? Boolean(record.isClosed)
-        : record.closed !== undefined
-          ? Boolean(record.closed)
-          : record.isOpen === false
+    const rawDay = readString(record, 'day')
+    const normalizedDay = isWeekday(rawDay) ? rawDay : 'monday'
+    const isClosed = Boolean(record.isClosed)
     const open = readString(record, 'open') || '08:00'
     const close = readString(record, 'close') || '21:00'
     return {
@@ -1129,8 +1125,8 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
                       items={weekdayItems}
                       value={schedule.day}
                       onValueChange={value => {
-                        const normalizedDay = normalizeWeekdayKey(value ?? undefined)
-                        if (!normalizedDay) return
+                        if (!isWeekday(value ?? undefined)) return
+                        const normalizedDay = value as WeekdayKey
                         const next = [...schedules]
                         next[index] = { ...schedule, day: normalizedDay }
                         updateBlockContent<OperatingHoursBlockContent>(selectedBlock.id, {

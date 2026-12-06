@@ -2,9 +2,9 @@
 
 import type { ProductFormApi } from './use-product-form'
 
-import { Layers, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Layers, Plus, Trash2 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -37,9 +37,13 @@ interface VariantOptionRowProps {
   disabled: boolean
   form: ProductFormApi
   groupId: string
+  isFirst: boolean
+  isLast: boolean
   onDeleteOption: () => void
+  onMoveOption: (direction: 'down' | 'up') => void
   optionIndex: number
   optionKey: string
+  registerMoveButtonRef: (direction: 'down' | 'up', element: HTMLButtonElement | null) => void
   trimmedVariantName: string
   variantIndex: number
 }
@@ -48,9 +52,13 @@ function VariantOptionRow({
   disabled,
   form,
   groupId,
+  isFirst,
+  isLast,
   onDeleteOption,
+  onMoveOption,
   optionIndex,
   optionKey,
+  registerMoveButtonRef,
   trimmedVariantName,
   variantIndex,
 }: VariantOptionRowProps) {
@@ -61,6 +69,22 @@ function VariantOptionRow({
   const optionErrorId = `${groupId}-option-${optionKey}-label-error`
   const priceInputId = `${groupId}-option-${optionKey}-price`
   const priceErrorId = `${groupId}-option-${optionKey}-price-error`
+  const moveOptionUpAria = trimmedVariantName
+    ? tCatalog('variantsBuilder.moveOptionUpAria', {
+        index: String(optionIndex + 1),
+        variant: trimmedVariantName,
+      })
+    : tCatalog('variantsBuilder.moveOptionUpUnnamedAria', {
+        index: String(optionIndex + 1),
+      })
+  const moveOptionDownAria = trimmedVariantName
+    ? tCatalog('variantsBuilder.moveOptionDownAria', {
+        index: String(optionIndex + 1),
+        variant: trimmedVariantName,
+      })
+    : tCatalog('variantsBuilder.moveOptionDownUnnamedAria', {
+        index: String(optionIndex + 1),
+      })
   const deleteOptionAria = trimmedVariantName
     ? tCatalog('variantsBuilder.deleteOptionAria', {
         index: String(optionIndex + 1),
@@ -69,7 +93,6 @@ function VariantOptionRow({
     : tCatalog('variantsBuilder.deleteOptionUnnamedAria', {
         index: String(optionIndex + 1),
       })
-
   return (
     <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_11rem_auto]">
       <form.Field name={`variants[${variantIndex}].options[${optionIndex}].label`}>
@@ -141,12 +164,36 @@ function VariantOptionRow({
         }}
       </form.Field>
 
-      <div className="flex items-end sm:pt-7">
+      <div className="flex items-end gap-3 sm:pt-7">
+        <Button
+          ref={el => registerMoveButtonRef('up', el)}
+          aria-label={moveOptionUpAria}
+          className="text-secondary hover:text-primary"
+          disabled={disabled || isFirst}
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+          onClick={() => onMoveOption('up')}
+        >
+          <ArrowUp aria-hidden="true" />
+        </Button>
+        <Button
+          ref={el => registerMoveButtonRef('down', el)}
+          aria-label={moveOptionDownAria}
+          className="text-secondary hover:text-primary"
+          disabled={disabled || isLast}
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+          onClick={() => onMoveOption('down')}
+        >
+          <ArrowDown aria-hidden="true" />
+        </Button>
         <Button
           aria-label={deleteOptionAria}
           className="text-secondary hover:text-primary"
           disabled={disabled}
-          size="icon"
+          size="icon-sm"
           type="button"
           variant="ghost"
           onClick={onDeleteOption}
@@ -162,6 +209,7 @@ interface VariantGroupCardProps {
   baseId: string
   disabled: boolean
   form: ProductFormApi
+  onAnnounce: (message: string) => void
   onRemoveVariant: () => void
   variantIndex: number
   variantKey: string
@@ -171,17 +219,26 @@ function VariantGroupCard({
   baseId,
   disabled,
   form,
+  onAnnounce,
   onRemoveVariant,
   variantIndex,
   variantKey,
 }: VariantGroupCardProps) {
   const tCatalog = useTranslations('catalog')
+  const moveButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
+  const pendingFocusRef = useRef<{ key: string; direction: 'down' | 'up' } | null>(null)
   const groupId = `${baseId}-variant-${variantKey}`
   const nameInputId = `${groupId}-name`
   const nameErrorId = `${groupId}-name-error`
   const requiredSwitchId = `${groupId}-required`
   const optionsErrorId = `${groupId}-options-error`
 
+  useEffect(() => {
+    const pending = pendingFocusRef.current
+    if (!pending) return
+    pendingFocusRef.current = null
+    moveButtonRefs.current.get(`${pending.key}:${pending.direction}`)?.focus()
+  })
   return (
     <div className="border-subtle bg-card flex flex-col gap-4 rounded-md border p-4">
       <form.Field name={`variants[${variantIndex}].name`}>
@@ -270,6 +327,8 @@ function VariantGroupCard({
                               disabled={disabled}
                               form={form}
                               groupId={groupId}
+                              isFirst={optionIndex === 0}
+                              isLast={optionIndex === options.length - 1}
                               optionIndex={optionIndex}
                               optionKey={option._key}
                               trimmedVariantName={trimmedName}
@@ -277,6 +336,50 @@ function VariantGroupCard({
                               onDeleteOption={() => {
                                 if (!disabled) {
                                   void optionsField.removeValue(optionIndex)
+                                }
+                              }}
+                              onMoveOption={direction => {
+                                if (disabled) {
+                                  return
+                                }
+                                const targetIndex =
+                                  direction === 'up' ? optionIndex - 1 : optionIndex + 1
+                                if (targetIndex < 0 || targetIndex >= options.length) {
+                                  return
+                                }
+                                if (targetIndex === 0) {
+                                  pendingFocusRef.current = {
+                                    key: option._key,
+                                    direction: 'down',
+                                  }
+                                } else if (targetIndex === options.length - 1) {
+                                  pendingFocusRef.current = {
+                                    key: option._key,
+                                    direction: 'up',
+                                  }
+                                }
+                                void optionsField.moveValue(optionIndex, targetIndex)
+                                onAnnounce(
+                                  trimmedName
+                                    ? tCatalog('variantsBuilder.moveOptionMovedStatus', {
+                                        from: String(optionIndex + 1),
+                                        to: String(targetIndex + 1),
+                                        total: String(options.length),
+                                        variant: trimmedName,
+                                      })
+                                    : tCatalog('variantsBuilder.moveOptionMovedUnnamedStatus', {
+                                        from: String(optionIndex + 1),
+                                        to: String(targetIndex + 1),
+                                        total: String(options.length),
+                                      }),
+                                )
+                              }}
+                              registerMoveButtonRef={(direction, element) => {
+                                const refKey = `${option._key}:${direction}`
+                                if (element) {
+                                  moveButtonRefs.current.set(refKey, element)
+                                } else {
+                                  moveButtonRefs.current.delete(refKey)
                                 }
                               }}
                             />
@@ -317,6 +420,7 @@ function VariantGroupCard({
 export function VariantsBuilder({ disabled = false, form }: VariantsBuilderProps) {
   const tCatalog = useTranslations('catalog')
   const baseId = useId()
+  const [statusMessage, setStatusMessage] = useState('')
 
   return (
     <form.Field mode="array" name="variants">
@@ -372,6 +476,7 @@ export function VariantsBuilder({ disabled = false, form }: VariantsBuilderProps
                 form={form}
                 variantIndex={variantIndex}
                 variantKey={variant._key}
+                onAnnounce={setStatusMessage}
                 onRemoveVariant={() => {
                   if (!disabled) {
                     void variantsField.removeValue(variantIndex)
@@ -398,6 +503,10 @@ export function VariantsBuilder({ disabled = false, form }: VariantsBuilderProps
                 <span>{tCatalog('variantsBuilder.addVariant')}</span>
               </Button>
             </div>
+
+            <p aria-live="polite" className="sr-only" role="status">
+              {statusMessage}
+            </p>
           </div>
         )
       }}

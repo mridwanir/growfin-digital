@@ -1550,4 +1550,248 @@ describe('StorefrontEditor compound components and context', () => {
       vi.useRealTimers()
     }
   })
+
+  it('announces Sidebar block moves in a polite status region and retains focus across first/last region boundaries', async () => {
+    vi.mocked(saveStorefrontDraftAction).mockResolvedValue({ data: mockInitialConfig })
+
+    const view = await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+      </StorefrontEditor.Root>,
+    )
+
+    const statusRegion = page.getByRole('status')
+    await expect.element(statusRegion).toHaveAttribute('aria-live', 'polite')
+
+    // Moving Catalog grid (index 1 of 3) up to index 0 (first boundary) announces and hands focus to Move Catalog grid down
+    await page.getByRole('button', { name: /move catalog grid up/i }).click()
+    await expect
+      .element(statusRegion)
+      .toHaveTextContent('Moved Catalog grid to position 1 of 3 in Sections')
+    await expect
+      .element(page.getByRole('button', { name: /move catalog grid down/i }))
+      .toHaveFocus()
+
+    // Moving Catalog grid down to index 1 (non-boundary) keeps focus on Move Catalog grid down
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(statusRegion)
+      .toHaveTextContent('Moved Catalog grid to position 2 of 3 in Sections')
+    await expect
+      .element(page.getByRole('button', { name: /move catalog grid down/i }))
+      .toHaveFocus()
+
+    // Moving Catalog grid down to index 2 (last boundary) hands focus to Move Catalog grid up
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(statusRegion)
+      .toHaveTextContent('Moved Catalog grid to position 3 of 3 in Sections')
+    await expect.element(page.getByRole('button', { name: /move catalog grid up/i })).toHaveFocus()
+
+    await view.unmount()
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+        <StorefrontEditor.Sidebar />
+      </StorefrontEditor.Root>,
+      'id',
+    )
+    await page.getByRole('button', { name: /geser grid katalog ke atas/i }).click()
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Grid Katalog dipindahkan ke posisi 1 dari 3 di Bagian')
+  })
+
+  it('reorders Inspector navLinks, gallery images, and testimonials with stable focus, polite announcements, and intact undo coalescing', async () => {
+    const mockSave = vi.mocked(saveStorefrontDraftAction)
+    mockSave.mockReset()
+    mockSave.mockResolvedValue({ data: mockInitialConfig })
+
+    const inspectorConfig: StorefrontConfig = {
+      ...mockInitialConfig,
+      blocks: [
+        {
+          id: 'blk-header-nav',
+          type: 'header_nav',
+          isVisible: true,
+          region: 'header',
+          sortOrder: 1,
+          content: {
+            navigation: [
+              { href: '#hero', label: 'Home' },
+              { href: '#catalog', label: 'Menu' },
+            ],
+          },
+        },
+        {
+          id: 'sec-gallery',
+          type: 'gallery',
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 1,
+          content: {
+            title: 'Galeri',
+            images: [
+              { caption: 'Barista', imageUrl: 'https://cdn.example.com/g1.jpg' },
+              { caption: 'Interior', imageUrl: 'https://cdn.example.com/g2.jpg' },
+            ],
+          },
+        },
+        {
+          id: 'sec-reviews',
+          type: 'reviews',
+          isVisible: true,
+          region: 'sections',
+          sortOrder: 2,
+          content: {
+            title: 'Ulasan',
+            testimonials: [
+              { authorName: 'Rina', quote: 'Enak!', roleOrSource: 'Pelanggan' },
+              { authorName: 'Budi', quote: 'Mantap!', roleOrSource: 'Google' },
+            ],
+          },
+        },
+        {
+          id: 'blk-footer',
+          type: 'storefront_footer',
+          isVisible: true,
+          region: 'footer',
+          sortOrder: 1,
+          content: {
+            navigation: [
+              { href: '#story', label: 'About' },
+              { href: '#hours', label: 'Hours' },
+            ],
+          },
+        },
+      ],
+    }
+
+    await renderEditor(
+      <StorefrontEditor.Root initialConfig={inspectorConfig} tenant={mockTenant}>
+        <StorefrontEditor.Toolbar />
+        <StorefrontEditor.Sidebar />
+        <StorefrontEditor.Inspector />
+      </StorefrontEditor.Root>,
+    )
+
+    const inspector = page.getByRole('complementary', { name: 'Block Inspector' })
+    const inspectorStatus = inspector.getByRole('status')
+
+    // 1. Header navLinks: check gap-3 spacing, reorder, focus retention, announcement, and undo coalescing
+    await page.getByRole('button', { name: /^header nav$/i }).click()
+    const moveNav1Up = inspector.getByRole('button', { name: 'Move item 1 up' })
+    const moveNav1Down = inspector.getByRole('button', { name: 'Move item 1 down' })
+    await expect.element(moveNav1Up).toBeDisabled()
+    await expect.element(moveNav1Down).toBeEnabled()
+
+    const upRect = (await moveNav1Up.element()).getBoundingClientRect()
+    const downRect = (await moveNav1Down.element()).getBoundingClientRect()
+    expect(downRect.left - upRect.right).toBeGreaterThanOrEqual(12)
+
+    // Type rapidly in item 2 label -> coalesces into 1 undo step, then move item 2 up (first boundary)
+    const secondLinkInput = inspector.getByLabelText('Label 2')
+    await secondLinkInput.click()
+    await userEvent.keyboard('{ControlOrMeta>}a{/ControlOrMeta}')
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-06-01T10:00:00Z'))
+      await userEvent.keyboard('Signature')
+      await vi.advanceTimersByTimeAsync(150)
+      await userEvent.keyboard(' Menu')
+      await expect.element(secondLinkInput).toHaveValue('Signature Menu')
+
+      // Move item 2 up to position 1 -> hands focus to Move item 1 down, announces, and breaks coalescing
+      await inspector.getByRole('button', { name: 'Move item 2 up' }).click()
+      await expect
+        .element(inspector.getByRole('button', { name: 'Move item 1 down' }))
+        .toHaveFocus()
+      await expect
+        .element(inspectorStatus)
+        .toHaveTextContent('Moved Navigation Links item 2 to position 1 of 2')
+      await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Signature Menu')
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+
+      // Rapid edit at new position within 500ms does NOT coalesce with the move
+      const movedFirstLabel = inspector.getByLabelText('Label 1')
+      await movedFirstLabel.click()
+      await userEvent.keyboard('!')
+      await expect.element(movedFirstLabel).toHaveValue('Signature Menu!')
+
+      // Undo 1: reverts '!' while preserving reordered order
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Signature Menu')
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Home')
+
+      // Undo 2: reverts move while preserving coalesced 'Signature Menu'
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Home')
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Signature Menu')
+
+      // Undo 3: reverts entire coalesced typing burst 'Signature Menu' -> 'Menu'
+      await page.getByRole('button', { name: /^undo$/i }).click()
+      await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('Menu')
+
+      // Redo move back so final nav order is tested on publish
+      await page.getByRole('button', { name: /^redo$/i }).click()
+      await page.getByRole('button', { name: /^redo$/i }).click()
+    } finally {
+      vi.useRealTimers()
+    }
+
+    // 2. Gallery images reorder
+    await page.getByRole('button', { name: /^gallery$/i }).click()
+    await inspector.getByRole('button', { name: 'Move item 1 down' }).click()
+    await expect.element(inspector.getByRole('button', { name: 'Move item 2 up' })).toHaveFocus()
+    await expect
+      .element(inspectorStatus)
+      .toHaveTextContent('Moved Gallery Images item 1 to position 2 of 2')
+    await expect
+      .element(inspector.getByLabelText('Image URL 1'))
+      .toHaveValue('https://cdn.example.com/g2.jpg')
+    await expect
+      .element(inspector.getByLabelText('Image URL 2'))
+      .toHaveValue('https://cdn.example.com/g1.jpg')
+
+    // 3. Reviews testimonials reorder
+    await page.getByRole('button', { name: /^reviews$/i }).click()
+    await inspector.getByRole('button', { name: 'Move item 2 up' }).click()
+    await expect.element(inspector.getByRole('button', { name: 'Move item 1 down' })).toHaveFocus()
+    await expect
+      .element(inspectorStatus)
+      .toHaveTextContent('Moved Testimonials item 2 to position 1 of 2')
+    await expect.element(inspector.getByLabelText('Author Name 1')).toHaveValue('Budi')
+    await expect.element(inspector.getByLabelText('Author Name 2')).toHaveValue('Rina')
+
+    // 4. Footer navLinks reorder and verify saved payload stays schema-clean without synthetic IDs
+    await page.getByRole('button', { name: /^footer$/i }).click()
+    await inspector.getByRole('button', { name: 'Move item 1 down' }).click()
+    await expect.element(inspector.getByLabelText('Label 1')).toHaveValue('Hours')
+    await expect.element(inspector.getByLabelText('Label 2')).toHaveValue('About')
+
+    vi.mocked(publishStorefrontDraftAction).mockResolvedValueOnce({ data: inspectorConfig })
+    await page.getByRole('button', { name: /publish/i }).click()
+    const savedBlocks = mockSave.mock.calls.at(-1)?.[0]?.blocks ?? []
+    expect(
+      StorefrontConfigSchema.safeParse({ blocks: savedBlocks, theme: inspectorConfig.theme })
+        .success,
+    ).toBe(true)
+    expect(savedBlocks.find(b => b.id === 'sec-gallery')?.content).toEqual(
+      expect.objectContaining({
+        images: [
+          { caption: 'Interior', imageUrl: 'https://cdn.example.com/g2.jpg' },
+          { caption: 'Barista', imageUrl: 'https://cdn.example.com/g1.jpg' },
+        ],
+      }),
+    )
+    expect(savedBlocks.find(b => b.id === 'sec-reviews')?.content).toEqual(
+      expect.objectContaining({
+        testimonials: [
+          { authorName: 'Budi', quote: 'Mantap!', roleOrSource: 'Google' },
+          { authorName: 'Rina', quote: 'Enak!', roleOrSource: 'Pelanggan' },
+        ],
+      }),
+    )
+  })
 })

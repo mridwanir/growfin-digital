@@ -317,5 +317,84 @@ describe('VariantsBuilder', () => {
     await page.getByRole('button', { name: 'Tambah varian' }).click()
     await expect.element(page.getByLabelText('Nama varian')).toBeVisible()
     await expect.element(page.getByLabelText('Selisih harga')).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Geser opsi 1 ke atas' })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: 'Geser opsi 1 ke bawah' })).toBeDisabled()
+  })
+
+  it('reorders variant options with ArrowUp/ArrowDown via moveValue, preserves in-progress drafts and focus, announces moves, and submits updated sortOrder', async () => {
+    await renderVariants({
+      initialVariants: [
+        {
+          name: 'Size',
+          required: true,
+          options: [
+            { label: 'Small', priceModifier: -2000, sortOrder: 0 },
+            { label: 'Medium', priceModifier: 0, sortOrder: 1 },
+            { label: 'Large', priceModifier: 5000, sortOrder: 2 },
+          ],
+        },
+      ],
+    })
+
+    const moveFirstUp = page.getByRole('button', { name: 'Move option 1 up from Size' })
+    const moveFirstDown = page.getByRole('button', { name: 'Move option 1 down from Size' })
+    const moveThirdDown = page.getByRole('button', { name: 'Move option 3 down from Size' })
+
+    await expect.element(moveFirstUp).toBeDisabled()
+    await expect.element(moveFirstDown).toBeEnabled()
+    await expect.element(moveThirdDown).toBeDisabled()
+
+    const upRect = (await moveFirstUp.element()).getBoundingClientRect()
+    const downRect = (await moveFirstDown.element()).getBoundingClientRect()
+    expect(downRect.left - upRect.right).toBeGreaterThanOrEqual(12)
+
+    // Type '-5000' in Medium before moving Large above it
+    const mediumPriceInput = page.getByLabelText('Price modifier').nth(1)
+    await userEvent.clear(mediumPriceInput)
+    await userEvent.type(mediumPriceInput, '-5000')
+
+    // Move option 3 (Large) up to option 2 (non-boundary) -> focus stays on Move option 2 up from Size
+    await page.getByRole('button', { name: 'Move option 3 up from Size' }).click()
+    await expect
+      .element(page.getByRole('button', { name: 'Move option 2 up from Size' }))
+      .toHaveFocus()
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved option 3 to position 2 of 3 in Size')
+
+    // Moved Medium row (now index 2) preserves its priceModifier '-5000'
+    await expect.element(page.getByLabelText('Price modifier').nth(2)).toHaveValue('-5000')
+    // Pressing Enter moves Large from option 2 to option 1 (first boundary) and hands focus to Move option 1 down from Size
+    await userEvent.keyboard('{Enter}')
+    await expect
+      .element(page.getByRole('button', { name: 'Move option 1 down from Size' }))
+      .toHaveFocus()
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Moved option 2 to position 1 of 3 in Size')
+
+    // Move option 2 (Small) down to option 3 (last boundary) -> hands focus to Move option 3 up from Size
+    await page.getByRole('button', { name: 'Move option 2 down from Size' }).click()
+    await expect
+      .element(page.getByRole('button', { name: 'Move option 3 up from Size' }))
+      .toHaveFocus()
+
+    await page.getByRole('button', { name: 'Save variants' }).click()
+
+    expect(createProductAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variants: [
+          {
+            name: 'Size',
+            required: true,
+            options: [
+              { label: 'Large', priceModifier: 5000, sortOrder: 0 },
+              { label: 'Medium', priceModifier: -5000, sortOrder: 1 },
+              { label: 'Small', priceModifier: -2000, sortOrder: 2 },
+            ],
+          },
+        ],
+      }),
+    )
   })
 })

@@ -711,6 +711,56 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
     expect(untracked.data.lowStockThreshold).toBeNull()
   })
 
+  it('persists reordered variantOptions.sortOrder in PostgreSQL through updateProductAction and getProductById', async () => {
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
+    )
+
+    const created = await createProductAction({
+      name: 'Variant Sort Order Coffee',
+      basePrice: 28000,
+      variants: [
+        {
+          name: 'Size',
+          required: true,
+          options: [
+            { label: 'Small', priceModifier: 0, sortOrder: 0 },
+            { label: 'Medium', priceModifier: 3000, sortOrder: 1 },
+            { label: 'Large', priceModifier: 6000, sortOrder: 2 },
+          ],
+        },
+      ],
+    })
+    expect(created.data).toBeDefined()
+    if (created.data === undefined) return
+
+    const reordered = await updateProductAction({
+      productId: created.data.id,
+      variants: [
+        {
+          name: 'Size',
+          required: true,
+          options: [
+            { label: 'Large', priceModifier: 6000, sortOrder: 0 },
+            { label: 'Small', priceModifier: 0, sortOrder: 1 },
+            { label: 'Medium', priceModifier: 3000, sortOrder: 2 },
+          ],
+        },
+      ],
+    })
+    expect(reordered.data).toBeDefined()
+    if (reordered.data === undefined) return
+
+    const fetched = await getProductById(mockTenantId, mockUserId, created.data.id)
+    expect(
+      fetched?.variants[0]?.options.map(opt => ({ label: opt.label, sortOrder: opt.sortOrder })),
+    ).toEqual([
+      { label: 'Large', sortOrder: 0 },
+      { label: 'Small', sortOrder: 1 },
+      { label: 'Medium', sortOrder: 2 },
+    ])
+  })
+
   it('deletes only removed tenant-scoped S3 keys after commit, skips S3 on DB rollback, and ignores S3 errors', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)

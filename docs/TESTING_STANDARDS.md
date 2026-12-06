@@ -148,7 +148,6 @@ describe('tenant dashboard operations', () => {
 Use typed session helpers from `tests/fixtures/session-fixture.ts` instead of inline session mocks.
 
 - `createMerchantSession(options)`: generates a valid authenticated merchant session with a unique user id and token.
-- `createCustomerSession(options)`: generates a valid authenticated customer session.
 - `createUnauthenticatedSession()`: generates a null session payload `{ data: null, error: null }`.
 
 ```typescript

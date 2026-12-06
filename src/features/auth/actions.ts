@@ -46,8 +46,6 @@ const slugValidationErrorSchema = z.object({ slug: z.string() })
 
 export interface CreateStoreOnboardingData {
   aiSeedSucceeded: boolean
-  organization?: Tenant
-  organizationId: string
   redirectUrl: string
   slug: string
   tenant: Tenant
@@ -204,8 +202,6 @@ export const createStoreOnboardingAction = authActionClient
 
       return {
         aiSeedSucceeded: Boolean(seed),
-        organization: createdOrg,
-        organizationId: createdOrg.id,
         redirectUrl: '/dashboard',
         slug: createdOrg.slug,
         tenant: createdOrg,

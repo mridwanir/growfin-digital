@@ -6,7 +6,7 @@ import type {
   TenantContextResult,
   TenantStatus,
 } from './types'
-import type { SessionPayload, SessionResult } from '@/lib/auth/server'
+import type { AuthSession, AuthUser, SessionResult } from '@/lib/auth/server'
 
 import { desc, eq } from 'drizzle-orm'
 import { redirect } from 'next/navigation'
@@ -21,9 +21,10 @@ import 'server-only'
 
 export type {
   ActiveTenantContext,
+  AuthSession,
+  AuthUser,
   MerchantTenantSummary,
   NewTenant,
-  SessionPayload,
   SessionResult,
   Tenant,
   TenantContextResult,

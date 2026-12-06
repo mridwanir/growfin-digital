@@ -23,7 +23,6 @@ vi.mock('../actions', () => ({
   createStoreOnboardingAction: vi.fn().mockResolvedValue({
     data: {
       aiSeedSucceeded: true,
-      organizationId: 'org-1',
       redirectUrl: '/dashboard',
       slug: 'kopi-senja',
       tenantId: 'org-1',
@@ -216,7 +215,6 @@ describe('OnboardingWizard browser mode component', () => {
     const submitDeferred = Promise.withResolvers<{
       data: {
         aiSeedSucceeded: boolean
-        organizationId: string
         redirectUrl: string
         slug: string
         tenantId: string
@@ -340,7 +338,6 @@ describe('OnboardingWizard browser mode component', () => {
     submitDeferred.resolve({
       data: {
         aiSeedSucceeded: true,
-        organizationId: 'org-1',
         redirectUrl: '/dashboard',
         slug: 'kopi-senja-roastery',
         tenantId: 'org-1',

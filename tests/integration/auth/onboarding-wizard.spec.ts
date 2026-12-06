@@ -428,8 +428,11 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
       if (!result.data) return
       expect(result.data.redirectUrl).toBe('/dashboard')
       expect(result.data.aiSeedSucceeded).toBe(true)
-      expect(result.data.organizationId).toBeDefined()
-      createdOrgId = result.data.organizationId
+      expect(result.data.tenantId).toBeDefined()
+      expect(result.data.tenant.id).toBe(result.data.tenantId)
+      expect('organization' in result.data).toBe(false)
+      expect('organizationId' in result.data).toBe(false)
+      createdOrgId = result.data.tenantId
 
       // Assert organization entity created with merchant-confirmed fields and normalized phone
       const [org] = await db.select().from(organization).where(eq(organization.id, createdOrgId))
@@ -611,7 +614,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
 
       expect(result.data.aiSeedSucceeded).toBe(false)
       expect(result.data.redirectUrl).toBe('/dashboard')
-      const fallbackOrgId = result.data.organizationId
+      const fallbackOrgId = result.data.tenantId
 
       try {
         const [org] = await db.select().from(organization).where(eq(organization.id, fallbackOrgId))

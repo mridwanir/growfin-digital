@@ -1,10 +1,14 @@
 import type { Redis } from '@upstash/redis'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { authClient } from './client'
+import type { AuthSession, AuthUser } from './server'
+
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import { resetRedisClientForTests } from '@/lib/redis'
 
 import {
+  auth,
   createAuthServer,
   createUpstashSecondaryStorage,
   getSessionCookieDomain,
@@ -153,5 +157,34 @@ describe('Better Auth SecondaryStorage and IP configuration', () => {
         'x-forwarded-for',
       ],
     })
+  })
+})
+
+describe('Better Auth native inference and exports', () => {
+  it('preserves full Auth<Options> surface and exports AuthSession/AuthUser without phantom role', () => {
+    expect(typeof auth.fetch).toBe('function')
+    expect(auth.$context).toBeInstanceOf(Promise)
+    expect(auth.$ERROR_CODES).toBeDefined()
+
+    expectTypeOf<AuthSession>().toEqualTypeOf<typeof auth.$Infer.Session>()
+    expectTypeOf<AuthUser>().toEqualTypeOf<AuthSession['user']>()
+    expectTypeOf<AuthSession['session']['activeOrganizationId']>().toEqualTypeOf<
+      string | null | undefined
+    >()
+    expectTypeOf<'role' extends keyof AuthUser ? true : false>().toEqualTypeOf<false>()
+  })
+
+  it('infers custom organization additionalFields on authClient via inferOrgAdditionalFields', () => {
+    type ClientOrg = typeof authClient.$Infer.Organization
+    type ClientSession = typeof authClient.$Infer.Session
+
+    expectTypeOf<ClientSession['session']['activeOrganizationId']>().toEqualTypeOf<
+      string | null | undefined
+    >()
+    expectTypeOf<ClientOrg>().toHaveProperty('businessType')
+    expectTypeOf<ClientOrg>().toHaveProperty('transactionIntent')
+    expectTypeOf<ClientOrg>().toHaveProperty('defaultLocale')
+    expectTypeOf<ClientOrg>().toHaveProperty('packageTier')
+    expectTypeOf<ClientOrg>().toHaveProperty('status')
   })
 })

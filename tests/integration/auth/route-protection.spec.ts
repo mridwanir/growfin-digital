@@ -35,11 +35,7 @@ import {
 } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 
-import {
-  createCustomerSession,
-  createMerchantSession,
-  createUnauthenticatedSession,
-} from '../../fixtures/session-fixture'
+import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
 
 vi.mock('next-intl/server', () => ({
@@ -200,27 +196,6 @@ describe('Route Protection & Authorization Seam', () => {
 
       it('rejects deleteProductAction when user id is empty', async () => {
         const result = await deleteProductAction({ productId: mockProductId })
-        expect(result).toEqual({
-          serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
-        })
-      })
-    })
-
-    describe('requests with customer session without user id', () => {
-      beforeEach(() => {
-        vi.spyOn(auth, 'getSession').mockResolvedValue(
-          createCustomerSession({
-            name: 'Customer User',
-            email: 'customer@example.com',
-            userId: '',
-          }),
-        )
-      })
-
-      it('rejects updateTenantSettingsAction when user id is empty', async () => {
-        const result = await updateTenantSettingsAction({
-          name: 'Toko Baru',
-        })
         expect(result).toEqual({
           serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })

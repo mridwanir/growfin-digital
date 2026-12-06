@@ -101,20 +101,20 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(result.data).toBeDefined()
     if (!result.data) return
-    createdOrgIds.push(result.data.organizationId)
+    createdOrgIds.push(result.data.tenantId)
 
     expect(result.data.tenant.defaultLocale).toBe('id')
 
     const [org] = await db
       .select()
       .from(organization)
-      .where(eq(organization.id, result.data.organizationId))
+      .where(eq(organization.id, result.data.tenantId))
     expect(org.defaultLocale).toBe('id')
 
     const configs = await db
       .select()
       .from(storefrontConfigs)
-      .where(eq(storefrontConfigs.organizationId, result.data.organizationId))
+      .where(eq(storefrontConfigs.organizationId, result.data.tenantId))
     expect(configs).toHaveLength(2)
 
     for (const config of configs) {
@@ -150,13 +150,13 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     consoleErrorSpy.mockRestore()
     expect(fallbackResult.data).toBeDefined()
     if (!fallbackResult.data) return
-    createdOrgIds.push(fallbackResult.data.organizationId)
+    createdOrgIds.push(fallbackResult.data.tenantId)
     expect(fallbackResult.data.aiSeedSucceeded).toBe(false)
 
     const fallbackConfigs = await db
       .select()
       .from(storefrontConfigs)
-      .where(eq(storefrontConfigs.organizationId, fallbackResult.data.organizationId))
+      .where(eq(storefrontConfigs.organizationId, fallbackResult.data.tenantId))
     for (const config of fallbackConfigs) {
       expect(config.theme).toEqual(ROAST_CRAFT_DEFAULTS)
       for (const section of config.sections) {
@@ -183,13 +183,13 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(result.data).toBeDefined()
     if (!result.data) return
-    createdOrgIds.push(result.data.organizationId)
+    createdOrgIds.push(result.data.tenantId)
 
     expect(result.data.tenant.defaultLocale).toBe('en')
     const [org] = await db
       .select()
       .from(organization)
-      .where(eq(organization.id, result.data.organizationId))
+      .where(eq(organization.id, result.data.tenantId))
     expect(org.defaultLocale).toBe('en')
   })
 
@@ -210,7 +210,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(enResult.data).toBeDefined()
     if (!enResult.data) return
-    createdOrgIds.push(enResult.data.organizationId)
+    createdOrgIds.push(enResult.data.tenantId)
     expect(enResult.data.tenant.defaultLocale).toBe('en')
 
     mockCookieGet.mockImplementation(name =>
@@ -227,7 +227,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
 
     expect(fallbackResult.data).toBeDefined()
     if (!fallbackResult.data) return
-    createdOrgIds.push(fallbackResult.data.organizationId)
+    createdOrgIds.push(fallbackResult.data.tenantId)
     expect(fallbackResult.data.tenant.defaultLocale).toBe('id')
   })
 
@@ -351,7 +351,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     })
     expect(created.data).toBeDefined()
     if (!created.data) return
-    createdOrgIds.push(created.data.organizationId)
+    createdOrgIds.push(created.data.tenantId)
 
     const idSlugTaken = await createStoreOnboardingAction({
       name: 'Duplicate Shop',

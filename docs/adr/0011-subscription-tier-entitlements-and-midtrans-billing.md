@@ -1,6 +1,6 @@
 # 0011. Subscription tier entitlements, unpaid draft onboarding, and Midtrans billing integrity
 
-> Status: Accepted
+> Status: Accepted. §1–§3 (tier lineup, pricing, and lifetime-only access) are partially superseded by [ADR-0015](./0015-blueprint-lifecycle-restoration-on-v1-architecture.md); the Midtrans integrity rules in §4 remain in force.
 
 MeracikWeb retires the free tier and all legacy tier aliases (`free`, `free_trial`, `basic`, `professional`, `instant`, `instan`, `pro`, `pro-basic`, `pro-advanced`, `pro_annual`, `pro_custom`) along with `src/lib/site-config.ts` and `normalizePackageTier()`. It adopts four `Subscription Tier` plans (`Starter`, `Growth`, `Scale`, `Enterprise`), uses an unpaid `draft` workspace state (`packageTier: null`, `status: 'draft'`) immediately after onboarding, evaluates entitlements through a single pure policy module in `src/features/billing/`, and enforces server-authoritative Midtrans checkout and webhook verification over a renamed `subscription_payments` table.
 

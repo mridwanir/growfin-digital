@@ -542,7 +542,7 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
   })
 
-  it('supports 5-group BusinessTypeCombobox search, 6 filter pills, Transaction Intent auto-selection & override, and +62 phone validation in en and id', async () => {
+  it('supports grouped BusinessTypeCombobox search, keyboard selection, Other selection, Transaction Intent auto-selection & override, and +62 phone validation in en and id', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ available: true, reason: null, slug: 'salon-cantik' }), {
         headers: { 'Content-Type': 'application/json' },
@@ -563,8 +563,8 @@ describe('OnboardingWizard browser mode component', () => {
     const combobox = page.getByRole('combobox', { name: /Business Type/i })
     await combobox.click()
 
-    // Verify 6 filter pills and ungrouped Other visible under All
-    for (const pillName of [
+    // Verify custom category filter pills are removed and 5 grouped sections + ungrouped Other render
+    for (const removedPillName of [
       'All',
       'Food & Beverage',
       'Beauty & Wellness',
@@ -572,30 +572,37 @@ describe('OnboardingWizard browser mode component', () => {
       'Hospitality',
       'Retail',
     ]) {
-      await expect.element(page.getByRole('button', { name: pillName, exact: true })).toBeVisible()
+      expect(page.getByRole('button', { name: removedPillName, exact: true }).query()).toBeNull()
     }
-    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
 
-    // Filtering by a group pill hides Other when search is empty
-    await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
-    expect(page.getByRole('option', { name: 'Other', exact: true }).query()).toBeNull()
+    for (const groupLabel of [
+      'Food & Beverage',
+      'Beauty & Wellness',
+      'Services',
+      'Hospitality',
+      'Retail',
+    ]) {
+      await expect.element(page.getByText(groupLabel, { exact: true })).toBeVisible()
+    }
+    const otherOption = page.getByRole('option', { name: 'Other', exact: true })
+    await expect.element(otherOption).toBeVisible()
+    expect(otherOption.element().closest('[role="group"]')).toBeNull()
 
-    // Typing "oth" under a filtered tab reveals Other at the bottom
+    // Empty state renders when no business type matches
     const searchInput = page.getByLabelText('Search business types')
-    await userEvent.fill(searchInput, 'oth')
-    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
-
-    // Selecting All with empty search reveals Other at bottom again
-    await userEvent.clear(searchInput)
-    await page.getByRole('button', { name: 'All', exact: true }).click()
-    await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
+    await userEvent.fill(searchInput, 'zzzz-unknown-type')
+    await expect.element(page.getByText('No matching business types found.')).toBeVisible()
 
     // Typing "other" reveals Other
     await userEvent.fill(searchInput, 'other')
     await expect.element(page.getByRole('option', { name: 'Other', exact: true })).toBeVisible()
-    // Search for Salon and select Hair Salon & Barbershop -> auto-selects appointment_booking
+
+    // Search for Hair Salon and select via keyboard -> auto-selects appointment_booking
     await userEvent.fill(searchInput, 'Hair Salon')
-    await page.getByRole('option', { name: 'Hair Salon & Barbershop' }).click()
+    await expect
+      .element(page.getByRole('option', { name: 'Hair Salon & Barbershop' }))
+      .toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
 
     await expect
       .element(
@@ -613,7 +620,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     // Subsequent category change keeps manual override
     await combobox.click()
-    await page.getByRole('button', { name: 'Food & Beverage', exact: true }).click()
+    await userEvent.fill(page.getByLabelText('Search business types'), 'Coffee Shop')
     await page.getByRole('option', { name: 'Coffee Shop & Roastery' }).click()
     await expect.element(page.getByRole('radio', { name: /Inquiry & custom quote/i })).toBeChecked()
 
@@ -647,13 +654,12 @@ describe('OnboardingWizard browser mode component', () => {
     await renderOnboardingWizard({ initialStep: 2, locale: 'id' })
     const idCombobox = page.getByRole('combobox', { name: /Tipe Usaha/i })
     await idCombobox.click()
-    await page.getByRole('button', { name: 'Makanan & Minuman', exact: true }).click()
-    expect(page.getByRole('option', { name: 'Lainnya', exact: true }).query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Semua', exact: true }).query()).toBeNull()
+    await expect.element(page.getByText('Makanan & Minuman', { exact: true })).toBeVisible()
 
     await userEvent.fill(page.getByLabelText('Cari tipe usaha'), 'lainnya')
     await expect.element(page.getByRole('option', { name: 'Lainnya', exact: true })).toBeVisible()
-    await page.getByRole('option', { name: 'Lainnya', exact: true }).click()
-
+    await userEvent.keyboard('{ArrowDown}{Enter}')
     await expect
       .element(
         page.getByText('Dipilih otomatis untuk Lainnya — Anda dapat mengubahnya kapan saja.'),

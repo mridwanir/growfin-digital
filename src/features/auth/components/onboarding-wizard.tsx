@@ -2,6 +2,7 @@
 
 import type { OnboardingDraft } from '../onboarding-draft'
 import type { CreateStoreOnboardingInput } from '../schemas'
+import type { RegisterablePlan } from '../utils'
 import type { Step2SubmitOutcome } from './onboarding-step-two-form'
 import type {
   PlaceCandidate,
@@ -288,7 +289,7 @@ export function OnboardingWizard({
   const [hasSingleTenantConflict, setHasSingleTenantConflict] = useState(false)
   const [isSigningOut, setIsSigningOut] = useState(false)
   const lookupAbortControllerRef = useRef<AbortController | null>(null)
-  const pendingRedirectUrlRef = useRef<string>('/dashboard')
+  const pendingRedirectUrlRef = useRef<string>('/onboarding/preview')
   const pendingDraftRef = useRef<OnboardingDraft | null>(null)
   const pendingStep3ConflictRef = useRef(false)
   const hasAutoSubmittedRef = useRef(false)
@@ -315,6 +316,21 @@ export function OnboardingWizard({
     setMovedFromPlaceId(null)
     setLandlineNotice(null)
     setRestoredStep2Notices([])
+  }
+
+  const resolvePostOnboardingUrl = (
+    targetUrl: string,
+    fallbackPlan: RegisterablePlan | null = null,
+  ) => {
+    const baseTarget = targetUrl || '/onboarding/preview'
+    const effectivePlan = sanitizedInitialPlan ?? readSelectedPlan() ?? fallbackPlan
+    if (effectivePlan) {
+      persistSelectedPlan(effectivePlan)
+    }
+    if (!effectivePlan || baseTarget !== '/onboarding/preview') {
+      return baseTarget
+    }
+    return `${baseTarget}?plan=${effectivePlan}`
   }
 
   const resetAfterTenantCreated = (targetUrl: string) => {
@@ -405,7 +421,7 @@ export function OnboardingWizard({
         }
       }
 
-      pendingRedirectUrlRef.current = result.data.redirectUrl || '/dashboard'
+      pendingRedirectUrlRef.current = resolvePostOnboardingUrl(result.data.redirectUrl)
       return { ok: true }
     } catch {
       const message = t('onboarding.errors.unexpectedStep2')
@@ -526,7 +542,7 @@ export function OnboardingWizard({
 
       setIsAutoSubmitting(false)
       step2Form.reset(createDefaultStep2Values(activeLocale))
-      resetAfterTenantCreated(result.data.redirectUrl || '/dashboard')
+      resetAfterTenantCreated(resolvePostOnboardingUrl(result.data.redirectUrl, draft.planHint))
     } catch {
       if (!isMountedRef.current) return
       if (deferStep2OnConflict) {

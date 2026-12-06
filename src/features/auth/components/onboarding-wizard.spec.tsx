@@ -48,7 +48,7 @@ vi.mock('../actions', () => ({
   createStoreOnboardingAction: vi.fn().mockResolvedValue({
     data: {
       aiSeedSucceeded: true,
-      redirectUrl: '/dashboard',
+      redirectUrl: '/onboarding/preview',
       slug: 'kopi-senja',
       tenantId: 'org-1',
     },
@@ -390,7 +390,7 @@ describe('OnboardingWizard browser mode component', () => {
     submitDeferred.resolve({
       data: {
         aiSeedSucceeded: true,
-        redirectUrl: '/dashboard',
+        redirectUrl: '/onboarding/preview',
         slug: 'kopi-senja-roastery',
         tenantId: 'org-1',
       },
@@ -1266,7 +1266,7 @@ describe('OnboardingWizard browser mode component', () => {
     await vi.waitFor(() => {
       expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
       expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
     })
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
@@ -1279,6 +1279,7 @@ describe('OnboardingWizard browser mode component', () => {
       }),
     )
     expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('growth')
   })
 
   it('ignores corrupted sessionStorage drafts safely and auto-submits valid Google OAuth return draft once under StrictMode', async () => {
@@ -1342,7 +1343,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     await vi.waitFor(() => {
       expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
     })
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
@@ -1376,7 +1377,7 @@ describe('OnboardingWizard browser mode component', () => {
       .mockResolvedValueOnce({
         data: {
           aiSeedSucceeded: true,
-          redirectUrl: '/dashboard',
+          redirectUrl: '/onboarding/preview',
           slug: 'kopi-senja-baru',
           tenant: {} as never,
           tenantId: 'org-2',
@@ -1457,7 +1458,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     await vi.waitFor(() => {
       expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
-      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
     })
     expect(createStoreOnboardingAction).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -1551,7 +1552,7 @@ describe('OnboardingWizard browser mode component', () => {
     await vi.waitFor(() => {
       expect(authClient.signIn.email).toHaveBeenCalledTimes(1)
       expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
     })
 
     expect(createStoreOnboardingAction).toHaveBeenCalledWith(
@@ -1624,7 +1625,7 @@ describe('OnboardingWizard browser mode component', () => {
     await vi.waitFor(() => {
       expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
       expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
     })
     expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
   })
@@ -1691,7 +1692,7 @@ describe('OnboardingWizard browser mode component', () => {
       .mockResolvedValueOnce({
         data: {
           aiSeedSucceeded: true,
-          redirectUrl: '/dashboard',
+          redirectUrl: '/onboarding/preview',
           slug: 'kopi-login-retry',
           tenant: {} as never,
           tenantId: 'org-99',
@@ -1725,7 +1726,7 @@ describe('OnboardingWizard browser mode component', () => {
 
     await vi.waitFor(() => {
       expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
-      expect(mockPush).toHaveBeenCalledWith('/dashboard')
+      expect(mockPush).toHaveBeenCalledWith('/onboarding/preview')
     })
   })
 })

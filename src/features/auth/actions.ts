@@ -231,6 +231,8 @@ export const createStoreOnboardingAction = authActionClient
 
       try {
         revalidatePath('/dashboard')
+        revalidatePath('/onboarding/preview')
+        revalidatePath(`/preview/${createdOrg.slug}`)
         updateTag(`storefront-${createdOrg.slug}`)
       } catch {
         // Ignored outside Next.js request context
@@ -238,7 +240,7 @@ export const createStoreOnboardingAction = authActionClient
 
       return {
         aiSeedSucceeded: Boolean(seed),
-        redirectUrl: '/dashboard',
+        redirectUrl: '/onboarding/preview',
         slug: createdOrg.slug,
         tenant: createdOrg,
         tenantId: createdOrg.id,

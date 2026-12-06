@@ -325,7 +325,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       createdOrgIds.push(createResult.data.tenantId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(true)
-      expect(createResult.data.redirectUrl).toBe('/dashboard')
+      expect(createResult.data.redirectUrl).toBe('/onboarding/preview')
 
       const [org] = await db
         .select()
@@ -442,7 +442,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       createdOrgIds.push(createResult.data.tenantId)
 
       expect(createResult.data.aiSeedSucceeded).toBe(false)
-      expect(createResult.data.redirectUrl).toBe('/dashboard')
+      expect(createResult.data.redirectUrl).toBe('/onboarding/preview')
 
       // Confirm empty catalog triggers /dashboard retry banner condition (productCount === 0)
       const emptyCounts = await getTenantCatalogCounts(createResult.data.tenantId)

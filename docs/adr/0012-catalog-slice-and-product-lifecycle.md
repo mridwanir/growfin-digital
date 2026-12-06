@@ -1,6 +1,6 @@
 # 0012. Dedicated Catalog feature slice and three-state Product lifecycle
 
-> Status: Accepted
+> Status: Accepted. Permanent product and category deletion is superseded by archive-only removal in [ADR-0015](./0015-blueprint-lifecycle-restoration-on-v1-architecture.md).
 
 MeracikWeb extracts merchant catalog management out of `src/features/dashboard/` into a dedicated vertical slice at `src/features/catalog/` containing internal `products/` and `categories/` submodules, replaces `products.isActive` with a three-state `status` (`'active' | 'draft' | 'archived'`), adds optional per-tenant unique `sku` and `lowStockThreshold` columns, and omits category visibility flags and the standalone `Product Detail` view from version 1.
 

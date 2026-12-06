@@ -76,6 +76,42 @@ declare const messages: {
         mobileLabel: 'Pratinjau seluler (375px)'
       }
     }
+    publish: {
+      backShort: 'Kembali'
+      backToPreview: 'Kembali ke Pratinjau Draf'
+      checkoutGuarantee: 'Diamankan oleh Midtrans Snap · Mendukung QRIS, Virtual Account, Kartu Kredit, dan E-Wallet. Aktivasi instan setelah pembayaran.'
+      errorTitle: 'Pembayaran tidak dapat diselesaikan'
+      headline: 'Pilih paket untuk mempublikasikan {domain}'
+      metaDescription: 'Pilih paket seumur hidup MeracikWeb dan selesaikan pembayaran Midtrans untuk mempublikasikan etalase Anda.'
+      metaTitle: 'Pilih Paket & Bayar'
+      openDashboard: 'Buka Dasbor'
+      payAndPublish: 'Bayar & publikasikan etalase'
+      pendingDescription: 'Selesaikan pembayaran menggunakan Virtual Account atau instruksi pembayaran dari Midtrans. Etalase Anda akan terpublikasi otomatis setelah pembayaran lunas, dan Anda dapat memantau statusnya dari dasbor.'
+      pendingTitle: 'Menunggu konfirmasi pembayaran'
+      published: {
+        badge: 'Terpublikasi'
+        checklistCatalogActive: 'Katalog etalase dan Ringkasan Pesanan WhatsApp sudah aktif'
+        checklistGrowthDomain: 'Domain .com gratis 1 tahun siap di Pengaturan → Domain Kustom'
+        checklistInvoiceSentFallback: 'Bukti pembayaran dikirim ke email terdaftar Anda'
+        checklistInvoiceSentTo: 'Bukti pembayaran dikirim ke {email}'
+        checklistLabel: 'Daftar periksa peluncuran'
+        checklistScaleDomain: 'Domain .com atau .id gratis 1 tahun siap di Pengaturan → Domain Kustom'
+        checklistStarterManage: 'Sesuaikan blok etalase dan produk kapan saja di Dasbor'
+        copiedLink: 'Tersalin'
+        copyLink: 'Salin tautan'
+        openDashboard: 'Buka Dasbor'
+        planActiveBadge: 'Paket {plan} · Aktif Seumur Hidup'
+        subtitle: '{name} kini sudah terpublikasi dan siap dibagikan ke pelanggan.'
+        title: 'Etalase Anda sudah aktif!'
+        visitLiveStorefront: 'Kunjungi etalase publik'
+      }
+      selectedBadge: 'Dipilih'
+      selectedButton: 'Dipilih · {plan}'
+      selectedSummary: '{plan} · {amount}'
+      skipToDashboard: 'Lewati ke Dasbor'
+      stepBadge: 'Langkah 5 dari 5 · Pilih paket & bayar'
+      subhead: 'Pembayaran satu kali seumur hidup untuk etalase Anda. Tanpa biaya platform bulanan atau komisi transaksi.'
+    }
     singleTenant: {
       description: 'Setiap akun MeracikWeb mengelola satu etalase pada versi 1. Draf penyiapan usaha Anda tetap tersimpan di perangkat ini.'
       openDashboard: 'Buka Dasbor'

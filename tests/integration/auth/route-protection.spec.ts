@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import OnboardingPage from '@/app/(auth)/onboarding/page'
 import OnboardingPreviewPage from '@/app/(auth)/onboarding/preview/page'
+import OnboardingPublishPage from '@/app/(auth)/onboarding/publish/page'
 import RegisterPage from '@/app/(auth)/register/page'
 import DashboardPage from '@/app/(dashboard)/(workspace)/dashboard/page'
 import TenantProductsPage from '@/app/(dashboard)/(workspace)/dashboard/products/page'
@@ -39,6 +40,7 @@ import {
 } from '@/features/dashboard/server'
 import { auth } from '@/lib/auth/server'
 import idAuthMessages from '@/lib/i18n/messages/id/auth.json'
+import idBillingMessages from '@/lib/i18n/messages/id/billing.json'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
@@ -1036,6 +1038,184 @@ describe('Route Protection & Authorization Seam', () => {
       )
       expect(invalidPlanHtml).toContain('href="/onboarding/publish"')
       expect(invalidPlanHtml).not.toContain('?plan=enterprise')
+    })
+  })
+
+  describe('onboarding publish route (/onboarding/publish) seam', () => {
+    const draftOwnerId = crypto.randomUUID()
+    const paidOwnerId = crypto.randomUUID()
+    const expiredOwnerId = crypto.randomUUID()
+    const zeroTenantPublishUserId = crypto.randomUUID()
+    let draftFixture: TestTenantFixture
+    let paidFixture: TestTenantFixture
+    let expiredFixture: TestTenantFixture
+
+    beforeAll(async () => {
+      const now = Date.now()
+      await db
+        .insert(user)
+        .values([
+          {
+            id: draftOwnerId,
+            name: 'Draft Publish Owner',
+            email: `draft-publish-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: paidOwnerId,
+            name: 'Paid Publish Owner',
+            email: `paid-publish-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: expiredOwnerId,
+            name: 'Expired Publish Owner',
+            email: `expired-publish-owner-${now}@example.com`,
+            emailVerified: true,
+          },
+          {
+            id: zeroTenantPublishUserId,
+            name: 'Zero Tenant Publish User',
+            email: `zero-publish-${now}@example.com`,
+            emailVerified: true,
+          },
+        ])
+        .onConflictDoNothing()
+
+      draftFixture = await createTestTenant({
+        name: 'Kopi Draft Publish',
+        packageTier: null,
+        slug: `kopi-draft-publish-${now}`,
+        status: 'draft',
+        userId: draftOwnerId,
+      })
+
+      paidFixture = await createTestTenant({
+        name: 'Kopi Paid Publish',
+        packageTier: 'growth',
+        siteActiveUntil: null,
+        slug: `kopi-paid-publish-${now}`,
+        status: 'published',
+        userId: paidOwnerId,
+      })
+
+      expiredFixture = await createTestTenant({
+        name: 'Kopi Expired Publish',
+        packageTier: 'starter',
+        siteActiveUntil: new Date(now - 86_400_000),
+        slug: `kopi-expired-publish-${now}`,
+        status: 'published',
+        userId: expiredOwnerId,
+      })
+    })
+
+    afterAll(async () => {
+      await draftFixture?.cleanup()
+      await paidFixture?.cleanup()
+      await expiredFixture?.cleanup()
+      await db
+        .delete(user)
+        .where(
+          inArray(user.id, [draftOwnerId, paidOwnerId, expiredOwnerId, zeroTenantPublishUserId]),
+        )
+    })
+
+    it('redirects unauthenticated visitors on /onboarding/publish to /login', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/login')
+      expect(redirect).toHaveBeenCalledWith('/login')
+    })
+
+    it('redirects zero-tenant merchants on /onboarding/publish to /onboarding', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: null,
+          userId: zeroTenantPublishUserId,
+        }),
+      )
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/onboarding')
+      expect(redirect).toHaveBeenCalledWith('/onboarding')
+    })
+
+    it('redirects already-paid active tenants on /onboarding/publish to /dashboard', async () => {
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: paidFixture.tenantId,
+          userId: paidOwnerId,
+        }),
+      )
+
+      await expect(OnboardingPublishPage({})).rejects.toThrow('NEXT_REDIRECT:/dashboard')
+      expect(redirect).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it('renders ChoosePlanStep for draft and expired tenants with sanitized ?plan= forwarding', async () => {
+      const IntlProvider = NextIntlClientProvider as React.ComponentType<{
+        children?: React.ReactNode
+        locale: 'id'
+        messages: { auth: typeof idAuthMessages; billing: typeof idBillingMessages }
+        timeZone: string
+      }>
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: draftFixture.tenantId,
+          userId: draftOwnerId,
+        }),
+      )
+
+      const draftElement = await OnboardingPublishPage({
+        searchParams: Promise.resolve({ plan: 'growth' }),
+      })
+      expect(redirect).not.toHaveBeenCalled()
+      expect(notFound).not.toHaveBeenCalled()
+
+      const draftHtml = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          {
+            locale: 'id',
+            messages: { auth: idAuthMessages, billing: idBillingMessages },
+            timeZone: 'Asia/Jakarta',
+          },
+          draftElement,
+        ),
+      )
+
+      expect(draftHtml).toContain('href="/onboarding/preview"')
+      expect(draftHtml).toContain('href="/dashboard"')
+      expect(draftHtml).toContain(draftFixture.slug)
+      expect(draftHtml).toContain('Dipilih · Growth')
+      expect(draftHtml).toContain('Growth · Rp')
+      expect(draftHtml).not.toContain('shell.showcase')
+
+      vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
+        createMerchantSession({
+          activeOrganizationId: expiredFixture.tenantId,
+          userId: expiredOwnerId,
+        }),
+      )
+
+      const expiredElement = await OnboardingPublishPage({
+        searchParams: Promise.resolve({ plan: 'enterprise' }),
+      })
+      const expiredHtml = renderToStaticMarkup(
+        React.createElement(
+          IntlProvider,
+          {
+            locale: 'id',
+            messages: { auth: idAuthMessages, billing: idBillingMessages },
+            timeZone: 'Asia/Jakarta',
+          },
+          expiredElement,
+        ),
+      )
+
+      expect(expiredHtml).toContain(expiredFixture.slug)
+      expect(expiredHtml).toContain('Dipilih · Scale')
+      expect(expiredHtml).toContain('Scale · Rp')
     })
   })
 })

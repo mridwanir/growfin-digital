@@ -107,6 +107,22 @@ export function persistSelectedPlan(plan: RegisterablePlan | null): void {
   }
 }
 
+export function clearSelectedPlan(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    window.sessionStorage.removeItem(SELECTED_PLAN_STORAGE_KEY)
+  } catch {
+    // Ignore unavailable storage
+  }
+  try {
+    document.cookie = `${SELECTED_PLAN_STORAGE_KEY}=; Path=/; Max-Age=0; SameSite=Lax`
+  } catch {
+    // Ignore cookie errors
+  }
+}
+
 export function readSelectedPlan(): RegisterablePlan | null {
   if (typeof window === 'undefined') {
     return null

@@ -32,6 +32,10 @@
     "success": "Success",
     "suspended": "Suspended"
   },
+  "toast": {
+    "closeLabel": "Close notification",
+    "viewportLabel": "Notifications"
+  },
   "validation": {
     "exactLength": "Must be exactly {minimum} characters",
     "fallback": "Invalid input",

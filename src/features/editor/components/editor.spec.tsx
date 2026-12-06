@@ -11,6 +11,7 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { useShallow } from 'zustand/react/shallow'
 
+import { Toaster } from '@/components/ui/toast'
 import {
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
@@ -36,13 +37,19 @@ import {
 import '@/styles/globals.css'
 
 function renderEditor(ui: ReactNode, locale: 'en' | 'id' = 'en') {
+  const messages = getTestMessagesForLocale(locale)
   return render(
     <NextIntlClientProvider
       locale={locale}
-      messages={{ editor: getTestMessagesForLocale(locale).editor }}
+      messages={{ editor: messages.editor }}
       timeZone="Asia/Jakarta"
     >
-      {ui}
+      <Toaster
+        closeLabel={messages.common.toast.closeLabel}
+        viewportLabel={messages.common.toast.viewportLabel}
+      >
+        {ui}
+      </Toaster>
     </NextIntlClientProvider>,
   )
 }
@@ -531,13 +538,27 @@ describe('StorefrontEditor compound components and context', () => {
 
     resolvePublish({ data: mockInitialConfig })
 
-    const notification = page.getByRole('status')
-    await expect.element(notification).toBeInTheDocument()
-    await expect.element(notification).toHaveTextContent('Storefront published successfully')
+    expect(document.querySelector('[data-slot="publish-toast"]')).toBeNull()
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport).toBeInTheDocument()
+    await expect.element(toastViewport.getByText('Storefront published successfully')).toBeVisible()
+
+    const toastEl = document.querySelector('[data-slot="toast"]')
+    expect(toastEl).not.toBeNull()
+    expect(toastEl?.className).toContain('bg-raised')
+    expect(toastEl?.className).toContain('text-body')
+    expect(toastEl?.className).toContain('border-subtle')
+    expect(toastEl?.className).toContain('shadow-floating')
+    expect(toastEl?.className).not.toContain('dark:')
+
+    await page
+      .getByRole('button', { name: getTestMessagesForLocale('en').common.toast.closeLabel })
+      .click()
     await expect
-      .element(notification)
-      .toHaveClass('bg-success-subtle', 'text-success-text', 'border-success-border')
-    expect(notification.element().className).not.toContain('dark:')
+      .element(page.getByText('Storefront published successfully'))
+      .not.toBeInTheDocument()
   })
 
   it('displays error notification when publishStorefrontDraftAction fails or save fails with validationErrors', async () => {
@@ -580,21 +601,30 @@ describe('StorefrontEditor compound components and context', () => {
     // Localized Indonesian fallback and publish notification when locale="id"
     mockSave.mockResolvedValueOnce({ data: mockInitialConfig })
     mockPublish.mockResolvedValueOnce({ data: mockInitialConfig })
+    const idMessages = getTestMessagesForLocale('id')
     await rerender(
       <NextIntlClientProvider
         locale="id"
-        messages={{ editor: getTestMessagesForLocale('id').editor }}
+        messages={{ editor: idMessages.editor }}
         timeZone="Asia/Jakarta"
       >
-        <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
-          <StorefrontEditor.Toolbar />
-        </StorefrontEditor.Root>
+        <Toaster
+          closeLabel={idMessages.common.toast.closeLabel}
+          viewportLabel={idMessages.common.toast.viewportLabel}
+        >
+          <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={mockTenant}>
+            <StorefrontEditor.Toolbar />
+          </StorefrontEditor.Root>
+        </Toaster>
       </NextIntlClientProvider>,
     )
     await page.getByRole('button', { name: /publikasikan/i }).click()
+    expect(document.querySelector('[data-slot="publish-toast"]')).toBeNull()
+    const idViewport = page.getByRole('region', { name: idMessages.common.toast.viewportLabel })
     await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Perubahan etalase berhasil dipublikasikan.')
+      .element(idViewport.getByText('Perubahan etalase berhasil dipublikasikan.'))
+      .toBeVisible()
+    await page.getByRole('button', { name: idMessages.common.toast.closeLabel }).click()
   })
 
   it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on draft/Starter and enables on Growth', async () => {

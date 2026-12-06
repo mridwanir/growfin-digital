@@ -1,4 +1,5 @@
 import { Trash2Icon } from 'lucide-react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -80,5 +81,56 @@ describe('AlertDialog', () => {
     await trigger.click()
     await page.getByRole('button', { name: 'Ya, Hapus' }).click()
     expect(onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores backdrop clicks and retains focus on focusableWhenDisabled action controls during async transitions', async () => {
+    function AsyncAlertDialogHarness() {
+      const [open, setOpen] = useState(false)
+      const [pending, setPending] = useState(false)
+
+      return (
+        <AlertDialog open={open} onOpenChange={nextOpen => !pending && setOpen(nextOpen)}>
+          <AlertDialogTrigger render={<Button variant="destructive" />}>
+            Open Delete
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Confirm deletion</AlertDialogTitle>
+              <AlertDialogDescription>Action stays mounted while pending.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                focusableWhenDisabled
+                disabled={pending}
+                variant="destructive"
+                onClick={() => setPending(true)}
+              >
+                {pending ? 'Deleting...' : 'Confirm'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )
+    }
+
+    render(<AsyncAlertDialogHarness />)
+
+    const trigger = page.getByRole('button', { name: 'Open Delete' })
+    await trigger.click()
+
+    const dialog = page.getByRole('alertdialog')
+    await expect.element(dialog).toBeVisible()
+
+    const overlay = document.querySelector('[data-slot="alert-dialog-overlay"]') as HTMLElement
+    expect(overlay).not.toBeNull()
+    overlay.click()
+    await expect.element(dialog).toBeVisible()
+
+    const confirmBtn = page.getByRole('button', { name: 'Confirm' })
+    await confirmBtn.click()
+    await expect.element(page.getByRole('button', { name: 'Deleting...' })).toBeVisible()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.getAttribute('data-slot')).toBe('alert-dialog-action')
   })
 })

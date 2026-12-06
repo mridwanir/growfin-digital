@@ -5,16 +5,17 @@ import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
@@ -80,13 +81,10 @@ export function DeleteProductsDialog({
         return
       }
 
+      setErrorMessage(null)
       onOpenChange(false)
       onDeleted?.(targetIds)
     })
-  }
-
-  if (count === 0) {
-    return null
   }
 
   const title = singleProduct
@@ -102,64 +100,63 @@ export function DeleteProductsDialog({
     : tCatalog('deleteDialog.confirmBulk', { count: String(count) })
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent closeLabel={tCommon('actions.close')}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{warningCopy}</DialogDescription>
-        </DialogHeader>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
+      <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogMedia>
+            <Trash2 aria-hidden="true" className="text-danger-text" />
+          </AlertDialogMedia>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{warningCopy}</AlertDialogDescription>
+        </AlertDialogHeader>
 
-        <DialogBody className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {errorMessage && (
             <Alert variant="destructive">
-              <AlertCircle className="size-4" />
+              <AlertCircle aria-hidden="true" className="size-4" />
               <AlertDescription>{errorMessage}</AlertDescription>
             </Alert>
           )}
 
-          <div className="flex flex-col gap-2">
-            <p className="text-secondary text-xs font-medium tracking-wide uppercase">
-              {tCatalog('deleteDialog.affectedLabel')}
-            </p>
-            <ul className="border-subtle bg-sunken flex max-h-44 flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-md border p-3">
-              {products.map(product => (
-                <li key={product.id} className="text-primary text-sm font-medium">
-                  {product.name}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </DialogBody>
+          {count > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-secondary text-xs font-medium tracking-wide uppercase">
+                {tCatalog('deleteDialog.affectedLabel')}
+              </p>
+              <ul className="border-subtle bg-sunken flex max-h-44 flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-md border p-3">
+                {products.map(product => (
+                  <li key={product.id} className="text-primary text-sm font-medium">
+                    {product.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
 
-        <DialogFooter>
-          <Button
-            disabled={isPending}
-            type="button"
-            variant="outline"
-            onClick={() => handleOpenChange(false)}
-          >
-            {tCommon('actions.cancel')}
-          </Button>
-          <Button
-            disabled={isPending}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isPending}>{tCommon('actions.cancel')}</AlertDialogCancel>
+          <AlertDialogAction
+            focusableWhenDisabled
+            disabled={isPending || count === 0}
             type="button"
             variant="destructive"
             onClick={handleConfirmDelete}
           >
             {isPending ? (
               <>
-                <Spinner className="size-4" />
+                <Spinner aria-hidden="true" className="size-4" role={undefined} />
                 <span>{tCatalog('deleteDialog.deleting')}</span>
               </>
             ) : (
               <>
-                <Trash2 className="size-4" data-icon="inline-start" />
+                <Trash2 aria-hidden="true" className="size-4" data-icon="inline-start" />
                 <span>{confirmLabel}</span>
               </>
             )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

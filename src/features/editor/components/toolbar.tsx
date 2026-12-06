@@ -36,6 +36,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACTIVE_THEMES, ROAST_CRAFT_MANIFEST, UPCOMING_THEMES } from '@/features/storefront'
 
@@ -56,15 +57,8 @@ const VIEWPORT_MODES: ViewportMode[] = ['desktop', 'mobile']
 export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarProps) {
   const { activeViewport, setActiveViewport } = useEditorViewport()
   const { canRedo, canUndo } = useEditorHistoryStatus()
-  const {
-    discardError,
-    hasDraftChanges,
-    isDiscarding,
-    isPublishing,
-    publishError,
-    publishNotification,
-    saveStatus,
-  } = useEditorSaveStatus()
+  const { discardError, hasDraftChanges, isDiscarding, isPublishing, publishError, saveStatus } =
+    useEditorSaveStatus()
   const { layoutId, tenantName } = useEditorStore(
     useShallow(state => ({
       layoutId: state.theme.layoutId,
@@ -337,17 +331,6 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
 
       {/* Right slot: Undo/Redo, autosave status, Discard changes, Publish */}
       <div className="flex items-center gap-2">
-        {publishNotification && (
-          <div
-            aria-live="polite"
-            className="bg-success-subtle text-success-text border-success-border motion-safe:animate-in motion-safe:fade-in shadow-raised flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium"
-            data-slot="publish-toast"
-            role="status"
-          >
-            <Check className="text-success-text size-3.5" />
-            <span>{publishNotification}</span>
-          </div>
-        )}
         {errorBanner && (
           <div
             className="text-danger-text flex items-center gap-1.5 text-xs font-medium"
@@ -451,13 +434,18 @@ export function StorefrontEditorToolbar({ className }: StorefrontEditorToolbarPr
           size="sm"
           type="button"
           variant="default"
-          onClick={() =>
-            void publishDraft({
+          onClick={async () => {
+            const published = await publishDraft({
               publishDraftFailed: t('errors.publishDraftFailed'),
-              publishSuccess: t('toolbar.publishSuccess'),
               saveBeforePublishFailed: t('errors.saveBeforePublishFailed'),
             })
-          }
+            if (published) {
+              toast.add({
+                type: 'success',
+                title: t('toolbar.publishSuccess'),
+              })
+            }
+          }}
         >
           {isPublishing ? (
             <>

@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
+import { Toaster } from '@/components/ui/toast'
 import {
   MERACIK_PREVIEW_SELECT_BLOCK,
   MERACIK_PREVIEW_UPDATE,
@@ -26,14 +27,20 @@ import { StorefrontEditor } from './index'
 import '@/styles/globals.css'
 
 function renderEditor(ui: ReactNode) {
+  const messages = getTestMessagesForLocale('en')
   return render(ui, {
     wrapper: ({ children }) => (
       <NextIntlClientProvider
         locale="en"
-        messages={{ editor: getTestMessagesForLocale('en').editor }}
+        messages={{ editor: messages.editor }}
         timeZone="Asia/Jakarta"
       >
-        {children}
+        <Toaster
+          closeLabel={messages.common.toast.closeLabel}
+          viewportLabel={messages.common.toast.viewportLabel}
+        >
+          {children}
+        </Toaster>
       </NextIntlClientProvider>
     ),
   })
@@ -577,12 +584,14 @@ describe('Storefront Editor and Preview end-to-end browser integration', () => {
     await expect.element(page.getByText('Kopi Artisan Terbaik')).toBeVisible()
     await expect.element(page.getByRole('button', { name: /^undo$/i })).toBeDisabled()
 
-    // 5. Publish -> Calls saveStorefrontDraftAction + publishStorefrontDraftAction and shows status
+    // 5. Publish -> Calls saveStorefrontDraftAction + publishStorefrontDraftAction and shows Toaster confirmation
     await page.getByRole('button', { name: /publish/i }).click()
     expect(mockPublish).toHaveBeenCalledTimes(1)
-    await expect
-      .element(page.getByRole('status'))
-      .toHaveTextContent('Storefront published successfully')
+    expect(document.querySelector('[data-slot="publish-toast"]')).toBeNull()
+    const toastViewport = page.getByRole('region', {
+      name: getTestMessagesForLocale('en').common.toast.viewportLabel,
+    })
+    await expect.element(toastViewport.getByText('Storefront published successfully')).toBeVisible()
   })
 
   it('synchronizes block selection pill and accent reset between StorefrontEditor and StorefrontPreviewClient', async () => {

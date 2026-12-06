@@ -38,7 +38,6 @@ export function useEditorActions() {
       reorderBlocks: state.reorderBlocks,
       setActiveViewport: state.setActiveViewport,
       setPreviewIframe: state.setPreviewIframe,
-      setPublishNotification: state.setPublishNotification,
       setSaveStatus: state.setSaveStatus,
       setSelectedBlockId: state.setSelectedBlockId,
       toggleBlockVisibility: state.toggleBlockVisibility,
@@ -74,7 +73,6 @@ export function useEditorSaveStatus() {
       isDiscarding: state.isDiscarding,
       isPublishing: state.isPublishing,
       publishError: state.publishError,
-      publishNotification: state.publishNotification,
       saveStatus: state.saveStatus,
     })),
   )

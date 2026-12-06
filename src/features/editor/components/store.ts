@@ -50,10 +50,8 @@ export interface DiscardDraftMessages {
 
 export interface PublishDraftMessages {
   publishDraftFailed?: string
-  publishSuccess?: string
   saveBeforePublishFailed?: string
 }
-
 export interface UpdateMutationOptions {
   coalesceKey?: string
 }
@@ -83,7 +81,6 @@ export interface EditorStoreState {
   isDiscarding: boolean
   isPublishing: boolean
   publishError: string | null
-  publishNotification: string | null
   saveStatus: SaveStatus
   sections: StorefrontBlock[]
   selectedBlockId: string | null
@@ -100,13 +97,12 @@ export interface EditorStoreState {
   flushPendingAutosave: () => void
   getPreviewWindow: () => Window | null
   moveBlock: (blockId: string, direction: 'up' | 'down') => void
-  publishDraft: (messages?: PublishDraftMessages) => Promise<void>
+  publishDraft: (messages?: PublishDraftMessages) => Promise<boolean>
   redo: () => void
   reorderBlocks: (blocks: Array<StorefrontBlock | StorefrontSection>) => void
   resetFromDiscard: (snapshot: EditorSnapshot, updatedAt: Date) => void
   setActiveViewport: (viewport: ViewportMode) => void
   setPreviewIframe: (iframe: HTMLIFrameElement | null) => void
-  setPublishNotification: (notification: string | null) => void
   setSaveStatus: (status: SaveStatus) => void
   setSelectedBlockId: (id: string | null) => void
   syncExternalProps: (next: { categories?: Category[]; tenant: Tenant }) => void
@@ -125,7 +121,6 @@ export type EditorStore = StoreApi<EditorStoreState>
 const DEFAULT_MESSAGES = {
   discardDraftFailed: 'Failed to discard storefront draft',
   publishDraftFailed: 'Failed to publish storefront draft',
-  publishSuccess: 'Storefront published successfully',
   saveBeforePublishFailed: 'Failed to save draft before publishing',
 } as const
 
@@ -354,7 +349,6 @@ export function createEditorStore({
       isDiscarding: false,
       isPublishing: false,
       publishError: null,
-      publishNotification: null,
       saveStatus: 'saved',
       sections: initialHistory.present.sections,
       selectedBlockId: pickDefaultSelectedBlockId(normalizedInitialSections),
@@ -432,9 +426,7 @@ export function createEditorStore({
           discardError: null,
           isDiscarding: true,
           publishError: null,
-          publishNotification: null,
         })
-
         try {
           const res = await discardStorefrontDraftAction()
           if (res.data === undefined) {
@@ -529,7 +521,6 @@ export function createEditorStore({
           messages?.saveBeforePublishFailed ?? DEFAULT_MESSAGES.saveBeforePublishFailed
         const publishDraftFailed =
           messages?.publishDraftFailed ?? DEFAULT_MESSAGES.publishDraftFailed
-        const publishSuccess = messages?.publishSuccess ?? DEFAULT_MESSAGES.publishSuccess
 
         saveGeneration += 1
         clearAutosaveTimer()
@@ -537,7 +528,6 @@ export function createEditorStore({
           discardError: null,
           isPublishing: true,
           publishError: null,
-          publishNotification: null,
         })
 
         try {
@@ -552,7 +542,7 @@ export function createEditorStore({
               publishError: getActionErrorMessage(saveRes, saveBeforePublishFailed),
               saveStatus: 'error',
             })
-            return
+            return false
           }
 
           set({ saveStatus: 'saved' })
@@ -561,19 +551,20 @@ export function createEditorStore({
             set({
               hasUnpublishedEdits: false,
               isPublishing: false,
-              publishNotification: publishSuccess,
             })
-          } else {
-            set({
-              isPublishing: false,
-              publishError: getActionErrorMessage(res, publishDraftFailed),
-            })
+            return true
           }
+          set({
+            isPublishing: false,
+            publishError: getActionErrorMessage(res, publishDraftFailed),
+          })
+          return false
         } catch (err) {
           set({
             isPublishing: false,
             publishError: err instanceof Error ? err.message : publishDraftFailed,
           })
+          return false
         }
       },
 
@@ -631,10 +622,6 @@ export function createEditorStore({
 
       setPreviewIframe: iframe => {
         previewIframe = iframe
-      },
-
-      setPublishNotification: notification => {
-        set({ publishNotification: notification })
       },
 
       setSaveStatus: status => {

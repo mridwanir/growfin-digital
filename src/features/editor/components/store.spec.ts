@@ -365,12 +365,13 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
     store.getState().updateBlockContent('blk-hero', { title: 'Publish Ready' })
     await vi.advanceTimersByTimeAsync(200)
 
-    await store.getState().publishDraft({ publishSuccess: 'Published!' })
+    const published = await store.getState().publishDraft()
 
+    expect(published).toBe(true)
     expect(saveStorefrontDraftAction).toHaveBeenCalledTimes(1)
     expect(publishStorefrontDraftAction).toHaveBeenCalledTimes(1)
     expect(store.getState().hasUnpublishedEdits).toBe(false)
-    expect(store.getState().publishNotification).toBe('Published!')
+    expect('publishNotification' in store.getState()).toBe(false)
 
     // No trailing timer fires after publish
     await vi.advanceTimersByTimeAsync(1000)
@@ -380,7 +381,8 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
     vi.mocked(saveStorefrontDraftAction).mockResolvedValueOnce({
       serverError: 'Save failed before publish',
     })
-    await store.getState().publishDraft()
+    const failedPublish = await store.getState().publishDraft()
+    expect(failedPublish).toBe(false)
     expect(store.getState().saveStatus).toBe('error')
     expect(store.getState().publishError).toBe('Save failed before publish')
     expect(publishStorefrontDraftAction).toHaveBeenCalledTimes(1)

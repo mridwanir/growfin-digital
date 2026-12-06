@@ -243,14 +243,26 @@ describe('CategoriesManager component suite', () => {
 
     await renderCategoriesManager(MOCK_CATEGORIES, 5)
 
-    await page.getByRole('button', { name: 'Delete Pastries' }).click()
+    const deletePastriesBtn = page.getByRole('button', { name: 'Delete Pastries' })
+    await deletePastriesBtn.click()
+    const alertDialog = page.getByRole('alertdialog')
+    await expect.element(alertDialog).toBeVisible()
     await expect
       .element(page.getByText("Delete 'Pastries'? No products are assigned to this category."))
       .toBeVisible()
+
+    // Backdrop click does not dismiss AlertDialog
+    const overlay = document.querySelector('[data-slot="alert-dialog-overlay"]') as HTMLElement
+    expect(overlay).not.toBeNull()
+    overlay.click()
+    await expect.element(alertDialog).toBeVisible()
+
     await userEvent.keyboard('{Escape}')
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(alertDialog).not.toBeInTheDocument()
+    await expect.element(deletePastriesBtn).toHaveFocus()
 
     await page.getByRole('button', { name: 'Delete Whole Bean Coffee' }).click()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect
       .element(page.getByText("Delete 'Whole Bean Coffee'? 3 products will become Uncategorized."))
       .toBeVisible()
@@ -258,9 +270,33 @@ describe('CategoriesManager component suite', () => {
     await page.getByRole('button', { name: 'Delete category' }).click()
 
     expect(deleteProductCategoryAction).toHaveBeenCalledWith({ categoryId: 'cat-1' })
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
     await expect.element(page.getByText('Whole Bean Coffee')).not.toBeInTheDocument()
     await expect.element(page.getByText('Categories: 2 / 5')).toBeVisible()
+  })
+
+  it('keeps DeleteCategoryDialog action controls mounted and retains focus during pending errors', async () => {
+    const deferred = Promise.withResolvers<{ serverError: string }>()
+    vi.mocked(deleteProductCategoryAction).mockReturnValueOnce(deferred.promise)
+
+    await renderCategoriesManager(MOCK_CATEGORIES, 5)
+
+    const deleteTrigger = page.getByRole('button', { name: 'Delete Pastries' })
+    await deleteTrigger.click()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Delete category' }).click()
+    await expect.element(page.getByRole('button', { name: 'Deleting...' })).toBeVisible()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.getAttribute('data-slot')).toBe('alert-dialog-action')
+
+    deferred.resolve({ serverError: 'Cannot delete right now' })
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Cannot delete right now')
+    expect(document.activeElement).not.toBe(document.body)
+
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
+    await expect.element(deleteTrigger).toHaveFocus()
   })
 
   it('validates empty name and invalid slug on submit, focuses first invalid field, and disables reorder while filtering', async () => {

@@ -379,7 +379,7 @@ describe('ProductForm', () => {
       .element(page.getByRole('heading', { name: 'Delete "Kopi Susu Spesial"?' }))
       .toBeVisible()
 
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: 'Delete product' }).click()
 
     expect(deleteProductAction).toHaveBeenCalledWith({ productId: existing.id })

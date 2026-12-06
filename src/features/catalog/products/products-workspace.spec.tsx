@@ -405,11 +405,10 @@ describe('ProductsWorkspace', () => {
 
     await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect.element(page.getByText('Delete "Kopi Aren"?')).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
-
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
     // Clicking non-interactive cell navigates to edit
     await page.getByText('8 in stock').click()
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products/prod-123/edit')
@@ -489,7 +488,7 @@ describe('ProductsWorkspace', () => {
     // Row Actions -> Delete opens single DeleteProductsDialog
     await page.getByRole('button', { name: 'Actions for Kopi Tubruk' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect.element(page.getByText('Delete "Kopi Tubruk"?')).toBeVisible()
     await expect
       .element(
@@ -512,7 +511,7 @@ describe('ProductsWorkspace', () => {
     await page.getByRole('checkbox', { name: 'Select Teh Tarik' }).click()
     await page.getByRole('button', { name: 'Delete' }).click()
 
-    await expect.element(page.getByRole('dialog')).toBeVisible()
+    await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect
       .element(
         page.getByText(

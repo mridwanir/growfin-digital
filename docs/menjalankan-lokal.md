@@ -13,14 +13,14 @@
 
 ## 1. Prasyarat
 
-| Alat        | Catatan                                                                                               |
-| :---------- | :---------------------------------------------------------------------------------------------------- |
-| Node.js     | Versi yang didukung Next.js 16 (lihat `engines` di `node_modules/next/package.json` setelah install). |
-| pnpm `12.x` | Sesuai `packageManager` di `package.json`. Aktifkan lewat `corepack enable`.                          |
-| Git         | Untuk berpindah ke branch rilis yang akan diuji.                                                      |
-| Browser     | Chrome/Edge/Firefox terbaru. `*.localhost` otomatis mengarah ke `127.0.0.1`.                          |
+| Alat        | Catatan                                                                                                                                                                                                                                                                          |
+| :---------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js     | Versi yang didukung Next.js 16 (lihat `engines` di `node_modules/next/package.json` setelah install).                                                                                                                                                                            |
+| pnpm `12.x` | Sesuai `packageManager` di `package.json`. Aktifkan lewat `corepack enable`. Tanpa hak admin: `corepack enable --install-directory "$env:APPDATA\npm"`, lalu buka terminal baru. `corepack pnpm` saja tidak cukup, karena `pnpm dev` memanggil `pnpm` dari dalam skrip database. |
+| Git         | Untuk berpindah ke branch rilis yang akan diuji.                                                                                                                                                                                                                                 |
+| Browser     | Chrome/Edge/Firefox terbaru. `*.localhost` otomatis mengarah ke `127.0.0.1`.                                                                                                                                                                                                     |
 
-Tidak perlu Docker atau PostgreSQL. `pnpm dev` menjalankan **PGlite** (PostgreSQL dalam proses) dengan data tersimpan di `.temp/db`, yang diabaikan git.
+Sebelum `pnpm dev` pertama, buat folder `.temp` (`New-Item -ItemType Directory -Force .temp`), karena PGlite tidak membuat folder induk `.temp/db` sendiri (F-40). Tidak perlu Docker atau PostgreSQL. `pnpm dev` menjalankan **PGlite** (PostgreSQL dalam proses) dengan data tersimpan di `.temp/db`, yang diabaikan git.
 
 ## 2. Menyiapkan `.env.local`
 

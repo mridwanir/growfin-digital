@@ -70,6 +70,7 @@ Bila implementasi perlu berbeda dari blueprint, **blueprint diperbarui lebih dul
 4. **Sebelum mulai dan sebelum menyerahkan hasil**, agen membandingkan branch-nya dengan `origin/main`. Bila `main` berubah pada file miliknya: berhenti dan lapor.
 5. **Laporan agen bukan bukti.** Supervisor memeriksa diff, menjalankan uji, dan memverifikasi hasil sebelum menyatakan selesai.
 6. **Integrasi** dilakukan supervisor atau satu agen yang ditunjuk sebagai integrator di rancangan.
+7. **Model:** supervisor memakai Opus. Agen pekerja memakai **Sonnet** dengan _thinking_ (effort) **medium**. Pengaturan _auto-compact_ agen mengikuti [roadmap.md §4](roadmap.md#4-log-keputusan) (D-27).
 
 ### 4.1 Format brief agen
 
@@ -122,6 +123,11 @@ Agen tidak menulis ke `findings.md` secara langsung; temuan diajukan di laporan 
    - cron: `Authorization: Bearer <CRON_SECRET>`, dibandingkan secara constant-time;
    - aksi admin: sesi akun admin + jejak audit.
 7. **Larangan pola lama** di [roadmap.md §5](roadmap.md#5-larangan-cacat-lama-yang-tidak-boleh-terulang) berlaku di setiap perubahan.
+8. **File env berisi rahasia hanya milik owner.**
+   - Owner adalah satu-satunya pihak yang mengubah isi `.env`, `.env.local`, `.env.*.local`, `.env.production`, `.env.development`, dan `.env.staging`.
+   - Supervisor dan agen tidak membaca maupun mengubah file tersebut. Larangan ini juga ditegakkan oleh aturan _deny_ di `.claude/settings.json` lokal.
+   - Bila sebuah rilis butuh variabel baru atau perubahan nilai, supervisor menuliskan permintaannya di [`permintaan-env.md`](permintaan-env.md): nama variabel, tujuan, contoh format, dan cara memverifikasi. Owner lalu mengisinya sendiri.
+   - `.env.example` dan `.env.test` adalah templat tanpa rahasia yang ikut di-commit. Agen boleh mengubahnya sesuai brief, dan perubahannya ditinjau di PR.
 
 ## 7. Prinsip perilaku produk (wajib dijaga di setiap perubahan)
 

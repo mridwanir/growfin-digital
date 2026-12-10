@@ -220,7 +220,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
   it('shows MeracikWatermark for Starter and hides it for Growth and Scale', async () => {
     const starterTenant = {
       ...tenant,
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
     } as unknown as Tenant
 
@@ -238,7 +238,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
     const growthTenant = {
       ...tenant,
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
     } as unknown as Tenant
 
@@ -256,7 +256,7 @@ describe('StorefrontPreviewClient (Browser Mode)', () => {
 
     const scaleTenant = {
       ...tenant,
-      packageTier: 'scale',
+      packageTier: 'pro_advanced',
       status: 'published',
     } as unknown as Tenant
 

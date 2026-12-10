@@ -6,7 +6,8 @@ import Image from 'next/image'
 import NextLink from 'next/link'
 
 import { buttonVariants } from '@/components/ui/button'
-import { DRAFT_PREVIEW_CAPABILITIES, PLAN_DEFINITIONS } from '@/features/billing'
+import { PLAN_DEFINITIONS } from '@/features/billing'
+import { formatCurrency } from '@/lib/i18n/format'
 import { toIntlLocale } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 
@@ -18,8 +19,8 @@ export async function HeroSection({ locale }: HeroSectionProps) {
   const t = await getTranslations({ locale, namespace: 'marketing' })
   const numberFormatter = new Intl.NumberFormat(toIntlLocale(locale))
   const trustLine = t('hero.trustLine', {
-    maxProducts: numberFormatter.format(DRAFT_PREVIEW_CAPABILITIES.maxProducts),
-    starterPrice: PLAN_DEFINITIONS.starter.priceDisplay,
+    instanPrice: formatCurrency(PLAN_DEFINITIONS.instan.priceIdr ?? 0),
+    maxProducts: numberFormatter.format(PLAN_DEFINITIONS.trial.capabilities.limits.maxProducts),
   })
 
   return (

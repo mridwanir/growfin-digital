@@ -225,7 +225,7 @@ describe('DashboardOverview browser mode component', () => {
           id: 'tenant-live-custom',
           name: 'Kopi Senja',
           customDomain: 'kopisenja.id',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           slug: 'kopi-senja',
           status: 'published',
         }}
@@ -258,7 +258,7 @@ describe('DashboardOverview browser mode component', () => {
           id: 'tenant-live-sub',
           name: 'Kopi Senja',
           customDomain: null,
-          packageTier: 'starter',
+          packageTier: 'instan',
           slug: 'kopi-senja',
           status: 'published',
         }}
@@ -286,7 +286,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-range',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           slug: 'kopi-senja',
           status: 'published',
         }}
@@ -418,7 +418,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-paid-live',
           name: 'Warung Kopi',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           slug: 'warung-kopi',
           status: 'published',
         }}
@@ -440,7 +440,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-kpis',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           slug: 'kopi-senja',
           status: 'published',
         }}
@@ -496,7 +496,7 @@ describe('DashboardOverview browser mode component', () => {
           businessType: 'fnb',
           category: 'Coffee Shop & Roastery',
           city: 'Bandung',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -566,7 +566,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-zero-activity',
           name: 'Kopi Senja',
-          packageTier: 'starter',
+          packageTier: 'instan',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -624,7 +624,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-single-activity',
           name: 'Kopi Senja',
-          packageTier: 'starter',
+          packageTier: 'instan',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -655,7 +655,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-activity-a11y',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -721,7 +721,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-activity-hover',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -770,7 +770,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-activity-tap',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -824,7 +824,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-activity-kbd',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -899,7 +899,7 @@ describe('DashboardOverview browser mode component', () => {
           category: 'Coffee Shop & Roastery',
           city: 'Bandung',
           customDomain: 'kopisenja.id',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -932,7 +932,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-invalid-wa',
           name: 'Kopi Senja',
-          packageTier: 'starter',
+          packageTier: 'instan',
           phone: '12345',
           slug: 'kopi-senja',
           status: 'published',
@@ -958,7 +958,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-products',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -1014,7 +1014,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-csv',
           name: 'Kopi Senja',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-senja',
           status: 'published',
@@ -1096,7 +1096,7 @@ describe('DashboardOverview browser mode component', () => {
         tenant={{
           id: 'tenant-wita',
           name: 'Kopi Bali',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           phone: '081234567890',
           slug: 'kopi-bali',
           status: 'published',

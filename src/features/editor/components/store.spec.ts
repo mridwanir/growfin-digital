@@ -35,7 +35,7 @@ const mockTenant: Tenant = {
   logo: null,
   metadata: null,
   operatingHours: {},
-  packageTier: 'growth',
+  packageTier: 'pro_basic',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-senopati',
@@ -393,7 +393,7 @@ describe('createEditorStore (provider-scoped Zustand vanilla store)', () => {
     const draftCases: Array<Pick<Tenant, 'packageTier' | 'status'>> = [
       { packageTier: null, status: 'draft' },
       { packageTier: null, status: 'published' },
-      { packageTier: 'starter', status: 'draft' },
+      { packageTier: 'instan', status: 'draft' },
     ]
 
     for (const draftCase of draftCases) {

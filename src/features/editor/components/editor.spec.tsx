@@ -542,7 +542,7 @@ describe('StorefrontEditor compound components and context', () => {
       data: mockInitialConfig,
     })
 
-    const paidTenant: Tenant = { ...mockTenant, packageTier: 'growth', status: 'published' }
+    const paidTenant: Tenant = { ...mockTenant, packageTier: 'pro_basic', status: 'published' }
 
     renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={paidTenant}>
@@ -598,7 +598,7 @@ describe('StorefrontEditor compound components and context', () => {
       serverError: 'Network connection lost during publish',
     })
 
-    const paidTenant: Tenant = { ...mockTenant, packageTier: 'growth', status: 'published' }
+    const paidTenant: Tenant = { ...mockTenant, packageTier: 'pro_basic', status: 'published' }
 
     const { rerender } = await renderEditor(
       <StorefrontEditor.Root initialConfig={mockInitialConfig} tenant={paidTenant}>
@@ -654,7 +654,7 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: idMessages.common.toast.closeLabel }).click()
   })
 
-  it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on draft/Starter and enables on Growth', async () => {
+  it('disables custom CTA label inputs across hero, announcement_bar, and whatsapp_button on Instan and enables on Trial showcase and Pro Basic', async () => {
     const ctaBlocks = [
       {
         id: 'blk-ann',
@@ -693,24 +693,16 @@ describe('StorefrontEditor compound components and context', () => {
       </StorefrontEditor.Root>,
     )
 
-    // Hero CTA labels disabled on draft
-    await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
-    await expect.element(page.getByLabelText(/secondary button text/i)).toBeDisabled()
-    const upgradeLink = page.getByRole('link', { name: 'Available on Growth & above' })
-    await expect.element(upgradeLink).toBeVisible()
-    expect(upgradeLink.element().getAttribute('href')).toBe('/dashboard/settings?tab=billing')
-
-    // announcement_bar linkLabel disabled on draft
-    await page.getByRole('button', { name: /^announcement bar$/i }).click()
-    await expect.element(page.getByLabelText(/link label/i)).toBeDisabled()
-
-    // whatsapp_button label disabled on draft
-    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
-    await expect.element(page.getByLabelText(/button label/i)).toBeDisabled()
+    // Trial is a showcase of every feature: custom CTA labels are editable
+    await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
+    await expect.element(page.getByLabelText(/secondary button text/i)).toBeEnabled()
+    await expect
+      .element(page.getByRole('link', { name: 'Available on Pro Basic & above' }))
+      .not.toBeInTheDocument()
 
     const starterTenant: Tenant = {
       ...mockTenant,
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
     }
     await rerender(
@@ -729,10 +721,20 @@ describe('StorefrontEditor compound components and context', () => {
     await page.getByRole('button', { name: /^hero banner$/i }).click()
     await expect.element(page.getByLabelText(/primary button text/i)).toBeDisabled()
     await expect.element(page.getByLabelText(/secondary button text/i)).toBeDisabled()
+    const upgradeLink = page.getByRole('link', { name: 'Available on Pro Basic & above' })
+    await expect.element(upgradeLink).toBeVisible()
+    expect(upgradeLink.element().getAttribute('href')).toBe('/dashboard/settings?tab=billing')
+
+    await page.getByRole('button', { name: /^announcement bar$/i }).click()
+    await expect.element(page.getByLabelText(/link label/i)).toBeDisabled()
+
+    await page.getByRole('button', { name: /^whatsapp button$/i }).click()
+    await expect.element(page.getByLabelText(/button label/i)).toBeDisabled()
+    await page.getByRole('button', { name: /^hero banner$/i }).click()
 
     const growthTenant: Tenant = {
       ...mockTenant,
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
     }
     await rerender(
@@ -751,7 +753,7 @@ describe('StorefrontEditor compound components and context', () => {
     await expect.element(page.getByLabelText(/primary button text/i)).toBeEnabled()
     await expect.element(page.getByLabelText(/secondary button text/i)).toBeEnabled()
     await expect
-      .element(page.getByRole('link', { name: 'Available on Growth & above' }))
+      .element(page.getByRole('link', { name: 'Available on Pro Basic & above' }))
       .not.toBeInTheDocument()
 
     await page.getByRole('button', { name: /^announcement bar$/i }).click()
@@ -774,7 +776,7 @@ describe('StorefrontEditor compound components and context', () => {
     )
 
     await expect
-      .element(page.getByRole('link', { name: 'Tersedia di paket Growth ke atas' }))
+      .element(page.getByRole('link', { name: 'Tersedia di paket Pro Basic ke atas' }))
       .toBeVisible()
   })
 
@@ -1209,7 +1211,7 @@ describe('StorefrontEditor compound components and context', () => {
       <StorefrontEditor.Root
         categories={mockCategories}
         initialConfig={allBlocksConfig}
-        tenant={{ ...mockTenant, packageTier: 'growth', status: 'published' }}
+        tenant={{ ...mockTenant, packageTier: 'pro_basic', status: 'published' }}
       >
         <StorefrontEditor.Sidebar />
         <StorefrontEditor.Inspector />
@@ -1299,7 +1301,7 @@ describe('StorefrontEditor compound components and context', () => {
     mockSave.mockResolvedValue({ data: mockInitialConfig })
     mockPublish.mockResolvedValue({ data: mockInitialConfig })
 
-    const publishedTenant: Tenant = { ...mockTenant, packageTier: 'growth', status: 'published' }
+    const publishedTenant: Tenant = { ...mockTenant, packageTier: 'pro_basic', status: 'published' }
 
     await renderEditor(
       <StorefrontEditor.Root

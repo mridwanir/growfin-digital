@@ -23,7 +23,7 @@ function createMockTenant(overrides: Partial<TenantSettingsData> = {}): TenantSe
     defaultLocale: 'id',
     domainActiveUntil: null,
     operatingHours: null,
-    packageTier: 'growth',
+    packageTier: 'pro_basic',
     phone: '6281234567890',
     siteActiveUntil: null,
     slug: 'kopi-senja',
@@ -49,6 +49,7 @@ function renderDomainTab(
       locale={locale}
       timeZone="Asia/Jakarta"
       messages={{
+        billing: messages.billing,
         common: messages.common,
         dashboard: messages.dashboard,
       }}
@@ -66,7 +67,7 @@ function renderDomainTab(
 }
 
 describe('CustomDomainTab', () => {
-  it('renders locked upgrade card targeting ?tab=billing for unpaid draft and Starter tenants', async () => {
+  it('renders locked upgrade card targeting ?tab=billing for unpaid draft and Instan tenants', async () => {
     const onUpgrade = vi.fn()
 
     const draftRender = await renderDomainTab(
@@ -87,7 +88,7 @@ describe('CustomDomainTab', () => {
 
     await draftRender.unmount()
 
-    await renderDomainTab(createMockTenant({ packageTier: 'starter', status: 'published' }), {
+    await renderDomainTab(createMockTenant({ packageTier: 'instan', status: 'published' }), {
       locale: 'id',
     })
 
@@ -98,13 +99,13 @@ describe('CustomDomainTab', () => {
     await expect.element(idUpgradeLink).toHaveAttribute('href', '/dashboard/settings?tab=billing')
   })
 
-  it('validates desired domain and builds WhatsApp claim URL for unconnected Growth, Scale, and Enterprise tenants', async () => {
+  it('validates desired domain and builds WhatsApp claim URL for unconnected Pro Basic, Pro Advanced, and Enterprise tenants', async () => {
     const growthRender = await renderDomainTab(
-      createMockTenant({ packageTier: 'growth', status: 'published' }),
+      createMockTenant({ packageTier: 'pro_basic', status: 'published' }),
       { locale: 'en' },
     )
 
-    await expect.element(page.getByText('Claim your 1-year free .com domain')).toBeVisible()
+    await expect.element(page.getByText('Claim your 1-year free domain')).toBeVisible()
     await expect.element(page.getByText(/verified and bound by the MeracikWeb team/i)).toBeVisible()
 
     const domainInput = page.getByLabelText('Desired domain name')
@@ -123,7 +124,7 @@ describe('CustomDomainTab', () => {
     await expect
       .element(
         page.getByText(
-          'Growth includes .com domains only. Upgrade to Scale for .id domains, or enter a .com domain.',
+          'The Pro Basic plan only includes domains ending in .com. Enter a valid domain.',
         ),
       )
       .toBeVisible()
@@ -143,11 +144,11 @@ describe('CustomDomainTab', () => {
     await growthRender.unmount()
 
     const scaleRender = await renderDomainTab(
-      createMockTenant({ packageTier: 'scale', status: 'published' }),
+      createMockTenant({ packageTier: 'pro_advanced', status: 'published' }),
       { locale: 'en' },
     )
 
-    await expect.element(page.getByText('Claim your 1-year free .com or .id domain')).toBeVisible()
+    await expect.element(page.getByText('Claim your 1-year free domain')).toBeVisible()
     const scaleInput = page.getByLabelText('Desired domain name')
     await userEvent.fill(scaleInput, 'kopisenja.id')
     const scaleWhatsappLink = page.getByRole('link', {
@@ -181,7 +182,7 @@ describe('CustomDomainTab', () => {
       createMockTenant({
         customDomain: 'kopisenja.com',
         domainActiveUntil: futureUtcInstant,
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         status: 'published',
       }),
       { locale: 'en' },
@@ -205,7 +206,7 @@ describe('CustomDomainTab', () => {
       createMockTenant({
         customDomain: 'kopisenja.id',
         domainActiveUntil: futureUtcInstant,
-        packageTier: 'scale',
+        packageTier: 'pro_advanced',
         status: 'published',
       }),
       { locale: 'id' },
@@ -222,7 +223,7 @@ describe('CustomDomainTab', () => {
       createMockTenant({
         customDomain: 'kopisenja.com',
         domainActiveUntil: pastUtcInstant,
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         status: 'published',
       }),
       { locale: 'en' },
@@ -251,7 +252,7 @@ describe('CustomDomainTab', () => {
       createMockTenant({
         customDomain: 'kopisenja.id',
         domainActiveUntil: pastUtcInstant,
-        packageTier: 'scale',
+        packageTier: 'pro_advanced',
         status: 'published',
       }),
       { locale: 'id' },

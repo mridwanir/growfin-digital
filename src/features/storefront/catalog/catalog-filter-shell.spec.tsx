@@ -260,7 +260,7 @@ describe('CatalogFilterShell Browser Mode Tests', () => {
       customDomain: null,
       defaultLocale: 'id',
       operatingHours: { isOpen: true },
-      packageTier: 'starter',
+      packageTier: 'instan',
       slug: 'kopi-senja',
       status: 'published',
     } as unknown as Tenant

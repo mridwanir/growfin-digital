@@ -44,7 +44,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
           currentTenant={{
             id: 'tenant-1',
             name: 'Kopi Senja',
-            packageTier: 'starter',
+            packageTier: 'instan',
             slug: 'kopi-senja',
             status: 'draft',
           }}
@@ -66,7 +66,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     await expect.element(page.getByText('Active Business')).toBeVisible()
     await expect.element(page.getByText('Draft')).toBeVisible()
     await expect.element(page.getByText('Subscription Tier')).toBeVisible()
-    await expect.element(page.getByText('Starter')).toBeVisible()
+    await expect.element(page.getByText('Instant Template')).toBeVisible()
     await expect.element(page.getByText('https://kopi-senja.meracikweb.id')).toBeVisible()
 
     const settingsLink = page.getByRole('link', { name: 'Business Settings' })
@@ -89,7 +89,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
             id: 'tenant-2',
             name: 'Kopi Senja Custom',
             customDomain: 'kopisenja.id',
-            packageTier: 'growth',
+            packageTier: 'pro_basic',
             slug: 'kopi-senja',
             status: 'published',
           }}
@@ -104,7 +104,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
     await userEvent.click(trigger)
 
     await expect.element(page.getByText('Live')).toBeVisible()
-    await expect.element(page.getByText('Growth')).toBeVisible()
+    await expect.element(page.getByText('Pro Basic')).toBeVisible()
     await expect.element(page.getByText('https://kopisenja.id')).toBeVisible()
 
     const openLink = page.getByRole('link', { name: 'Open Storefront' })
@@ -123,7 +123,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
             name: 'Kopi Senja Expired Domain',
             customDomain: 'kopisenja.id',
             domainActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
-            packageTier: 'growth',
+            packageTier: 'pro_basic',
             siteActiveUntil: new Date('2099-01-01T00:00:00.000Z'),
             slug: 'kopi-senja',
             status: 'published',
@@ -155,7 +155,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
             name: 'Kopi Senja Expired Plan',
             customDomain: 'kopisenja.id',
             domainActiveUntil: new Date('2099-01-01T00:00:00.000Z'),
-            packageTier: 'growth',
+            packageTier: 'pro_basic',
             siteActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
             slug: 'kopi-senja',
             status: 'published',
@@ -182,7 +182,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
           currentTenant={{
             id: 'tenant-3',
             name: 'Batik Nusantara',
-            packageTier: 'starter',
+            packageTier: 'instan',
             slug: 'batik-nusantara',
             status: 'draft',
           }}
@@ -211,7 +211,7 @@ describe('TenantSwitcher and DashboardSidebar brand lockup', () => {
           currentTenant={{
             id: 'tenant-1',
             name: 'Kopi Senja',
-            packageTier: 'starter',
+            packageTier: 'instan',
             slug: 'kopi-senja',
             status: 'draft',
           }}

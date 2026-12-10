@@ -76,7 +76,7 @@ const mockTenant: Tenant = {
   logo: null,
   metadata: null,
   operatingHours: {},
-  packageTier: 'growth',
+  packageTier: 'pro_basic',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',

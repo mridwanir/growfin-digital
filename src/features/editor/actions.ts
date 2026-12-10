@@ -183,7 +183,7 @@ export const saveStorefrontDraftAction = tenantActionClient
     const sanitizedBlocks = resolveSanitizedBlocks(
       parsedInput.blocks,
       parsedInput.theme,
-      entitlements.capabilities.customCtaLabels,
+      entitlements.capabilities.features.promo,
       ctx.locale,
     )
 

@@ -139,7 +139,7 @@ describe('NavMain, NavUser, and DashboardSidebar navigation', () => {
           currentTenant={{
             id: 'tenant-1',
             name: 'Kopi Senja',
-            packageTier: 'starter',
+            packageTier: 'instan',
             slug: 'kopi-senja',
             status: 'draft',
           }}

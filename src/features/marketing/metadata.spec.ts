@@ -15,7 +15,7 @@ describe('buildMarketingMetadata', () => {
     expect(metadata.metadataBase?.toString()).toBe(`${expectedBaseUrl}/`)
     expect(metadata.title).toBe('MeracikWeb — Platform Website & Katalog WhatsApp UMKM')
     expect(metadata.description).toBe(
-      'Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket seumur hidup untuk publikasi di MeracikWeb.',
+      'Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket untuk publikasi di MeracikWeb.',
     )
     expect(metadata.description).not.toMatch(/mulai gratis|gratis selamanya/i)
     expect(metadata.openGraph?.locale).toBe('id_ID')
@@ -33,7 +33,7 @@ describe('buildMarketingMetadata', () => {
 
     expect(metadata.title).toBe('MeracikWeb — Storefront & WhatsApp Catalog Platform')
     expect(metadata.description).toBe(
-      'Build and preview your draft catalog free with product variants and direct WhatsApp ordering, then choose a lifetime plan to publish on MeracikWeb.',
+      'Build and preview your draft catalog free with product variants and direct WhatsApp ordering, then choose a plan to publish on MeracikWeb.',
     )
     expect(metadata.description).not.toMatch(/start free|free forever/i)
     expect(metadata.openGraph?.locale).toBe('en_US')

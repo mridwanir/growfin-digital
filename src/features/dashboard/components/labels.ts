@@ -185,9 +185,10 @@ export function buildDashboardSidebarLabels(
       tierBadges: {
         draft: billingT('tierBadges.draft'),
         enterprise: billingT('tierBadges.enterprise'),
-        growth: billingT('tierBadges.growth'),
-        scale: billingT('tierBadges.scale'),
-        starter: billingT('tierBadges.starter'),
+        instan: billingT('tierBadges.instan'),
+        pro_advanced: billingT('tierBadges.pro_advanced'),
+        pro_basic: billingT('tierBadges.pro_basic'),
+        trial: billingT('tierBadges.trial'),
       },
     },
   }

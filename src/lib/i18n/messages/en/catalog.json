@@ -411,12 +411,9 @@
   "mediaGallery": {
     "dropzoneAction": "Choose photos",
     "dropzoneDropPrompt": "Drag photos here or choose files",
-    "dropzoneHint": "PNG, JPG, or WebP up to 5 MB each. Up to {max} photos.",
     "dropzoneLabel": "Upload product photos",
     "emptyHint": "The first photo appears on product cards in your storefront.",
-    "fileTooLarge": "Choose images 5 MB or smaller.",
     "gridAriaLabel": "Product photos",
-    "invalidFileType": "Use PNG, JPG, or WebP images only.",
     "limitReached": "Maximum {max} photos reached. Remove a photo to add another.",
     "moveEarlierAria": "Move photo {index} earlier",
     "moveLaterAria": "Move photo {index} later",
@@ -430,7 +427,6 @@
     "setPrimary": "Set primary",
     "setPrimaryAria": "Set primary: photo {index}",
     "tooManyFiles": "Only {remaining, plural, one {# more photo} other {# more photos}} can be added (maximum {max}).",
-    "uploadFailed": "Unable to upload photo. Try again.",
     "uploading": "Uploading photos..."
   },
   "variantsBuilder": {

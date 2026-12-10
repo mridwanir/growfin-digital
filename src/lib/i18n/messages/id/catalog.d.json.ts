@@ -414,12 +414,9 @@ declare const messages: {
   mediaGallery: {
     dropzoneAction: 'Pilih foto'
     dropzoneDropPrompt: 'Seret foto ke sini atau pilih file'
-    dropzoneHint: 'PNG, JPG, atau WebP maksimal 5 MB per file. Maksimal {max} foto.'
     dropzoneLabel: 'Unggah foto produk'
     emptyHint: 'Foto pertama akan ditampilkan pada kartu produk di etalase.'
-    fileTooLarge: 'Pilih gambar berukuran 5 MB atau lebih kecil.'
     gridAriaLabel: 'Foto produk'
-    invalidFileType: 'Gunakan gambar PNG, JPG, atau WebP saja.'
     limitReached: 'Maksimal {max} foto tercapai. Hapus satu foto untuk menambah yang baru.'
     moveEarlierAria: 'Geser foto {index} ke depan'
     moveLaterAria: 'Geser foto {index} ke belakang'
@@ -433,7 +430,6 @@ declare const messages: {
     setPrimary: 'Jadikan utama'
     setPrimaryAria: 'Jadikan utama: foto {index}'
     tooManyFiles: 'Hanya {remaining, plural, other {# foto lagi}} yang dapat ditambahkan (maksimal {max}).'
-    uploadFailed: 'Gagal mengunggah foto. Silakan coba lagi.'
     uploading: 'Mengunggah foto...'
   }
   variantsBuilder: {

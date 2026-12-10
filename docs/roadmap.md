@@ -69,19 +69,19 @@ Ringkasan diagnosis 10 Desember 2026 (✅ sesuai · 🟡 sebagian · ❌ belum a
 
 ### 3.1 Ringkasan
 
-| Rilis    | Sasaran                                                    |  Status   | Bergantung pada             | Pelaksana  |
-| :------- | :--------------------------------------------------------- | :-------: | :-------------------------- | :--------- |
-| `v1.1.0` | Paket, gating & arsip katalog                              | `DESIGN`  | —                           | Agen A     |
-| `v1.1.1` | Media ke Cloudinary                                        | `DESIGN`  | — (paralel dengan `v1.1.0`) | Agen B     |
-| `v1.2.0` | Generate tanpa akun & klaim                                | `PLANNED` | `v1.1.0`                    | Agen A + B |
-| `v1.2.1` | Multi-bisnis per akun                                      | `PLANNED` | `v1.2.0`                    | Agen B     |
-| `v1.3.0` | Masa uji, lock & pengingat — **tonggak journey lokal**     | `PLANNED` | `v1.2.0`                    | Agen A     |
-| `v1.4.0` | Konsol admin & pembayaran manual                           | `PLANNED` | `v1.3.0`                    | Agen A + B |
-| `v1.5.0` | Isolasi draft katalog & privasi — **tonggak siap go-live** | `PLANNED` | `v1.4.0`                    | Agen A + B |
-| `v1.6.0` | Domain kustom, QR & pemulihan WhatsApp                     | `PLANNED` | `v1.5.0`                    | —          |
-| `v1.7.0` | Tampilan, warna AI & mode pesanan                          | `PLANNED` | `v1.5.0`                    | —          |
-| `v1.8.0` | Impor Google Maps penuh                                    | `PLANNED` | `v1.2.0`                    | —          |
-| `v2.0.0` | Payment gateway Midtrans & fitur paket lanjutan            | `PLANNED` | akun Midtrans siap          | —          |
+| Rilis    | Sasaran                                                    |    Status     | Bergantung pada             | Pelaksana  |
+| :------- | :--------------------------------------------------------- | :-----------: | :-------------------------- | :--------- |
+| `v1.1.0` | Paket, gating & arsip katalog                              | `IN_PROGRESS` | —                           | Agen A     |
+| `v1.1.1` | Media ke Cloudinary                                        | `IN_PROGRESS` | — (paralel dengan `v1.1.0`) | Agen B     |
+| `v1.2.0` | Generate tanpa akun & klaim                                |   `PLANNED`   | `v1.1.0`                    | Agen A + B |
+| `v1.2.1` | Multi-bisnis per akun                                      |   `PLANNED`   | `v1.2.0`                    | Agen B     |
+| `v1.3.0` | Masa uji, lock & pengingat — **tonggak journey lokal**     |   `PLANNED`   | `v1.2.0`                    | Agen A     |
+| `v1.4.0` | Konsol admin & pembayaran manual                           |   `PLANNED`   | `v1.3.0`                    | Agen A + B |
+| `v1.5.0` | Isolasi draft katalog & privasi — **tonggak siap go-live** |   `PLANNED`   | `v1.4.0`                    | Agen A + B |
+| `v1.6.0` | Domain kustom, QR & pemulihan WhatsApp                     |   `PLANNED`   | `v1.5.0`                    | —          |
+| `v1.7.0` | Tampilan, warna AI & mode pesanan                          |   `PLANNED`   | `v1.5.0`                    | —          |
+| `v1.8.0` | Impor Google Maps penuh                                    |   `PLANNED`   | `v1.2.0`                    | —          |
+| `v2.0.0` | Payment gateway Midtrans & fitur paket lanjutan            |   `PLANNED`   | akun Midtrans siap          | —          |
 
 Pembagian agen bersifat usulan dan ditetapkan di rancangan tiap rilis. Dua agen hanya bekerja paralel bila file yang disentuh tidak beririsan.
 
@@ -99,7 +99,7 @@ Pembagian agen bersifat usulan dan ditetapkan di rancangan tiap rilis. Dua agen 
 
 - Adapter media Cloudinary menggantikan S3: unggahan lewat server atau bertanda tangan, batas 1 MB, sajian WebP/AVIF otomatis, penyimpanan alamat + pengenal aset.
 - Penghapusan aset lama saat diganti, hanya bila tidak dirujuk versi live.
-- Env S3 dan dependensi `@aws-sdk/client-s3` dicabut setelah adapter baru terbukti.
+- Env S3 dan dependensi `@aws-sdk/client-s3` dicabut setelah adapter baru terbukti (`4a033e9`, integrasi `v1.1.0` Fase 4).
 
 #### `v1.2.0` — Generate tanpa akun & klaim
 

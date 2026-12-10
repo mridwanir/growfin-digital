@@ -11,16 +11,25 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
-import { uploadStorageAsset } from '@/lib/storage/client'
+import { StorageUploadError, uploadStorageAsset } from '@/lib/storage/client'
+import { ImageCompressionError, prepareImageForUpload } from '@/lib/storage/compress-image'
+import { ALLOWED_UPLOAD_MIME_TYPES, MAX_UPLOAD_FILE_SIZE_BYTES } from '@/lib/storage/constants'
 
 import { MAX_PRODUCT_PHOTOS } from '../schemas'
 
-const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024
-const ALLOWED_IMAGE_MIME_TYPES: Record<string, true> = {
-  'image/jpeg': true,
-  'image/png': true,
-  'image/webp': true,
-}
+// Upload messages live under `common.validation.upload`: the product pages already hand the whole
+// `common.validation` subtree to the client provider.
+const UPLOAD_ERROR_MESSAGE_KEYS = {
+  asset_in_use: 'upload.uploadFailed',
+  file_too_large: 'upload.fileTooLarge',
+  forbidden: 'upload.uploadFailed',
+  invalid_request: 'upload.uploadFailed',
+  media_not_configured: 'upload.mediaNotConfigured',
+  rate_limited: 'upload.rateLimited',
+  unauthorized: 'upload.uploadFailed',
+  unsupported_type: 'upload.invalidFileType',
+  upload_failed: 'upload.uploadFailed',
+} as const
 
 export interface MediaGalleryFieldProps {
   disabled?: boolean
@@ -47,6 +56,7 @@ export function MediaGalleryField({
   value,
 }: MediaGalleryFieldProps) {
   const tCatalog = useTranslations('catalog')
+  const tUpload = useTranslations('common.validation')
   const fileInputId = useId()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploadedKeysRef = useRef<Map<string, string>>(new Map())
@@ -101,6 +111,18 @@ export function MediaGalleryField({
     }
   }
 
+  const resolveUploadErrorMessage = (error: unknown): string => {
+    if (error instanceof ImageCompressionError) {
+      if (error.code === 'unsupported_type') return tUpload('upload.invalidFileType')
+      if (error.code === 'too_large') return tUpload('upload.fileTooLarge')
+      return tUpload('upload.compressFailed')
+    }
+    if (error instanceof StorageUploadError) {
+      return tUpload(UPLOAD_ERROR_MESSAGE_KEYS[error.code])
+    }
+    return tUpload('upload.uploadFailed')
+  }
+
   const handleFiles = async (selectedFiles: File[]) => {
     if (selectedFiles.length === 0 || disabled || isUploading) {
       return
@@ -112,12 +134,8 @@ export function MediaGalleryField({
     }
 
     for (const file of selectedFiles) {
-      if (!Object.hasOwn(ALLOWED_IMAGE_MIME_TYPES, file.type.toLowerCase())) {
-        setErrorMessage(tCatalog('mediaGallery.invalidFileType'))
-        return
-      }
-      if (file.size > MAX_IMAGE_FILE_SIZE) {
-        setErrorMessage(tCatalog('mediaGallery.fileTooLarge'))
+      if (!(ALLOWED_UPLOAD_MIME_TYPES as readonly string[]).includes(file.type.toLowerCase())) {
+        setErrorMessage(tUpload('upload.invalidFileType'))
         return
       }
     }
@@ -134,12 +152,15 @@ export function MediaGalleryField({
         : null,
     )
     setIsUploading(true)
-    setStatusMessage(tCatalog('mediaGallery.uploading'))
+    setStatusMessage(tUpload('upload.compressing'))
 
     try {
       const uploadedUrls: string[] = []
       for (const file of filesToUpload) {
-        const result = await uploadAsset(file, 'products')
+        // Shrink in the browser first so phone photos fit the 1 MB limit.
+        const prepared = await prepareImageForUpload(file, MAX_UPLOAD_FILE_SIZE_BYTES)
+        setStatusMessage(tCatalog('mediaGallery.uploading'))
+        const result = await uploadAsset(prepared, 'products')
         uploadedKeysRef.current.set(result.url, result.key)
         uploadedUrls.push(result.url)
       }
@@ -153,11 +174,7 @@ export function MediaGalleryField({
         }),
       )
     } catch (error) {
-      const message =
-        error instanceof Error && error.message
-          ? error.message
-          : tCatalog('mediaGallery.uploadFailed')
-      setErrorMessage(message)
+      setErrorMessage(resolveUploadErrorMessage(error))
       setStatusMessage('')
     } finally {
       setIsUploading(false)
@@ -286,7 +303,7 @@ export function MediaGalleryField({
                   : tCatalog('mediaGallery.dropzoneDropPrompt')}
             </p>
             <p className="text-secondary text-xs">
-              {tCatalog('mediaGallery.dropzoneHint', { max: String(MAX_PRODUCT_PHOTOS) })}
+              {tUpload('upload.dropzoneHint', { max: String(MAX_PRODUCT_PHOTOS) })}
             </p>
           </div>
 

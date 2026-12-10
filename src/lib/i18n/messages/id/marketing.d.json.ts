@@ -290,8 +290,8 @@ declare const messages: {
         title: '1. Data Akun Merchant dan Profil Bisnis'
       }
       catalogStorage: {
-        body: 'Gambar produk, aset merek, dan media etalase yang Anda unggah disimpan pada penyimpanan objek S3/R2 semata-mata untuk menampilkan etalase online dan pratinjau editor Anda.'
-        title: '3. Penyimpanan Gambar Katalog di S3/R2'
+        body: 'Gambar produk, aset merek, dan media etalase yang Anda unggah disimpan di Cloudinary (layanan penyimpanan dan pengiriman gambar) semata-mata untuk menampilkan etalase online dan pratinjau editor Anda.'
+        title: '3. Penyimpanan Gambar Katalog di Cloudinary'
       }
       dataRightsAndContact: {
         body: 'Merchant dapat mengekspor data katalog kapan saja dan mengajukan permintaan ekspor atau penghapusan data akun maupun toko dengan menghubungi support@meracikweb.id.'

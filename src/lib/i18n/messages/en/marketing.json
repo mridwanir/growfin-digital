@@ -287,8 +287,8 @@
         "title": "1. Merchant Account and Business Profile Data"
       },
       "catalogStorage": {
-        "body": "Uploaded catalog product photos, brand assets, and storefront media are stored on S3/R2 object storage solely to deliver your live storefront and editor previews.",
-        "title": "3. Catalog Image Storage on S3/R2"
+        "body": "Uploaded catalog product photos, brand assets, and storefront media are stored on Cloudinary (an image storage and delivery service) solely to deliver your live storefront and editor previews.",
+        "title": "3. Catalog Image Storage on Cloudinary"
       },
       "dataRightsAndContact": {
         "body": "Merchants can export their product catalog anytime and request full account or business data export or deletion by contacting support@meracikweb.id.",

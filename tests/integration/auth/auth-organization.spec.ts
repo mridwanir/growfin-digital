@@ -32,7 +32,7 @@ describe('Organization Tenancy Database Persistence and Session Resolution', () 
       .values({
         name: 'Kopi Toko Persisted',
         category: 'Food & Beverage',
-        packageTier: 'starter',
+        packageTier: 'instan',
         phone: '08123456789',
         slug: orgSlug,
         status: 'published',
@@ -43,7 +43,7 @@ describe('Organization Tenancy Database Persistence and Session Resolution', () 
     expect(createdOrg.id).toBeDefined()
     expect(createdOrg.slug).toBe(orgSlug)
     expect(createdOrg.status).toBe('published')
-    expect(createdOrg.packageTier).toBe('starter')
+    expect(createdOrg.packageTier).toBe('instan')
 
     const [createdMember] = await db
       .insert(member)

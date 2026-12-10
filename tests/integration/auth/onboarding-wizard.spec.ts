@@ -454,7 +454,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         primaryType: 'coffee_shop',
         types: ['coffee_shop', 'cafe'],
       })
-      expect(org.packageTier).toBeNull()
+      expect(org.packageTier).toBe('trial')
       expect(org.status).toBe('draft')
 
       // Assert merchant added to member table as 'owner'
@@ -629,7 +629,7 @@ describe('Two-Step Registration Wizard and Onboarding Guard (Issue 13)', () => {
         expect(org.transactionIntent).toBe('appointment_booking')
         expect(org.phone).toBe('6281311223344')
         expect(org.status).toBe('draft')
-        expect(org.packageTier).toBeNull()
+        expect(org.packageTier).toBe('trial')
 
         const existingProducts = await db
           .select()

@@ -62,7 +62,7 @@ beforeAll(async () => {
     id: mockTenantId,
     name: 'Catalog Test Store',
     defaultLocale: 'id',
-    packageTier: 'growth',
+    packageTier: 'pro_basic',
     status: 'published',
     userId: mockUserId,
   })
@@ -70,7 +70,7 @@ beforeAll(async () => {
   foreignFixture = await createTestTenant({
     name: 'Foreign Catalog Store',
     defaultLocale: 'id',
-    packageTier: 'growth',
+    packageTier: 'pro_basic',
     status: 'published',
     userId: foreignUserId,
   })
@@ -326,7 +326,7 @@ describe('reorderProductCategoriesAction seam', () => {
 
   beforeAll(async () => {
     reorderFixture = await createTestTenant({
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
       userId: reorderUserId,
     })
@@ -427,7 +427,7 @@ describe('reorderProductCategoriesAction seam', () => {
   it('persists batched 20-category Move-to-top and Move-to-bottom permutations atomically', async () => {
     const paidUserId = crypto.randomUUID()
     const paidFixture = await createTestTenant({
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
       userId: paidUserId,
     })
@@ -1079,7 +1079,7 @@ describe('catalog cap enforcement seam', () => {
   it('enforces starter cap (20 products, 5 categories) on creation', async () => {
     const starterUserId = crypto.randomUUID()
     const starterFixture = await createTestTenant({
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
       userId: starterUserId,
     })
@@ -1264,7 +1264,7 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
     const domainFixture = await createTestTenant({
       name: 'Custom Domain Catalog Store',
       customDomain: `catalog-${Date.now()}.example`,
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
       userId: domainOwnerId,
     })

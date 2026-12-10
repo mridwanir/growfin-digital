@@ -113,8 +113,8 @@ describe('Auth registration and onboarding route gating', () => {
       )
 
       await expect(
-        RegisterPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
-      ).rejects.toThrow('NEXT_REDIRECT:/onboarding?plan=growth')
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'pro_basic' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/onboarding?plan=pro_basic')
 
       await expect(
         RegisterPage({ searchParams: Promise.resolve({ plan: 'enterprise' }) }),
@@ -138,7 +138,7 @@ describe('Auth registration and onboarding route gating', () => {
       )
 
       await expect(
-        RegisterPage({ searchParams: Promise.resolve({ plan: 'starter' }) }),
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'instan' }) }),
       ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
     })
   })
@@ -148,7 +148,7 @@ describe('Auth registration and onboarding route gating', () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValue(createUnauthenticatedSession())
 
       const element = await OnboardingPage({
-        searchParams: Promise.resolve({ plan: 'growth' }),
+        searchParams: Promise.resolve({ plan: 'pro_basic' }),
       })
       const html = renderWithAuthIntl(element, 'en')
 
@@ -169,7 +169,7 @@ describe('Auth registration and onboarding route gating', () => {
       )
 
       const element = await OnboardingPage({
-        searchParams: Promise.resolve({ plan: 'growth' }),
+        searchParams: Promise.resolve({ plan: 'pro_basic' }),
       })
       const html = renderWithAuthIntl(element, 'id')
 
@@ -197,7 +197,7 @@ describe('Auth registration and onboarding route gating', () => {
       )
 
       await expect(
-        OnboardingPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+        OnboardingPage({ searchParams: Promise.resolve({ plan: 'pro_basic' }) }),
       ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
     })
   })

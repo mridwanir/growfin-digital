@@ -50,7 +50,7 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
     const fixture: TestTenantFixture = await createTestTenant({
       name: 'Kopi Origin Roastery',
       defaultLocale: 'id',
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
     })
     cleanups.push(fixture.cleanup)
@@ -254,7 +254,7 @@ describe('Storefront Catalog & Gallery Pure RSC Blocks (Ticket #139)', () => {
     const fixture = await createTestTenant({
       name: 'Category Showcase Roastery',
       defaultLocale: 'en',
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
     })
     cleanups.push(fixture.cleanup)

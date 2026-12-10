@@ -637,7 +637,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       expect(retryResult.data.aiSeedSucceeded).toBe(true)
       expect(retryResult.data.slug).toBe(retrySlug)
       expect(retryResult.data.tenant.status).toBe('draft')
-      expect(retryResult.data.tenant.packageTier).toBeNull()
+      expect(retryResult.data.tenant.packageTier).toBe('trial')
 
       const configs = await db
         .select()

@@ -213,7 +213,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fixture = await createTestTenant({
       name: 'Kopi Persisten',
       defaultLocale: 'id',
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
       userId,
     })
@@ -297,7 +297,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fixture = await createTestTenant({
       name: 'Paid Roastery',
       defaultLocale: 'en',
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
       userId,
     })

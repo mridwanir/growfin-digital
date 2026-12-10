@@ -166,7 +166,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', status: 'published' })
+        .set({ packageTier: 'instan', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const meta = await generateSiteMetadata({
@@ -254,7 +254,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       const pastDate = new Date(Date.now() - 24 * 60 * 60 * 1000)
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', siteActiveUntil: pastDate, status: 'published' })
+        .set({ packageTier: 'instan', siteActiveUntil: pastDate, status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
@@ -268,7 +268,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ businessType: 'fnb', packageTier: 'starter', status: 'published' })
+        .set({ businessType: 'fnb', packageTier: 'instan', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
@@ -285,7 +285,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', status: 'published' })
+        .set({ packageTier: 'instan', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       await db.insert(products).values([
@@ -359,7 +359,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .set({
           customDomain,
           domainActiveUntil: pastDate,
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           siteActiveUntil: null,
           status: 'published',
         })
@@ -386,7 +386,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
         .update(tenants)
         .set({
           domainActiveUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-          packageTier: 'starter',
+          packageTier: 'instan',
         })
         .where(eq(tenants.id, persisted.tenant.id))
 
@@ -420,7 +420,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', status: 'published' })
+        .set({ packageTier: 'instan', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const meta = await generateSiteMetadata({
@@ -801,7 +801,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
 
       await db
         .update(tenants)
-        .set({ googleMapsUrl: null, packageTier: 'growth', status: 'published' })
+        .set({ googleMapsUrl: null, packageTier: 'pro_basic', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
       await db
         .update(storefrontConfigs)
@@ -853,7 +853,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       createdTenantIds.push(persisted.tenant.id)
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', status: 'published' })
+        .set({ packageTier: 'instan', status: 'published' })
         .where(eq(tenants.id, persisted.tenant.id))
 
       const element = await SitePage({ params: Promise.resolve({ slug: persisted.tenant.slug }) })
@@ -916,7 +916,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             logo: null,
             metadata: null,
             operatingHours: {},
-            packageTier: 'starter' as const,
+            packageTier: 'instan' as const,
             phone: null,
             siteActiveUntil: null,
             slug: 'kopi-senja',
@@ -970,7 +970,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             logo: null,
             metadata: null,
             operatingHours: {},
-            packageTier: 'starter',
+            packageTier: 'instan',
             phone: null,
             siteActiveUntil: null,
             slug: 'kopi-senja',
@@ -1019,7 +1019,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
             logo: null,
             metadata: null,
             operatingHours: {},
-            packageTier: 'starter',
+            packageTier: 'instan',
             phone: null,
             siteActiveUntil: null,
             slug: 'kopi-senja',

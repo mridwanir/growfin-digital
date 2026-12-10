@@ -108,14 +108,14 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(idHtml).toContain(escapeHtmlText(idMarketing.pricing.headline))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.pricing.mostPopular))
       expect(idHtml).toContain(escapeHtmlText(idMarketing.pricing.enterprisePrice))
-      expect(idHtml).toContain(PLAN_DEFINITIONS.starter.priceDisplay)
-      expect(idHtml).toContain(PLAN_DEFINITIONS.growth.priceDisplay)
-      expect(idHtml).toContain(PLAN_DEFINITIONS.scale.priceDisplay)
+      expect(idHtml).toContain('Rp 299.000')
+      expect(idHtml).toContain('Rp 999.000')
+      expect(idHtml).toContain('Rp 2.490.000')
       expect(idHtml).toContain('href="/login"')
       expect(idHtml).toContain('href="/onboarding"')
-      expect(idHtml).toContain('href="/onboarding?plan=starter"')
-      expect(idHtml).toContain('href="/onboarding?plan=growth"')
-      expect(idHtml).toContain('href="/onboarding?plan=scale"')
+      expect(idHtml).toContain('href="/onboarding?plan=instan"')
+      expect(idHtml).toContain('href="/onboarding?plan=pro_basic"')
+      expect(idHtml).toContain('href="/onboarding?plan=pro_advanced"')
       expect(idHtml).toContain(
         buildSupportWhatsAppUrl(idMarketing.pricing.enterpriseWhatsAppMessage),
       )
@@ -177,15 +177,17 @@ describe('Public Marketing Landing Routes (/, /en) & Proxy Integration', () => {
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.mostPopular))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.pricing.enterprisePrice))
       expect(enHtml).toContain('1,000')
-      expect(enHtml).toContain(String(PLAN_DEFINITIONS.enterprise.capabilities.maxCategories))
+      expect(enHtml).toContain(
+        String(PLAN_DEFINITIONS.enterprise.capabilities.limits.maxCategories),
+      )
       expect(enHtml).toContain(
         buildSupportWhatsAppUrl(enMarketing.pricing.enterpriseWhatsAppMessage),
       )
       expect(enHtml).toContain('href="/login"')
       expect(enHtml).toContain('href="/onboarding"')
-      expect(enHtml).toContain('href="/onboarding?plan=starter"')
-      expect(enHtml).toContain('href="/onboarding?plan=growth"')
-      expect(enHtml).toContain('href="/onboarding?plan=scale"')
+      expect(enHtml).toContain('href="/onboarding?plan=instan"')
+      expect(enHtml).toContain('href="/onboarding?plan=pro_basic"')
+      expect(enHtml).toContain('href="/onboarding?plan=pro_advanced"')
       expect(enHtml).not.toContain('href="/register')
       expect(enHtml).toContain(escapeHtmlText(enMarketing.faq.headline))
       expect(enHtml).toContain(escapeHtmlText(enMarketing.faq.items['faq-4'].question))

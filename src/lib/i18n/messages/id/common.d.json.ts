@@ -57,6 +57,16 @@ declare const messages: {
     minLength: 'Minimal {minimum} karakter'
     minNumber: 'Nilai minimal adalah {minimum}'
     required: 'Wajib diisi'
+    upload: {
+      compressFailed: 'Foto tidak dapat dibaca atau dikecilkan. Coba foto lain.'
+      compressing: 'Mengecilkan foto...'
+      dropzoneHint: 'PNG, JPG, atau WebP. Foto besar dikecilkan otomatis hingga maksimal 1 MB. Maksimal {max} foto.'
+      fileTooLarge: 'Foto masih lebih dari 1 MB setelah dikecilkan. Pilih foto lain.'
+      invalidFileType: 'Gunakan gambar PNG, JPG, atau WebP saja.'
+      mediaNotConfigured: 'Penyimpanan foto belum disiapkan. Hubungi pemilik platform.'
+      rateLimited: 'Terlalu banyak unggahan. Tunggu sebentar lalu coba lagi.'
+      uploadFailed: 'Gagal mengunggah foto. Silakan coba lagi.'
+    }
   }
 }
 export default messages

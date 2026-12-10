@@ -53,6 +53,16 @@
     "minItems": "At least {minimum} item is required",
     "minLength": "Must be at least {minimum} characters",
     "minNumber": "Value must be at least {minimum}",
-    "required": "This field is required"
+    "required": "This field is required",
+    "upload": {
+      "compressFailed": "This photo could not be read or resized. Try a different photo.",
+      "compressing": "Resizing photo...",
+      "dropzoneHint": "PNG, JPG, or WebP. Large photos are resized automatically to at most 1 MB. Up to {max} photos.",
+      "fileTooLarge": "The photo is still larger than 1 MB after resizing. Choose a different photo.",
+      "invalidFileType": "Use PNG, JPG, or WebP images only.",
+      "mediaNotConfigured": "Photo storage is not set up yet. Contact the platform owner.",
+      "rateLimited": "Too many uploads. Wait a moment and try again.",
+      "uploadFailed": "Photo upload failed. Please try again."
+    }
   }
 }

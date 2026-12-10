@@ -1,4 +1,5 @@
 import type { ProductMediaState } from './product-form'
+import type { StorageErrorCode } from '@/lib/storage/constants'
 
 import { NextIntlClientProvider } from 'next-intl'
 import { useState } from 'react'
@@ -7,6 +8,7 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
+import { StorageUploadError } from '@/lib/storage/client'
 
 import { MediaGalleryField } from './media-gallery-field'
 
@@ -130,7 +132,7 @@ describe('MediaGalleryField', () => {
     })
   })
 
-  it('rejects unsupported MIME types and files over 5 MB with role=alert before calling uploadAsset', async () => {
+  it('rejects unsupported MIME types with role=alert before calling uploadAsset', async () => {
     const uploadAsset = vi.fn()
     await renderGallery({ uploadAsset })
 
@@ -141,12 +143,94 @@ describe('MediaGalleryField', () => {
       .element(page.getByRole('alert').filter({ hasText: 'Use PNG, JPG, or WebP images only.' }))
       .toBeVisible()
     expect(uploadAsset).not.toHaveBeenCalled()
+  })
 
-    await userEvent.upload(input, makeImageFile('huge.jpg', 'image/jpeg', 5 * 1024 * 1024 + 1))
+  it('shows the 1 MB limit in the dropzone hint instead of the old 5 MB', async () => {
+    await renderGallery()
+
+    await expect.element(page.getByText(/at most 1 MB/)).toBeVisible()
+    expect(document.body.textContent).not.toContain('5 MB')
+  })
+
+  it('compresses a large photo in the browser so only a file of at most 1 MB reaches uploadAsset (M1)', async () => {
+    const uploadAsset = vi.fn(async (file: File) => ({
+      key: 'meracikweb/tenants/t1/products/shrunk',
+      contentType: file.type,
+      publicId: 'meracikweb/tenants/t1/products/shrunk',
+      size: file.size,
+      url: 'https://res.cloudinary.com/demo/image/upload/f_auto/q_auto/v1/shrunk.jpg',
+    }))
+    await renderGallery({ uploadAsset })
+
+    const canvas = document.createElement('canvas')
+    canvas.width = 2800
+    canvas.height = 2000
+    const context = canvas.getContext('2d')!
+    const imageData = context.createImageData(canvas.width, canvas.height)
+    for (let offset = 0; offset < imageData.data.length; offset += 65_536) {
+      crypto.getRandomValues(
+        imageData.data.subarray(offset, Math.min(offset + 65_536, imageData.data.length)),
+      )
+    }
+    context.putImageData(imageData, 0, 0)
+    const blob = await new Promise<Blob | null>(resolve =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.95),
+    )
+    const bigPhoto = new File([blob!], 'camera.jpg', { type: 'image/jpeg' })
+    expect(bigPhoto.size).toBeGreaterThan(3 * 1024 * 1024)
+
+    await userEvent.upload(page.getByLabelText('Upload product photos'), bigPhoto)
+
+    await expect.element(page.getByAltText('Iced Latte photo 1')).toBeVisible()
+    expect(uploadAsset).toHaveBeenCalledTimes(1)
+    const uploaded = uploadAsset.mock.calls[0]![0]
+    expect(uploaded.size).toBeLessThanOrEqual(1024 * 1024)
+    expect(uploaded).not.toBe(bigPhoto)
+  }, 30_000)
+
+  it('shows a clear alert when an oversized file cannot be read, without uploading', async () => {
+    const uploadAsset = vi.fn()
+    await renderGallery({ uploadAsset })
+
+    await userEvent.upload(
+      page.getByLabelText('Upload product photos'),
+      makeImageFile('huge.jpg', 'image/jpeg', 1024 * 1024 + 1),
+    )
+
     await expect
-      .element(page.getByRole('alert').filter({ hasText: 'Choose images 5 MB or smaller.' }))
+      .element(page.getByRole('alert').filter({ hasText: 'could not be read or resized' }))
       .toBeVisible()
     expect(uploadAsset).not.toHaveBeenCalled()
+  })
+
+  it('maps server error codes to translated text and never shows raw server wording', async () => {
+    const cases: [StorageErrorCode, string][] = [
+      ['media_not_configured', 'Photo storage is not set up yet'],
+      ['file_too_large', 'still larger than 1 MB'],
+      ['unsupported_type', 'Use PNG, JPG, or WebP images only.'],
+      ['rate_limited', 'Too many uploads'],
+      ['upload_failed', 'Photo upload failed. Please try again.'],
+    ]
+
+    for (const [code, expectedText] of cases) {
+      const uploadAsset = vi.fn().mockRejectedValue(new StorageUploadError(code, 500))
+      const view = await renderGallery({ uploadAsset })
+
+      await userEvent.upload(
+        page.getByLabelText('Upload product photos'),
+        makeImageFile('p.png', 'image/png'),
+      )
+
+      await expect.element(page.getByRole('alert').filter({ hasText: expectedText })).toBeVisible()
+      expect(document.body.textContent).not.toContain('Storage request failed')
+      await view.unmount()
+    }
+  })
+
+  it('shows the Indonesian upload hint with the 1 MB limit', async () => {
+    await renderGallery({}, 'id')
+
+    await expect.element(page.getByText(/maksimal 1 MB/)).toBeVisible()
   })
 
   it('caps multi-file uploads to remaining slots and disables uploader at 6 photos', async () => {

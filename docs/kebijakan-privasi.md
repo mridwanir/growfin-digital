@@ -113,7 +113,7 @@ Kami **tidak** membuat keputusan otomatis yang berdampak hukum terhadap Anda. AI
 
 Setiap penyedia hanya boleh memakai data untuk menjalankan layanannya bagi kami. Kami tidak mengizinkan penyedia memakai data Anda untuk melatih model AI mereka, sepanjang hal itu dapat diatur dalam kontrak.
 
-> Catatan internal: kode saat ini menyimpan gambar di **Neon Object Storage** (S3-compatible, `src/lib/storage/s3.ts`), bukan Cloudinary. Halaman privasi yang sekarang tayang menyebut "S3/R2". Tabel di atas harus mengikuti vendor yang benar-benar aktif pada hari publikasi. Midtrans sudah terintegrasi di kode (`src/features/billing/midtrans-client.ts`) dan mengirim `customer_details.first_name` = nama toko.
+> Catatan internal: mulai `v1.1.1` kode menyimpan gambar di **Cloudinary** (`src/lib/storage/cloudinary.ts`); sebelumnya Neon Object Storage (S3-compatible). Halaman privasi yang sekarang tayang menyebut "S3/R2". Tabel di atas harus mengikuti vendor yang benar-benar aktif pada hari publikasi. Midtrans sudah terintegrasi di kode (`src/features/billing/midtrans-client.ts`) dan mengirim `customer_details.first_name` = nama toko.
 
 ## 6. Transfer data ke luar Indonesia
 

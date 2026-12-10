@@ -5,6 +5,8 @@ import path from 'node:path'
 
 import '@/lib/env'
 
+const cloudinaryCloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim()
+
 const nextConfig: NextConfig = {
   agentRules: false,
   poweredByHeader: false,
@@ -26,35 +28,18 @@ const nextConfig: NextConfig = {
     qualities: [90, 100],
     remotePatterns: [
       {
-        hostname: '**.neon.tech',
-        protocol: 'https',
-      },
-      {
-        hostname: '**.amazonaws.com',
-        protocol: 'https',
-      },
-      {
         hostname: 'images.unsplash.com',
         protocol: 'https',
       },
-      {
-        hostname: 'res.cloudinary.com',
-        protocol: 'https',
-      },
-      ...(process.env.AWS_ENDPOINT_URL_S3
+      // Only our own Cloudinary cloud, so the optimizer cannot be used for anyone else's images.
+      ...(cloudinaryCloudName
         ? [
-            (() => {
-              try {
-                const url = new URL(process.env.AWS_ENDPOINT_URL_S3)
-                return {
-                  hostname: url.hostname,
-                  protocol: url.protocol.replace(':', '') as 'http' | 'https',
-                }
-              } catch {
-                return null
-              }
-            })(),
-          ].filter((p): p is { hostname: string; protocol: 'http' | 'https' } => p !== null)
+            {
+              hostname: 'res.cloudinary.com',
+              pathname: `/${cloudinaryCloudName}/image/upload/**`,
+              protocol: 'https' as const,
+            },
+          ]
         : []),
     ],
   },

@@ -45,12 +45,6 @@ export const env = createEnv({
       .regex(/^[\w-]+$/, 'Use letters, numbers, underscores, and hyphens only')
       .optional(),
 
-    AWS_ACCESS_KEY_ID: z.string().min(1),
-    AWS_BUCKET_NAME: z.string().default('growfin-media'),
-    AWS_ENDPOINT_URL_S3: z.url(),
-    AWS_REGION: z.string().min(1),
-    AWS_SECRET_ACCESS_KEY: z.string().min(1),
-
     BETTER_AUTH_URL: z.string().url().default('http://localhost:3000'),
     DATABASE_URL: z.string().min(1),
     DATABASE_URL_UNPOOLED: z.string().min(1).optional(),

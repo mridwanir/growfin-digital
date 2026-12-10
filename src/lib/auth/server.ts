@@ -6,6 +6,7 @@ import type { AppLocale } from '@/lib/i18n/locales'
 
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError } from 'better-auth/api'
 import { organization } from 'better-auth/plugins'
 import { desc, eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
@@ -35,6 +36,11 @@ import 'server-only'
 
 const BETTER_AUTH_KEY_PREFIX = 'better-auth:'
 const MAX_AUTH_FALLBACK_ENTRIES = 10_000
+
+const ORGANIZATION_WRITE_DISABLED = {
+  code: 'ORGANIZATION_WRITE_DISABLED',
+  message: 'Organizations cannot be created, updated, or deleted through the auth API',
+} as const
 
 const authRateLimitFallback = new Map<string, BoundedCounterEntry>()
 
@@ -335,26 +341,51 @@ export function createAuthServer(options?: {
     },
     plugins: [
       organization({
+        // Websites (organizations) are created, changed, and removed only by server code that applies
+        // billing and lifecycle rules (F-11). Clients get no direct write access through the plugin.
+        allowUserToCreateOrganization: false,
+        disableOrganizationDeletion: true,
+        organizationHooks: {
+          beforeCreateOrganization: () => {
+            throw APIError.from('FORBIDDEN', ORGANIZATION_WRITE_DISABLED)
+          },
+          beforeDeleteOrganization: () => {
+            throw APIError.from('FORBIDDEN', ORGANIZATION_WRITE_DISABLED)
+          },
+          beforeUpdateOrganization: () => {
+            throw APIError.from('FORBIDDEN', ORGANIZATION_WRITE_DISABLED)
+          },
+        },
         schema: {
           organization: {
             additionalFields: {
-              address: { type: 'string', required: false },
-              businessType: { type: 'string', required: false },
-              category: { type: 'string', required: false },
-              city: { type: 'string', required: false },
-              customDomain: { type: 'string', required: false },
-              defaultLocale: { type: 'string', defaultValue: 'id', required: false },
-              domainActiveUntil: { type: 'date', required: false },
-              googleMapsUrl: { type: 'string', required: false },
-              googlePlaceId: { type: 'string', required: false },
-              googlePlaceTypes: { type: 'json', required: false },
-              operatingHours: { type: 'json', required: false },
-              packageTier: { type: 'string', required: false },
-              phone: { type: 'string', required: false },
-              siteActiveUntil: { type: 'date', required: false },
-              status: { type: 'string', defaultValue: 'draft', required: false },
-              timeZone: { type: 'string', defaultValue: 'Asia/Jakarta', required: false },
-              transactionIntent: { type: 'string', defaultValue: 'direct_order', required: false },
+              address: { type: 'string', input: false, required: false },
+              businessType: { type: 'string', input: false, required: false },
+              category: { type: 'string', input: false, required: false },
+              city: { type: 'string', input: false, required: false },
+              customDomain: { type: 'string', input: false, required: false },
+              defaultLocale: { type: 'string', defaultValue: 'id', input: false, required: false },
+              domainActiveUntil: { type: 'date', input: false, required: false },
+              googleMapsUrl: { type: 'string', input: false, required: false },
+              googlePlaceId: { type: 'string', input: false, required: false },
+              googlePlaceTypes: { type: 'json', input: false, required: false },
+              operatingHours: { type: 'json', input: false, required: false },
+              packageTier: { type: 'string', input: false, required: false },
+              phone: { type: 'string', input: false, required: false },
+              siteActiveUntil: { type: 'date', input: false, required: false },
+              status: { type: 'string', defaultValue: 'draft', input: false, required: false },
+              timeZone: {
+                type: 'string',
+                defaultValue: 'Asia/Jakarta',
+                input: false,
+                required: false,
+              },
+              transactionIntent: {
+                type: 'string',
+                defaultValue: 'direct_order',
+                input: false,
+                required: false,
+              },
             },
           },
         },

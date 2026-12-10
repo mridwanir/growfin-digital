@@ -440,7 +440,8 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(markup).toContain('Browse Products &amp; Menu')
       expect(markup).toContain('Product Catalog')
       expect(markup).toContain('Search products...')
-      expect(markup).toContain('Choose Options')
+      // G2: Instan has no variant price differences, so the priced variant group is hidden at render
+      expect(markup).not.toContain('Choose Options')
       expect(markup).toContain('About Us')
       expect(markup).toContain('Customer Reviews')
       expect(markup).toContain('View on Google Maps')
@@ -483,7 +484,7 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
       expect(idMarkup).toContain('Lihat Produk &amp; Menu')
       expect(idMarkup).toContain('Katalog Produk')
       expect(idMarkup).toContain('Cari produk...')
-      expect(idMarkup).toContain('Pilih Opsi')
+      expect(idMarkup).not.toContain('Pilih Opsi')
       expect(idMarkup).toContain('Tentang Kami')
       expect(idMarkup).toContain('Ulasan Pelanggan')
       expect(idMarkup).toContain('Lihat di Google Maps')

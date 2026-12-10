@@ -7,6 +7,7 @@ export {
   useMidtransCheckout,
   type UseMidtransCheckoutOptions,
 } from './components/use-midtrans-checkout'
+export * from './gating'
 export * from './plans'
 export * from './policy'
 export {

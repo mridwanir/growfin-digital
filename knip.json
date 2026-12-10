@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/knip/schema.json",
-  "entry": ["src/**/*.{js,jsx,ts,tsx}"],
+  "entry": ["src/**/*.{js,jsx,ts,tsx}", "scripts/migrate-local.mjs"],
   "ignoreDependencies": ["@ashtrath/skills"],
   "ignoreBinaries": ["playwright"],
   "treatConfigHintsAsErrors": true

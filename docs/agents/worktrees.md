@@ -18,9 +18,11 @@ When creating an isolated worktree for an implementer subagent:
    pnpm install
    ```
 
-   Standard `pnpm install` executes the `prepare` lifecycle hook (`simple-git-hooks && skills sync -a universal -y`), synchronizing all required agent skills (such as `tdd`, `code-review`, `drizzle`, `diagnosing-bugs`) into the worktree's `.agents/skills` directory.
+   Standard `pnpm install` executes the `prepare` lifecycle hook (`simple-git-hooks`) only. Agent skills are **not** synchronized on install (decision D-29): run `pnpm skills:sync` deliberately when a worktree needs the skills in `.agents/skills` (such as `tdd`, `code-review`, `drizzle`, `diagnosing-bugs`).
 
-   Do not use `--ignore-scripts`. Omitting lifecycle scripts prevents skill synchronization and leaves the subagent without the necessary domain and engineering skills.
+   `pnpm skills:sync` may move `skills-lock.json` to newer upstream commits. Review that diff like any third-party code before committing it; otherwise restore it with `git restore skills-lock.json`.
+
+   Do not use `--ignore-scripts`: it also skips the Git hooks.
 
 3. Follow isolated worktree path and shell quoting rules:
 

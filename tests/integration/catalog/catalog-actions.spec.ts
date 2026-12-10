@@ -12,17 +12,17 @@ import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import {
-  bulkDeleteProductsAction,
+  archiveProductCategoryAction,
+  archiveProductsAction,
   bulkUpdateProductsAction,
   createProductAction,
   createProductCategoryAction,
-  deleteProductAction,
-  deleteProductCategoryAction,
   getProductById,
   getTenantCatalogCounts,
   getTenantCategories,
   getTenantProducts,
   reorderProductCategoriesAction,
+  restoreProductCategoryAction,
   updateProductAction,
   updateProductCategoryAction,
   updateStockAction,
@@ -188,6 +188,7 @@ describe('createProductCategoryAction seam', () => {
       data: {
         id: expect.any(String),
         name: 'Minuman Segar',
+        archivedAt: null,
         productCount: 0,
         slug: 'minuman-segar',
         sortOrder: 0,
@@ -234,7 +235,7 @@ describe('createProductCategoryAction seam', () => {
   })
 })
 
-describe('updateProductCategoryAction & deleteProductCategoryAction seam', () => {
+describe('updateProductCategoryAction & archiveProductCategoryAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockCookieStore.get.mockImplementation((name: string) =>
@@ -260,7 +261,7 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
         },
       })
 
-      const deleteRes = await deleteProductCategoryAction({ categoryId: badId })
+      const deleteRes = await archiveProductCategoryAction({ categoryId: badId })
       expect(deleteRes).toEqual({
         validationErrors: {
           fieldErrors: { categoryId: ['Invalid UUID format'] },
@@ -271,7 +272,7 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
     },
   )
 
-  it('updates and deletes category cleanly while preventing cross-tenant access', async () => {
+  it('updates and archives category cleanly while preventing cross-tenant access', async () => {
     vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
@@ -304,16 +305,23 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
       data: {
         id: testCat.id,
         name: 'Makanan Hangat',
+        archivedAt: null,
         productCount: 0,
         slug: updatedSlug,
         sortOrder: 2,
       },
     })
 
-    const deleted = await deleteProductCategoryAction({ categoryId: testCat.id })
+    const deleted = await archiveProductCategoryAction({ categoryId: testCat.id })
     expect(deleted).toEqual({ data: { success: true } })
     const rows = await db.select().from(categories).where(eq(categories.id, testCat.id))
-    expect(rows).toHaveLength(0)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.archivedAt).toBeInstanceOf(Date)
+
+    const restored = await restoreProductCategoryAction({ categoryId: testCat.id })
+    expect(restored).toEqual({ data: { success: true } })
+    const [restoredRow] = await db.select().from(categories).where(eq(categories.id, testCat.id))
+    expect(restoredRow?.archivedAt).toBeNull()
   })
 })
 
@@ -627,7 +635,7 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
   })
 })
 
-describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup seam', () => {
+describe('updateProductAction, archiveProductsAction, and post-commit S3 cleanup seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockCookieStore.get.mockImplementation((name: string) =>
@@ -636,7 +644,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
   })
 
   it.each(['not-a-uuid', ''])(
-    'rejects invalid productId (%j) in updateProductAction and deleteProductAction before database query',
+    'rejects invalid productId (%j) in updateProductAction and archiveProductsAction before database query',
     async badId => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
@@ -650,10 +658,10 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
         },
       })
 
-      const deleteRes = await deleteProductAction({ productId: badId })
+      const deleteRes = await archiveProductsAction({ productIds: [badId] })
       expect(deleteRes).toEqual({
         validationErrors: {
-          fieldErrors: { productId: ['Invalid UUID format'] },
+          fieldErrors: { 'productIds.0': ['Invalid UUID format'] },
           formErrors: [],
         },
       })
@@ -829,19 +837,17 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
       expect(deletedAfterUpdate).toEqual([primaryOldKey, galleryRemovedKey].sort())
       expect(deletedAfterUpdate).not.toContain(foreignKey)
 
-      // 3. Delete product succeeds even if S3 throws after commit
+      // 3. Archiving keeps the row and every image: no storage call at all (A1)
       sendSpy.mockClear()
-      sendSpy.mockRejectedValue(new Error('S3 unavailable'))
 
-      const deleted = await deleteProductAction({ productId: created.data.id })
-      expect(deleted).toEqual({ data: { success: true } })
-      const deletedAfterDelete = sendSpy.mock.calls
-        .map(call => (call[0] as DeleteObjectCommand).input.Key)
-        .sort()
-      expect(deletedAfterDelete).toEqual([galleryKeptKey, primaryNewKey].sort())
+      const archived = await archiveProductsAction({ productIds: [created.data.id] })
+      expect(archived).toEqual({ data: { updatedCount: 1 } })
+      expect(sendSpy).not.toHaveBeenCalled()
 
       const dbRows = await db.select().from(products).where(eq(products.id, created.data.id))
-      expect(dbRows).toHaveLength(0)
+      expect(dbRows).toHaveLength(1)
+      expect(dbRows[0]?.status).toBe('archived')
+      expect(dbRows[0]?.imageStorageKey).toBe(primaryNewKey)
     } finally {
       sendSpy.mockRestore()
       consoleErrorSpy.mockRestore()
@@ -849,7 +855,7 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
   })
 })
 
-describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAction seam', () => {
+describe('bulkUpdateProductsAction, updateStockAction, and archiveProductsAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockCookieStore.get.mockImplementation((name: string) =>
@@ -920,7 +926,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
     expect(updatedP2?.lowStockThreshold).toBe(15)
   })
 
-  it('rolls back atomically when any productId in bulkUpdate or bulkDelete belongs to another tenant and runs S3 cleanup only on committed bulkDelete', async () => {
+  it('rolls back atomically when any productId in bulkUpdate or archive belongs to another tenant and never touches S3 when archiving', async () => {
     const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
     try {
       vi.spyOn(auth.api, 'getSession').mockResolvedValue(
@@ -967,7 +973,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
         categoryId: ['Category does not exist'],
       })
 
-      const failedBulkDelete = await bulkDeleteProductsAction({
+      const failedBulkDelete = await archiveProductsAction({
         productIds: [ownedProd.data.id, foreignProd.data.id],
       })
       expect(failedBulkDelete).toEqual({
@@ -975,7 +981,7 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
       })
       expect(sendSpy).not.toHaveBeenCalled()
 
-      const emptyBulkDelete = await bulkDeleteProductsAction({ productIds: [] })
+      const emptyBulkDelete = await archiveProductsAction({ productIds: [] })
       expect(emptyBulkDelete.data).toBeUndefined()
       expect(emptyBulkDelete.validationErrors?.fieldErrors?.productIds).toEqual([
         'Select at least one item',
@@ -984,11 +990,13 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
       const stillExists = await getProductById(mockTenantId, mockUserId, ownedProd.data.id)
       expect(stillExists?.status).toBe('active')
 
-      // Valid bulkDelete deletes DB row and cleans up S3
-      const okBulkDelete = await bulkDeleteProductsAction({ productIds: [ownedProd.data.id] })
-      expect(okBulkDelete).toEqual({ data: { deletedCount: 1 } })
-      expect(sendSpy).toHaveBeenCalledTimes(1)
-      expect((sendSpy.mock.calls[0]?.[0] as DeleteObjectCommand).input.Key).toBe(key1)
+      // Valid bulk archive keeps the row and its image (A3, A1)
+      const okBulkDelete = await archiveProductsAction({ productIds: [ownedProd.data.id] })
+      expect(okBulkDelete).toEqual({ data: { updatedCount: 1 } })
+      expect(sendSpy).not.toHaveBeenCalled()
+      const archivedRow = await getProductById(mockTenantId, mockUserId, ownedProd.data.id)
+      expect(archivedRow?.status).toBe('archived')
+      expect(archivedRow?.imageStorageKey).toBe(key1)
     } finally {
       sendSpy.mockRestore()
     }
@@ -1063,10 +1071,10 @@ describe('catalog cap enforcement seam', () => {
       })
       expect(updateCatRes.data).toBeDefined()
 
-      const deleteProdRes = await deleteProductAction({ productId: insertedProducts[0].id })
-      expect(deleteProdRes).toEqual({ data: { success: true } })
+      const deleteProdRes = await archiveProductsAction({ productIds: [insertedProducts[0].id] })
+      expect(deleteProdRes).toEqual({ data: { updatedCount: 1 } })
 
-      const deleteCatRes = await deleteProductCategoryAction({
+      const deleteCatRes = await archiveProductCategoryAction({
         categoryId: insertedCategories[0].id,
       })
       expect(deleteCatRes).toEqual({ data: { success: true } })

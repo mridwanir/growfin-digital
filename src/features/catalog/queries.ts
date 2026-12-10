@@ -1,6 +1,6 @@
 import type { CatalogCategory, CatalogCounts, CatalogProduct } from './types'
 
-import { and, count, eq, isNotNull } from 'drizzle-orm'
+import { and, count, eq, isNotNull, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '@/db'
@@ -30,12 +30,19 @@ export async function isTenantMember(tenantId: string, userId: string): Promise<
 }
 
 /**
- * Returns total category and product counts across all statuses for a tenant.
+ * Returns the category and product counts that count toward plan limits (G4): archived categories
+ * and archived products are excluded.
  */
 export async function getTenantCatalogCounts(tenantId: string): Promise<CatalogCounts> {
   const [[categoryRow], [productRow]] = await Promise.all([
-    db.select({ value: count() }).from(categories).where(eq(categories.organizationId, tenantId)),
-    db.select({ value: count() }).from(products).where(eq(products.organizationId, tenantId)),
+    db
+      .select({ value: count() })
+      .from(categories)
+      .where(and(eq(categories.organizationId, tenantId), isNull(categories.archivedAt))),
+    db
+      .select({ value: count() })
+      .from(products)
+      .where(and(eq(products.organizationId, tenantId), ne(products.status, 'archived'))),
   ])
 
   return {
@@ -45,7 +52,8 @@ export async function getTenantCatalogCounts(tenantId: string): Promise<CatalogC
 }
 
 /**
- * Lists all categories for a tenant ordered by sortOrder, name with per-category product counts.
+ * Lists all categories (including archived ones) for a tenant ordered by sortOrder, name with
+ * per-category product counts.
  */
 export async function getTenantCategories(
   tenantId: string,
@@ -68,7 +76,13 @@ export async function getTenantCategories(
         value: count(),
       })
       .from(products)
-      .where(and(eq(products.organizationId, tenantId), isNotNull(products.categoryId)))
+      .where(
+        and(
+          eq(products.organizationId, tenantId),
+          isNotNull(products.categoryId),
+          ne(products.status, 'archived'),
+        ),
+      )
       .groupBy(products.categoryId),
   ])
 
@@ -101,6 +115,7 @@ export async function getTenantProducts(
     with: {
       category: true,
       variants: {
+        where: { archivedAt: { isNull: true } },
         with: {
           options: {
             orderBy: { sortOrder: 'asc' },
@@ -136,6 +151,7 @@ export async function getProductById(
     with: {
       category: true,
       variants: {
+        where: { archivedAt: { isNull: true } },
         with: {
           options: {
             orderBy: { sortOrder: 'asc' },

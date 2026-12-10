@@ -21,7 +21,7 @@ import { env } from '@/lib/env'
 import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
-import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cleanupTenantRecords, createTestTenant } from '../../fixtures/tenant-fixture'
 import { server } from '../setup'
 
 const mockCookieStore = {
@@ -499,7 +499,7 @@ describe('Self-Managed Better Auth Core Flow', () => {
         expect(sessionResult?.session.activeOrganizationId).toBe(newerTenant.id)
       } finally {
         for (const orgId of createdOrgIds) {
-          await db.delete(organization).where(eq(organization.id, orgId))
+          await cleanupTenantRecords(orgId)
         }
         if (createdUserId) {
           await db.delete(user).where(eq(user.id, createdUserId))

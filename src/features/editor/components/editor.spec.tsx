@@ -157,6 +157,7 @@ const mockCategories: Category[] = [
   {
     id: 'cat-coffee',
     name: 'Signature Coffee',
+    archivedAt: null,
     organizationId: mockTenant.id,
     slug: 'signature-coffee',
     sortOrder: 1,
@@ -164,6 +165,7 @@ const mockCategories: Category[] = [
   {
     id: 'cat-pastry',
     name: 'Artisan Pastry',
+    archivedAt: null,
     organizationId: mockTenant.id,
     slug: 'artisan-pastry',
     sortOrder: 2,

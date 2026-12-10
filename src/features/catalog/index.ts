@@ -1,9 +1,9 @@
+export {
+  ArchiveCategoryDialog,
+  type ArchiveCategoryDialogProps,
+} from './categories/archive-category-dialog'
 export { CategoriesManager, type CategoriesManagerProps } from './categories/categories-manager'
 export { CategoryFormDialog, type CategoryFormDialogProps } from './categories/category-form-dialog'
-export {
-  DeleteCategoryDialog,
-  type DeleteCategoryDialogProps,
-} from './categories/delete-category-dialog'
 export { DEFAULT_CSV_COLUMN_GROUPS, serializeProductsToCsv } from './csv'
 export type {
   CatalogCsvColumnGroup,
@@ -14,12 +14,12 @@ export { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } 
 export type { FilteredCatalogResult, NormalizedCatalogFilterState } from './filters'
 export { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 export type { CatalogKpis, ProductStockState } from './kpis'
-export { BulkActionsBar, type BulkActionsBarProps } from './products/bulk-actions-bar'
 export {
-  DeleteProductsDialog,
-  type DeleteProductsDialogProps,
-  type DeleteProductTarget,
-} from './products/delete-products-dialog'
+  ArchiveProductsDialog,
+  type ArchiveProductsDialogProps,
+  type ArchiveProductTarget,
+} from './products/archive-products-dialog'
+export { BulkActionsBar, type BulkActionsBarProps } from './products/bulk-actions-bar'
 export {
   ExportCatalogDialog,
   type ExportCatalogDialogProps,
@@ -42,13 +42,12 @@ export { ToolbarFilters, type ToolbarFiltersProps } from './products/toolbar-fil
 export { UpdateStockDialog, type UpdateStockDialogProps } from './products/update-stock-dialog'
 export { VariantsBuilder, type VariantsBuilderProps } from './products/variants-builder'
 export {
-  buildBulkDeleteProductsSchema,
+  buildArchiveCategorySchema,
+  buildArchiveProductsSchema,
   buildBulkUpdateOperationSchema,
   buildBulkUpdateProductsSchema,
   buildCreateCategorySchema,
   buildCreateProductSchema,
-  buildDeleteCategorySchema,
-  buildDeleteProductSchema,
   buildReorderProductCategoriesSchema,
   buildSkuSchema,
   buildSpecificationItemSchema,
@@ -70,11 +69,10 @@ export {
   STOCK_ADJUSTMENT_MODES,
 } from './schemas'
 export type {
-  BulkDeleteProductsInput,
+  ArchiveProductCategoryInput,
+  ArchiveProductsInput,
   BulkUpdateOperationInput,
   CreateProductCategoryInput,
-  DeleteProductCategoryInput,
-  DeleteProductInput,
   ReorderProductCategoriesInput,
   SkuInput,
   SpecificationItemInput,

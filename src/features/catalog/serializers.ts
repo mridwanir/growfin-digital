@@ -62,6 +62,7 @@ export function toCatalogCategory(
   return {
     id: category.id,
     name: category.name,
+    archivedAt: category.archivedAt ?? null,
     productCount: productCount ?? category.productCount ?? 0,
     slug: category.slug,
     sortOrder: category.sortOrder,

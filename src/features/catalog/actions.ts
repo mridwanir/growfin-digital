@@ -7,17 +7,19 @@ import type {
   ProductVariantInput,
   UpdateProductInput,
 } from './types'
+import type { ProductStatus } from '@/db/schema/catalog'
 import type { Tenant } from '@/features/auth/server'
-import type { GateProduct, RestrictedProductField } from '@/features/billing'
+import type { RestrictedProductField } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
-import { and, count, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
 import { revalidatePath, updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
+import { tenants } from '@/features/auth/server'
 import {
   canCreateCategory,
   canCreateProduct,
@@ -35,14 +37,13 @@ import {
   tenantActionClient,
 } from '@/lib/safe-action'
 
-import { getProductById, getTenantCatalogCounts, getTenantCategories } from './queries'
+import { getProductById, getTenantCategories } from './queries'
 import {
-  buildBulkDeleteProductsSchema,
+  buildArchiveCategorySchema,
+  buildArchiveProductsSchema,
   buildBulkUpdateProductsSchema,
   buildCreateCategorySchema,
   buildCreateProductSchema,
-  buildDeleteCategorySchema,
-  buildDeleteProductSchema,
   buildReorderProductCategoriesSchema,
   buildUpdateCategorySchema,
   buildUpdateProductSchema,
@@ -54,7 +55,6 @@ import { toCatalogCategory } from './serializers'
 import {
   collectRemovedProductStorageKeys,
   deleteProductStorageKeysBestEffort,
-  extractManagedProductStorageKeys,
 } from './storage-cleanup'
 
 import 'server-only'
@@ -112,9 +112,112 @@ async function verifyCategoryBelongsToTenant(
   const [cat] = await tx
     .select({ id: categories.id })
     .from(categories)
-    .where(and(eq(categories.id, categoryId), eq(categories.organizationId, tenantId)))
+    .where(
+      and(
+        eq(categories.id, categoryId),
+        eq(categories.organizationId, tenantId),
+        isNull(categories.archivedAt),
+      ),
+    )
     .limit(1)
   return Boolean(cat)
+}
+
+/**
+ * Serializes catalog writes of one website so a limit check and the insert that follows it cannot
+ * interleave with another request (F-16). `FOR NO KEY UPDATE` does not block the foreign-key checks
+ * of the catalog rows themselves.
+ */
+async function lockTenantForCatalogWrite(tx: DbTx, tenantId: string): Promise<void> {
+  await tx
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId))
+    .for('no key update')
+}
+
+/**
+ * Products that count toward the plan limit: everything except archived ones (G4).
+ */
+async function countActiveProducts(tx: DbTx, tenantId: string): Promise<number> {
+  const [row] = await tx
+    .select({ value: count() })
+    .from(products)
+    .where(and(eq(products.organizationId, tenantId), ne(products.status, 'archived')))
+  return row?.value ?? 0
+}
+
+async function countActiveCategories(tx: DbTx, tenantId: string): Promise<number> {
+  const [row] = await tx
+    .select({ value: count() })
+    .from(categories)
+    .where(and(eq(categories.organizationId, tenantId), isNull(categories.archivedAt)))
+  return row?.value ?? 0
+}
+
+type LimitCheck = { count: number; kind: 'limit_reached'; max: number } | { kind: 'ok' }
+
+async function checkProductSlots(
+  tx: DbTx,
+  tenant: Pick<Tenant, 'id'>,
+  entitlements: ReturnType<typeof resolveTenantEntitlements>,
+  additional: number,
+): Promise<LimitCheck> {
+  const current = await countActiveProducts(tx, tenant.id)
+  const max = entitlements.capabilities.limits.maxProducts
+  return current + additional > max
+    ? { count: current, kind: 'limit_reached', max }
+    : { kind: 'ok' }
+}
+
+/**
+ * Slots needed to bring the given archived products back (D-28).
+ */
+async function checkRestoreSlots(
+  tx: DbTx,
+  tenant: Tenant,
+  entitlements: ReturnType<typeof resolveTenantEntitlements>,
+  productIds: string[],
+): Promise<LimitCheck> {
+  const restoring = await tx
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(
+        eq(products.organizationId, tenant.id),
+        inArray(products.id, productIds),
+        eq(products.status, 'archived'),
+      ),
+    )
+  if (restoring.length === 0) return { kind: 'ok' }
+  return checkProductSlots(tx, tenant, entitlements, restoring.length)
+}
+
+/**
+ * Archives the stored variants a product edit replaces, keeping the rows (A5).
+ */
+async function archiveReplacedVariants(
+  tx: DbTx,
+  productId: string,
+  storedVariants: ActiveVariant[],
+  input: ProductVariantInput[] | undefined,
+): Promise<void> {
+  if (input === undefined || variantsUnchanged(storedVariants, input)) return
+  await tx
+    .update(productVariants)
+    .set({ archivedAt: new Date() })
+    .where(and(eq(productVariants.productId, productId), isNull(productVariants.archivedAt)))
+  await insertVariants(tx, productId, input)
+}
+
+function isRestoringStatusChange(current: ProductStatus, next: ProductStatus | undefined): boolean {
+  return current === 'archived' && next !== undefined && next !== 'archived'
+}
+
+function productLimitError(t: LocaleTranslator<'catalog'>, check: { count: number; max: number }) {
+  return new ActionServerError(
+    t('errors.productLimitReached', { count: String(check.count), max: String(check.max) }),
+  )
 }
 
 /**
@@ -155,16 +258,28 @@ function rejectRestrictedProductWrites(
   )
 }
 
-async function loadGateVariants(tx: DbTx, productId: string): Promise<GateProduct['variants']> {
+interface ActiveVariant {
+  id: string
+  name: string
+  options: Array<{ label: string; priceModifier: number; sortOrder: number }>
+  required: boolean
+}
+
+async function loadActiveVariants(tx: DbTx, productId: string): Promise<ActiveVariant[]> {
   const variantRows = await tx
-    .select({ id: productVariants.id, name: productVariants.name })
+    .select({
+      id: productVariants.id,
+      name: productVariants.name,
+      required: productVariants.required,
+    })
     .from(productVariants)
-    .where(eq(productVariants.productId, productId))
+    .where(and(eq(productVariants.productId, productId), isNull(productVariants.archivedAt)))
   if (variantRows.length === 0) return []
   const optionRows = await tx
     .select({
       label: variantOptions.label,
       priceModifier: variantOptions.priceModifier,
+      sortOrder: variantOptions.sortOrder,
       variantId: variantOptions.variantId,
     })
     .from(variantOptions)
@@ -175,9 +290,44 @@ async function loadGateVariants(tx: DbTx, productId: string): Promise<GateProduc
       ),
     )
   return variantRows.map(row => ({
-    name: row.name,
+    ...row,
     options: optionRows.filter(option => option.variantId === row.id),
   }))
+}
+
+function variantSignature(variant: {
+  name: string
+  options: ReadonlyArray<{ label: string; priceModifier: number; sortOrder: number }>
+  required: boolean
+}): string {
+  return JSON.stringify([
+    variant.name,
+    variant.required,
+    [...variant.options]
+      .map(option => [option.label, option.priceModifier, option.sortOrder] as const)
+      .toSorted((a, b) => a[2] - b[2] || a[0].localeCompare(b[0])),
+  ])
+}
+
+/**
+ * Same variants regardless of order: nothing to archive or insert.
+ */
+function variantsUnchanged(stored: ActiveVariant[], input: ProductVariantInput[]): boolean {
+  const normalized = input.map(variant => ({
+    name: variant.name.trim(),
+    required: variant.required ?? false,
+    options: (variant.options ?? []).map((option, idx) => ({
+      label: option.label.trim(),
+      priceModifier: option.priceModifier ?? 0,
+      sortOrder: option.sortOrder ?? idx,
+    })),
+  }))
+  const storedSignatures = stored.map(variantSignature).toSorted()
+  const inputSignatures = normalized.map(variantSignature).toSorted()
+  return (
+    storedSignatures.length === inputSignatures.length &&
+    storedSignatures.every((signature, idx) => signature === inputSignatures[idx])
+  )
 }
 
 function assignProductScalarFields(
@@ -233,11 +383,12 @@ function buildProductUpdateValues(
   return updateValues
 }
 
-function rethrowCategoryPgSlugError(
+async function rethrowCategoryPgSlugError(
   actionName: string,
   error: unknown,
   t: LocaleTranslator<'catalog'>,
-): never {
+  conflict: { slug: string | undefined; tenantId: string },
+): Promise<never> {
   const pgError = extractPgErrorInfo(error)
   if (pgError.code === '23505') {
     const detailLower = pgError.detail?.toLowerCase() ?? ''
@@ -246,7 +397,24 @@ function rethrowCategoryPgSlugError(
       detailLower.includes('slug')
     ) {
       console.error(`[CatalogAction:${actionName}]`, error)
-      const message = t('errors.categorySlugExists')
+      // The unique slug index is kept as is, so an archived category still owns its slug (A7).
+      const [archivedOwner] =
+        conflict.slug === undefined
+          ? []
+          : await db
+              .select({ id: categories.id })
+              .from(categories)
+              .where(
+                and(
+                  eq(categories.organizationId, conflict.tenantId),
+                  eq(categories.slug, conflict.slug),
+                  isNotNull(categories.archivedAt),
+                ),
+              )
+              .limit(1)
+      const message = archivedOwner
+        ? t('errors.categorySlugArchived')
+        : t('errors.categorySlugExists')
       returnValidationErrors(z.object({ slug: z.string() }), {
         slug: { _errors: [message] },
       })
@@ -266,32 +434,42 @@ export const createProductCategoryAction = tenantActionClient
   .action(async ({ ctx, parsedInput }): Promise<CatalogCategory> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     const entitlements = resolveTenantEntitlements(ctx.tenant)
-    const { categoryCount } = await getTenantCatalogCounts(ctx.tenant.id)
-    if (!canCreateCategory(entitlements, categoryCount)) {
-      throw new ActionServerError(
-        t('errors.categoryLimitReached', {
-          count: String(categoryCount),
-          max: String(entitlements.capabilities.limits.maxCategories),
-        }),
-      )
-    }
 
     const finalSlug = parsedInput.slug ?? (slugifyCategoryName(parsedInput.name) || 'category')
 
-    let created: typeof categories.$inferSelect
+    let created: typeof categories.$inferSelect | { count: number }
     try {
-      const [row] = await db
-        .insert(categories)
-        .values({
-          name: parsedInput.name,
-          organizationId: ctx.tenant.id,
-          slug: finalSlug,
-          sortOrder: parsedInput.sortOrder ?? 0,
-        })
-        .returning()
-      created = row
+      created = await db.transaction(async tx => {
+        await lockTenantForCatalogWrite(tx, ctx.tenant.id)
+        const categoryCount = await countActiveCategories(tx, ctx.tenant.id)
+        if (!canCreateCategory(entitlements, categoryCount)) {
+          return { count: categoryCount }
+        }
+        const [row] = await tx
+          .insert(categories)
+          .values({
+            name: parsedInput.name,
+            organizationId: ctx.tenant.id,
+            slug: finalSlug,
+            sortOrder: parsedInput.sortOrder ?? 0,
+          })
+          .returning()
+        return row
+      })
     } catch (error) {
-      rethrowCategoryPgSlugError('createProductCategoryAction', error, t)
+      throw await rethrowCategoryPgSlugError('createProductCategoryAction', error, t, {
+        slug: finalSlug,
+        tenantId: ctx.tenant.id,
+      })
+    }
+
+    if ('count' in created) {
+      throw new ActionServerError(
+        t('errors.categoryLimitReached', {
+          count: String(created.count),
+          max: String(entitlements.capabilities.limits.maxCategories),
+        }),
+      )
     }
 
     revalidateCatalogPaths(ctx.tenant)
@@ -343,7 +521,10 @@ export const updateProductCategoryAction = tenantActionClient
                 .limit(1)
             )[0]
     } catch (error) {
-      rethrowCategoryPgSlugError('updateProductCategoryAction', error, t)
+      throw await rethrowCategoryPgSlugError('updateProductCategoryAction', error, t, {
+        slug: parsedInput.slug,
+        tenantId: ctx.tenant.id,
+      })
     }
 
     if (!updated) {
@@ -353,7 +534,13 @@ export const updateProductCategoryAction = tenantActionClient
     const [productCountRow] = await db
       .select({ value: count() })
       .from(products)
-      .where(and(eq(products.organizationId, ctx.tenant.id), eq(products.categoryId, updated.id)))
+      .where(
+        and(
+          eq(products.organizationId, ctx.tenant.id),
+          eq(products.categoryId, updated.id),
+          ne(products.status, 'archived'),
+        ),
+      )
 
     revalidateCatalogPaths(ctx.tenant)
 
@@ -379,7 +566,7 @@ export const reorderProductCategoriesAction = tenantActionClient
       const existing = await tx
         .select({ id: categories.id })
         .from(categories)
-        .where(eq(categories.organizationId, ctx.tenant.id))
+        .where(and(eq(categories.organizationId, ctx.tenant.id), isNull(categories.archivedAt)))
 
       const existingIds = new Set(existing.map(cat => cat.id))
       if (existing.length !== ids.length || ids.some(id => !existingIds.has(id))) {
@@ -417,25 +604,74 @@ export const reorderProductCategoriesAction = tenantActionClient
     return refreshed
   })
 
-export const deleteProductCategoryAction = tenantActionClient
+export const archiveProductCategoryAction = tenantActionClient
   .inputSchema(async () => {
     const locale = await resolveActionLocale()
-    return buildDeleteCategorySchema(createLocaleTranslator(locale, 'common'))
+    return buildArchiveCategorySchema(createLocaleTranslator(locale, 'common'))
   })
   .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
 
-    const deleted = await db
-      .delete(categories)
+    // Products keep their category_id: the storefront hides the group, restoring brings it back.
+    const archived = await db
+      .update(categories)
+      .set({ archivedAt: new Date() })
       .where(
         and(
           eq(categories.id, parsedInput.categoryId),
           eq(categories.organizationId, ctx.tenant.id),
+          isNull(categories.archivedAt),
         ),
       )
       .returning({ id: categories.id })
 
-    if (deleted.length === 0) {
+    if (archived.length === 0) {
+      throw new ActionServerError(t('errors.categoryNotFound'))
+    }
+
+    revalidateCatalogPaths(ctx.tenant)
+
+    return { success: true }
+  })
+
+export const restoreProductCategoryAction = tenantActionClient
+  .inputSchema(async () => {
+    const locale = await resolveActionLocale()
+    return buildArchiveCategorySchema(createLocaleTranslator(locale, 'common'))
+  })
+  .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    const entitlements = resolveTenantEntitlements(ctx.tenant)
+
+    const result = await db.transaction(async tx => {
+      await lockTenantForCatalogWrite(tx, ctx.tenant.id)
+      const categoryCount = await countActiveCategories(tx, ctx.tenant.id)
+      if (!canCreateCategory(entitlements, categoryCount)) {
+        return { count: categoryCount, kind: 'limit_reached' as const }
+      }
+      const restored = await tx
+        .update(categories)
+        .set({ archivedAt: null })
+        .where(
+          and(
+            eq(categories.id, parsedInput.categoryId),
+            eq(categories.organizationId, ctx.tenant.id),
+            isNotNull(categories.archivedAt),
+          ),
+        )
+        .returning({ id: categories.id })
+      return restored.length === 0 ? { kind: 'not_found' as const } : { kind: 'restored' as const }
+    })
+
+    if (result.kind === 'limit_reached') {
+      throw new ActionServerError(
+        t('errors.categoryLimitReached', {
+          count: String(result.count),
+          max: String(entitlements.capabilities.limits.maxCategories),
+        }),
+      )
+    }
+    if (result.kind === 'not_found') {
       throw new ActionServerError(t('errors.categoryNotFound'))
     }
 
@@ -492,24 +728,31 @@ export const createProductAction = tenantActionClient
   .action(async ({ ctx, parsedInput }): Promise<CatalogProduct> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
     const entitlements = resolveTenantEntitlements(ctx.tenant)
-    const { productCount } = await getTenantCatalogCounts(ctx.tenant.id)
-    if (!canCreateProduct(entitlements, productCount)) {
-      throw new ActionServerError(
-        t('errors.productLimitReached', {
-          count: String(productCount),
-          max: String(entitlements.capabilities.limits.maxProducts),
-        }),
-      )
-    }
 
     rejectRestrictedProductWrites(
       findRestrictedProductWrites(parsedInput, null, entitlements.capabilities.features),
       ctx.locale,
     )
 
-    let txResult: { missingCategory: true } | { missingCategory: false; productId: string }
+    let txResult:
+      | { count: number; limitReached: true; max: number }
+      | { limitReached?: false; missingCategory: true }
+      | { limitReached?: false; missingCategory: false; productId: string }
     try {
       txResult = await db.transaction(async tx => {
+        await lockTenantForCatalogWrite(tx, ctx.tenant.id)
+        // Archived products do not count toward the limit, so an archived row can be created freely.
+        if (parsedInput.status !== 'archived') {
+          const productCount = await countActiveProducts(tx, ctx.tenant.id)
+          if (!canCreateProduct(entitlements, productCount)) {
+            return {
+              count: productCount,
+              limitReached: true as const,
+              max: entitlements.capabilities.limits.maxProducts,
+            }
+          }
+        }
+
         if (parsedInput.categoryId) {
           const ownsCategory = await verifyCategoryBelongsToTenant(
             tx,
@@ -557,6 +800,9 @@ export const createProductAction = tenantActionClient
       rethrowProductPgError('createProductAction', error, t)
     }
 
+    if (txResult.limitReached) {
+      throw productLimitError(t, txResult)
+    }
     if (txResult.missingCategory) {
       returnValidationErrors(z.object({ categoryId: z.string().nullable() }), {
         categoryId: { _errors: [t('errors.categoryDoesNotExist')] },
@@ -588,6 +834,7 @@ export const updateProductAction = tenantActionClient
     const t = createLocaleTranslator(ctx.locale, 'catalog')
 
     let txResult:
+      | { count: number; kind: 'limit_reached'; max: number }
       | { kind: 'invalid_original_price' }
       | { kind: 'missing_category' }
       | { kind: 'not_found' }
@@ -611,15 +858,15 @@ export const updateProductAction = tenantActionClient
           return { kind: 'not_found' as const }
         }
 
-        const features = resolveTenantEntitlements(ctx.tenant).capabilities.features
+        const entitlements = resolveTenantEntitlements(ctx.tenant)
+        const features = entitlements.capabilities.features
+        const storedVariants =
+          parsedInput.variants === undefined ? [] : await loadActiveVariants(tx, existing.id)
         const violations = findRestrictedProductWrites(
           parsedInput,
           {
             ...existing,
-            variants:
-              parsedInput.variants === undefined || features.marketplaceCatalog
-                ? []
-                : await loadGateVariants(tx, existing.id),
+            variants: features.marketplaceCatalog ? [] : storedVariants,
           },
           features,
         )
@@ -642,7 +889,17 @@ export const updateProductAction = tenantActionClient
           return { kind: 'invalid_original_price' as const }
         }
 
-        if (parsedInput.categoryId) {
+        // Restoring through a status change takes a plan slot again (D-28).
+        if (isRestoringStatusChange(existing.status, parsedInput.status)) {
+          await lockTenantForCatalogWrite(tx, ctx.tenant.id)
+          const slots = await checkProductSlots(tx, ctx.tenant, entitlements, 1)
+          if (slots.kind === 'limit_reached') {
+            return { ...slots, kind: 'limit_reached' as const }
+          }
+        }
+
+        // A category the product already points to may be archived; only new links are verified.
+        if (parsedInput.categoryId && parsedInput.categoryId !== existing.categoryId) {
           const ownsCategory = await verifyCategoryBelongsToTenant(
             tx,
             ctx.tenant.id,
@@ -662,12 +919,12 @@ export const updateProductAction = tenantActionClient
           )
           .returning()
 
-        if (parsedInput.variants !== undefined) {
-          await tx
-            .delete(productVariants)
-            .where(eq(productVariants.productId, parsedInput.productId))
-          await insertVariants(tx, parsedInput.productId, parsedInput.variants)
-        }
+        await archiveReplacedVariants(
+          tx,
+          parsedInput.productId,
+          storedVariants,
+          parsedInput.variants,
+        )
 
         return {
           after: updatedRow,
@@ -681,6 +938,9 @@ export const updateProductAction = tenantActionClient
 
     if (txResult.kind === 'not_found') {
       throw new ActionServerError(t('errors.productNotFound'))
+    }
+    if (txResult.kind === 'limit_reached') {
+      throw productLimitError(t, txResult)
     }
     if (txResult.kind === 'restricted') {
       rejectRestrictedProductWrites(txResult.violations, ctx.locale)
@@ -712,41 +972,6 @@ export const updateProductAction = tenantActionClient
     revalidateCatalogPaths(ctx.tenant, parsedInput.productId)
 
     return updated
-  })
-
-export const deleteProductAction = tenantActionClient
-  .inputSchema(async () => {
-    const locale = await resolveActionLocale()
-    return buildDeleteProductSchema(createLocaleTranslator(locale, 'common'))
-  })
-  .action(async ({ ctx, parsedInput }): Promise<{ success: true }> => {
-    const t = createLocaleTranslator(ctx.locale, 'catalog')
-
-    const deleted = await db.transaction(async tx => {
-      const [row] = await tx
-        .delete(products)
-        .where(
-          and(eq(products.id, parsedInput.productId), eq(products.organizationId, ctx.tenant.id)),
-        )
-        .returning({
-          id: products.id,
-          imageGallery: products.imageGallery,
-          imageStorageKey: products.imageStorageKey,
-          imageUrl: products.imageUrl,
-        })
-      return row ?? null
-    })
-
-    if (!deleted) {
-      throw new ActionServerError(t('errors.productNotFound'))
-    }
-
-    const storageKeys = extractManagedProductStorageKeys(ctx.tenant.id, deleted)
-    await deleteProductStorageKeysBestEffort(ctx.tenant.id, storageKeys)
-
-    revalidateCatalogPaths(ctx.tenant, parsedInput.productId)
-
-    return { success: true }
   })
 
 function computeAdjustedStock(
@@ -804,6 +1029,18 @@ async function executeBulkUpdateProducts(
     const now = new Date()
 
     if (operation.type === 'status') {
+      if (operation.status !== 'archived') {
+        await lockTenantForCatalogWrite(tx, tenant.id)
+        const slots = await checkRestoreSlots(
+          tx,
+          tenant,
+          resolveTenantEntitlements(tenant),
+          uniqueIds,
+        )
+        if (slots.kind === 'limit_reached') {
+          return { ...slots, kind: 'limit_reached' as const }
+        }
+      }
       await tx
         .update(products)
         .set({ status: operation.status, updatedAt: now })
@@ -836,6 +1073,9 @@ async function executeBulkUpdateProducts(
 
   if (txResult.kind === 'missing_products') {
     throw new ActionServerError(t('errors.productsNotFound'))
+  }
+  if (txResult.kind === 'limit_reached') {
+    throw productLimitError(t, txResult)
   }
   if (txResult.kind === 'missing_category') {
     returnValidationErrors(z.object({ categoryId: z.string().nullable() }), {
@@ -892,50 +1132,92 @@ export const updateStockAction = tenantActionClient
     )
   })
 
-export const bulkDeleteProductsAction = tenantActionClient
+async function setProductsArchived(
+  tenant: Tenant,
+  productIds: string[],
+  archived: boolean,
+  t: LocaleTranslator<'catalog'>,
+): Promise<{ updatedCount: number }> {
+  const uniqueIds = Array.from(new Set(productIds))
+  const entitlements = resolveTenantEntitlements(tenant)
+
+  const result = await db.transaction(async tx => {
+    await lockTenantForCatalogWrite(tx, tenant.id)
+    const existing = await tx
+      .select({ id: products.id, status: products.status })
+      .from(products)
+      .where(and(eq(products.organizationId, tenant.id), inArray(products.id, uniqueIds)))
+
+    if (existing.length !== uniqueIds.length) {
+      return { kind: 'missing_products' as const }
+    }
+
+    const targets = existing.filter(row => (row.status === 'archived') !== archived)
+    if (!archived && targets.length > 0) {
+      const slots = await checkProductSlots(tx, tenant, entitlements, targets.length)
+      if (slots.kind === 'limit_reached') {
+        return { ...slots, kind: 'limit_reached' as const }
+      }
+    }
+
+    // No storage cleanup here: archived products keep their images (A1).
+    if (targets.length > 0) {
+      await tx
+        .update(products)
+        .set({ status: archived ? 'archived' : 'active', updatedAt: new Date() })
+        .where(
+          and(
+            eq(products.organizationId, tenant.id),
+            inArray(
+              products.id,
+              targets.map(row => row.id),
+            ),
+          ),
+        )
+    }
+    return { kind: 'updated' as const, updatedCount: targets.length }
+  })
+
+  if (result.kind === 'missing_products') {
+    throw new ActionServerError(t('errors.productsNotFound'))
+  }
+  if (result.kind === 'limit_reached') {
+    throw productLimitError(t, result)
+  }
+
+  revalidateCatalogPaths(tenant)
+
+  return { updatedCount: result.updatedCount }
+}
+
+export const archiveProductsAction = tenantActionClient
   .inputSchema(
     async () => {
       const locale = await resolveActionLocale()
-      return buildBulkDeleteProductsSchema(
+      return buildArchiveProductsSchema(
         createLocaleTranslator(locale, 'catalog'),
         createLocaleTranslator(locale, 'common'),
       )
     },
     { handleValidationErrorsShape: flattenNestedValidationErrors },
   )
-  .action(async ({ ctx, parsedInput }): Promise<{ deletedCount: number }> => {
+  .action(async ({ ctx, parsedInput }): Promise<{ updatedCount: number }> => {
     const t = createLocaleTranslator(ctx.locale, 'catalog')
-    const uniqueIds = Array.from(new Set(parsedInput.productIds))
+    return await setProductsArchived(ctx.tenant, parsedInput.productIds, true, t)
+  })
 
-    const deletedRows = await db.transaction(async tx => {
-      const existing = await tx
-        .select({ id: products.id })
-        .from(products)
-        .where(and(eq(products.organizationId, ctx.tenant.id), inArray(products.id, uniqueIds)))
-
-      if (existing.length !== uniqueIds.length) {
-        return null
-      }
-
-      return tx
-        .delete(products)
-        .where(and(eq(products.organizationId, ctx.tenant.id), inArray(products.id, uniqueIds)))
-        .returning({
-          id: products.id,
-          imageGallery: products.imageGallery,
-          imageStorageKey: products.imageStorageKey,
-          imageUrl: products.imageUrl,
-        })
-    })
-
-    if (!deletedRows) {
-      throw new ActionServerError(t('errors.productsNotFound'))
-    }
-
-    const allKeys = deletedRows.flatMap(row => extractManagedProductStorageKeys(ctx.tenant.id, row))
-    await deleteProductStorageKeysBestEffort(ctx.tenant.id, allKeys)
-
-    revalidateCatalogPaths(ctx.tenant)
-
-    return { deletedCount: deletedRows.length }
+export const restoreProductsAction = tenantActionClient
+  .inputSchema(
+    async () => {
+      const locale = await resolveActionLocale()
+      return buildArchiveProductsSchema(
+        createLocaleTranslator(locale, 'catalog'),
+        createLocaleTranslator(locale, 'common'),
+      )
+    },
+    { handleValidationErrorsShape: flattenNestedValidationErrors },
+  )
+  .action(async ({ ctx, parsedInput }): Promise<{ updatedCount: number }> => {
+    const t = createLocaleTranslator(ctx.locale, 'catalog')
+    return await setProductsArchived(ctx.tenant, parsedInput.productIds, false, t)
   })

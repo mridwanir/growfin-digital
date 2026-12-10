@@ -235,7 +235,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     expect(html).toContain('Edit product')
     expect(html).toContain('Grandfathered Item 1')
     expect(html).toContain('Save changes')
-    expect(html).toContain('Delete product')
+    expect(html).toContain('Archive product')
     expect(html).not.toContain('Product limit reached')
   })
 

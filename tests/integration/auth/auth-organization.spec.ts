@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { db } from '@/db'
 import { member, organization, session as sessionTable, user } from '@/db/schema/auth'
 
+import { cleanupTenantRecords } from '../../fixtures/tenant-fixture'
+
 describe('Organization Tenancy Database Persistence and Session Resolution', () => {
   const testUserId = crypto.randomUUID()
   const testEmail = `org-test-${Date.now()}@growfin.test`
@@ -20,7 +22,7 @@ describe('Organization Tenancy Database Persistence and Session Resolution', () 
 
   afterAll(async () => {
     if (testOrgId) {
-      await db.delete(organization).where(eq(organization.id, testOrgId))
+      await cleanupTenantRecords(testOrgId)
     }
     await db.delete(user).where(eq(user.id, testUserId))
   })
@@ -117,7 +119,7 @@ describe('Organization Tenancy Database Persistence and Session Resolution', () 
       userId: testUserId,
     })
 
-    await db.delete(organization).where(eq(organization.id, tempOrg.id))
+    await cleanupTenantRecords(tempOrg.id)
 
     const remainingMembers = await db
       .select()

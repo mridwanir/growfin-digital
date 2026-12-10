@@ -1,0 +1,236 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "96e09077-c1f1-41bf-bd33-0bac89ff3005",
+  "prevIds": [
+    "55f454ce-b173-4679-a855-bb97aa1f7c49"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "categories",
+        "archived_at"
+      ],
+      "writes": [
+        "s|col|public.categories.archived_at",
+        "n|col|public.categories.archived_at",
+        "e|col|public.categories.archived_at"
+      ],
+      "reads": [
+        "n|tbl|public.categories",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "product_variants",
+        "archived_at"
+      ],
+      "writes": [
+        "s|col|public.product_variants.archived_at",
+        "n|col|public.product_variants.archived_at",
+        "e|col|public.product_variants.archived_at"
+      ],
+      "reads": [
+        "n|tbl|public.product_variants",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "analytics_events"
+      ],
+      "writes": [
+        "s|fk|public.analytics_events.analytics_events_organization_id_organization_id_fkey",
+        "n|fk|public.analytics_events.analytics_events_organization_id_organization_id_fkey",
+        "e|fk|public.analytics_events.analytics_events_organization_id_organization_id_fkey",
+        "n|con|public.analytics_events.analytics_events_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.analytics_events",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.analytics_events.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ],
+      "sqlHash": "30e78909a4be90c5"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "categories"
+      ],
+      "writes": [
+        "s|fk|public.categories.categories_organization_id_organization_id_fkey",
+        "n|fk|public.categories.categories_organization_id_organization_id_fkey",
+        "e|fk|public.categories.categories_organization_id_organization_id_fkey",
+        "n|con|public.categories.categories_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.categories",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.categories.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ],
+      "sqlHash": "d87674d4fdd11e24"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "products"
+      ],
+      "writes": [
+        "s|fk|public.products.products_organization_id_organization_id_fkey",
+        "n|fk|public.products.products_organization_id_organization_id_fkey",
+        "e|fk|public.products.products_organization_id_organization_id_fkey",
+        "n|con|public.products.products_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.products",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.products.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ],
+      "sqlHash": "27e69d01647724aa"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "storefront_configs"
+      ],
+      "writes": [
+        "s|fk|public.storefront_configs.storefront_configs_organization_id_organization_id_fkey",
+        "n|fk|public.storefront_configs.storefront_configs_organization_id_organization_id_fkey",
+        "e|fk|public.storefront_configs.storefront_configs_organization_id_organization_id_fkey",
+        "n|con|public.storefront_configs.storefront_configs_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.storefront_configs",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.storefront_configs.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ],
+      "sqlHash": "6c5606c7c4e08edf"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "subscription_payments"
+      ],
+      "writes": [
+        "s|fk|public.subscription_payments.subscription_payments_organization_id_organization_id_fkey",
+        "n|fk|public.subscription_payments.subscription_payments_organization_id_organization_id_fkey",
+        "e|fk|public.subscription_payments.subscription_payments_organization_id_organization_id_fkey",
+        "n|con|public.subscription_payments.subscription_payments_organization_id_organization_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.subscription_payments.organization_id",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ],
+      "sqlHash": "474e3db3cfcda69d"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "categories",
+        "name": "archived_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "product_variants",
+        "name": "archived_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"analytics_events\",\"analytics_events_organization_id_organization_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"categories\",\"categories_organization_id_organization_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"products\",\"products_organization_id_organization_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"storefront_configs\",\"storefront_configs_organization_id_organization_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"subscription_payments\",\"subscription_payments_organization_id_organization_id_fkey\"]",
+      "set": {
+        "onDelete": "RESTRICT"
+      }
+    }
+  ]
+}

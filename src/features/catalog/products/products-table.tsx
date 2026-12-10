@@ -47,7 +47,7 @@ import { CATALOG_PAGE_SIZE } from '../schemas'
 
 export interface ProductsTableProps {
   currentPage: number
-  onDeleteProduct: (product: CatalogProduct) => void
+  onArchiveProduct: (product: CatalogProduct) => void
   onPageChange: (page: number) => void
   onToggleSelectAllOnPage: (checked: boolean) => void
   onToggleSelectProduct: (productId: string, checked: boolean) => void
@@ -89,7 +89,7 @@ function getDiscountPercent(basePrice: number, originalPrice: number | null): nu
 
 export function ProductsTable({
   currentPage,
-  onDeleteProduct,
+  onArchiveProduct,
   onPageChange,
   onToggleSelectAllOnPage,
   onToggleSelectProduct,
@@ -310,10 +310,10 @@ export function ProductsTable({
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         variant="destructive"
-                        onClick={() => onDeleteProduct(product)}
+                        onClick={() => onArchiveProduct(product)}
                       >
                         <Trash2Icon aria-hidden="true" />
-                        <span>{t('actions.delete')}</span>
+                        <span>{t('actions.archive')}</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

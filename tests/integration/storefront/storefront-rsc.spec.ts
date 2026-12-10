@@ -32,6 +32,7 @@ import { DEFAULT_BASE_DOMAIN } from '@/lib/config/routing'
 import { env } from '@/lib/env'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
+import { cleanupTenantRecords } from '../../fixtures/tenant-fixture'
 
 const mockCookieStore = {
   delete: vi.fn(),
@@ -110,12 +111,18 @@ describe('storefront RSC Loader & Page Rendering (Seam 2)', () => {
   const createdUserIds: string[] = []
 
   beforeAll(async () => {
-    await db.delete(tenants).where(eq(tenants.googleMapsUrl, 'https://maps.google.com/?cid=123'))
+    const stale = await db
+      .select({ id: tenants.id })
+      .from(tenants)
+      .where(eq(tenants.googleMapsUrl, 'https://maps.google.com/?cid=123'))
+    for (const row of stale) {
+      await cleanupTenantRecords(row.id)
+    }
   })
 
   afterEach(async () => {
     for (const id of createdTenantIds) {
-      await db.delete(tenants).where(eq(tenants.id, id))
+      await cleanupTenantRecords(id)
     }
     createdTenantIds.length = 0
     if (createdUserIds.length > 0) {

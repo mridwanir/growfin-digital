@@ -10,12 +10,11 @@ import { serializeProductsToCsv } from './csv'
 import { catalogPageParser, catalogSearchParams, filterAndSortCatalogProducts } from './filters'
 import { computeCatalogKpis, getProductStockState, isProductLowStock } from './kpis'
 import {
-  buildBulkDeleteProductsSchema,
+  buildArchiveCategorySchema,
+  buildArchiveProductsSchema,
   buildBulkUpdateProductsSchema,
   buildCreateCategorySchema,
   buildCreateProductSchema,
-  buildDeleteCategorySchema,
-  buildDeleteProductSchema,
   buildReorderProductCategoriesSchema,
   buildSkuSchema,
   buildSpecificationItemSchema,
@@ -186,7 +185,6 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
       createTestLocaleTranslator('en', 'catalog'),
       createTestLocaleTranslator('en', 'common'),
     )
-    const enDelete = buildDeleteProductSchema(createTestLocaleTranslator('en', 'common'))
 
     const untrackedCreate = enCreate.parse({
       name: 'Kopi',
@@ -212,7 +210,6 @@ describe('buildCreateProductSchema & buildUpdateProductSchema', () => {
     expect(z.flattenError(badProductId.error).fieldErrors.productId).toEqual([
       'Invalid UUID format',
     ])
-    expect(enDelete.safeParse({ productId: 'not-a-uuid' }).success).toBe(false)
     expect(enUpdateFields.parse({ lowStockThreshold: 10, stock: null })).toEqual({
       lowStockThreshold: null,
       stock: null,
@@ -345,7 +342,7 @@ describe('category, reorder, bulk, and stock schema factories', () => {
       createTestLocaleTranslator('en', 'catalog'),
       createTestLocaleTranslator('en', 'common'),
     )
-    const enDelete = buildDeleteCategorySchema(createTestLocaleTranslator('en', 'common'))
+    const enDelete = buildArchiveCategorySchema(createTestLocaleTranslator('en', 'common'))
 
     expect(enCreate.parse({ name: '  Kopi  ', slug: '   ' })).toEqual({
       name: 'Kopi',
@@ -411,12 +408,12 @@ describe('category, reorder, bulk, and stock schema factories', () => {
     })
   })
 
-  it('validates buildBulkUpdateProductsSchema, buildBulkDeleteProductsSchema, and buildUpdateStockSchema', () => {
+  it('validates buildBulkUpdateProductsSchema, buildArchiveProductsSchema, and buildUpdateStockSchema', () => {
     const enBulkUpdate = buildBulkUpdateProductsSchema(
       createTestLocaleTranslator('en', 'catalog'),
       createTestLocaleTranslator('en', 'common'),
     )
-    const idBulkDelete = buildBulkDeleteProductsSchema(
+    const idBulkDelete = buildArchiveProductsSchema(
       createTestLocaleTranslator('id', 'catalog'),
       createTestLocaleTranslator('id', 'common'),
     )
@@ -901,6 +898,7 @@ describe('toCatalogProduct & toCatalogCategory', () => {
       {
         id: SAMPLE_UUID_1,
         name: 'Manual Brew',
+        archivedAt: null,
         organizationId: 'org-secret-1',
         slug: 'manual-brew',
         sortOrder: 1,

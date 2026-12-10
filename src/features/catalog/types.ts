@@ -73,7 +73,7 @@ export interface CatalogCounts {
 
 export type CatalogVariantOption = VariantOption
 
-export type CatalogProductVariant = ProductVariant & {
+export type CatalogProductVariant = Omit<ProductVariant, 'archivedAt'> & {
   options: CatalogVariantOption[]
 }
 
@@ -84,6 +84,10 @@ export type CatalogProduct = Omit<Product, 'imageGallery' | 'organizationId' | '
   variants: CatalogProductVariant[]
 }
 
-export type CatalogCategory = Omit<Category, 'organizationId'> & {
+export type CatalogCategory = Omit<Category, 'archivedAt' | 'organizationId'> & {
+  /**
+   * Set when the category is archived; hidden from the storefront and product forms.
+   */
+  archivedAt?: Date | null
   productCount: number
 }

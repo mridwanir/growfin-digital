@@ -6,13 +6,13 @@
     "archive": "Archive",
     "bulkActions": "Bulk Actions",
     "clearSearchAndFilters": "Clear search & filters",
-    "delete": "Delete",
     "duplicate": "Duplicate",
     "edit": "Edit",
     "exportCatalog": "Export catalog",
     "exportCsv": "Export CSV",
     "manageCategories": "Manage categories",
     "publish": "Activate",
+    "restore": "Restore",
     "rowMenuLabel": "Actions for {name}",
     "selectAll": "Select all products on page",
     "selectProduct": "Select {name}",
@@ -20,8 +20,9 @@
     "upgradePlan": "Upgrade plan"
   },
   "bulkBar": {
+    "archive": "Archive",
     "clear": "Clear",
-    "delete": "Delete",
+    "restore": "Restore",
     "selectedCount": "{count} selected",
     "setCategory": "Set category",
     "setStatus": "Set status",
@@ -30,6 +31,14 @@
     "updating": "Updating..."
   },
   "categoriesManager": {
+    "archiveLabel": "Archive {name}",
+    "archived": {
+      "description": "Archived categories are hidden from your storefront and do not count toward your plan limit.",
+      "restore": "Restore",
+      "restoreFailedFallback": "Unable to restore category. Try again.",
+      "restoreLabel": "Restore {name}",
+      "title": "Archived categories"
+    },
     "backToProducts": "Back to products",
     "breadcrumbCategories": "Categories",
     "breadcrumbHome": "Home",
@@ -41,16 +50,16 @@
       "order": "Order",
       "products": "Products"
     },
-    "deleteLabel": "Delete {name}",
+    "editLabel": "Edit {name}",
     "emptyDescription": "Create categories to group products and set storefront display order.",
     "emptyTitle": "No categories yet",
     "filteredEmptyTitle": "No categories match \"{query}\"",
     "limitReached": "Category limit reached.",
     "moveDownLabel": "Move {name} down",
-    "moveUpLabel": "Move {name} up",
-    "newCategory": "New category",
     "moveToBottom": "Move to bottom",
     "moveToTop": "Move to top",
+    "moveUpLabel": "Move {name} up",
+    "newCategory": "New category",
     "orderMenuLabel": "More reorder actions for {name}",
     "quotaBadge": "Categories: {count} / {cap}",
     "reorderErrorFallback": "Unable to save category order. Try again.",
@@ -63,7 +72,6 @@
     "subtitle": "Organize catalog groups and storefront display order.",
     "tableAriaLabel": "Product categories",
     "title": "Categories",
-    "editLabel": "Edit {name}",
     "upgradePlan": "Upgrade plan"
   },
   "capacityGate": {
@@ -82,15 +90,15 @@
     "filenamePrefix": "meracikweb-catalog",
     "uncategorized": "Uncategorized"
   },
-  "deleteDialog": {
+  "archiveDialog": {
     "affectedLabel": "Affected products",
-    "bulkTitle": "{count, plural, one {Delete # product?} other {Delete # products?}}",
-    "bulkWarning": "This permanently removes {count} selected products and their variant options from your catalog and storefront.",
-    "confirmBulk": "Delete {count} products",
-    "confirmSingle": "Delete product",
-    "deleting": "Deleting...",
-    "singleTitle": "Delete \"{name}\"?",
-    "singleWarning": "This permanently removes this product and its variant options from your catalog and storefront."
+    "archiving": "Archiving...",
+    "bulkTitle": "{count, plural, one {Archive # product?} other {Archive # products?}}",
+    "bulkWarning": "{count} selected products will be hidden from your storefront and stop counting toward your plan limit. Their images and variants are kept, and you can restore them anytime.",
+    "confirmBulk": "Archive {count} products",
+    "confirmSingle": "Archive product",
+    "singleTitle": "Archive \"{name}\"?",
+    "singleWarning": "This product will be hidden from your storefront and stop counting toward your plan limit. Its images and variants are kept, and you can restore it anytime."
   },
   "discardDialog": {
     "description": "Your edits to this product have not been saved. Leaving now discards them.",
@@ -116,27 +124,27 @@
     "submitEdit": "Save changes",
     "submitting": "Saving..."
   },
-  "deleteCategoryDialog": {
+  "archiveCategoryDialog": {
+    "archiveFailedFallback": "Unable to archive category. Try again.",
+    "archiving": "Archiving...",
     "cancel": "Cancel",
-    "confirmDelete": "Delete category",
-    "consequence": "Products remain in your catalog and can be reassigned anytime.",
-    "deleteFailedFallback": "Unable to delete category. Try again.",
-    "deleting": "Deleting...",
-    "title": "Delete category",
-    "warningNoProducts": "Delete ''{name}''? No products are assigned to this category.",
-    "warningWithProducts": "Delete ''{name}''? {count, plural, one {# product} other {# products}} will become Uncategorized."
+    "confirmArchive": "Archive category",
+    "consequence": "Products stay in your catalog. The category is hidden from your storefront and can be restored anytime.",
+    "title": "Archive category",
+    "warningNoProducts": "Archive ''{name}''? No products are assigned to this category.",
+    "warningWithProducts": "Archive ''{name}''? {count, plural, one {# product} other {# products}} will show on your storefront without this category until you restore it."
   },
   "errors": {
-    "bulkDeleteProductsFailed": "Failed to delete selected products",
+    "archiveCategoryFailed": "Failed to archive category",
+    "archiveProductsFailed": "Failed to archive selected products",
     "bulkUpdateProductsFailed": "Failed to update selected products",
     "categoryDoesNotExist": "Category does not exist",
     "categoryLimitReached": "Category limit reached ({count}/{max}). Upgrade your plan to add more categories.",
     "categoryNotFound": "Category or tenant not found",
+    "categorySlugArchived": "This slug belongs to an archived category. Restore that category or choose another name.",
     "categorySlugExists": "Category slug already exists",
     "createCategoryFailed": "Failed to create category",
     "createProductFailed": "Failed to create product",
-    "deleteCategoryFailed": "Failed to delete category",
-    "deleteProductFailed": "Failed to delete product",
     "duplicateRecord": "Duplicate record already exists",
     "invalidCategoryOrder": "Category order must include every existing category without duplicates",
     "invalidIdentifier": "Invalid identifier format",
@@ -148,6 +156,8 @@
     "referencedCategoryNotFound": "Referenced category not found",
     "referencedRecordNotFound": "Referenced record not found",
     "reorderCategoriesFailed": "Failed to reorder categories",
+    "restoreCategoryFailed": "Failed to restore category",
+    "restoreProductsFailed": "Failed to restore selected products",
     "tenantNotFound": "Tenant not found or forbidden",
     "unauthorized": "Your session has expired. Please sign in again.",
     "updateCategoryFailed": "Failed to update category",
@@ -181,6 +191,7 @@
     "additionalDetailsDescription": "Optional service timing and structured product attributes.",
     "additionalDetailsTitle": "Additional details",
     "additionalDetailsTrigger": "Service duration",
+    "archiveProductButton": "Archive product",
     "basePriceLabel": "Base price",
     "basePricePlaceholder": "25000",
     "basicInfoDescription": "Core details displayed on your catalog and storefront.",
@@ -196,7 +207,6 @@
     "currencyPrefix": "Rp",
     "dangerZoneDescription": "Permanently remove this product and its variant options from your catalog.",
     "dangerZoneTitle": "Danger zone",
-    "deleteProductButton": "Delete product",
     "descriptionLabel": "Description",
     "descriptionPlaceholder": "Describe ingredients, sizing, or key details for buyers.",
     "discard": "Discard",

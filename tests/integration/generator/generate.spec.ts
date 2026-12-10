@@ -23,7 +23,7 @@ import { resetRateLimitFallbackForTests } from '@/lib/rate-limit'
 import { resetRedisClientForTests } from '@/lib/redis'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
-import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cleanupTenantRecords, createTestTenant } from '../../fixtures/tenant-fixture'
 import { mockOpenAiError } from '../msw/handlers'
 import { server } from '../setup'
 
@@ -158,7 +158,7 @@ describe('Authenticated AI Catalog Generator Pipeline (POST /api/generate)', () 
       }
     }
     for (const id of createdTenantIds) {
-      await db.delete(tenants).where(eq(tenants.id, id))
+      await cleanupTenantRecords(id)
     }
     createdTenantIds.length = 0
   })

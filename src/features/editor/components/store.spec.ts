@@ -49,6 +49,7 @@ const mockCategories: Category[] = [
   {
     id: 'cat-1',
     name: 'Espresso',
+    archivedAt: null,
     organizationId: mockTenant.id,
     slug: 'espresso',
     sortOrder: 1,

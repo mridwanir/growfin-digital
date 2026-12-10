@@ -48,10 +48,10 @@ export default async function TenantProductsPage() {
       messages={{
         catalog: {
           actions: messages.catalog.actions,
+          archiveDialog: messages.catalog.archiveDialog,
           breadcrumbLabel: messages.catalog.breadcrumbLabel,
           bulkBar: messages.catalog.bulkBar,
           csv: messages.catalog.csv,
-          deleteDialog: messages.catalog.deleteDialog,
           errors: messages.catalog.errors,
           exportDialog: messages.catalog.exportDialog,
           filters: messages.catalog.filters,
@@ -70,7 +70,7 @@ export default async function TenantProductsPage() {
     >
       <Suspense fallback={<ProductsWorkspaceFallback />}>
         <ProductsWorkspace
-          initialCategories={categories ?? []}
+          initialCategories={(categories ?? []).filter(category => !category.archivedAt)}
           initialProducts={products ?? []}
           maxProducts={entitlements.capabilities.limits.maxProducts}
           timeZone={tenant.timeZone}

@@ -28,8 +28,8 @@ import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 
 import { catalogSearchParams, filterAndSortCatalogProducts } from '../filters'
 import { computeCatalogKpis } from '../kpis'
+import { ArchiveProductsDialog } from './archive-products-dialog'
 import { BulkActionsBar } from './bulk-actions-bar'
-import { DeleteProductsDialog } from './delete-products-dialog'
 import { ExportCatalogDialog } from './export-catalog-dialog'
 import { KpiSummaryRow } from './kpi-summary-row'
 import { ProductsTable } from './products-table'
@@ -61,7 +61,7 @@ export function ProductsWorkspace({
   })
   const [stockDialogProducts, setStockDialogProducts] = useState<CatalogProduct[]>([])
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
-  const [deleteDialogProducts, setDeleteDialogProducts] = useState<CatalogProduct[]>([])
+  const [archiveDialogProducts, setArchiveDialogProducts] = useState<CatalogProduct[]>([])
 
   const products = initialProducts
 
@@ -142,8 +142,8 @@ export function ProductsWorkspace({
     setStockDialogProducts(targetProducts)
   }
 
-  const handleOpenDelete = (targetProducts: CatalogProduct[]) => {
-    setDeleteDialogProducts(targetProducts)
+  const handleOpenArchive = (targetProducts: CatalogProduct[]) => {
+    setArchiveDialogProducts(targetProducts)
   }
 
   return (
@@ -237,7 +237,7 @@ export function ProductsWorkspace({
           categories={initialCategories}
           selectedProducts={selectedProducts}
           onClearSelection={clearSelection}
-          onOpenDelete={handleOpenDelete}
+          onOpenArchive={handleOpenArchive}
           onOpenUpdateStock={handleOpenUpdateStock}
         />
       )}
@@ -300,7 +300,7 @@ export function ProductsWorkspace({
           selectedIds={selectedIds}
           totalFiltered={totalFiltered}
           totalPages={totalPages}
-          onDeleteProduct={product => handleOpenDelete([product])}
+          onArchiveProduct={product => handleOpenArchive([product])}
           onPageChange={handlePageChange}
           onToggleSelectAllOnPage={handleToggleSelectAllOnPage}
           onToggleSelectProduct={handleToggleSelectProduct}
@@ -327,24 +327,24 @@ export function ProductsWorkspace({
         onOpenChange={setIsExportDialogOpen}
       />
 
-      <DeleteProductsDialog
-        open={deleteDialogProducts.length > 0}
-        products={deleteDialogProducts}
-        onDeleted={deletedIds => {
-          const deletedSet = new Set(deletedIds)
+      <ArchiveProductsDialog
+        open={archiveDialogProducts.length > 0}
+        products={archiveDialogProducts}
+        onArchived={archivedIds => {
+          const archivedSet = new Set(archivedIds)
           setSelectedIds(prev => {
             const next = new Set(prev)
-            for (const id of deletedSet) {
+            for (const id of archivedSet) {
               next.delete(id)
             }
             return next
           })
-          setDeleteDialogProducts([])
+          setArchiveDialogProducts([])
           router.refresh()
         }}
         onOpenChange={open => {
           if (!open) {
-            setDeleteDialogProducts([])
+            setArchiveDialogProducts([])
           }
         }}
       />

@@ -26,9 +26,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('../actions', () => ({
-  bulkDeleteProductsAction: vi.fn(),
+  archiveProductsAction: vi.fn(),
   bulkUpdateProductsAction: vi.fn(),
-  deleteProductAction: vi.fn(),
   updateStockAction: vi.fn(),
 }))
 
@@ -106,7 +105,7 @@ describe('BulkActionsBar', () => {
 
     const onClearSelection = vi.fn()
     const onOpenUpdateStock = vi.fn()
-    const onOpenDelete = vi.fn()
+    const onOpenArchive = vi.fn()
     const onUpdated = vi.fn()
 
     const products = [
@@ -119,7 +118,7 @@ describe('BulkActionsBar', () => {
         categories={SAMPLE_CATEGORIES}
         selectedProducts={products}
         onClearSelection={onClearSelection}
-        onOpenDelete={onOpenDelete}
+        onOpenArchive={onOpenArchive}
         onOpenUpdateStock={onOpenUpdateStock}
         onUpdated={onUpdated}
       />,
@@ -152,12 +151,12 @@ describe('BulkActionsBar', () => {
       })
     })
 
-    // Update stock & Delete triggers
+    // Update stock & Archive triggers
     await page.getByRole('button', { name: 'Update stock' }).click()
     expect(onOpenUpdateStock).toHaveBeenCalledWith(products)
 
-    await page.getByRole('button', { name: 'Delete' }).click()
-    expect(onOpenDelete).toHaveBeenCalledWith(products)
+    await page.getByRole('button', { name: 'Archive' }).click()
+    expect(onOpenArchive).toHaveBeenCalledWith(products)
   })
 
   it('displays an alert error and preserves selection when bulk update fails', async () => {
@@ -170,7 +169,7 @@ describe('BulkActionsBar', () => {
         categories={SAMPLE_CATEGORIES}
         selectedProducts={[makeProduct()]}
         onClearSelection={onClearSelection}
-        onOpenDelete={vi.fn()}
+        onOpenArchive={vi.fn()}
         onOpenUpdateStock={vi.fn()}
       />,
     )
@@ -192,7 +191,7 @@ describe('BulkActionsBar', () => {
         categories={SAMPLE_CATEGORIES}
         selectedProducts={[makeProduct()]}
         onClearSelection={onClearSelection}
-        onOpenDelete={vi.fn()}
+        onOpenArchive={vi.fn()}
         onOpenUpdateStock={vi.fn()}
       />,
     )

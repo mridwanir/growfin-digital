@@ -39,8 +39,8 @@ export default async function NewProductPage() {
             }
           : {
               catalog: {
+                archiveDialog: messages.catalog.archiveDialog,
                 breadcrumbLabel: messages.catalog.breadcrumbLabel,
-                deleteDialog: messages.catalog.deleteDialog,
                 discardDialog: messages.catalog.discardDialog,
                 errors: messages.catalog.errors,
                 form: messages.catalog.form,
@@ -65,7 +65,7 @@ export default async function NewProductPage() {
         />
       ) : (
         <ProductForm
-          categories={categories ?? []}
+          categories={(categories ?? []).filter(category => !category.archivedAt)}
           featureAccess={resolveProductFeatureAccess(entitlements, messages.billing.tierBadges)}
           mode="create"
           tenantTransactionIntent={tenant.transactionIntent ?? 'direct_order'}

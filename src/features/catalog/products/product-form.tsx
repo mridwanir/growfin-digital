@@ -59,7 +59,7 @@ import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { DEFAULT_LOW_STOCK_THRESHOLD } from '../schemas'
-import { DeleteProductsDialog } from './delete-products-dialog'
+import { ArchiveProductsDialog } from './archive-products-dialog'
 import { DEFAULT_PRODUCT_FEATURE_ACCESS } from './feature-access'
 import { ProductFeatureAccessProvider, useIsFeatureLocked } from './feature-access-context'
 import { FeatureAccessHint } from './feature-access-hint'
@@ -969,7 +969,7 @@ function ProductFormContent({
   const [serverError, setServerError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isDiscardOpen, setIsDiscardOpen] = useState(false)
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false)
   const [additionalAccordionValue, setAdditionalAccordionValue] = useState<string[]>(() =>
     initialProduct?.duration != null ? ['service-duration'] : [],
   )
@@ -1186,10 +1186,10 @@ function ProductFormContent({
                     disabled={isPending}
                     type="button"
                     variant="destructive"
-                    onClick={() => setIsDeleteOpen(true)}
+                    onClick={() => setIsArchiveOpen(true)}
                   >
                     <Trash2 className="size-4" data-icon="inline-start" />
-                    <span>{tCatalog('form.deleteProductButton')}</span>
+                    <span>{tCatalog('form.archiveProductButton')}</span>
                   </Button>
                 </CardContent>
               </Card>
@@ -1224,14 +1224,14 @@ function ProductFormContent({
       </Dialog>
 
       {mode === 'edit' && persistedProduct && (
-        <DeleteProductsDialog
-          open={isDeleteOpen}
+        <ArchiveProductsDialog
+          open={isArchiveOpen}
           products={[{ id: persistedProduct.id, name: persistedProduct.name }]}
-          onDeleted={() => {
+          onArchived={() => {
             router.push('/dashboard/products')
             router.refresh()
           }}
-          onOpenChange={setIsDeleteOpen}
+          onOpenChange={setIsArchiveOpen}
         />
       )}
     </div>

@@ -34,7 +34,7 @@ export const subscriptionPayments = pgTable(
     userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
   },
   table => [
     index('subscription_payments_organization_id_idx').on(table.organizationId),

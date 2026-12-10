@@ -4,6 +4,7 @@ import type { CatalogCategory } from '../types'
 
 import {
   AlertCircle,
+  Archive,
   ArrowDown,
   ArrowDownToLine,
   ArrowLeft,
@@ -15,7 +16,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Trash2,
 } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -53,8 +53,9 @@ import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { reorderProductCategoriesAction } from '../actions'
+import { ArchiveCategoryDialog } from './archive-category-dialog'
+import { ArchivedCategoriesSection } from './archived-categories-section'
 import { CategoryFormDialog } from './category-form-dialog'
-import { DeleteCategoryDialog } from './delete-category-dialog'
 
 export interface CategoriesManagerProps {
   initialCategories: CatalogCategory[]
@@ -93,9 +94,14 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
   const tCatalog = useTranslations('catalog')
   const formatter = useFormatter()
   const [categories, setCategories] = useState<CatalogCategory[]>(() =>
-    sortCategoriesByOrder(initialCategories),
+    sortCategoriesByOrder(initialCategories.filter(category => !category.archivedAt)),
   )
-  const committedCategoriesRef = useRef<CatalogCategory[]>(sortCategoriesByOrder(initialCategories))
+  const [archivedCategories, setArchivedCategories] = useState<CatalogCategory[]>(() =>
+    initialCategories.filter(category => Boolean(category.archivedAt)),
+  )
+  const committedCategoriesRef = useRef<CatalogCategory[]>(
+    sortCategoriesByOrder(initialCategories.filter(category => !category.archivedAt)),
+  )
   const pendingTargetOrderRef = useRef<CatalogCategory[] | null>(null)
   const reorderTimerRef = useRef<number | undefined>(undefined)
   const isPersistingRef = useRef(false)
@@ -533,14 +539,14 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
                             <Pencil aria-hidden="true" />
                           </Button>
                           <Button
-                            aria-label={t('deleteLabel', { name: category.name })}
+                            aria-label={t('archiveLabel', { name: category.name })}
                             className="text-secondary hover:text-primary"
                             size="icon-sm"
                             type="button"
                             variant="ghost"
                             onClick={() => setDeletingCategory(category)}
                           >
-                            <Trash2 aria-hidden="true" />
+                            <Archive aria-hidden="true" />
                           </Button>
                         </div>
                       </TableCell>
@@ -553,6 +559,16 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
         </CardContent>
       </Card>
 
+      <ArchivedCategoriesSection
+        categories={archivedCategories}
+        onRestored={restored => {
+          setArchivedCategories(prev => prev.filter(item => item.id !== restored.id))
+          const next = { ...restored, archivedAt: null, sortOrder: categories.length }
+          committedCategoriesRef.current = [...committedCategoriesRef.current, next]
+          setCategories(prev => sortCategoriesByOrder([...prev, next]))
+        }}
+      />
+
       <CategoryFormDialog
         category={formDialog.category}
         mode={formDialog.mode}
@@ -562,19 +578,26 @@ export function CategoriesManager({ initialCategories, maxCategories }: Categori
         onSaved={handleCategorySaved}
       />
 
-      <DeleteCategoryDialog
+      <ArchiveCategoryDialog
         category={deletingCategory}
         open={deletingCategory !== null}
-        onDeleted={deletedId => {
+        onArchived={archivedId => {
+          const archivedCategory = categories.find(item => item.id === archivedId)
+          if (archivedCategory) {
+            setArchivedCategories(prev => [
+              ...prev,
+              { ...archivedCategory, archivedAt: new Date() },
+            ])
+          }
           committedCategoriesRef.current = committedCategoriesRef.current.filter(
-            item => item.id !== deletedId,
+            item => item.id !== archivedId,
           )
           if (pendingTargetOrderRef.current !== null) {
             pendingTargetOrderRef.current = pendingTargetOrderRef.current.filter(
-              item => item.id !== deletedId,
+              item => item.id !== archivedId,
             )
           }
-          setCategories(prev => prev.filter(item => item.id !== deletedId))
+          setCategories(prev => prev.filter(item => item.id !== archivedId))
         }}
         onOpenChange={open => {
           if (!open) {

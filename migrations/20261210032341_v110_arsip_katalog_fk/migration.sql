@@ -1,0 +1,7 @@
+ALTER TABLE "categories" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "product_variants" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "analytics_events" DROP CONSTRAINT "analytics_events_organization_id_organization_id_fkey", ADD CONSTRAINT "analytics_events_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "categories" DROP CONSTRAINT "categories_organization_id_organization_id_fkey", ADD CONSTRAINT "categories_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "products" DROP CONSTRAINT "products_organization_id_organization_id_fkey", ADD CONSTRAINT "products_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "storefront_configs" DROP CONSTRAINT "storefront_configs_organization_id_organization_id_fkey", ADD CONSTRAINT "storefront_configs_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "subscription_payments" DROP CONSTRAINT "subscription_payments_organization_id_organization_id_fkey", ADD CONSTRAINT "subscription_payments_organization_id_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organization"("id") ON DELETE RESTRICT;

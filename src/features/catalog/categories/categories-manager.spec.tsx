@@ -9,8 +9,8 @@ import { toast, Toaster } from '@/components/ui/toast'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
 import {
+  archiveProductCategoryAction,
   createProductCategoryAction,
-  deleteProductCategoryAction,
   reorderProductCategoriesAction,
   updateProductCategoryAction,
 } from '../actions'
@@ -19,8 +19,8 @@ import { CategoriesManager } from './categories-manager'
 import '@/styles/globals.css'
 
 vi.mock('../actions', () => ({
+  archiveProductCategoryAction: vi.fn(),
   createProductCategoryAction: vi.fn(),
-  deleteProductCategoryAction: vi.fn(),
   reorderProductCategoriesAction: vi.fn(),
   updateProductCategoryAction: vi.fn(),
 }))
@@ -414,19 +414,19 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByText('Single Origin Beans')).toBeVisible()
   })
 
-  it('warns with exact productCount (0 vs N > 0) in DeleteCategoryDialog and removes category on confirm', async () => {
-    vi.mocked(deleteProductCategoryAction).mockResolvedValue({
+  it('warns with exact productCount (0 vs N > 0) in ArchiveCategoryDialog and removes category on confirm', async () => {
+    vi.mocked(archiveProductCategoryAction).mockResolvedValue({
       data: { success: true },
     })
 
     await renderCategoriesManager(MOCK_CATEGORIES, 5)
 
-    const deletePastriesBtn = page.getByRole('button', { name: 'Delete Pastries' })
+    const deletePastriesBtn = page.getByRole('button', { name: 'Archive Pastries' })
     await deletePastriesBtn.click()
     const alertDialog = page.getByRole('alertdialog')
     await expect.element(alertDialog).toBeVisible()
     await expect
-      .element(page.getByText("Delete 'Pastries'? No products are assigned to this category."))
+      .element(page.getByText("Archive 'Pastries'? No products are assigned to this category."))
       .toBeVisible()
 
     // Backdrop click does not dismiss AlertDialog
@@ -439,36 +439,40 @@ describe('CategoriesManager component suite', () => {
     await expect.element(alertDialog).not.toBeInTheDocument()
     await expect.element(deletePastriesBtn).toHaveFocus()
 
-    await page.getByRole('button', { name: 'Delete Whole Bean Coffee' }).click()
+    await page.getByRole('button', { name: 'Archive Whole Bean Coffee' }).click()
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect
-      .element(page.getByText("Delete 'Whole Bean Coffee'? 3 products will become Uncategorized."))
+      .element(
+        page.getByText(
+          "Archive 'Whole Bean Coffee'? 3 products will show on your storefront without this category until you restore it.",
+        ),
+      )
       .toBeVisible()
 
-    await page.getByRole('button', { name: 'Delete category' }).click()
+    await page.getByRole('button', { name: 'Archive category' }).click()
 
-    expect(deleteProductCategoryAction).toHaveBeenCalledWith({ categoryId: 'cat-1' })
+    expect(archiveProductCategoryAction).toHaveBeenCalledWith({ categoryId: 'cat-1' })
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
     await expect.element(page.getByText('Whole Bean Coffee')).not.toBeInTheDocument()
     await expect.element(page.getByText('Categories: 2 / 5')).toBeVisible()
   })
 
-  it('keeps DeleteCategoryDialog action controls mounted and retains focus during pending errors', async () => {
+  it('keeps ArchiveCategoryDialog action controls mounted and retains focus during pending errors', async () => {
     const deferred = Promise.withResolvers<{ serverError: string }>()
-    vi.mocked(deleteProductCategoryAction).mockReturnValueOnce(deferred.promise)
+    vi.mocked(archiveProductCategoryAction).mockReturnValueOnce(deferred.promise)
 
     await renderCategoriesManager(MOCK_CATEGORIES, 5)
 
-    const deleteTrigger = page.getByRole('button', { name: 'Delete Pastries' })
+    const deleteTrigger = page.getByRole('button', { name: 'Archive Pastries' })
     await deleteTrigger.click()
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Delete category' }).click()
+    await page.getByRole('button', { name: 'Archive category' }).click()
     await expect.element(page.getByRole('button', { name: 'Deleting...' })).toBeVisible()
     expect(document.activeElement).not.toBe(document.body)
     expect(document.activeElement?.getAttribute('data-slot')).toBe('alert-dialog-action')
 
-    deferred.resolve({ serverError: 'Cannot delete right now' })
+    deferred.resolve({ serverError: 'Cannot archive right now' })
     await expect.element(page.getByRole('alert')).toHaveTextContent('Cannot delete right now')
     expect(document.activeElement).not.toBe(document.body)
 
@@ -518,12 +522,16 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByText('Belum ada kategori')).toBeVisible()
   })
 
-  it('renders Indonesian delete confirmation copy with product count', async () => {
+  it('renders Indonesian archive confirmation copy with product count', async () => {
     await renderCategoriesManager(MOCK_CATEGORIES, 5, 'id')
 
-    await page.getByRole('button', { name: 'Hapus Whole Bean Coffee' }).click()
+    await page.getByRole('button', { name: 'Arsipkan Whole Bean Coffee' }).click()
     await expect
-      .element(page.getByText("Hapus 'Whole Bean Coffee'? 3 produk akan menjadi Tanpa Kategori."))
+      .element(
+        page.getByText(
+          "Arsipkan 'Whole Bean Coffee'? 3 produk akan tampil di etalase tanpa kategori ini sampai Anda memulihkannya.",
+        ),
+      )
       .toBeVisible()
   })
 

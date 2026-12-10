@@ -7,23 +7,22 @@ import { page, userEvent } from 'vitest/browser'
 import { Button } from '@/components/ui/button'
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
-import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
-import { DeleteProductsDialog } from './delete-products-dialog'
+import { archiveProductsAction } from '../actions'
+import { ArchiveProductsDialog } from './archive-products-dialog'
 
 import '@/styles/globals.css'
 
 vi.mock('../actions', () => ({
-  bulkDeleteProductsAction: vi.fn(),
-  deleteProductAction: vi.fn(),
+  archiveProductsAction: vi.fn(),
 }))
 
 function renderDialog(
-  props: Partial<React.ComponentProps<typeof DeleteProductsDialog>> = {},
+  props: Partial<React.ComponentProps<typeof ArchiveProductsDialog>> = {},
   locale: 'id' | 'en' = 'en',
 ) {
   const messages = getTestMessagesForLocale(locale)
   const onOpenChange = props.onOpenChange ?? vi.fn()
-  const onDeleted = props.onDeleted ?? vi.fn()
+  const onArchived = props.onArchived ?? vi.fn()
 
   const result = render(
     <NextIntlClientProvider
@@ -31,105 +30,103 @@ function renderDialog(
       messages={{ catalog: messages.catalog, common: messages.common }}
       timeZone="Asia/Jakarta"
     >
-      <DeleteProductsDialog
+      <ArchiveProductsDialog
         open={props.open ?? true}
         products={props.products ?? [{ id: 'prod-1', name: 'Kopi Susu Aren' }]}
-        onDeleted={onDeleted}
+        onArchived={onArchived}
         onOpenChange={onOpenChange}
       />
     </NextIntlClientProvider>,
   )
 
-  return { onDeleted, onOpenChange, ...result }
+  return { onArchived, onOpenChange, ...result }
 }
 
-describe('DeleteProductsDialog', () => {
+describe('ArchiveProductsDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('confirms single product deletion, lists product name, calls deleteProductAction, and invokes onDeleted', async () => {
-    vi.mocked(deleteProductAction).mockResolvedValueOnce({
-      data: { success: true },
+  it('confirms single product archiving, lists product name, calls archiveProductsAction, and invokes onArchived', async () => {
+    vi.mocked(archiveProductsAction).mockResolvedValueOnce({
+      data: { updatedCount: 1 },
     })
 
-    const { onDeleted, onOpenChange } = renderDialog({
+    const { onArchived, onOpenChange } = renderDialog({
       products: [{ id: 'prod-1', name: 'Kopi Susu Aren' }],
     })
 
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect
-      .element(page.getByRole('heading', { name: 'Delete "Kopi Susu Aren"?' }))
+      .element(page.getByRole('heading', { name: 'Archive "Kopi Susu Aren"?' }))
       .toBeVisible()
     await expect
       .element(
         page.getByText(
-          'This permanently removes this product and its variant options from your catalog and storefront.',
+          'This product will be hidden from your storefront and stop counting toward your plan limit. Its images and variants are kept, and you can restore it anytime.',
         ),
       )
       .toBeVisible()
     await expect.element(page.getByRole('listitem').getByText('Kopi Susu Aren')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Delete product' }).click()
+    await page.getByRole('button', { name: 'Archive product' }).click()
 
-    expect(deleteProductAction).toHaveBeenCalledWith({ productId: 'prod-1' })
-    expect(bulkDeleteProductsAction).not.toHaveBeenCalled()
-    expect(onDeleted).toHaveBeenCalledWith(['prod-1'])
+    expect(archiveProductsAction).toHaveBeenCalledWith({ productIds: ['prod-1'] })
+    expect(onArchived).toHaveBeenCalledWith(['prod-1'])
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('confirms bulk product deletion, renders exact warning copy with count, and calls bulkDeleteProductsAction', async () => {
-    vi.mocked(bulkDeleteProductsAction).mockResolvedValueOnce({
-      data: { deletedCount: 2 },
+  it('confirms bulk product archiving, renders exact warning copy with count, and calls archiveProductsAction', async () => {
+    vi.mocked(archiveProductsAction).mockResolvedValueOnce({
+      data: { updatedCount: 2 },
     })
 
-    const { onDeleted, onOpenChange } = renderDialog({
+    const { onArchived, onOpenChange } = renderDialog({
       products: [
         { id: 'prod-1', name: 'Kopi Susu Aren' },
         { id: 'prod-2', name: 'Matcha Latte' },
       ],
     })
 
-    await expect.element(page.getByRole('heading', { name: 'Delete 2 products?' })).toBeVisible()
+    await expect.element(page.getByRole('heading', { name: 'Archive 2 products?' })).toBeVisible()
     await expect
       .element(
         page.getByText(
-          'This permanently removes 2 selected products and their variant options from your catalog and storefront.',
+          '2 selected products will be hidden from your storefront and stop counting toward your plan limit. Their images and variants are kept, and you can restore them anytime.',
         ),
       )
       .toBeVisible()
     await expect.element(page.getByText('Kopi Susu Aren')).toBeVisible()
     await expect.element(page.getByText('Matcha Latte')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Delete 2 products' }).click()
+    await page.getByRole('button', { name: 'Archive 2 products' }).click()
 
-    expect(bulkDeleteProductsAction).toHaveBeenCalledWith({ productIds: ['prod-1', 'prod-2'] })
-    expect(deleteProductAction).not.toHaveBeenCalled()
-    expect(onDeleted).toHaveBeenCalledWith(['prod-1', 'prod-2'])
+    expect(archiveProductsAction).toHaveBeenCalledWith({ productIds: ['prod-1', 'prod-2'] })
+    expect(onArchived).toHaveBeenCalledWith(['prod-1', 'prod-2'])
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('displays role=alert error when deletion fails and keeps dialog open', async () => {
-    vi.mocked(deleteProductAction).mockResolvedValueOnce({
+  it('displays role=alert error when archiving fails and keeps dialog open', async () => {
+    vi.mocked(archiveProductsAction).mockResolvedValueOnce({
       serverError: 'Product or tenant not found',
     })
 
-    const { onDeleted, onOpenChange } = renderDialog({
+    const { onArchived, onOpenChange } = renderDialog({
       products: [{ id: 'prod-1', name: 'Kopi Susu Aren' }],
     })
 
-    await page.getByRole('button', { name: 'Delete product' }).click()
+    await page.getByRole('button', { name: 'Archive product' }).click()
 
     await expect
       .element(page.getByRole('alert').getByText('Product or tenant not found'))
       .toBeVisible()
-    expect(onDeleted).not.toHaveBeenCalled()
+    expect(onArchived).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
 
   it('ignores backdrop clicks, keeps action controls mounted across open transitions and pending failures, and restores focus on cancel', async () => {
     const deferred = Promise.withResolvers<{ serverError: string }>()
-    vi.mocked(deleteProductAction).mockReturnValueOnce(deferred.promise)
+    vi.mocked(archiveProductsAction).mockReturnValueOnce(deferred.promise)
 
     function ControlledHarness() {
       const [open, setOpen] = useState(false)
@@ -150,7 +147,7 @@ describe('DeleteProductsDialog', () => {
           >
             Open Delete Dialog
           </Button>
-          <DeleteProductsDialog
+          <ArchiveProductsDialog
             open={open}
             products={products}
             onOpenChange={nextOpen => {
@@ -178,8 +175,8 @@ describe('DeleteProductsDialog', () => {
     overlay.click()
     await expect.element(alertDialog).toBeVisible()
 
-    // Pending deletion keeps action button mounted and focused (no drop to <body>)
-    const confirmBtn = page.getByRole('button', { name: 'Delete product' })
+    // Pending archiving keeps action button mounted and focused (no drop to <body>)
+    const confirmBtn = page.getByRole('button', { name: 'Archive product' })
     await confirmBtn.click()
     await expect.element(page.getByRole('button', { name: 'Deleting...' })).toBeVisible()
     expect(document.activeElement).not.toBe(document.body)

@@ -29,11 +29,12 @@ export const categories = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     name: text('name').notNull(),
+    archivedAt: timestamp('archived_at', { mode: 'date', withTimezone: true }),
     slug: text('slug').notNull(),
     sortOrder: integer('sort_order').notNull().default(0),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
   },
   table => [
     index('categories_organization_id_idx').on(table.organizationId),
@@ -67,7 +68,7 @@ export const products = pgTable(
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
   },
   table => [
     index('products_organization_id_idx').on(table.organizationId),
@@ -86,6 +87,7 @@ export const productVariants = pgTable(
   {
     id: uuid('id').defaultRandom().primaryKey(),
     name: text('name').notNull(), // e.g. "Size", "Storage", "Flavor"
+    archivedAt: timestamp('archived_at', { mode: 'date', withTimezone: true }),
     required: boolean('required').notNull().default(false),
     productId: uuid('product_id')
       .notNull()

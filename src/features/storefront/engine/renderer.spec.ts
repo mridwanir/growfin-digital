@@ -118,6 +118,7 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
       {
         id: 'cat-ret-1',
         name: 'Heavyweight Tees',
+        archivedAt: null,
         organizationId: retailTenant.id,
         slug: 'heavyweight-tees',
         sortOrder: 0,

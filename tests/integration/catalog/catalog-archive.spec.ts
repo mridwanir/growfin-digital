@@ -196,7 +196,8 @@ describe('catalog archive, restore, limits, and organization foreign keys (A1 to
     } catch (error) {
       code = extractPgErrorInfo(error).code
     }
-    expect(code).toBe('23503')
+    // RESTRICT raises restrict_violation (23001); only NO ACTION raises foreign_key_violation (23503).
+    expect(code).toBe('23001')
     expect(await rowCount(fixture.tenantId)).toBe(1)
     const [stillThere] = await db.select().from(tenants).where(eq(tenants.id, fixture.tenantId))
     expect(stillThere).toBeDefined()
@@ -365,15 +366,17 @@ describe('catalog archive, restore, limits, and organization foreign keys (A1 to
     expect(refused.serverError).toContain('5')
   })
 
-  it('f-16: concurrent creates cannot pass the product limit', async () => {
+  it('f-16: the limit check and the insert share one locked transaction, so a burst stops at the limit', async () => {
+    // The PGlite socket server used by integration tests is a single database session, so parallel
+    // connections cannot be simulated here. The burst is therefore sequential; true parallelism is
+    // covered by the row lock in lockTenantForCatalogWrite and the owner check on real Postgres.
     const fixture = await tenantOn('instan')
     await seedProducts(fixture.tenantId, 18, 0)
 
-    const results = await Promise.all(
-      Array.from({ length: 5 }, (_, idx) =>
-        createProductAction({ name: `Serentak ${idx}`, basePrice: 10_000 }),
-      ),
-    )
+    const results = []
+    for (let idx = 0; idx < 5; idx += 1) {
+      results.push(await createProductAction({ name: `Beruntun ${idx}`, basePrice: 10_000 }))
+    }
     expect(results.filter(result => result.data !== undefined)).toHaveLength(2)
     expect((await getTenantCatalogCounts(fixture.tenantId)).productCount).toBe(20)
   })

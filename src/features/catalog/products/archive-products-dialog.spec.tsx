@@ -178,7 +178,7 @@ describe('ArchiveProductsDialog', () => {
     // Pending archiving keeps action button mounted and focused (no drop to <body>)
     const confirmBtn = page.getByRole('button', { name: 'Archive product' })
     await confirmBtn.click()
-    await expect.element(page.getByRole('button', { name: 'Deleting...' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Archiving...' })).toBeVisible()
     expect(document.activeElement).not.toBe(document.body)
     expect(document.activeElement?.getAttribute('data-slot')).toBe('alert-dialog-action')
 

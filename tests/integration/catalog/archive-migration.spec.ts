@@ -94,7 +94,7 @@ describe('archive migration and rollback (isolated PGlite)', () => {
 
   it('blocks deleting an organization that still owns catalog rows', async () => {
     await expect(pg.exec(`DELETE FROM organization WHERE id = 'o-1'`)).rejects.toMatchObject({
-      code: '23503',
+      code: '23001',
     })
     const rows = await pg.query<{ value: number }>(`SELECT count(*)::int AS value FROM products`)
     expect(rows.rows[0]?.value).toBe(1)

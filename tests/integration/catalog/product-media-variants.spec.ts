@@ -227,13 +227,15 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       required: false,
     })
 
-    // Confirm old variant rows were deleted from DB (no orphans)
+    // A5 (v1.1.0): old variant rows are archived, never deleted; only new rows are active.
     const dbVariants = await db
       .select()
       .from(productVariants)
       .where(eq(productVariants.productId, created.data.id))
-    expect(dbVariants).toHaveLength(2)
-    expect(dbVariants.some(v => oldVariantIds.includes(v.id))).toBe(false)
+    expect(dbVariants).toHaveLength(oldVariantIds.length + 2)
+    const archivedIds = dbVariants.filter(v => v.archivedAt !== null).map(v => v.id)
+    expect(archivedIds.toSorted()).toEqual(oldVariantIds.toSorted())
+    expect(dbVariants.filter(v => v.archivedAt === null)).toHaveLength(2)
 
     const cupOptions = await db
       .select()
@@ -246,7 +248,7 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       { label: 'Large', priceModifier: 5000 },
     ])
 
-    // Clearing all variants via variants: [] removes all variant rows cleanly
+    // Clearing all variants via variants: [] archives every variant row, none stay active
     const cleared = await updateProductAction({ productId: created.data.id, variants: [] })
     expect(cleared.data).toBeDefined()
     if (cleared.data === undefined) return
@@ -256,6 +258,7 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       .select()
       .from(productVariants)
       .where(eq(productVariants.productId, created.data.id))
-    expect(remainingDbVariants).toHaveLength(0)
+    expect(remainingDbVariants).toHaveLength(oldVariantIds.length + 2)
+    expect(remainingDbVariants.every(v => v.archivedAt !== null)).toBe(true)
   })
 })

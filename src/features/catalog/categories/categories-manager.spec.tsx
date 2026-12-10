@@ -453,7 +453,14 @@ describe('CategoriesManager component suite', () => {
 
     expect(archiveProductCategoryAction).toHaveBeenCalledWith({ categoryId: 'cat-1' })
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
-    await expect.element(page.getByText('Whole Bean Coffee')).not.toBeInTheDocument()
+    // The category leaves the active list and moves to the archived section (K6).
+    await expect
+      .element(page.getByRole('button', { name: 'Archive Whole Bean Coffee' }))
+      .not.toBeInTheDocument()
+    await expect.element(page.getByRole('heading', { name: 'Archived categories' })).toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Restore Whole Bean Coffee' }))
+      .toBeVisible()
     await expect.element(page.getByText('Categories: 2 / 5')).toBeVisible()
   })
 
@@ -468,12 +475,12 @@ describe('CategoriesManager component suite', () => {
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
 
     await page.getByRole('button', { name: 'Archive category' }).click()
-    await expect.element(page.getByRole('button', { name: 'Deleting...' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Archiving...' })).toBeVisible()
     expect(document.activeElement).not.toBe(document.body)
     expect(document.activeElement?.getAttribute('data-slot')).toBe('alert-dialog-action')
 
     deferred.resolve({ serverError: 'Cannot archive right now' })
-    await expect.element(page.getByRole('alert')).toHaveTextContent('Cannot delete right now')
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Cannot archive right now')
     expect(document.activeElement).not.toBe(document.body)
 
     await page.getByRole('button', { name: 'Cancel' }).click()

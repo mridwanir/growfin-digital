@@ -909,6 +909,7 @@ describe('toCatalogProduct & toCatalogCategory', () => {
     expect(category).toEqual({
       id: SAMPLE_UUID_1,
       name: 'Manual Brew',
+      archivedAt: null,
       productCount: 4,
       slug: 'manual-brew',
       sortOrder: 1,

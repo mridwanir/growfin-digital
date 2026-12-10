@@ -18,6 +18,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core'
 
+import { SUBSCRIPTION_TIERS } from '@/features/billing/plans'
 import { INDONESIAN_TIME_ZONES } from '@/lib/i18n/timezone'
 import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
 
@@ -35,6 +36,10 @@ export { BUSINESS_TYPES, TRANSACTION_INTENTS }
 
 const INDONESIAN_TIME_ZONE_SQL = sql.join(
   INDONESIAN_TIME_ZONES.map(zone => sql.raw(`'${zone}'`)),
+  sql`, `,
+)
+const SUBSCRIPTION_TIER_SQL = sql.join(
+  SUBSCRIPTION_TIERS.map(tier => sql.raw(`'${tier}'`)),
   sql`, `,
 )
 export const user = pgTable('user', {
@@ -89,7 +94,7 @@ export const organization = pgTable(
     logo: text('logo'),
     metadata: text('metadata'),
     operatingHours: jsonb('operating_hours').$type<OperatingHours>().default({}),
-    packageTier: text('package_tier').$type<SubscriptionTier | null>(),
+    packageTier: text('package_tier').$type<SubscriptionTier | null>().default('trial'),
     phone: varchar('phone', { length: 32 }),
     siteActiveUntil: timestamp('site_active_until', { mode: 'date', withTimezone: true }),
     slug: text('slug').notNull().unique(),
@@ -103,6 +108,10 @@ export const organization = pgTable(
   },
   table => [
     check('organization_time_zone_check', sql`${table.timeZone} IN (${INDONESIAN_TIME_ZONE_SQL})`),
+    check(
+      'organization_package_tier_check',
+      sql`${table.packageTier} IS NULL OR ${table.packageTier} IN (${SUBSCRIPTION_TIER_SQL})`,
+    ),
   ],
 )
 export type Tenant = typeof organization.$inferSelect

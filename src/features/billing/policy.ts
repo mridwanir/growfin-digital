@@ -1,14 +1,24 @@
-import type { PlanDefinition, SubscriptionTier, TierCapabilities } from './plans'
+import type {
+  PlanCapabilities,
+  PlanDefinition,
+  SelfServeSubscriptionTier,
+  SubscriptionTier,
+} from './plans'
 import type { StoreStatus } from '@/db/schema/auth'
+import type { PaymentKind } from '@/db/schema/subscription-payments'
 
 import {
-  DRAFT_PREVIEW_CAPABILITIES,
+  getTierRank,
+  isSelfServeTier,
   isSubscriptionTier,
   PLAN_DEFINITIONS,
-  SUBSCRIPTION_TIERS,
+  SELF_SERVE_TIERS,
 } from './plans'
 
 export interface TenantEntitlementInput {
+  /**
+   * `null` is normalized to `trial`.
+   */
   packageTier: SubscriptionTier | null
   status: StoreStatus
   customDomain: string | null
@@ -47,24 +57,24 @@ export function toTenantEntitlementInput(tenant: TenantEntitlementSource): Tenan
 }
 
 export interface TenantEntitlements {
-  tier: SubscriptionTier | null
-  plan: PlanDefinition | null
+  tier: SubscriptionTier
+  plan: PlanDefinition
   isDraftPreview: boolean
   isPublished: boolean
   isLocked: boolean
   isPlanExpired: boolean
   hasActiveCustomDomain: boolean
   isDomainExpired: boolean
-  capabilities: TierCapabilities
+  capabilities: PlanCapabilities
 }
 
 export type CheckoutCalculationResult =
   | {
       amountIdr: number
-      fromTier: SubscriptionTier | null
-      paymentKind: 'tier_activation' | 'tier_upgrade'
+      fromTier: SubscriptionTier
+      paymentKind: PaymentKind
       success: true
-      targetTier: Exclude<SubscriptionTier, 'enterprise'>
+      targetTier: SelfServeSubscriptionTier
     }
   | {
       error: string
@@ -72,34 +82,43 @@ export type CheckoutCalculationResult =
       success: false
     }
 
-const SELF_SERVE_UPGRADE_TIERS: readonly SubscriptionTier[] = SUBSCRIPTION_TIERS.filter(
-  tier => PLAN_DEFINITIONS[tier].selfServeCheckout,
-)
+export interface CheckoutOffer {
+  amountIdr: number
+  paymentKind: PaymentKind
+  tier: SelfServeSubscriptionTier
+}
+
+/**
+ * Normalizes the stored tier: `null`, unknown, or legacy values mean `trial`. The input may be a
+ * raw tenant row (`packageTier: string | null`), so unknown strings are tolerated.
+ */
+export function resolveEffectiveTier(packageTier: string | null | undefined): SubscriptionTier {
+  return isSubscriptionTier(packageTier) ? packageTier : 'trial'
+}
 
 export function resolveTenantEntitlements(
-  tenant: TenantEntitlementInput,
+  tenant: TenantEntitlementInput | TenantEntitlementSource,
   now: Date = new Date(),
 ): TenantEntitlements {
-  const tier =
-    tenant.packageTier && isSubscriptionTier(tenant.packageTier) ? tenant.packageTier : null
-  const plan = tier ? PLAN_DEFINITIONS[tier] : null
+  const tier = resolveEffectiveTier(tenant.packageTier)
+  const plan = PLAN_DEFINITIONS[tier]
+  const status = toStoreStatus(tenant.status)
+  const siteActiveUntil = tenant.siteActiveUntil ?? null
+  const domainActiveUntil = tenant.domainActiveUntil ?? null
+  const customDomain = tenant.customDomain ?? null
 
-  const isDraftPreview = tier === null || tenant.status === 'draft'
-  const isLocked = tenant.status === 'locked'
-  const isPlanExpired = Boolean(
-    tenant.siteActiveUntil && tenant.siteActiveUntil.getTime() <= now.getTime(),
-  )
-  const isPublished = tenant.status === 'published' && !isDraftPreview
-  const capabilities = isDraftPreview || !plan ? DRAFT_PREVIEW_CAPABILITIES : plan.capabilities
+  const isDraftPreview = tier === 'trial' || status === 'draft'
+  const isLocked = status === 'locked'
+  const isPlanExpired = Boolean(siteActiveUntil && siteActiveUntil.getTime() <= now.getTime())
+  const isPublished = status === 'published' && !isDraftPreview
+  const capabilities = isDraftPreview ? PLAN_DEFINITIONS.trial.capabilities : plan.capabilities
 
   const isDomainExpired = Boolean(
-    tenant.customDomain &&
-    tenant.domainActiveUntil &&
-    tenant.domainActiveUntil.getTime() <= now.getTime(),
+    customDomain && domainActiveUntil && domainActiveUntil.getTime() <= now.getTime(),
   )
   const hasActiveCustomDomain =
-    capabilities.customDomain &&
-    Boolean(tenant.customDomain) &&
+    capabilities.customDomain.enabled &&
+    Boolean(customDomain) &&
     !isDomainExpired &&
     !isPlanExpired &&
     !isLocked
@@ -117,108 +136,110 @@ export function resolveTenantEntitlements(
   }
 }
 
+/**
+ * Capabilities that apply to public storefront output: the tier's own capabilities, except that a
+ * trial or draft website is shown with trial capabilities.
+ */
+export function resolveStorefrontCapabilities(
+  tenant: TenantEntitlementInput | TenantEntitlementSource,
+): PlanCapabilities {
+  return resolveTenantEntitlements(tenant).capabilities
+}
+
 export function canCreateProduct(entitlements: TenantEntitlements, currentCount: number): boolean {
-  return currentCount < entitlements.capabilities.maxProducts
+  return currentCount < entitlements.capabilities.limits.maxProducts
 }
 
 export function canCreateCategory(entitlements: TenantEntitlements, currentCount: number): boolean {
-  return currentCount < entitlements.capabilities.maxCategories
+  return currentCount < entitlements.capabilities.limits.maxCategories
 }
 
-export function getSelectableUpgradeTiers(entitlements: TenantEntitlements): SubscriptionTier[] {
-  if (entitlements.tier === null || entitlements.isDraftPreview || entitlements.isPlanExpired) {
-    return [...SELF_SERVE_UPGRADE_TIERS]
-  }
-  const currentRank = SUBSCRIPTION_TIERS.indexOf(entitlements.tier)
-  return SELF_SERVE_UPGRADE_TIERS.filter(tier => SUBSCRIPTION_TIERS.indexOf(tier) > currentRank)
+function reject(error: string): CheckoutCalculationResult {
+  return { error, status: 400, success: false }
 }
 
 export function calculateCheckoutAmount(
   tenant: TenantEntitlementInput,
   targetTier: string,
-  now: Date = new Date(),
 ): CheckoutCalculationResult {
   const normalizedTarget = typeof targetTier === 'string' ? targetTier.trim() : ''
   if (!normalizedTarget) {
-    return {
-      error: 'Subscription tier is required',
-      status: 400,
-      success: false,
-    }
+    return reject('Subscription tier is required')
   }
 
   if (!isSubscriptionTier(normalizedTarget)) {
-    return {
-      error: `Unsupported subscription tier: ${normalizedTarget}`,
-      status: 400,
-      success: false,
-    }
+    return reject(`Unsupported subscription tier: ${normalizedTarget}`)
   }
 
   if (normalizedTarget === 'enterprise') {
-    return {
-      error: 'Enterprise tier is not available for self-serve checkout',
-      status: 400,
-      success: false,
-    }
+    return reject('Enterprise tier is not available for self-serve checkout')
+  }
+
+  if (!isSelfServeTier(normalizedTarget)) {
+    return reject(`Subscription tier is not available for self-serve checkout: ${normalizedTarget}`)
   }
 
   const targetPlan = PLAN_DEFINITIONS[normalizedTarget]
-  if (!targetPlan.selfServeCheckout || targetPlan.priceIdr === null) {
-    return {
-      error: `Subscription tier is not available for self-serve checkout: ${normalizedTarget}`,
-      status: 400,
-      success: false,
-    }
+  if (targetPlan.priceIdr === null) {
+    return reject(`Subscription tier is not available for self-serve checkout: ${normalizedTarget}`)
   }
 
-  const entitlements = resolveTenantEntitlements(tenant, now)
+  const currentTier = resolveEffectiveTier(tenant.packageTier)
 
-  if (
-    entitlements.tier === null ||
-    entitlements.isDraftPreview ||
-    entitlements.isPlanExpired ||
-    tenant.siteActiveUntil !== null
-  ) {
+  // Trial (and unset) websites buy a plan at its full price.
+  if (currentTier === 'trial') {
     return {
       amountIdr: targetPlan.priceIdr,
-      fromTier: entitlements.tier,
-      paymentKind: 'tier_activation',
+      fromTier: currentTier,
+      paymentKind: 'activation',
       success: true,
       targetTier: normalizedTarget,
     }
   }
 
-  const currentTier = entitlements.tier
-  const currentRank = SUBSCRIPTION_TIERS.indexOf(currentTier)
-  const targetRank = SUBSCRIPTION_TIERS.indexOf(normalizedTarget)
+  const currentRank = getTierRank(currentTier)
+  const targetRank = getTierRank(normalizedTarget)
 
-  if (targetRank <= currentRank) {
-    const error =
-      targetRank === currentRank
-        ? 'Tenant is already on this subscription tier'
-        : 'Tier downgrades are not supported via self-serve checkout'
+  if (targetRank > currentRank) {
+    // Upgrade: full price of the target plan, no proration (blueprint §2.1, D-05).
     return {
-      error,
-      status: 400,
-      success: false,
+      amountIdr: targetPlan.priceIdr,
+      fromTier: currentTier,
+      paymentKind: 'upgrade',
+      success: true,
+      targetTier: normalizedTarget,
     }
   }
 
-  const currentPlan = PLAN_DEFINITIONS[currentTier]
-  if (currentPlan.priceIdr === null) {
+  if (targetRank === currentRank) {
+    // Renewal is only for the same plan, and only when the plan defines a renewal price. This
+    // also covers an expired plan: there is no way to "downgrade" by letting a plan lapse (D-04).
+    if (!targetPlan.renewal) {
+      return reject('Tenant is already on this subscription tier')
+    }
     return {
-      error: 'Current plan pricing does not support self-serve upgrades',
-      status: 400,
-      success: false,
+      amountIdr: targetPlan.renewal.priceIdr,
+      fromTier: currentTier,
+      paymentKind: 'renewal',
+      success: true,
+      targetTier: normalizedTarget,
     }
   }
 
-  return {
-    amountIdr: targetPlan.priceIdr - currentPlan.priceIdr,
-    fromTier: currentTier,
-    paymentKind: 'tier_upgrade',
-    success: true,
-    targetTier: normalizedTarget,
+  return reject('Tier downgrades are not supported via self-serve checkout')
+}
+
+/**
+ * The self-serve offers that `calculateCheckoutAmount` would accept for this tenant. The pricing UI
+ * uses this, so buttons never offer something the server rejects.
+ */
+export function getCheckoutOffers(tenant: TenantEntitlementInput): CheckoutOffer[] {
+  const offers: CheckoutOffer[] = []
+  for (const tier of SELF_SERVE_TIERS) {
+    const result = calculateCheckoutAmount(tenant, tier)
+    if (result.success) {
+      offers.push({ amountIdr: result.amountIdr, paymentKind: result.paymentKind, tier })
+    }
   }
+  return offers
 }

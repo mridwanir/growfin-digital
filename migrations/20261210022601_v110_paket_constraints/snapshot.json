@@ -1,0 +1,179 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "55f454ce-b173-4679-a855-bb97aa1f7c49",
+  "prevIds": [
+    "683187a5-334d-4d1a-b364-8cc9a5c1ce49"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "organization",
+        "package_tier"
+      ],
+      "writes": [
+        "s|colprop|public.organization.package_tier.default"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.organization.package_tier"
+      ],
+      "sqlHash": "637ac7d966d2c4c5"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "subscription_payments",
+        "payment_kind"
+      ],
+      "writes": [
+        "s|colprop|public.subscription_payments.payment_kind.default"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public",
+        "n|col|public.subscription_payments.payment_kind"
+      ],
+      "sqlHash": "67d9c4655b1bb090"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "organization"
+      ],
+      "writes": [
+        "s|ck|public.organization.organization_package_tier_check",
+        "n|ck|public.organization.organization_package_tier_check",
+        "e|ck|public.organization.organization_package_tier_check",
+        "n|con|public.organization.organization_package_tier_check"
+      ],
+      "reads": [
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.organization.package_tier"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "subscription_payments"
+      ],
+      "writes": [
+        "s|ck|public.subscription_payments.subscription_payments_payment_kind_check",
+        "n|ck|public.subscription_payments.subscription_payments_payment_kind_check",
+        "e|ck|public.subscription_payments.subscription_payments_payment_kind_check",
+        "n|con|public.subscription_payments.subscription_payments_payment_kind_check"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public",
+        "n|col|public.subscription_payments.payment_kind"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "subscription_payments"
+      ],
+      "writes": [
+        "s|ck|public.subscription_payments.subscription_payments_snapshot_tier_check",
+        "n|ck|public.subscription_payments.subscription_payments_snapshot_tier_check",
+        "e|ck|public.subscription_payments.subscription_payments_snapshot_tier_check",
+        "n|con|public.subscription_payments.subscription_payments_snapshot_tier_check"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public",
+        "n|col|public.subscription_payments.snapshot_tier"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "subscription_payments"
+      ],
+      "writes": [
+        "s|ck|public.subscription_payments.subscription_payments_from_tier_check",
+        "n|ck|public.subscription_payments.subscription_payments_from_tier_check",
+        "e|ck|public.subscription_payments.subscription_payments_from_tier_check",
+        "n|con|public.subscription_payments.subscription_payments_from_tier_check"
+      ],
+      "reads": [
+        "n|tbl|public.subscription_payments",
+        "n|sch|public",
+        "n|col|public.subscription_payments.from_tier"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "organization",
+        "name": "organization_package_tier_check",
+        "value": "\"package_tier\" IS NULL OR \"package_tier\" IN ('trial', 'instan', 'pro_basic', 'pro_advanced', 'enterprise')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "subscription_payments",
+        "name": "subscription_payments_payment_kind_check",
+        "value": "\"payment_kind\" IN ('activation', 'upgrade', 'renewal')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "subscription_payments",
+        "name": "subscription_payments_snapshot_tier_check",
+        "value": "\"snapshot_tier\" IN ('instan', 'pro_basic', 'pro_advanced', 'enterprise')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "subscription_payments",
+        "name": "subscription_payments_from_tier_check",
+        "value": "\"from_tier\" IS NULL OR \"from_tier\" IN ('trial', 'instan', 'pro_basic', 'pro_advanced', 'enterprise')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"organization\",\"package_tier\"]",
+      "set": {
+        "default": "'trial'"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"subscription_payments\",\"payment_kind\"]",
+      "set": {
+        "default": "'activation'"
+      }
+    }
+  ]
+}

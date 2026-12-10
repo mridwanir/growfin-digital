@@ -85,12 +85,12 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
   it('getTenantSubscriptionPayments returns tenant-scoped rows ordered newest first', async () => {
     const tenantA = await createTestTenant({
       name: 'Warung Kopi A',
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
     })
     const tenantB = await createTestTenant({
       name: 'Warung Kopi B',
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
     })
     activeFixtures.push(tenantA, tenantB)
@@ -106,22 +106,22 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
         organizationId: tenantA.tenantId,
         paidAt: olderDate,
         paymentGatewayRef: 'midtrans-tx-older',
-        paymentKind: 'tier_activation',
+        paymentKind: 'activation',
         paymentMethod: 'gopay',
-        snapshotTier: 'starter',
+        snapshotTier: 'instan',
         status: 'paid',
         updatedAt: olderDate,
       },
       {
         amount: 700000,
         createdAt: newerDate,
-        fromTier: 'starter',
+        fromTier: 'instan',
         organizationId: tenantA.tenantId,
         paidAt: newerDate,
         paymentGatewayRef: 'midtrans-tx-newer',
-        paymentKind: 'tier_upgrade',
+        paymentKind: 'upgrade',
         paymentMethod: 'bank_transfer',
-        snapshotTier: 'growth',
+        snapshotTier: 'pro_basic',
         status: 'paid',
         updatedAt: newerDate,
       },
@@ -131,9 +131,9 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
         fromTier: null,
         organizationId: tenantB.tenantId,
         paymentGatewayRef: 'midtrans-tx-other-tenant',
-        paymentKind: 'tier_activation',
+        paymentKind: 'activation',
         paymentMethod: 'qris',
-        snapshotTier: 'starter',
+        snapshotTier: 'instan',
         status: 'pending',
       },
     ])
@@ -142,12 +142,12 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
 
     expect(rows).toHaveLength(2)
     expect(rows[0]?.paymentGatewayRef).toBe('midtrans-tx-newer')
-    expect(rows[0]?.paymentKind).toBe('tier_upgrade')
-    expect(rows[0]?.fromTier).toBe('starter')
-    expect(rows[0]?.snapshotTier).toBe('growth')
+    expect(rows[0]?.paymentKind).toBe('upgrade')
+    expect(rows[0]?.fromTier).toBe('instan')
+    expect(rows[0]?.snapshotTier).toBe('pro_basic')
     expect(rows[0]?.amount).toBe(700000)
     expect(rows[1]?.paymentGatewayRef).toBe('midtrans-tx-older')
-    expect(rows[1]?.snapshotTier).toBe('starter')
+    expect(rows[1]?.snapshotTier).toBe('instan')
   })
 
   it('renders TenantSettingsPage ?tab=billing for unpaid draft tenant with draft banner and live catalog counts', async () => {
@@ -221,13 +221,13 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
     expect(html).toContain('Draft Preview')
     expect(html).toContain('3 / 7')
     expect(html).toContain('2 / 5')
-    expect(html).toContain('Choose Starter')
-    expect(html).toContain('Choose Growth')
-    expect(html).toContain('Choose Scale')
+    expect(html).toContain('Choose Instant Template')
+    expect(html).toContain('Choose Pro Basic')
+    expect(html).toContain('Choose Pro Advanced')
     expect(html).toContain('Contact sales')
   })
 
-  it('renders TenantSettingsPage ?tab=billing for active Starter tenant with delta upgrades and payment history', async () => {
+  it('renders TenantSettingsPage ?tab=billing for active Instan tenant with full-price upgrades and payment history', async () => {
     const userId = crypto.randomUUID()
     createdUserIds.push(userId)
     await db.insert(user).values({
@@ -239,8 +239,8 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
 
     const starterFixture = await createTestTenant({
       name: 'Kopi Starter Jaya',
-      packageTier: 'starter',
-      siteActiveUntil: null,
+      packageTier: 'instan',
+      siteActiveUntil: new Date(Date.now() + 200 * 24 * 60 * 60 * 1000),
       slug: `kopi-starter-${Date.now().toString(36)}`,
       status: 'published',
       userId,
@@ -254,9 +254,9 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
       organizationId: starterFixture.tenantId,
       paidAt: new Date('2026-11-10T08:16:00.000Z'),
       paymentGatewayRef: 'midtrans-tx-starter-01',
-      paymentKind: 'tier_activation',
+      paymentKind: 'activation',
       paymentMethod: 'qris',
-      snapshotTier: 'starter',
+      snapshotTier: 'instan',
       status: 'paid',
       userId,
     })
@@ -276,10 +276,9 @@ describe('Billing queries and Settings Plan & Billing integration', () => {
         React.createElement(BillingAdapter, null, element),
       ),
     )
-    expect(html).toContain('Lifetime')
     expect(html).toContain('Current plan')
-    expect(html).toContain('Upgrade for Rp 700.000')
-    expect(html).toContain('Upgrade for Rp 2.161.000')
+    expect(html).toContain('Upgrade for Rp 999.000')
+    expect(html).toContain('Upgrade for Rp 2.490.000')
     expect(html).toContain('15:16 WIB')
     expect(html).toContain('midtrans-tx-starter-01')
     expect(html).toContain('qris')

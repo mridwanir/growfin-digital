@@ -152,8 +152,8 @@ describe('createTestTenant fixture', () => {
     await db.insert(subscriptionPayments).values({
       amount: 299000,
       organizationId: tenantId,
-      paymentKind: 'tier_activation',
-      snapshotTier: 'starter',
+      paymentKind: 'activation',
+      snapshotTier: 'instan',
       status: 'pending',
       userId: createdUserId,
     })

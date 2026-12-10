@@ -1,11 +1,8 @@
 'use client'
 
+import type { SelfServeSubscriptionTier } from '../plans'
 import type { TenantEntitlementSource } from '../policy'
-import type {
-  CheckoutFeedbackState,
-  CheckoutSettlementResult,
-  SelfServeSubscriptionTier,
-} from '../snap-client'
+import type { CheckoutFeedbackState, CheckoutSettlementResult } from '../snap-client'
 
 import {
   AlertCircle,
@@ -33,16 +30,12 @@ import { buildSupportWhatsAppUrl } from '@/lib/config/support'
 import { formatCurrency } from '@/lib/i18n/format'
 import { cn } from '@/lib/utils'
 
-import { PLAN_DEFINITIONS, SUBSCRIPTION_TIERS } from '../plans'
-import {
-  calculateCheckoutAmount,
-  resolveTenantEntitlements,
-  toTenantEntitlementInput,
-} from '../policy'
+import { isSelfServeTier, PLAN_DEFINITIONS, SUBSCRIPTION_TIERS } from '../plans'
+import { getCheckoutOffers, resolveTenantEntitlements, toTenantEntitlementInput } from '../policy'
 import { DEFAULT_VERIFY_POLL_INTERVAL_MS } from '../snap-client'
 import { useMidtransCheckout } from './use-midtrans-checkout'
 
-const TIER_FEATURE_KEYS = ['f1', 'f2', 'f3', 'f4', 'f5'] as const
+const TIER_FEATURE_KEYS = ['f1', 'f2', 'f3', 'f4'] as const
 
 function resolveSelfServeButtonVariant(options: {
   actionMode: 'checkout' | 'select'
@@ -170,19 +163,11 @@ function SubscriptionPlanGridContent({
     onStartCheckout?.(tier)
   }
 
-  const isActiveLifetimePlan =
-    entitlements.tier !== null &&
-    !entitlements.isDraftPreview &&
-    !entitlements.isPlanExpired &&
-    entitlementInput.siteActiveUntil === null
-  const currentRank = entitlements.tier ? SUBSCRIPTION_TIERS.indexOf(entitlements.tier) : -1
+  const currentTier = entitlements.tier
+  const offers = getCheckoutOffers(entitlementInput)
 
   const renderEnterpriseAction = () => {
-    const isCurrentEnterprise =
-      !entitlements.isDraftPreview &&
-      !entitlements.isPlanExpired &&
-      entitlements.tier === 'enterprise'
-    if (isCurrentEnterprise) {
+    if (currentTier === 'enterprise') {
       return (
         <Button disabled className="w-full" size="lg" variant="outline">
           {t('planBilling.currentPlan')}
@@ -210,38 +195,58 @@ function SubscriptionPlanGridContent({
     )
   }
 
+  const resolveOfferLabel = (
+    paymentKind: 'activation' | 'renewal' | 'upgrade',
+    amountIdr: number,
+    planName: string,
+  ) => {
+    if (paymentKind === 'upgrade') {
+      return t('planBilling.upgradeFor', { amount: formatCurrency(amountIdr) })
+    }
+    if (paymentKind === 'renewal') {
+      return t('planBilling.renewFor', { amount: formatCurrency(amountIdr) })
+    }
+    return t('planBilling.choosePlan', { tier: planName })
+  }
+
+  const renderTrialAction = () => (
+    <Button
+      disabled
+      className="w-full"
+      size="lg"
+      variant={currentTier === 'trial' ? 'outline' : 'secondary'}
+    >
+      {currentTier === 'trial' ? t('planBilling.currentPlan') : t('planBilling.includedInPlan')}
+    </Button>
+  )
+
   const renderSelfServeAction = (
     tier: SelfServeSubscriptionTier,
     isSolidAccentFeatured: boolean,
   ) => {
     const plan = PLAN_DEFINITIONS[tier]
-    if (isActiveLifetimePlan && entitlements.tier === tier) {
+    const planName = t(`tierBadges.${tier}`)
+    const offer = offers.find(candidate => candidate.tier === tier)
+    if (!offer) {
+      // No offer: this is the current plan (not renewable) or a plan below the current one.
       return (
-        <Button disabled className="w-full" size="lg" variant="outline">
-          {t('planBilling.currentPlan')}
+        <Button
+          disabled
+          className="w-full"
+          size="lg"
+          variant={currentTier === tier ? 'outline' : 'secondary'}
+        >
+          {currentTier === tier ? t('planBilling.currentPlan') : t('planBilling.includedInPlan')}
         </Button>
       )
     }
 
-    const targetRank = SUBSCRIPTION_TIERS.indexOf(tier)
-    if (isActiveLifetimePlan && currentRank > targetRank) {
-      return (
-        <Button disabled className="w-full" size="lg" variant="secondary">
-          {t('planBilling.includedInPlan')}
-        </Button>
-      )
-    }
-
-    const calc = calculateCheckoutAmount(entitlementInput, tier)
     const isProcessing = effectivePendingTier === tier
     const isSelected = selectedTier === tier
-    const baseLabel =
-      calc.success && calc.paymentKind === 'tier_upgrade'
-        ? t('planBilling.upgradeFor', { amount: formatCurrency(calc.amountIdr) })
-        : t('planBilling.choosePlan', { tier: plan.name })
+    const baseLabel = resolveOfferLabel(offer.paymentKind, offer.amountIdr, planName)
     const buttonLabel =
       actionMode === 'select' && isSelected && selectedButtonLabel
-        ? selectedButtonLabel(plan.name)
+        ? selectedButtonLabel(planName)
         : baseLabel
 
     const buttonVariant = resolveSelfServeButtonVariant({
@@ -303,7 +308,7 @@ function SubscriptionPlanGridContent({
           <AlertDescription>{internalFeedback.message}</AlertDescription>
         </Alert>
       )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         {SUBSCRIPTION_TIERS.map(tier => {
           const plan = PLAN_DEFINITIONS[tier]
           const isSelected = selectedTier === tier
@@ -328,7 +333,7 @@ function SubscriptionPlanGridContent({
                       isSolidAccentFeatured ? 'text-on-accent' : 'text-primary',
                     )}
                   >
-                    {plan.name}
+                    {t(`tierBadges.${tier}`)}
                   </CardTitle>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isSelected && selectedBadgeLabel && (
@@ -364,7 +369,9 @@ function SubscriptionPlanGridContent({
                   >
                     {plan.priceIdr !== null
                       ? formatCurrency(plan.priceIdr)
-                      : t('planBilling.letsTalk')}
+                      : plan.billing === 'trial'
+                        ? t('planBilling.trialPrice')
+                        : t('planBilling.letsTalk')}
                   </span>
                   {plan.priceIdr !== null && (
                     <span
@@ -373,7 +380,9 @@ function SubscriptionPlanGridContent({
                         isSolidAccentFeatured ? 'text-accent-subtle' : 'text-secondary',
                       )}
                     >
-                      / {t('planBilling.lifetime')}
+                      {plan.billing === 'annual'
+                        ? t('planBilling.perYear')
+                        : t('planBilling.oneTime')}
                     </span>
                   )}
                 </div>
@@ -389,7 +398,11 @@ function SubscriptionPlanGridContent({
 
               <CardContent className="flex-1">
                 <ul className="flex flex-col gap-2 text-sm">
-                  {TIER_FEATURE_KEYS.map(featureKey => (
+                  {[
+                    ...TIER_FEATURE_KEYS.slice(0, 1),
+                    'limits' as const,
+                    ...TIER_FEATURE_KEYS.slice(1),
+                  ].map(featureKey => (
                     <li
                       key={featureKey}
                       className={cn(
@@ -403,16 +416,23 @@ function SubscriptionPlanGridContent({
                           isSolidAccentFeatured ? 'text-on-accent' : 'text-accent-text',
                         )}
                       />
-                      <span>{t(`planBilling.features.${tier}.${featureKey}`)}</span>
+                      <span>
+                        {featureKey === 'limits'
+                          ? t('planBilling.limitsFeature', {
+                              maxCategories: String(plan.capabilities.limits.maxCategories),
+                              maxProducts: String(plan.capabilities.limits.maxProducts),
+                            })
+                          : t(`planBilling.features.${tier}.${featureKey}`)}
+                      </span>
                     </li>
                   ))}
                 </ul>
               </CardContent>
 
               <CardFooter className="pt-2">
-                {tier === 'enterprise'
-                  ? renderEnterpriseAction()
-                  : renderSelfServeAction(tier, isSolidAccentFeatured)}
+                {tier === 'enterprise' && renderEnterpriseAction()}
+                {tier === 'trial' && renderTrialAction()}
+                {isSelfServeTier(tier) && renderSelfServeAction(tier, isSolidAccentFeatured)}
               </CardFooter>
             </Card>
           )

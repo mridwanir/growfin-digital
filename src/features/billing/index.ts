@@ -20,7 +20,6 @@ export {
   type MidtransSnap,
   type MidtransSnapCallbacks,
   requestCheckoutSession,
-  type SelfServeSubscriptionTier,
   type VerifyAttemptOutcome,
   verifyCheckoutAttempt,
 } from './snap-client'

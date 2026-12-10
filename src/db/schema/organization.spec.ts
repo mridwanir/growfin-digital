@@ -81,7 +81,7 @@ describe('Organization schema definition (Issue 12)', () => {
     expect(columns).toHaveProperty('packageTier')
     expect(columns.packageTier.dataType).toBe('string')
     expect(columns.packageTier.notNull).toBe(false)
-    expect(columns.packageTier.default).toBeUndefined()
+    expect(columns.packageTier.default).toBe('trial')
     expectTypeOf<Tenant['packageTier']>().toEqualTypeOf<SubscriptionTier | null>()
 
     expect(columns).toHaveProperty('businessType')
@@ -265,7 +265,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     expect(columns).toHaveProperty('paymentKind')
     expect(columns.paymentKind.dataType).toBe('string')
     expect(columns.paymentKind.notNull).toBe(true)
-    expect(columns.paymentKind.default).toBe('tier_activation')
+    expect(columns.paymentKind.default).toBe('activation')
 
     expect(columns).toHaveProperty('snapshotTier')
     expect(columns.snapshotTier.dataType).toBe('string')

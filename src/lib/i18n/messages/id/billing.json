@@ -36,36 +36,38 @@
     "expiredBannerTitle": "Masa aktif paket telah berakhir",
     "expiresOn": "Aktif hingga {date}",
     "features": {
-      "enterprise": {
-        "f1": "Hingga 1.000 produk dan 100 kategori",
-        "f2": "Onboarding multi-cabang dan alur kerja khusus",
-        "f3": "Perangkat lunak dan integrasi API kustom",
-        "f4": "Dukungan teknis khusus",
-        "f5": "Tanpa watermark MeracikWeb"
-      },
-      "growth": {
-        "f1": "Gratis domain .com selama 1 tahun",
-        "f2": "Hingga 100 produk dan 20 kategori",
-        "f3": "Label tombol CTA kustom",
-        "f4": "Tanpa watermark MeracikWeb",
-        "f5": "Semua fitur Starter termasuk"
-      },
-      "scale": {
-        "f1": "Gratis domain .com atau .id selama 1 tahun",
-        "f2": "Hingga 300 produk dan 50 kategori",
-        "f3": "Label tombol CTA kustom",
-        "f4": "Tanpa watermark MeracikWeb",
-        "f5": "Prioritas onboarding dan pengaturan"
-      },
-      "starter": {
-        "f1": "1 etalase di .meracikweb.id",
-        "f2": "Hingga 20 produk dan 5 kategori",
+      "trial": {
+        "f1": "Gratis, tanpa kartu kredit",
+        "f2": "Pameran promo, katalog marketplace, dan booking",
         "f3": "Editor etalase langsung dan tema terkurasi",
-        "f4": "Checkout ringkasan pesanan WhatsApp",
-        "f5": "Tanpa komisi transaksi"
+        "f4": "Dipublikasikan setelah memilih paket"
+      },
+      "instan": {
+        "f1": "1 etalase di .meracikweb.id, aktif selamanya",
+        "f2": "Editor etalase langsung dan tema terkurasi",
+        "f3": "Checkout ringkasan pesanan WhatsApp",
+        "f4": "Tanpa komisi transaksi"
+      },
+      "pro_basic": {
+        "f1": "Domain .com gratis selama 1 tahun",
+        "f2": "Harga coret, badge diskon, dan label tombol CTA kustom",
+        "f3": "Tanpa watermark MeracikWeb",
+        "f4": "Website aktif selamanya"
+      },
+      "pro_advanced": {
+        "f1": "Website dan domain aktif 1 tahun",
+        "f2": "Varian beda harga, galeri multi-foto, dan tabel spesifikasi",
+        "f3": "Domain .com atau .id gratis selama 1 tahun",
+        "f4": "Perpanjangan tahunan kapan saja"
+      },
+      "enterprise": {
+        "f1": "Onboarding multi-cabang dan alur kerja khusus",
+        "f2": "Perangkat lunak dan integrasi API kustom",
+        "f3": "Dukungan teknis khusus",
+        "f4": "Tanpa watermark MeracikWeb"
       }
     },
-    "historyDescription": "Daftar transaksi aktivasi paket, upgrade, dan perpanjangan domain untuk bisnis ini.",
+    "historyDescription": "Daftar transaksi aktivasi, upgrade, dan perpanjangan paket untuk bisnis ini.",
     "historyEmpty": "Belum ada riwayat pembayaran langganan.",
     "historyHeaders": {
       "amount": "Jumlah",
@@ -78,13 +80,15 @@
     "historyTitle": "Riwayat Pembayaran Langganan",
     "includedInPlan": "Termasuk di paket Anda",
     "letsTalk": "Hubungi Kami",
-    "lifetime": "Seumur Hidup",
+    "limitsFeature": "Hingga {maxProducts} produk dan {maxCategories} kategori",
     "mostPopular": "Paling Populer",
+    "notOffered": "Tidak tersedia untuk Anda saat ini",
+    "oneTime": "sekali bayar",
     "paidAtValue": "{dateTime} {tzAbbr}",
     "paymentKinds": {
-      "domain_renewal": "Perpanjangan Domain",
-      "tier_activation": "Aktivasi Paket",
-      "tier_upgrade": "Upgrade Paket"
+      "activation": "Aktivasi Paket",
+      "upgrade": "Upgrade Paket",
+      "renewal": "Perpanjangan Paket"
     },
     "paymentStatuses": {
       "expired": "Kedaluwarsa",
@@ -92,20 +96,26 @@
       "paid": "Lunas",
       "pending": "Menunggu"
     },
+    "perYear": "/ tahun",
     "planDescriptions": {
-      "enterprise": "Arsitektur khusus dan integrasi untuk bisnis multi-cabang dengan alur kerja kompleks.",
-      "growth": "Tampil profesional dengan domain .com sendiri, katalog lebih besar, dan bebas watermark.",
-      "scale": "Skalakan katalog besar dengan domain .com atau .id serta pendampingan prioritas.",
-      "starter": "Luncurkan katalog online dan terima pesanan WhatsApp di tautan .meracikweb.id."
+      "trial": "Buat dan pratinjau katalog secara gratis, termasuk fitur premium sebagai pameran, sebelum memilih paket.",
+      "instan": "Luncurkan katalog online dan terima pesanan WhatsApp di tautan .meracikweb.id.",
+      "pro_basic": "Tampil profesional dengan domain .com sendiri, katalog lebih besar, promo, dan bebas watermark.",
+      "pro_advanced": "Katalog besar dengan varian beda harga, galeri multi-foto, domain .com atau .id, dan masa aktif tahunan.",
+      "enterprise": "Arsitektur khusus dan integrasi untuk bisnis multi-cabang dengan alur kerja kompleks."
     },
-    "plansSectionDescription": "Pembayaran satu kali untuk masa aktif website selamanya. Upgrade cukup membayar selisih harga.",
+    "plansSectionDescription": "Upgrade dikenakan harga penuh paket tujuan. Pro Advanced aktif 1 tahun dan dapat diperpanjang.",
     "plansSectionTitle": "Pilih atau Tingkatkan Paket",
     "productsQuotaLabel": "Produk",
     "quotaUsage": "{count} / {cap}",
+    "renewAction": "Perpanjang paket",
+    "renewFor": "Perpanjang {amount}",
     "snapLoadError": "Gagal memuat layanan pembayaran Midtrans Snap. Periksa koneksi Anda dan coba lagi.",
+    "trialPrice": "Gratis",
     "upgradeFor": "Upgrade dengan {amount}",
-    "validityLabel": "Masa Aktif",
     "validityExpiredOn": "Berakhir pada {date}",
+    "validityForever": "Selamanya",
+    "validityLabel": "Masa Aktif",
     "verifyError": "Pembayaran tercatat, namun verifikasi status belum berhasil. Muat ulang halaman untuk memperbarui."
   },
   "statuses": {
@@ -116,17 +126,19 @@
   },
   "tierBadges": {
     "draft": "Draf",
-    "enterprise": "Enterprise",
-    "growth": "Growth",
-    "scale": "Scale",
-    "starter": "Starter"
+    "trial": "Uji Coba",
+    "instan": "Template Instan",
+    "pro_basic": "Pro Basic",
+    "pro_advanced": "Pro Advanced",
+    "enterprise": "Enterprise"
   },
   "tiers": {
     "defaultTitle": "Langganan Website MeracikWeb",
     "draft": "Pratinjau Draf",
-    "enterprise": "Paket Enterprise",
-    "growth": "Paket Growth",
-    "scale": "Paket Scale",
-    "starter": "Paket Starter"
+    "trial": "Paket Uji Coba",
+    "instan": "Paket Template Instan",
+    "pro_basic": "Paket Pro Basic",
+    "pro_advanced": "Paket Pro Advanced",
+    "enterprise": "Paket Enterprise"
   }
 }

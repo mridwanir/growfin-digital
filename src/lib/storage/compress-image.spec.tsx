@@ -100,11 +100,50 @@ describe('prepareImageForUpload', () => {
     expect(bytesContain(after, 'GPS')).toBe(false)
   }, 30_000)
 
-  it('returns a photo that already fits the limits unchanged', async () => {
-    const small = await makeNoiseImage(120, 80, 'image/png', 'small.png')
-    expect(small.size).toBeLessThan(MAX_UPLOAD_FILE_SIZE_BYTES)
+  it('re-encodes a small JPEG with GPS EXIF so metadata never leaves the browser (F-33)', async () => {
+    const photo = await withGpsExif(await makeNoiseImage(120, 80, 'image/jpeg', 'tiny.jpg'))
+    expect(photo.size).toBeLessThan(MAX_UPLOAD_FILE_SIZE_BYTES)
+    const before = new Uint8Array(await photo.arrayBuffer())
+    expect(bytesContain(before, 'GPSLatitude')).toBe(true)
 
-    expect(await prepareImageForUpload(small)).toBe(small)
+    const prepared = await prepareImageForUpload(photo)
+
+    const after = new Uint8Array(await prepared.arrayBuffer())
+    expect(prepared).not.toBe(photo)
+    expect(prepared.type).toBe('image/jpeg')
+    expect(prepared.size).toBeLessThanOrEqual(MAX_UPLOAD_FILE_SIZE_BYTES)
+    // Still a real JPEG: SOI marker, so the server magic-byte check keeps passing.
+    expect([after[0], after[1], after[2]]).toEqual([0xff, 0xd8, 0xff])
+    expect(bytesContain(after, 'Exif')).toBe(false)
+    expect(bytesContain(after, 'GPS')).toBe(false)
+    expect(await readDimensions(prepared)).toEqual({ height: 80, width: 120 })
+  })
+
+  it('re-encodes a small PNG and keeps transparency (F-33)', async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 40
+    canvas.height = 40
+    canvas.getContext('2d')!.clearRect(0, 0, 40, 40)
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+    const small = new File([blob!], 'clear.png', { type: 'image/png' })
+
+    const prepared = await prepareImageForUpload(small)
+
+    expect(prepared).not.toBe(small)
+    expect(['image/webp', 'image/jpeg']).toContain(prepared.type)
+    // JPEG fallback (browser without WebP) flattens onto white by design; only WebP keeps alpha.
+    let alpha = 0
+    if (prepared.type === 'image/webp') {
+      const bitmap = await createImageBitmap(prepared)
+      const probe = document.createElement('canvas')
+      probe.width = bitmap.width
+      probe.height = bitmap.height
+      const context = probe.getContext('2d')!
+      context.drawImage(bitmap, 0, 0)
+      bitmap.close()
+      alpha = context.getImageData(0, 0, 1, 1).data[3]!
+    }
+    expect(alpha).toBe(0)
   })
 
   it('re-encodes a small photo whose longest side is above 2048 px', async () => {

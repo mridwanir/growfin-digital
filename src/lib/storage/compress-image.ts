@@ -102,8 +102,11 @@ async function encodeAttempt(
  *
  * - The file is decoded with its EXIF orientation applied, then drawn on a canvas. Re-encoding drops
  *   all metadata (EXIF, including GPS) from the uploaded copy.
- * - A file that already fits both the size limit and the dimension cap is sent unchanged. Its
- *   metadata is then kept: only a re-encoded copy loses EXIF.
+ * - Every decodable photo is re-encoded, even one that already fits the size limit and the dimension
+ *   cap, so metadata never reaches storage (F-33). If the re-encoded copy is larger than the limit,
+ *   the usual quality and dimension steps apply; the original is never sent instead.
+ * - The only file sent unchanged is one the browser cannot decode and that fits the limit; the server
+ *   inspects its real bytes.
  * - JPEG stays JPEG. PNG and WebP become WebP (keeps transparency); if the browser cannot encode
  *   WebP, the photo falls back to JPEG on a white backdrop.
  *
@@ -131,10 +134,6 @@ export async function prepareImageForUpload(
   }
 
   try {
-    if (file.size <= maxBytes && Math.max(bitmap.width, bitmap.height) <= MAX_DIMENSION_STEPS[0]) {
-      return file
-    }
-
     for (const dimension of MAX_DIMENSION_STEPS) {
       for (const quality of QUALITY_STEPS) {
         const result = await encodeAttempt(bitmap, {

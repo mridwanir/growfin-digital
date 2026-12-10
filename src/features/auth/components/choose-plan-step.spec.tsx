@@ -89,7 +89,7 @@ describe('ChoosePlanStep browser mode component', () => {
     document.querySelectorAll('script[data-midtrans-snap]').forEach(el => el.remove())
   })
 
-  it('defaults to scale, supports ?plan= and sessionStorage pre-selection, switches tiers without checkout, and keeps Enterprise WhatsApp link', async () => {
+  it('defaults to pro_advanced, supports ?plan= and sessionStorage pre-selection, switches tiers without checkout, and keeps Enterprise WhatsApp link', async () => {
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
 
@@ -99,9 +99,9 @@ describe('ChoosePlanStep browser mode component', () => {
       .element(page.getByText('Choose a plan to publish kopi-nusantara.meracikweb.id'))
       .toBeVisible()
     await expect
-      .element(page.getByRole('button', { name: 'Selected · Scale' }))
+      .element(page.getByRole('button', { name: 'Selected · Pro Advanced' }))
       .toHaveAttribute('aria-pressed', 'true')
-    await expect.element(page.getByText('Scale · Rp 2.460.000')).toBeVisible()
+    await expect.element(page.getByText('Pro Advanced · Rp 2.490.000')).toBeVisible()
 
     const header = page.getByTestId('choose-plan-header')
     await expect
@@ -120,35 +120,35 @@ describe('ChoosePlanStep browser mode component', () => {
     await defaultRender.unmount()
 
     const initialPlanRender = await renderChoosePlanStep({
-      initialPlan: 'growth',
+      initialPlan: 'pro_basic',
       locale: 'en',
     })
     await expect
-      .element(page.getByRole('button', { name: 'Selected · Growth' }))
+      .element(page.getByRole('button', { name: 'Selected · Pro Basic' }))
       .toHaveAttribute('aria-pressed', 'true')
-    await expect.element(page.getByText('Growth · Rp 999.000')).toBeVisible()
-    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('growth')
+    await expect.element(page.getByText('Pro Basic · Rp 999.000')).toBeVisible()
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('pro_basic')
 
-    await userEvent.click(page.getByRole('button', { name: 'Choose Starter' }))
+    await userEvent.click(page.getByRole('button', { name: 'Choose Instant Template' }))
     await expect
-      .element(page.getByRole('button', { name: 'Selected · Starter' }))
+      .element(page.getByRole('button', { name: 'Selected · Instant Template' }))
       .toHaveAttribute('aria-pressed', 'true')
-    await expect.element(page.getByText('Starter · Rp 299.000')).toBeVisible()
-    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('starter')
+    await expect.element(page.getByText('Instant Template · Rp 299.000')).toBeVisible()
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('instan')
     expect(fetchSpy).not.toHaveBeenCalled()
 
     await initialPlanRender.unmount()
 
-    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'growth')
+    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'pro_basic')
     await renderChoosePlanStep({ initialPlan: null, locale: 'en' })
     await expect
-      .element(page.getByRole('button', { name: 'Selected · Growth' }))
+      .element(page.getByRole('button', { name: 'Selected · Pro Basic' }))
       .toHaveAttribute('aria-pressed', 'true')
-    await expect.element(page.getByText('Growth · Rp 999.000')).toBeVisible()
+    await expect.element(page.getByText('Pro Basic · Rp 999.000')).toBeVisible()
   })
 
   it('completes Snap checkout settlement, clears stored plan, and shows Published Storefront confirmation with copy, visit, and dashboard actions', async () => {
-    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'growth')
+    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'pro_basic')
     const writeTextMock = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -177,7 +177,7 @@ describe('ChoosePlanStep browser mode component', () => {
             paymentId: 'pay-growth-1',
             status: 'paid',
             success: true,
-            tier: 'growth',
+            tier: 'pro_basic',
           }),
           { headers: { 'Content-Type': 'application/json' }, status: 200 },
         )
@@ -192,7 +192,7 @@ describe('ChoosePlanStep browser mode component', () => {
       }),
     }
 
-    await renderChoosePlanStep({ initialPlan: 'growth', locale: 'en' })
+    await renderChoosePlanStep({ initialPlan: 'pro_basic', locale: 'en' })
     await userEvent.click(page.getByRole('button', { name: 'Pay & publish storefront' }))
 
     await vi.waitFor(
@@ -201,11 +201,11 @@ describe('ChoosePlanStep browser mode component', () => {
       },
       { interval: 25, timeout: 1000 },
     )
-    expect(checkoutBodies).toEqual([JSON.stringify({ packageTier: 'growth' })])
+    expect(checkoutBodies).toEqual([JSON.stringify({ packageTier: 'pro_basic' })])
 
     expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBeNull()
     await expect.element(page.getByText('Published', { exact: true })).toBeVisible()
-    await expect.element(page.getByText('Growth Plan · Lifetime Active')).toBeVisible()
+    await expect.element(page.getByText('Pro Basic Plan · Active')).toBeVisible()
     await expect.element(page.getByText('https://kopi-nusantara.meracikweb.id')).toBeVisible()
     await expect
       .element(page.getByText('Storefront catalog and WhatsApp Order Summary are active'))
@@ -300,10 +300,10 @@ describe('ChoosePlanStep browser mode component', () => {
   })
 
   it('supports Indonesian copy, switches Platform UI locale via ID | EN, and renders on mobile 390px without horizontal overflow', async () => {
-    const idRender = await renderChoosePlanStep({ initialPlan: 'growth', locale: 'id' })
+    const idRender = await renderChoosePlanStep({ initialPlan: 'pro_basic', locale: 'id' })
     await expect.element(page.getByText('Langkah 5 dari 5 · Pilih paket & bayar')).toBeVisible()
     await expect
-      .element(page.getByRole('button', { name: 'Dipilih · Growth' }))
+      .element(page.getByRole('button', { name: 'Dipilih · Pro Basic' }))
       .toHaveAttribute('aria-pressed', 'true')
     await expect
       .element(page.getByRole('button', { name: 'Bayar & publikasikan etalase' }))
@@ -321,7 +321,7 @@ describe('ChoosePlanStep browser mode component', () => {
     await idRender.unmount()
 
     await page.viewport(390, 844)
-    await renderChoosePlanStep({ initialPlan: 'growth', locale: 'en' })
+    await renderChoosePlanStep({ initialPlan: 'pro_basic', locale: 'en' })
 
     const header = page.getByTestId('choose-plan-header')
     const checkoutBar = page.getByTestId('midtrans-checkout-bar')

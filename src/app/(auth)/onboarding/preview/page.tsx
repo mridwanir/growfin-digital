@@ -37,7 +37,7 @@ export default async function OnboardingPreviewPage({
   ])
 
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(currentTenant))
-  if (currentTenant.status !== 'draft' || entitlements.tier !== null) {
+  if (currentTenant.status !== 'draft' || entitlements.tier !== 'trial') {
     redirect('/dashboard')
   }
 

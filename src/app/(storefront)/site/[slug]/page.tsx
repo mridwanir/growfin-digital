@@ -126,7 +126,7 @@ export default async function SitePage({ params }: SitePageProps) {
         <StorefrontIntent.FloatingSafetyTrigger />
         <StorefrontIntent.CustomizationModal />
         <StorefrontIntent.Sheet />
-        {!entitlements.capabilities.removeBranding && (
+        {!entitlements.capabilities.features.removeWatermark && (
           <MeracikWatermark labels={chrome.watermark} />
         )}
       </RoastCraftRenderer>

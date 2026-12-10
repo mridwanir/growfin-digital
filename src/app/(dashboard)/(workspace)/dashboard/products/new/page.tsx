@@ -58,8 +58,7 @@ export default async function NewProductPage() {
     >
       {isAtProductCap ? (
         <ProductCapacityGate
-          isDraftPreview={entitlements.isDraftPreview}
-          maxProducts={entitlements.capabilities.maxProducts}
+          maxProducts={entitlements.capabilities.limits.maxProducts}
           productCount={catalogCounts.productCount}
           tier={entitlements.tier}
         />

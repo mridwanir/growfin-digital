@@ -177,9 +177,9 @@ describe('RegisterAccountView', () => {
   })
 
   it('derives name from email local-part, persists valid plan hint, and forwards ?plan= to /onboarding', async () => {
-    await renderRegisterView({ initialPlan: 'growth', locale: 'en' })
+    await renderRegisterView({ initialPlan: 'pro_basic', locale: 'en' })
 
-    expect(window.sessionStorage.getItem('meracik_selected_plan')).toBe('growth')
+    expect(window.sessionStorage.getItem('meracik_selected_plan')).toBe('pro_basic')
 
     await userEvent.fill(page.getByLabelText('Email address'), 'budi.santoso@kopisenja.id')
     await userEvent.fill(page.getByLabelText('Password'), 'Password123!')
@@ -191,7 +191,7 @@ describe('RegisterAccountView', () => {
       email: 'budi.santoso@kopisenja.id',
       password: 'Password123!',
     })
-    expect(mockPush).toHaveBeenCalledWith('/onboarding?plan=growth')
+    expect(mockPush).toHaveBeenCalledWith('/onboarding?plan=pro_basic')
   })
 
   it('ignores invalid plan hints safely and refreshes in place when onSuccessRedirect is false', async () => {
@@ -227,10 +227,10 @@ describe('RegisterAccountView', () => {
     await defaultRender.unmount()
     vi.clearAllMocks()
 
-    await renderRegisterView({ initialPlan: 'scale', locale: 'en' })
+    await renderRegisterView({ initialPlan: 'pro_advanced', locale: 'en' })
     await userEvent.click(page.getByRole('button', { name: 'Continue with Google' }))
     expect(authClient.signIn.social).toHaveBeenCalledWith({
-      callbackURL: '/onboarding?plan=scale',
+      callbackURL: '/onboarding?plan=pro_advanced',
       provider: 'google',
     })
   })
@@ -331,7 +331,7 @@ describe('RegisterAccountView', () => {
             common: messages.common,
           }}
         >
-          <RegisterAccountView initialPlan="growth" step={3} />
+          <RegisterAccountView initialPlan="pro_basic" step={3} />
         </NextIntlClientProvider>
       )
     }
@@ -393,7 +393,7 @@ describe('RegisterAccountView', () => {
         }}
       >
         <RegisterAccountView
-          initialPlan="growth"
+          initialPlan="pro_basic"
           step={3}
           onBack={handleBack}
           onSuccessRedirect={false}
@@ -418,7 +418,7 @@ describe('RegisterAccountView', () => {
         }}
       >
         <RegisterAccountView
-          initialPlan="growth"
+          initialPlan="pro_basic"
           step={3}
           onBack={handleBack}
           onSuccessRedirect={false}
@@ -444,7 +444,7 @@ describe('RegisterAccountView', () => {
         }}
       >
         <RegisterAccountView
-          initialPlan="growth"
+          initialPlan="pro_basic"
           step={3}
           onSuccessRedirect={false}
           onSwitchToLogin={handleSwitchToLogin}

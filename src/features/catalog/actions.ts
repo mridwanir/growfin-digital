@@ -200,7 +200,7 @@ export const createProductCategoryAction = tenantActionClient
       throw new ActionServerError(
         t('errors.categoryLimitReached', {
           count: String(categoryCount),
-          max: String(entitlements.capabilities.maxCategories),
+          max: String(entitlements.capabilities.limits.maxCategories),
         }),
       )
     }
@@ -426,7 +426,7 @@ export const createProductAction = tenantActionClient
       throw new ActionServerError(
         t('errors.productLimitReached', {
           count: String(productCount),
-          max: String(entitlements.capabilities.maxProducts),
+          max: String(entitlements.capabilities.limits.maxProducts),
         }),
       )
     }

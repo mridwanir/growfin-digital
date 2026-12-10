@@ -18,24 +18,17 @@ import {
 import { buildDashboardSettingsHref } from '@/features/dashboard/search-params'
 
 export interface ProductCapacityGateProps {
-  isDraftPreview: boolean
   maxProducts: number
   productCount: number
-  tier: SubscriptionTier | null
+  tier: SubscriptionTier
 }
 
-export function ProductCapacityGate({
-  isDraftPreview,
-  maxProducts,
-  productCount,
-  tier,
-}: ProductCapacityGateProps) {
+export function ProductCapacityGate({ maxProducts, productCount, tier }: ProductCapacityGateProps) {
   const tCatalog = useTranslations('catalog')
   const tBilling = useTranslations('billing')
   const formatter = useFormatter()
 
-  const tierKey = isDraftPreview || !tier ? 'draft' : tier
-  const tierLabel = tBilling(`tierBadges.${tierKey}`)
+  const tierLabel = tBilling(`tierBadges.${tier}`)
 
   return (
     <div className="mx-auto max-w-2xl py-6">

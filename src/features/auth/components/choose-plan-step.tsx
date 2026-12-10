@@ -34,6 +34,7 @@ import {
   DEFAULT_VERIFY_POLL_INTERVAL_MS,
   PLAN_DEFINITIONS,
   resolveTenantEntitlements,
+  SELF_SERVE_TIERS,
   SubscriptionPlanGrid,
   toTenantEntitlementInput,
   useMidtransCheckout,
@@ -44,6 +45,9 @@ import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { clearSelectedPlan, persistSelectedPlan, useSelectedPlan } from '../onboarding-draft'
 import { sanitizePlanHint } from '../utils'
+
+const DEFAULT_SELECTED_TIER =
+  SELF_SERVE_TIERS.find(tier => PLAN_DEFINITIONS[tier].featured) ?? SELF_SERVE_TIERS[0]
 
 export interface ChoosePlanStepProps {
   baseDomain?: string
@@ -97,7 +101,7 @@ export function ChoosePlanStep({
   })
 
   const selectedTier: SelfServeSubscriptionTier =
-    manualTier ?? sanitizedInitialPlan ?? storedPlan ?? 'scale'
+    manualTier ?? sanitizedInitialPlan ?? storedPlan ?? DEFAULT_SELECTED_TIER
 
   const entitlementInput = toTenantEntitlementInput(tenant)
   const entitlements = resolveTenantEntitlements(entitlementInput)
@@ -106,6 +110,7 @@ export function ChoosePlanStep({
   const liveStorefrontUrl = `https://${storefrontHost}`
 
   const selectedPlan = PLAN_DEFINITIONS[selectedTier]
+  const selectedPlanName = tBilling(`tierBadges.${selectedTier}`)
   const checkoutCalculation = calculateCheckoutAmount(entitlementInput, selectedTier)
   const payableAmountIdr = checkoutCalculation.success
     ? checkoutCalculation.amountIdr
@@ -131,14 +136,14 @@ export function ChoosePlanStep({
   }
 
   if (publishedResult) {
-    const publishedPlan = PLAN_DEFINITIONS[publishedResult.tier]
+    const publishedPlanName = tBilling(`tierBadges.${publishedResult.tier}`)
     const trimmedEmail = userEmail?.trim()
     const domainChecklistItem =
-      publishedResult.tier === 'scale'
-        ? t('onboarding.publish.published.checklistScaleDomain')
-        : publishedResult.tier === 'growth'
-          ? t('onboarding.publish.published.checklistGrowthDomain')
-          : t('onboarding.publish.published.checklistStarterManage')
+      publishedResult.tier === 'pro_advanced'
+        ? t('onboarding.publish.published.checklistProAdvancedDomain')
+        : publishedResult.tier === 'pro_basic'
+          ? t('onboarding.publish.published.checklistProBasicDomain')
+          : t('onboarding.publish.published.checklistInstanManage')
 
     return (
       <div className="bg-page flex min-h-dvh flex-col">
@@ -168,7 +173,7 @@ export function ChoosePlanStep({
 
               <Badge size="md" tone="success">
                 {t('onboarding.publish.published.planActiveBadge', {
-                  plan: publishedPlan.name,
+                  plan: publishedPlanName,
                 })}
               </Badge>
 
@@ -374,7 +379,7 @@ export function ChoosePlanStep({
             <span className="font-heading text-primary text-base font-semibold whitespace-nowrap tabular-nums">
               {t('onboarding.publish.selectedSummary', {
                 amount: formatCurrency(payableAmountIdr),
-                plan: selectedPlan.name,
+                plan: selectedPlanName,
               })}
             </span>
             <Button

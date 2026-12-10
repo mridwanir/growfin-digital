@@ -1277,7 +1277,7 @@ describe('OnboardingWizard browser mode component', () => {
     })
 
     await renderOnboardingWizard({
-      initialPlan: 'growth',
+      initialPlan: 'pro_basic',
       isAuthenticated: false,
       locale: 'en',
       strictMode: true,
@@ -1298,14 +1298,14 @@ describe('OnboardingWizard browser mode component', () => {
       .toBeVisible()
     expect(page.getByLabelText(/Full name|Nama lengkap/i).query()).toBeNull()
 
-    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('growth')
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('pro_basic')
     const rawDraft = window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)
     expect(rawDraft).not.toBeNull()
     const parsedDraft = JSON.parse(rawDraft!)
     expect(parsedDraft).toMatchObject({
       entryMode: 'maps',
       pendingAutoSubmit: true,
-      planHint: 'growth',
+      planHint: 'pro_basic',
       importedProfile: expect.objectContaining({
         name: 'Kopi Senja Roastery',
         googlePlaceId: 'ChIJ_kopi_senja',
@@ -1337,7 +1337,7 @@ describe('OnboardingWizard browser mode component', () => {
       () => {
         expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
         expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=pro_basic')
       },
       { interval: 25, timeout: 1000 },
     )
@@ -1352,7 +1352,7 @@ describe('OnboardingWizard browser mode component', () => {
       }),
     )
     expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
-    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('growth')
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('pro_basic')
   })
 
   it('ignores corrupted sessionStorage drafts safely and auto-submits valid Google OAuth return draft once under StrictMode', async () => {
@@ -1385,7 +1385,7 @@ describe('OnboardingWizard browser mode component', () => {
         lookupWarnings: [],
         movedFromPlaceId: null,
         pendingAutoSubmit: true,
-        planHint: 'scale',
+        planHint: 'pro_advanced',
         step2Notices: [],
         version: 1,
         payload: {
@@ -1408,7 +1408,7 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     await renderOnboardingWizard({
-      initialPlan: 'scale',
+      initialPlan: 'pro_advanced',
       isAuthenticated: true,
       locale: 'en',
       strictMode: true,
@@ -1417,7 +1417,7 @@ describe('OnboardingWizard browser mode component', () => {
     await vi.waitFor(
       () => {
         expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=pro_advanced')
       },
       { interval: 25, timeout: 1000 },
     )
@@ -1429,7 +1429,7 @@ describe('OnboardingWizard browser mode component', () => {
         slug: 'kopi-oauth',
       }),
     )
-    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('scale')
+    expect(window.sessionStorage.getItem(SELECTED_PLAN_STORAGE_KEY)).toBe('pro_advanced')
     expect(window.sessionStorage.getItem(ONBOARDING_DRAFT_STORAGE_KEY)).toBeNull()
   })
 
@@ -1472,7 +1472,7 @@ describe('OnboardingWizard browser mode component', () => {
         lookupWarnings: [{ code: 'CLOSED_TEMPORARILY', message: 'Temporarily closed' }],
         movedFromPlaceId: null,
         pendingAutoSubmit: true,
-        planHint: 'growth',
+        planHint: 'pro_basic',
         step2Notices: [],
         version: 1,
         payload: {
@@ -1498,7 +1498,7 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     await renderOnboardingWizard({
-      initialPlan: 'growth',
+      initialPlan: 'pro_basic',
       isAuthenticated: true,
       locale: 'en',
     })
@@ -1542,7 +1542,7 @@ describe('OnboardingWizard browser mode component', () => {
     await vi.waitFor(
       () => {
         expect(createStoreOnboardingAction).toHaveBeenCalledTimes(2)
-        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=pro_basic')
       },
       { interval: 25, timeout: 1000 },
     )
@@ -1565,7 +1565,7 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     await renderOnboardingWizard({
-      initialPlan: 'growth',
+      initialPlan: 'pro_basic',
       isAuthenticated: false,
       locale: 'en',
     })
@@ -1617,7 +1617,7 @@ describe('OnboardingWizard browser mode component', () => {
     )
 
     await renderOnboardingWizard({
-      initialPlan: 'scale',
+      initialPlan: 'pro_advanced',
       isAuthenticated: false,
       locale: 'en',
       strictMode: true,
@@ -1639,7 +1639,7 @@ describe('OnboardingWizard browser mode component', () => {
       () => {
         expect(authClient.signIn.email).toHaveBeenCalledTimes(1)
         expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=scale')
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=pro_advanced')
       },
       { interval: 25, timeout: 1000 },
     )
@@ -1665,7 +1665,7 @@ describe('OnboardingWizard browser mode component', () => {
     vi.mocked(hasMerchantTenants).mockResolvedValueOnce(true)
 
     await renderOnboardingWizard({
-      initialPlan: 'growth',
+      initialPlan: 'pro_basic',
       isAuthenticated: false,
       locale: 'en',
     })
@@ -1715,7 +1715,7 @@ describe('OnboardingWizard browser mode component', () => {
       () => {
         expect(authClient.signUp.email).toHaveBeenCalledTimes(1)
         expect(createStoreOnboardingAction).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=growth')
+        expect(mockPush).toHaveBeenCalledWith('/onboarding/preview?plan=pro_basic')
       },
       { interval: 25, timeout: 1000 },
     )
@@ -1739,7 +1739,7 @@ describe('OnboardingWizard browser mode component', () => {
     })
 
     await renderOnboardingWizard({
-      initialPlan: 'starter',
+      initialPlan: 'instan',
       isAuthenticated: false,
       locale: 'en',
     })

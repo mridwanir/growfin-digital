@@ -34,7 +34,7 @@ export default async function ProductCategoriesPage() {
     >
       <CategoriesManager
         initialCategories={categories ?? []}
-        maxCategories={entitlements.capabilities.maxCategories}
+        maxCategories={entitlements.capabilities.limits.maxCategories}
       />
     </NextIntlClientProvider>
   )

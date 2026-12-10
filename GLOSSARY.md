@@ -1,169 +1,72 @@
-# MeracikWeb domain glossary
+# Glosarium MeracikWeb
 
-This glossary defines the ubiquitous language for MeracikWeb's multi-tenant storefront and digital commerce platform.
+Istilah resmi produk dan pemetaannya ke kode. Istilah produk mengikuti [`docs/blueprint.md`](docs/blueprint.md); istilah kode adalah nama yang dipakai di `src/`. Dokumen ditulis dengan istilah produk, kode memakai istilah kode.
 
-## Language
+Istilah baru ditambahkan di sini **sebelum** dipakai di kode. Kolom "Hindari" berisi sinonim yang tidak boleh dipakai.
 
-### Core tenancy and storefront
+Keterangan status: **ada** = sudah ada di kode · **target** = belum ada, dijadwalkan di [roadmap](docs/roadmap.md) · **berubah** = ada, tetapi akan disesuaikan.
 
-**Tenant**:
-A merchant business entity with a dedicated slug, subscription tier, branding, and operational configuration.
-_Avoid_: Store, shop, merchant account, client, organization
+## Website dan kepemilikan
 
-**Tenant Timezone**:
-The canonical Indonesian IANA timezone assigned to a tenant, limited to `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), or `Asia/Jayapura` (WIT), defaulting to `Asia/Jakarta`.
-_Avoid_: UTC+7, WIB offset, server timezone
+| Istilah produk | Istilah kode                                      | Definisi                                                                                       | Hindari                                                                                          | Status          |
+| :------------- | :------------------------------------------------ | :--------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- | :-------------- |
+| Website Bisnis | `Tenant` (tabel `organization` milik Better Auth) | Satu website UMKM beserta seluruh siklus hidupnya, dalam satu record                           | Toko (di kode), shop, client, organization (di luar `src/db/schema/auth.ts` dan `src/lib/auth/`) | ada             |
+| Pengguna       | `User`                                            | Pemilik akun platform                                                                          | Customer                                                                                         | ada             |
+| Pemilik        | `Merchant` (baris `member` ber-peran `owner`)     | Pengguna yang memiliki sebuah website                                                          | Seller, vendor                                                                                   | ada             |
+| Website Yatim  | `Unclaimed Tenant`                                | Website hasil generate tanpa akun, belum punya pemilik                                         | Orphan site, demo sementara                                                                      | target `v1.2.0` |
+| Klaim          | `Claim`                                           | Pengguna yang sudah masuk menjadi pemilik website yatim; record yang sama diperbarui di tempat | Adopt, transfer                                                                                  | target `v1.2.0` |
+| Tanda Klaim    | `Claim Receipt`                                   | Bukti bertanda tangan dan berbatas waktu bahwa pemegangnya membuat website yatim tertentu      | Token slug                                                                                       | target `v1.2.0` |
+| Admin          | `Platform Admin`                                  | Akun tim Meracik Web ID yang mengakses konsol admin                                            | Superuser, root                                                                                  | target `v1.4.0` |
 
-**Merchant**:
-An authenticated user who owns and manages a tenant through the merchant dashboard.
-_Avoid_: Seller, vendor, business owner, shopkeeper
+## Paket dan pembayaran
 
-**Storefront**:
-The public, visitor-facing website for a tenant at `<slug>.meracikweb.id` or on a custom mapped domain.
-_Avoid_: Store, demo site, website preview, site page
+| Istilah produk      | Istilah kode                                           | Definisi                                                                                     | Hindari                                                  | Status                                                                         |
+| :------------------ | :----------------------------------------------------- | :------------------------------------------------------------------------------------------- | :------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| Paket               | `Subscription Tier` (`packageTier`)                    | Tingkat lisensi website: `trial`, `instan`, `pro_basic`, `pro_advanced`, `enterprise`        | Plan level                                               | berubah di `v1.1.0` (kini `starter/growth/scale/enterprise`)                   |
+| Uji Coba            | `trial`                                                | Paket awal gratis selama masa uji                                                            | Free plan                                                | target `v1.1.0`                                                                |
+| Masa Uji Coba       | `Preview Window` (`fomoExpiresAt`)                     | Periode website draft boleh disunting tanpa bayar: 3 hari sejak dibuat, 7 hari sejak diklaim | Grace period                                             | target `v1.3.0`                                                                |
+| Hak Paket           | `Entitlements` (`resolveTenantEntitlements()`)         | Batas dan fitur yang berlaku untuk website saat ini                                          | Permissions                                              | ada                                                                            |
+| Konfigurasi Paket   | `PLAN_DEFINITIONS`                                     | Satu sumber kebenaran harga, durasi, batas, dan fitur paket                                  | —                                                        | ada                                                                            |
+| Transaksi / Pesanan | `Subscription Payment` (tabel `subscription_payments`) | Satu pembayaran aktivasi, upgrade, atau perpanjangan; ID-nya menjadi nomor pesanan           | Invoice (untuk record), order (untuk pesanan storefront) | ada                                                                            |
+| Jenis Transaksi     | `paymentKind`                                          | `activation`, `upgrade`, `renewal`                                                           | —                                                        | berubah di `v1.1.0` (kini `tier_activation`, `tier_upgrade`, `domain_renewal`) |
+| Pembayaran Manual   | `Manual Transfer`                                      | Transfer bank yang dikonfirmasi lewat WhatsApp dan ditandai lunas oleh admin                 | —                                                        | target `v1.4.0`                                                                |
+| Aktivasi            | `activateSubscriptionPayment()`                        | Satu prosedur yang menjalankan semua efek pembayaran lunas                                   | —                                                        | ada, diperluas di `v1.4.0`                                                     |
+| Jejak Audit         | `Audit Log`                                            | Catatan setiap aksi admin dan perubahan status transaksi                                     | History                                                  | target `v1.4.0`                                                                |
 
-**Business Type**:
-A tenant classification across five groups: Food and Beverage, Beauty and Wellness, Services, Hospitality, and Retail. It provides context for AI storefront seeding and search metadata without restricting theme choice.
-_Avoid_: Archetype, business category, template type, vertical
+## Siklus hidup
 
-**Transaction Intent**:
-The primary conversion workflow configured for a tenant: Direct order, Appointment and booking, Inquiry and custom quote, or Room or table reservations. It governs storefront checkout behavior independently of the chosen theme.
-_Avoid_: Checkout type, order flow
+| Istilah produk     | Istilah kode        | Definisi                                                                                                | Hindari                         | Status              |
+| :----------------- | :------------------ | :------------------------------------------------------------------------------------------------------ | :------------------------------ | :------------------ |
+| Status Website     | `StoreStatus`       | `draft`, `published`, `locked` (kode juga punya `suspended`)                                            | —                               | ada                 |
+| Terkunci           | `Locked Tenant`     | Website yang tidak bisa disunting atau dipublikasi sampai dibayar atau dibuka admin; datanya tetap utuh | Deleted, expired (untuk status) | target `v1.3.0`     |
+| Masa Aktif Website | `siteActiveUntil`   | Kosong = selamanya                                                                                      | —                               | ada                 |
+| Masa Aktif Domain  | `domainActiveUntil` | Batas berlaku domain kustom                                                                             | —                               | ada                 |
+| Arsip              | `archived`          | Bentuk "hapus" yang dapat dipulihkan untuk produk dan kategori                                          | Delete (di UI)                  | berubah di `v1.1.0` |
 
-**Theme**:
-A visual styling and three-region layout configuration applied to a storefront, covering typography, card aesthetics, spacing, and palette. A theme operates independently of business type and transaction intent.
-_Avoid_: Skin, template, design
+## Konten dan tampilan
 
-**Storefront Region**:
-One of three structural areas of a storefront, Header, Sections, or Footer, each holding an ordered list of storefront blocks.
-_Avoid_: Zone, slot, band
+| Istilah produk                | Istilah kode                                                               | Definisi                                                                      | Hindari                   | Status                                                   |
+| :---------------------------- | :------------------------------------------------------------------------- | :---------------------------------------------------------------------------- | :------------------------ | :------------------------------------------------------- |
+| Storefront                    | `Storefront`                                                               | Website publik yang dilihat pengunjung di slug, subdomain, atau domain kustom | Demo site, site page      | ada                                                      |
+| Konten Draft                  | `Storefront Draft` (baris `storefront_configs` ber-status `draft`)         | Versi kerja yang dibaca Live Editor                                           | Working copy              | ada                                                      |
+| Konten Live                   | `Published Storefront` (baris `storefront_configs` ber-status `published`) | Versi yang dibaca storefront publik                                           | Live deployment           | ada                                                      |
+| Snapshot Katalog Terpublikasi | `Published Catalog Snapshot`                                               | Salinan katalog yang dibekukan saat publikasi atau aktivasi                   | `products_draft`          | target `v1.5.0`                                          |
+| Live Editor                   | `Storefront Editor` (`/dashboard/editor`)                                  | Antarmuka penyuntingan dengan pratinjau langsung                              | Site builder, page editor | ada                                                      |
+| Seksi                         | `Storefront Block` di dalam `Storefront Region` (Header, Sections, Footer) | Satu unit konten yang urutan dan visibilitasnya diatur pengguna               | Widget, module            | ada                                                      |
+| Tampilan                      | `Theme` (`layoutId`, `ThemeManifest`)                                      | Tata letak dan gaya visual; tidak mengubah konten                             | Skin, template            | ada (1 tema), diperluas di `v1.7.0`                      |
+| Warna Tema                    | `themeColor`                                                               | Satu warna utama yang diturunkan menjadi palet                                | Hex (di konten)           | ada, dari AI mulai `v1.7.0`                              |
+| Tipe Template                 | —                                                                          | F&B, Retail, Grooming, Service (blueprint §11.2)                              | Archetype                 | target `v1.7.0`                                          |
+| Kategori Bisnis               | `Business Type`                                                            | Klasifikasi bisnis untuk seeding AI dan SEO; dipetakan ke Tipe Template       | Vertical                  | ada, dipetakan di `v1.7.0`                               |
+| Jenis Transaksi Toko          | `Transaction Intent`                                                       | Alur konversi utama: pesan langsung, booking, tanya harga, reservasi          | Checkout type             | ada                                                      |
+| Mode Pesanan                  | `Fulfillment Mode`                                                         | Makan di tempat, bungkus, antar, ambil sendiri, pre-order, layanan ke rumah   | Delivery type             | ada sebagian; pre-order dan layanan ke rumah di `v1.7.0` |
+| Watermark                     | `MeracikWatermark`                                                         | Label "Powered by MeracikWeb" untuk paket tanpa hak menghapusnya              | Badge                     | ada                                                      |
 
-**Storefront Block**:
-A single configurable content or catalog unit placed inside a storefront region, such as an announcement bar, hero banner, catalog grid, or WhatsApp button.
-_Avoid_: Section, widget, module, gadget
+## Data dan operasional
 
-**Storefront Editor**:
-The merchant interface within the dashboard for customizing a tenant's storefront blocks, theme configuration, and branding content in real time with an interactive preview.
-_Avoid_: Page editor, site builder, visual composer, website designer
-
-**Storefront Draft**:
-The unpublished working configuration of a tenant's storefront blocks and theme kept separate from the live published storefront.
-_Avoid_: Preview config, working copy
-
-**Draft Preview**:
-The owner-only pre-publication view of a tenant's storefront draft before a subscription tier is activated.
-_Avoid_: Live preview, demo preview, unpublished preview
-
-**Published Storefront**:
-The live public storefront at `<slug>.meracikweb.id` or a custom mapped domain once a subscription payment activates a subscription tier.
-_Avoid_: Live deployment, deployed site, live site
-
-### Tenant lifecycle
-
-These terms were introduced by `ADR-0022`. See `docs/v1.1/blueprint.md` §3.
-
-**Unclaimed Tenant**:
-A tenant generated by an anonymous visitor that has no owner membership yet. It lives in `draft` status during its preview window and is viewable through its demo link.
-_Avoid_: Orphan site, temporary demo, lead site, yatim piatu
-
-**Claim**:
-The act of an authenticated user becoming the owner of an unclaimed tenant, updating the same tenant record in place and extending its preview window.
-_Avoid_: Adopt, import, transfer, save design (UI copy only)
-
-**Claim Receipt**:
-A signed, expiring proof, delivered as a cookie or an emailed link, that the holder generated a specific unclaimed tenant and may claim it.
-_Avoid_: Slug cookie, claim token (in prose), receipt slug
-
-**Preview Window**:
-The limited period an unpaid draft tenant stays editable: 3 days after anonymous generation, reset to 7 days on claim or register-first onboarding. It is recorded in `fomoExpiresAt`.
-_Avoid_: Trial, free trial, FOMO period (in UI copy), grace period
-
-**Locked Tenant**:
-A tenant whose preview window ended without payment, or whose time-limited subscription tier expired, kept intact but not editable or publishable until payment.
-_Avoid_: Expired site, suspended, deleted, deactivated
-
-**Published Catalog Snapshot**:
-The frozen copy of a tenant's categories and active products stored on the published storefront configuration at publish or payment time, and the only catalog the public storefront reads.
-_Avoid_: Live catalog, catalog cache, published products
-
-### Catalog and pricing
-
-**Product**:
-A saleable item or service offering belonging to a tenant, defined with an integer base price in Indonesian Rupiah and a lifecycle status of Active, Draft, or Archived.
-_Avoid_: Menu item, article, inventory item
-
-**Product Category**:
-An ordered grouping for products within a tenant's catalog.
-_Avoid_: Department, menu section, collection, category
-
-**Product Variant**:
-A customizable group of options for a product, such as Size, Ice Level, or Storage Capacity.
-_Avoid_: Option group, attribute
-
-**Variant Option**:
-A single choice within a product variant that carries an integer price modifier in Indonesian Rupiah.
-_Avoid_: Option value, modifier choice
-
-**Price Modifier**:
-A positive or negative integer delta in Indonesian Rupiah applied to a product's base price when a visitor selects a variant option.
-_Avoid_: Surcharge, extra cost, variant price
-
-### Cart and orders
-
-**Cart**:
-A client-side collection of line items selected by a visitor for purchase, scoped to a specific tenant.
-_Avoid_: Basket, shopping bag
-
-**Cart Line Item**:
-A specific product entry in the cart with its chosen variant options, addons, quantity, custom notes, and calculated subtotal.
-_Avoid_: Order item, cart entry
-
-**Fulfillment Mode**:
-The method by which a customer receives a direct order: Dine-in, Takeaway, Pickup, or Delivery.
-_Avoid_: Shipping method, order type
-
-**Order Summary**:
-A structured text payload itemizing cart line items, selected options, customer details, and transaction intent instructions for WhatsApp click-to-chat dispatch.
-_Avoid_: Receipt, WhatsApp message, checkout payload
-
-**Order**:
-A tracked customer purchase, booking, or inquiry recorded in a tenant's workspace, planned for version 2.
-_Avoid_: Customer order, billing order
-
-### Subscription and billing
-
-**Subscription Tier**:
-A paid or custom tenant service plan level determining storefront capabilities and catalog limits: Starter, Growth, Scale, or Enterprise.
-_Avoid_: Basic, Professional, Package, package tier, free trial, instant, instant template, pro basic, pro advanced
-
-**Subscription Payment**:
-A merchant payment transaction to MeracikWeb to activate or upgrade a subscription tier, or to renew a custom domain.
-_Avoid_: Billing order, plan order, payout
-
-### Localization
-
-**Platform UI**:
-The interface text across the marketing site, onboarding flow, authentication screens, and merchant dashboard, owned and translated by MeracikWeb.
-_Avoid_: App copy, admin text
-
-**Storefront Chrome**:
-The shared interface labels, navigation buttons, and checkout controls rendered on every storefront, owned by MeracikWeb and localized independently of merchant-entered catalog data.
-_Avoid_: Theme text, template copy
-
-**Merchant Content**:
-The business-specific text entered by a merchant for a tenant, such as business descriptions, product names, category labels, and custom notes, displayed as authored by the tenant.
-_Avoid_: User content, catalog copy
-
-### Analytics
-
-**Analytics Event**:
-A recorded interaction on a storefront, identified by tenant, event name, and timestamp.
-_Avoid_: Tracking event, signal, hit, beacon
-
-**Visitor Hash**:
-A non-reversible server-side identifier derived from IP, user agent, tenant ID, and a secret salt, rotating daily at midnight in the tenant timezone. It is not a persistent identity.
-_Avoid_: Visitor ID, fingerprint, session ID
-
-**Acquisition**:
-The traffic source and campaign metadata captured from UTM parameters and the HTTP Referer header on a storefront visit.
-_Avoid_: Referrer, source, attribution
+| Istilah produk             | Istilah kode                      | Definisi                                                                                                        | Hindari                       | Status                                  |
+| :------------------------- | :-------------------------------- | :-------------------------------------------------------------------------------------------------------------- | :---------------------------- | :-------------------------------------- |
+| Data Privat                | kolom privat website              | Data yang tidak pernah bisa dibaca publik: email pembuat, hash perangkat/IP, penanda internal, pengajuan domain | Metadata (untuk data pribadi) | target `v1.2.0`+                        |
+| Zona Waktu Website         | `Tenant Timezone`                 | `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA), atau `Asia/Jayapura` (WIT)                                        | UTC+7                         | ada                                     |
+| Pengenal Pengunjung Anonim | `Visitor Hash`                    | Hash pengunjung storefront yang berganti harian                                                                 | Visitor ID                    | ada                                     |
+| Event Analitik             | `Analytics Event`                 | `page_view`, `product_click`, `cart_add`, `checkout_start`, `checkout_complete`                                 | —                             | ada                                     |
+| Batas Permintaan           | `Rate Limit` (`checkRateLimit()`) | Pembatasan jumlah permintaan per kunci dalam jendela waktu                                                      | Throttle                      | ada, kunci generate berubah di `v1.2.0` |

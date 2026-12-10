@@ -1,8 +1,19 @@
 ## Agent skills
 
-### Roadmap, development rules, and release briefs
+### Product blueprint, roadmap, and development rules
 
-Product direction, numeric versioning (`vX.Y.Z`, no codenames), quality gates, and the release flow live in `docs/versioning.md`. The mandatory development SOP lives in `docs/aturan-pengembangan.md`. Both are written in Indonesian and bind every agent. Each release is executed from its brief `docs/v<MAJOR>.<MINOR>/agent-prompt-vX.Y.Z.md` against its design `docs/v<MAJOR>.<MINOR>/vX.Y.Z-design.md`. The current family is `v1.1` (`docs/v1.1/blueprint.md`). Verification is local-first: see `docs/menjalankan-lokal.md`. Never start a release whose design is not marked approved by the owner.
+Read these before any work. They are written in Indonesian and bind every agent:
+
+- `docs/blueprint.md`: the product blueprint, the single source of truth for product behavior. If code and blueprint disagree, the code is changed, unless the owner first updates the blueprint.
+- `docs/roadmap.md`: release order, versioning rules (`vX.Y.Z`, no codenames), the decision log, and prohibited legacy patterns.
+- `docs/findings.md`: the index of every development finding (`F-xx`). Record new findings there, never in the roadmap, in the same commit as the fix or the document that describes it.
+- `docs/aturan-pengembangan.md`: the mandatory development SOP, including parallel-agent rules, quality gates, and the local-first release flow.
+
+Each release is executed from its agent brief `docs/rilis/agent-prompt-vX.Y.Z.md` and its design `docs/rilis/vX.Y.Z-design.md`. Phase 0 of every brief is read-only and ends in a mandatory STOP. Never change code before the owner approves the Phase 0 report. Verification is local-first: see `docs/menjalankan-lokal.md`.
+
+### Privacy
+
+Any new personal data must follow `docs/retensi-data.md` and be recorded there in the same PR. The public privacy policy draft is `docs/kebijakan-privasi.md`.
 
 ### Issue tracker
 
@@ -14,7 +25,7 @@ Canonical roles: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-hum
 
 ### Domain docs
 
-Single-context layout (`GLOSSARY.md` + `docs/adr/` at the repo root). See `docs/agents/domain.md`.
+`GLOSSARY.md` at the repo root maps product terms (Indonesian) to code terms. Architecture and product decisions are recorded in the decision log of `docs/roadmap.md`. See `docs/agents/domain.md`.
 
 ### Next.js docs
 
@@ -27,6 +38,10 @@ Consult `CODING_STANDARDS.md` before writing or modifying components, Server Act
 ### Testing standards
 
 Consult `docs/TESTING_STANDARDS.md` before writing or modifying unit, integration, or browser component tests.
+
+### Background research
+
+`docs/research/` holds technical research notes. They are background only; some cite ADRs that were removed on 2026-12-10. The blueprint, roadmap, and coding standards override them.
 
 ### Worktrees
 

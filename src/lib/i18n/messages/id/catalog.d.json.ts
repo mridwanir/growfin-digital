@@ -462,5 +462,13 @@ declare const messages: {
     subtitle: 'Kelola harga produk, stok, kategori, dan status katalog.'
     title: 'Produk'
   }
+  gating: {
+    lockedHint: '{subject}: tersedia di paket {plan} ke atas'
+    planRequiredMarketplace: 'Galeri foto, spesifikasi, dan selisih harga varian tersedia di paket {plan} ke atas.'
+    planRequiredPromo: 'Harga coret tersedia di paket {plan} ke atas.'
+    showcaseHint: '{subject}: fitur pameran, tersedia di paket {plan} ke atas'
+    subjectGallery: 'Foto galeri tambahan'
+    subjectVariantPrice: 'Selisih harga varian'
+  }
 }
 export default messages

@@ -24,6 +24,11 @@ export {
   ExportCatalogDialog,
   type ExportCatalogDialogProps,
 } from './products/export-catalog-dialog'
+export {
+  type FeatureAccessState,
+  type ProductFeatureAccess,
+  resolveProductFeatureAccess,
+} from './products/feature-access'
 export { KpiSummaryRow, type KpiSummaryRowProps } from './products/kpi-summary-row'
 export { MediaGalleryField, type MediaGalleryFieldProps } from './products/media-gallery-field'
 export {

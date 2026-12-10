@@ -8,6 +8,8 @@ import type {
   UpdateProductInput,
 } from './types'
 import type { Tenant } from '@/features/auth/server'
+import type { GateProduct, RestrictedProductField } from '@/features/billing'
+import type { AppLocale } from '@/lib/i18n/locales'
 import type { LocaleTranslator } from '@/lib/i18n/messages'
 
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
@@ -16,7 +18,13 @@ import { z } from 'zod'
 
 import { db } from '@/db'
 import { categories, products, productVariants, variantOptions } from '@/db/schema/catalog'
-import { canCreateCategory, canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
+import {
+  canCreateCategory,
+  canCreateProduct,
+  findRestrictedProductWrites,
+  getMinimumTierForFeature,
+  resolveTenantEntitlements,
+} from '@/features/billing'
 import { createLocaleTranslator } from '@/lib/i18n/messages'
 import {
   ActionServerError,
@@ -107,6 +115,69 @@ async function verifyCategoryBelongsToTenant(
     .where(and(eq(categories.id, categoryId), eq(categories.organizationId, tenantId)))
     .limit(1)
   return Boolean(cat)
+}
+
+/**
+ * Rejects writes of plan-restricted product fields (G4). Values that the product already has are
+ * allowed, so data from a Trial showcase stays dormant and the edit form keeps working.
+ */
+function rejectRestrictedProductWrites(
+  violations: RestrictedProductField[],
+  locale: AppLocale,
+): void {
+  if (violations.length === 0) return
+  const t = createLocaleTranslator(locale, 'catalog')
+  const tBilling = createLocaleTranslator(locale, 'billing')
+  const promoPlan = tBilling(`tierBadges.${getMinimumTierForFeature('promo') ?? 'pro_basic'}`)
+  const marketplacePlan = tBilling(
+    `tierBadges.${getMinimumTierForFeature('marketplaceCatalog') ?? 'pro_advanced'}`,
+  )
+  const promoMessage = t('gating.planRequiredPromo', { plan: promoPlan })
+  const marketplaceMessage = t('gating.planRequiredMarketplace', { plan: marketplacePlan })
+  const errors: Record<string, { _errors: string[] }> = {}
+  for (const field of violations) {
+    if (field === 'originalPrice') {
+      errors.originalPrice = { _errors: [promoMessage] }
+    } else if (field === 'variantPriceModifier') {
+      errors.variants = { _errors: [marketplaceMessage] }
+    } else {
+      errors[field] = { _errors: [marketplaceMessage] }
+    }
+  }
+  returnValidationErrors(
+    z.object({
+      imageGallery: z.array(z.string()),
+      originalPrice: z.number().nullable(),
+      specifications: z.array(z.unknown()),
+      variants: z.array(z.unknown()),
+    }),
+    errors,
+  )
+}
+
+async function loadGateVariants(tx: DbTx, productId: string): Promise<GateProduct['variants']> {
+  const variantRows = await tx
+    .select({ id: productVariants.id, name: productVariants.name })
+    .from(productVariants)
+    .where(eq(productVariants.productId, productId))
+  if (variantRows.length === 0) return []
+  const optionRows = await tx
+    .select({
+      label: variantOptions.label,
+      priceModifier: variantOptions.priceModifier,
+      variantId: variantOptions.variantId,
+    })
+    .from(variantOptions)
+    .where(
+      inArray(
+        variantOptions.variantId,
+        variantRows.map(row => row.id),
+      ),
+    )
+  return variantRows.map(row => ({
+    name: row.name,
+    options: optionRows.filter(option => option.variantId === row.id),
+  }))
 }
 
 function assignProductScalarFields(
@@ -431,6 +502,11 @@ export const createProductAction = tenantActionClient
       )
     }
 
+    rejectRestrictedProductWrites(
+      findRestrictedProductWrites(parsedInput, null, entitlements.capabilities.features),
+      ctx.locale,
+    )
+
     let txResult: { missingCategory: true } | { missingCategory: false; productId: string }
     try {
       txResult = await db.transaction(async tx => {
@@ -515,6 +591,7 @@ export const updateProductAction = tenantActionClient
       | { kind: 'invalid_original_price' }
       | { kind: 'missing_category' }
       | { kind: 'not_found' }
+      | { kind: 'restricted'; violations: RestrictedProductField[] }
       | {
           after: typeof products.$inferSelect
           before: typeof products.$inferSelect
@@ -532,6 +609,22 @@ export const updateProductAction = tenantActionClient
 
         if (!existing) {
           return { kind: 'not_found' as const }
+        }
+
+        const features = resolveTenantEntitlements(ctx.tenant).capabilities.features
+        const violations = findRestrictedProductWrites(
+          parsedInput,
+          {
+            ...existing,
+            variants:
+              parsedInput.variants === undefined || features.marketplaceCatalog
+                ? []
+                : await loadGateVariants(tx, existing.id),
+          },
+          features,
+        )
+        if (violations.length > 0) {
+          return { kind: 'restricted' as const, violations }
         }
 
         const effectiveBasePrice =
@@ -587,6 +680,10 @@ export const updateProductAction = tenantActionClient
     }
 
     if (txResult.kind === 'not_found') {
+      throw new ActionServerError(t('errors.productNotFound'))
+    }
+    if (txResult.kind === 'restricted') {
+      rejectRestrictedProductWrites(txResult.violations, ctx.locale)
       throw new ActionServerError(t('errors.productNotFound'))
     }
     if (txResult.kind === 'invalid_original_price') {

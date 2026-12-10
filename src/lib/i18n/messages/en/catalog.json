@@ -458,5 +458,13 @@
     "selectedCount": "{count} selected",
     "subtitle": "Manage product pricing, inventory, categories, and catalog status.",
     "title": "Products"
+  },
+  "gating": {
+    "lockedHint": "{subject}: available on {plan} and above",
+    "planRequiredMarketplace": "Photo gallery, specifications, and variant price differences are available on {plan} and above.",
+    "planRequiredPromo": "Compare-at pricing is available on {plan} and above.",
+    "showcaseHint": "{subject}: showcase feature, available on {plan} and above",
+    "subjectGallery": "Additional gallery photos",
+    "subjectVariantPrice": "Variant price difference"
   }
 }

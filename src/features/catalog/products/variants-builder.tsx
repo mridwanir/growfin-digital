@@ -18,6 +18,8 @@ import {
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 
+import { useIsFeatureLocked } from './feature-access-context'
+import { FeatureAccessHint } from './feature-access-hint'
 import { createEmptyVariantDraft, createEmptyVariantOptionDraft } from './use-product-form'
 
 export interface VariantsBuilderProps {
@@ -64,6 +66,7 @@ function VariantOptionRow({
 }: VariantOptionRowProps) {
   const tCatalog = useTranslations('catalog')
   const [priceDraft, setPriceDraft] = useState<string | null>(null)
+  const priceLocked = useIsFeatureLocked('marketplaceCatalog')
 
   const optionInputId = `${groupId}-option-${optionKey}-label`
   const optionErrorId = `${groupId}-option-${optionKey}-label-error`
@@ -138,7 +141,7 @@ function VariantOptionRow({
                   aria-describedby={isPriceInvalid ? priceErrorId : undefined}
                   aria-invalid={isPriceInvalid ? true : undefined}
                   className="tabular-nums"
-                  disabled={disabled}
+                  disabled={disabled || priceLocked}
                   id={priceInputId}
                   inputMode="text"
                   name={priceField.name}
@@ -484,6 +487,11 @@ export function VariantsBuilder({ disabled = false, form }: VariantsBuilderProps
                 }}
               />
             ))}
+
+            <FeatureAccessHint
+              feature="marketplaceCatalog"
+              subject={tCatalog('gating.subjectVariantPrice')}
+            />
 
             <FieldError errors={variantsField.state.meta.errors} />
 

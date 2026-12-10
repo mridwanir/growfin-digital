@@ -39,7 +39,7 @@ let tenantFixture: TestTenantFixture
 beforeAll(async () => {
   tenantFixture = await createTestTenant({
     name: 'Media & Variants Test Store',
-    packageTier: 'pro_basic',
+    packageTier: 'pro_advanced',
     status: 'published',
     userId: merchantUserId,
   })

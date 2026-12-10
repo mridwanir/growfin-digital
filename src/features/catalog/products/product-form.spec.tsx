@@ -105,6 +105,7 @@ async function renderForm(
       <div className="bg-page p-6">
         <ProductForm
           categories={props.categories ?? mockCategories}
+          featureAccess={props.featureAccess}
           initialProduct={props.initialProduct}
           mode={props.mode ?? 'create'}
           tenantTransactionIntent={props.tenantTransactionIntent ?? 'direct_order'}
@@ -741,5 +742,47 @@ describe('ProductForm', () => {
         ],
       }),
     )
+  })
+
+  it('g9: locks compare-at price, specifications, and price differences on Instan and names the plan', async () => {
+    await renderForm({
+      initialProduct: createMockProduct(),
+      mode: 'edit',
+      featureAccess: {
+        marketplaceCatalog: 'locked',
+        planLabels: { marketplaceCatalog: 'Pro Advanced', promo: 'Pro Basic' },
+        promo: 'locked',
+      },
+    })
+
+    await expect.element(page.getByLabelText(/compare-at price/i)).toBeDisabled()
+    await expect
+      .element(page.getByText('Compare-at price: available on Pro Basic and above'))
+      .toBeVisible()
+    await expect
+      .element(page.getByText('Additional gallery photos: available on Pro Advanced and above'))
+      .toBeVisible()
+    await expect
+      .element(page.getByText('Variant price difference: available on Pro Advanced and above'))
+      .toBeVisible()
+    await expect.element(page.getByLabelText('Price modifier').first()).toBeDisabled()
+  })
+
+  it('g9: Trial shows the same fields enabled with a showcase hint', async () => {
+    await renderForm({
+      mode: 'create',
+      featureAccess: {
+        marketplaceCatalog: 'showcase',
+        planLabels: { marketplaceCatalog: 'Pro Advanced', promo: 'Pro Basic' },
+        promo: 'showcase',
+      },
+    })
+
+    await expect.element(page.getByLabelText(/compare-at price/i)).toBeEnabled()
+    await expect
+      .element(
+        page.getByText('Compare-at price: showcase feature, available on Pro Basic and above'),
+      )
+      .toBeVisible()
   })
 })

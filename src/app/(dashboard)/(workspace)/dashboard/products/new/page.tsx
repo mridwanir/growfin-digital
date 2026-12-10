@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from 'next-intl'
 
 import { requireActiveTenantContext } from '@/features/auth/server'
 import { canCreateProduct, resolveTenantEntitlements } from '@/features/billing'
-import { ProductCapacityGate, ProductForm } from '@/features/catalog'
+import { ProductCapacityGate, ProductForm, resolveProductFeatureAccess } from '@/features/catalog'
 import { getTenantCatalogCounts, getTenantCategories } from '@/features/catalog/server'
 import { getMessagesForLocale } from '@/lib/i18n/messages'
 import { getPlatformRequestLocale } from '@/lib/i18n/server'
@@ -44,6 +44,7 @@ export default async function NewProductPage() {
                 discardDialog: messages.catalog.discardDialog,
                 errors: messages.catalog.errors,
                 form: messages.catalog.form,
+                gating: messages.catalog.gating,
                 mediaGallery: messages.catalog.mediaGallery,
                 product: messages.catalog.product,
                 validation: messages.catalog.validation,
@@ -65,6 +66,7 @@ export default async function NewProductPage() {
       ) : (
         <ProductForm
           categories={categories ?? []}
+          featureAccess={resolveProductFeatureAccess(entitlements, messages.billing.tierBadges)}
           mode="create"
           tenantTransactionIntent={tenant.transactionIntent ?? 'direct_order'}
         />

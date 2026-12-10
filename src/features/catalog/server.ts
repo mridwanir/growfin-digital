@@ -1,13 +1,14 @@
 import 'server-only'
 
 export {
-  bulkDeleteProductsAction,
+  archiveProductCategoryAction,
+  archiveProductsAction,
   bulkUpdateProductsAction,
   createProductAction,
   createProductCategoryAction,
-  deleteProductAction,
-  deleteProductCategoryAction,
   reorderProductCategoriesAction,
+  restoreProductCategoryAction,
+  restoreProductsAction,
   updateProductAction,
   updateProductCategoryAction,
   updateStockAction,

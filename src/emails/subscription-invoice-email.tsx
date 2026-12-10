@@ -223,7 +223,7 @@ SubscriptionInvoiceEmail.PreviewProps = {
   businessName: 'Kopi Senja',
   locale: 'id',
   orderId: 'ORD-PREVIEW-001',
-  packageTier: 'starter',
+  packageTier: 'instan',
   paidAt: new Date('2026-03-15T17:30:00.000Z'),
   paymentMethod: 'QRIS',
   siteUrl: 'https://kopi-senja.meracikweb.id',

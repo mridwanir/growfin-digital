@@ -5,7 +5,7 @@ import type { Category } from '@/db/schema/catalog'
 import type { StorefrontConfig } from '@/db/schema/storefront'
 import type { AppLocale } from '@/lib/i18n/locales'
 
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or } from 'drizzle-orm'
 import { cacheLife, cacheTag } from 'next/cache'
 import crypto from 'node:crypto'
 import { cache } from 'react'
@@ -99,7 +99,7 @@ export const getStorefrontDataBySlug = cache(
       db
         .select()
         .from(categories)
-        .where(eq(categories.organizationId, tenant.id))
+        .where(and(eq(categories.organizationId, tenant.id), isNull(categories.archivedAt)))
         .orderBy(categories.sortOrder),
       db
         .select()
@@ -136,7 +136,9 @@ export const getStorefrontDataBySlug = cache(
           updatedAt: new Date(),
         }
 
-    const productsWithVariants = await loadProductsWithVariants(tenantProducts)
+    const productsWithVariants = await loadProductsWithVariants(
+      detachArchivedCategories(tenantProducts, tenantCategories),
+    )
 
     return {
       categories: tenantCategories,
@@ -146,6 +148,22 @@ export const getStorefrontDataBySlug = cache(
     }
   },
 )
+
+/**
+ * Products keep their `category_id` when a category is archived. The storefront shows them without
+ * a category group, so the reference to a category that is not loaded is dropped here.
+ */
+function detachArchivedCategories(
+  tenantProducts: (typeof products.$inferSelect)[],
+  activeCategories: Pick<Category, 'id'>[],
+): (typeof products.$inferSelect)[] {
+  const activeIds = new Set(activeCategories.map(category => category.id))
+  return tenantProducts.map(product =>
+    product.categoryId !== null && !activeIds.has(product.categoryId)
+      ? { ...product, categoryId: null }
+      : product,
+  )
+}
 
 async function loadProductsWithVariants(
   tenantProducts: (typeof products.$inferSelect)[],
@@ -158,7 +176,9 @@ async function loadProductsWithVariants(
     variantsList = await db
       .select()
       .from(productVariants)
-      .where(inArray(productVariants.productId, productIds))
+      .where(
+        and(inArray(productVariants.productId, productIds), isNull(productVariants.archivedAt)),
+      )
 
     const variantIds = variantsList.map(v => v.id)
     if (variantIds.length > 0) {
@@ -249,7 +269,7 @@ export const getStorefrontDraftDataBySlug = cache(
       db
         .select()
         .from(categories)
-        .where(eq(categories.organizationId, tenant.id))
+        .where(and(eq(categories.organizationId, tenant.id), isNull(categories.archivedAt)))
         .orderBy(categories.sortOrder),
       db
         .select()
@@ -295,7 +315,9 @@ export const getStorefrontDraftDataBySlug = cache(
         ? false
         : !areStorefrontConfigsEquivalent(draftConfig, publishedConfig)
 
-    const productsWithVariants = await loadProductsWithVariants(tenantProducts)
+    const productsWithVariants = await loadProductsWithVariants(
+      detachArchivedCategories(tenantProducts, tenantCategories),
+    )
 
     return {
       categories: tenantCategories,

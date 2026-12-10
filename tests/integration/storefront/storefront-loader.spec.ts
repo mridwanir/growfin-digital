@@ -10,14 +10,14 @@ import { storefrontConfigs } from '@/db/schema/storefront'
 import { normalizeStorefrontBlocks } from '@/features/storefront'
 import { getStorefrontDataBySlug, getStorefrontDraftDataBySlug } from '@/features/storefront/server'
 
-import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cleanupTenantRecords, createTestTenant } from '../../fixtures/tenant-fixture'
 
 describe('Storefront Loader & Config Integration (Ticket 04)', () => {
   const createdTenantIds: string[] = []
 
   afterAll(async () => {
     for (const id of createdTenantIds) {
-      await db.delete(tenants).where(eq(tenants.id, id))
+      await cleanupTenantRecords(id)
     }
   })
 

@@ -20,7 +20,6 @@ import {
 } from '@/components/ui/table'
 import {
   DEFAULT_VERIFY_POLL_INTERVAL_MS,
-  PLAN_DEFINITIONS,
   resolveTenantEntitlements,
   SubscriptionPlanGrid,
   toTenantEntitlementInput,
@@ -145,10 +144,7 @@ export function PlanBillingTab({
   const tzAbbr = getTimeZoneAbbreviation(tenant.timeZone)
   const entitlementInput = toTenantEntitlementInput(tenant)
   const entitlements = resolveTenantEntitlements(entitlementInput)
-  const currentPlanName =
-    entitlements.isDraftPreview || !entitlements.tier
-      ? t('tiers.draft')
-      : PLAN_DEFINITIONS[entitlements.tier].name
+  const currentPlanName = t(`tierBadges.${entitlements.tier}`)
 
   const formattedExpiryDate = tenant.siteActiveUntil
     ? formatter.dateTime(tenant.siteActiveUntil, {
@@ -165,10 +161,10 @@ export function PlanBillingTab({
         ? entitlements.isPlanExpired
           ? t('planBilling.validityExpiredOn', { date: formattedExpiryDate })
           : t('planBilling.expiresOn', { date: formattedExpiryDate })
-        : t('planBilling.lifetime')
+        : t('planBilling.validityForever')
 
-  const maxProducts = entitlements.capabilities.maxProducts
-  const maxCategories = entitlements.capabilities.maxCategories
+  const maxProducts = entitlements.capabilities.limits.maxProducts
+  const maxCategories = entitlements.capabilities.limits.maxCategories
 
   return (
     <div className="flex flex-col gap-6">
@@ -373,8 +369,7 @@ export function PlanBillingTab({
                     month: 'short',
                     year: 'numeric',
                   })
-                  const planName =
-                    PLAN_DEFINITIONS[payment.snapshotTier]?.name ?? payment.snapshotTier
+                  const planName = t(`tierBadges.${payment.snapshotTier}`)
 
                   return (
                     <TableRow key={payment.id} className="text-primary hover:bg-transparent">

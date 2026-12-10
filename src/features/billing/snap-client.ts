@@ -1,8 +1,6 @@
-import type { SubscriptionTier } from './plans'
+import type { SelfServeSubscriptionTier } from './plans'
 
 import { z } from 'zod'
-
-export type SelfServeSubscriptionTier = Exclude<SubscriptionTier, 'enterprise'>
 
 export interface MidtransSnapCallbacks {
   onClose?: () => void

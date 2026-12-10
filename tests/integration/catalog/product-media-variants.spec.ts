@@ -1,8 +1,5 @@
-import type { DeleteObjectCommand } from '@aws-sdk/client-s3'
-
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
-import { S3Client } from '@aws-sdk/client-s3'
 import { asc, eq } from 'drizzle-orm'
 import crypto from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +13,7 @@ import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cloudinaryMock, resetCloudinaryMock } from '../msw/handlers'
 
 const mockCookieStore = {
   delete: vi.fn(),
@@ -30,8 +28,22 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
 
-const ENDPOINT = process.env.AWS_ENDPOINT_URL_S3?.replace(/\/+$/, '') || 'https://s3.test.example'
-const BUCKET = process.env.AWS_BUCKET_NAME || 'growfin-media'
+const CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME ?? 'test-cloud'
+const UPLOAD_PREFIX = process.env.CLOUDINARY_UPLOAD_PREFIX ?? 'meracikweb'
+
+/**
+ * Cloudinary `public_id` of a tenant product asset: `<prefix>/tenants/<id>/products/<name>`.
+ */
+function assetKey(tenantId: string, name: string): string {
+  return `${UPLOAD_PREFIX}/tenants/${tenantId}/products/${name}`
+}
+
+/**
+ * Delivery URL the adapter stores for a managed asset.
+ */
+function assetUrl(key: string): string {
+  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto/q_auto/v1/${key}.webp`
+}
 
 const merchantUserId = crypto.randomUUID()
 let tenantFixture: TestTenantFixture
@@ -39,7 +51,7 @@ let tenantFixture: TestTenantFixture
 beforeAll(async () => {
   tenantFixture = await createTestTenant({
     name: 'Media & Variants Test Store',
-    packageTier: 'growth',
+    packageTier: 'pro_advanced',
     status: 'published',
     userId: merchantUserId,
   })
@@ -50,83 +62,67 @@ afterAll(async () => {
   await db.delete(user).where(eq(user.id, merchantUserId))
 })
 
-describe('Product media swapping, deferred S3 cleanup, and atomic variant replacement', () => {
+describe('Product media swapping, deferred storage cleanup, and atomic variant replacement', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetCloudinaryMock()
     mockCookieStore.get.mockImplementation((name: string) =>
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )
   })
 
-  it('swaps primary photo and deletes only removed managed S3 keys after updateProductAction commits', async () => {
-    const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
+  it('swaps primary photo and deletes only removed managed storage keys after updateProductAction commits', async () => {
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({
+        activeOrganizationId: tenantFixture.tenantId,
+        userId: merchantUserId,
+      }),
+    )
 
-    try {
-      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-        createMerchantSession({
-          activeOrganizationId: tenantFixture.tenantId,
-          userId: merchantUserId,
-        }),
-      )
+    const primaryOldKey = assetKey(tenantFixture.tenantId, 'old-primary')
+    const gallery1Key = assetKey(tenantFixture.tenantId, 'gallery-1')
+    const gallery2Key = assetKey(tenantFixture.tenantId, 'gallery-2')
+    const externalUrl = 'https://images.unsplash.com/photo-coffee.jpg'
 
-      const primaryOldKey = `uploads/${tenantFixture.tenantId}/products/old-primary.webp`
-      const gallery1Key = `uploads/${tenantFixture.tenantId}/products/gallery-1.webp`
-      const gallery2Key = `uploads/${tenantFixture.tenantId}/products/gallery-2.webp`
-      const externalUrl = 'https://images.unsplash.com/photo-coffee.jpg'
+    const created = await createProductAction({
+      name: 'Signature Pour Over',
+      basePrice: 38000,
+      imageGallery: [assetUrl(gallery1Key), assetUrl(gallery2Key), externalUrl],
+      imageStorageKey: primaryOldKey,
+      imageUrl: assetUrl(primaryOldKey),
+      status: 'active',
+    })
 
-      const created = await createProductAction({
-        name: 'Signature Pour Over',
-        basePrice: 38000,
-        imageStorageKey: primaryOldKey,
-        imageUrl: `${ENDPOINT}/${BUCKET}/${primaryOldKey}`,
-        status: 'active',
-        imageGallery: [
-          `${ENDPOINT}/${BUCKET}/${gallery1Key}`,
-          `${ENDPOINT}/${BUCKET}/${gallery2Key}`,
-          externalUrl,
-        ],
-      })
+    expect(created.data).toBeDefined()
+    if (created.data === undefined) return
 
-      expect(created.data).toBeDefined()
-      if (created.data === undefined) return
+    // Swap gallery-1 into primary (imageStorageKey: null as produced by MediaGalleryField for saved gallery items)
+    // and keep all photos -> zero deletions
+    const swappedWithoutDelete = await updateProductAction({
+      imageGallery: [assetUrl(primaryOldKey), assetUrl(gallery2Key), externalUrl],
+      imageStorageKey: null,
+      imageUrl: assetUrl(gallery1Key),
+      productId: created.data.id,
+    })
 
-      // Swap gallery-1 into primary (imageStorageKey: null as produced by MediaGalleryField for saved gallery items)
-      // and keep all photos -> zero S3 deletions
-      const swappedWithoutDelete = await updateProductAction({
-        imageStorageKey: null,
-        imageUrl: `${ENDPOINT}/${BUCKET}/${gallery1Key}`,
-        productId: created.data.id,
-        imageGallery: [
-          `${ENDPOINT}/${BUCKET}/${primaryOldKey}`,
-          `${ENDPOINT}/${BUCKET}/${gallery2Key}`,
-          externalUrl,
-        ],
-      })
+    expect(swappedWithoutDelete.data).toBeDefined()
+    expect(cloudinaryMock.destroys).toHaveLength(0)
 
-      expect(swappedWithoutDelete.data).toBeDefined()
-      expect(sendSpy).not.toHaveBeenCalled()
+    // Now remove old-primary and keep gallery-1 (primary), gallery-2, and externalUrl -> deletes ONLY old-primary
+    const removedOldPrimary = await updateProductAction({
+      imageGallery: [assetUrl(gallery2Key), externalUrl],
+      imageStorageKey: null,
+      imageUrl: assetUrl(gallery1Key),
+      productId: created.data.id,
+    })
 
-      // Now remove old-primary and keep gallery-1 (primary), gallery-2, and externalUrl -> deletes ONLY old-primary
-      const removedOldPrimary = await updateProductAction({
-        imageGallery: [`${ENDPOINT}/${BUCKET}/${gallery2Key}`, externalUrl],
-        imageStorageKey: null,
-        imageUrl: `${ENDPOINT}/${BUCKET}/${gallery1Key}`,
-        productId: created.data.id,
-      })
+    expect(removedOldPrimary.data).toBeDefined()
+    if (removedOldPrimary.data === undefined) return
+    expect(removedOldPrimary.data.imageUrl).toBe(assetUrl(gallery1Key))
+    expect(removedOldPrimary.data.imageGallery).toEqual([assetUrl(gallery2Key), externalUrl])
 
-      expect(removedOldPrimary.data).toBeDefined()
-      if (removedOldPrimary.data === undefined) return
-      expect(removedOldPrimary.data.imageUrl).toBe(`${ENDPOINT}/${BUCKET}/${gallery1Key}`)
-      expect(removedOldPrimary.data.imageGallery).toEqual([
-        `${ENDPOINT}/${BUCKET}/${gallery2Key}`,
-        externalUrl,
-      ])
-
-      expect(sendSpy).toHaveBeenCalledTimes(1)
-      expect((sendSpy.mock.calls[0]?.[0] as DeleteObjectCommand).input.Key).toBe(primaryOldKey)
-    } finally {
-      sendSpy.mockRestore()
-    }
+    expect(cloudinaryMock.destroys).toHaveLength(1)
+    expect(cloudinaryMock.destroys[0]?.publicId).toBe(primaryOldKey)
   })
 
   it('replaces variant groups and negative/zero/positive priceModifier options atomically inside db.transaction', async () => {
@@ -227,13 +223,15 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       required: false,
     })
 
-    // Confirm old variant rows were deleted from DB (no orphans)
+    // A5 (v1.1.0): old variant rows are archived, never deleted; only new rows are active.
     const dbVariants = await db
       .select()
       .from(productVariants)
       .where(eq(productVariants.productId, created.data.id))
-    expect(dbVariants).toHaveLength(2)
-    expect(dbVariants.some(v => oldVariantIds.includes(v.id))).toBe(false)
+    expect(dbVariants).toHaveLength(oldVariantIds.length + 2)
+    const archivedIds = dbVariants.filter(v => v.archivedAt !== null).map(v => v.id)
+    expect(archivedIds.toSorted()).toEqual(oldVariantIds.toSorted())
+    expect(dbVariants.filter(v => v.archivedAt === null)).toHaveLength(2)
 
     const cupOptions = await db
       .select()
@@ -246,7 +244,7 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       { label: 'Large', priceModifier: 5000 },
     ])
 
-    // Clearing all variants via variants: [] removes all variant rows cleanly
+    // Clearing all variants via variants: [] archives every variant row, none stay active
     const cleared = await updateProductAction({ productId: created.data.id, variants: [] })
     expect(cleared.data).toBeDefined()
     if (cleared.data === undefined) return
@@ -256,6 +254,7 @@ describe('Product media swapping, deferred S3 cleanup, and atomic variant replac
       .select()
       .from(productVariants)
       .where(eq(productVariants.productId, created.data.id))
-    expect(remainingDbVariants).toHaveLength(0)
+    expect(remainingDbVariants).toHaveLength(oldVariantIds.length + 2)
+    expect(remainingDbVariants.every(v => v.archivedAt !== null)).toBe(true)
   })
 })

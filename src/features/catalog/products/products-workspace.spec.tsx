@@ -10,7 +10,7 @@ import { page, userEvent } from 'vitest/browser'
 
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
-import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
+import { archiveProductsAction } from '../actions'
 import { ProductsWorkspace } from './products-workspace'
 
 import '@/styles/globals.css'
@@ -27,9 +27,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('../actions', () => ({
-  bulkDeleteProductsAction: vi.fn(),
+  archiveProductsAction: vi.fn(),
   bulkUpdateProductsAction: vi.fn(),
-  deleteProductAction: vi.fn(),
   updateStockAction: vi.fn(),
 }))
 
@@ -404,9 +403,9 @@ describe('ProductsWorkspace', () => {
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
 
     await page.getByRole('button', { name: 'Actions for Kopi Aren' }).click()
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('menuitem', { name: 'Archive' }).click()
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
-    await expect.element(page.getByText('Delete "Kopi Aren"?')).toBeVisible()
+    await expect.element(page.getByText('Archive "Kopi Aren"?')).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
     // Clicking non-interactive cell navigates to edit
@@ -465,11 +464,9 @@ describe('ProductsWorkspace', () => {
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('opens DeleteProductsDialog from BulkActionsBar and row Actions menu with warning copy', async () => {
-    const mockDeleteSingle = vi.mocked(deleteProductAction)
-    const mockBulkDelete = vi.mocked(bulkDeleteProductsAction)
-    mockDeleteSingle.mockResolvedValue({ data: { success: true } })
-    mockBulkDelete.mockResolvedValue({ data: { deletedCount: 2 } })
+  it('opens ArchiveProductsDialog from BulkActionsBar and row Actions menu with warning copy', async () => {
+    const mockArchive = vi.mocked(archiveProductsAction)
+    mockArchive.mockResolvedValue({ data: { updatedCount: 2 } })
 
     const productA = createProduct({
       id: '11111111-1111-4111-8111-111111111111',
@@ -485,44 +482,44 @@ describe('ProductsWorkspace', () => {
       maxProducts: 20,
     })
 
-    // Row Actions -> Delete opens single DeleteProductsDialog
+    // Row Actions -> Delete opens single ArchiveProductsDialog
     await page.getByRole('button', { name: 'Actions for Kopi Tubruk' }).click()
-    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('menuitem', { name: 'Archive' }).click()
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
-    await expect.element(page.getByText('Delete "Kopi Tubruk"?')).toBeVisible()
+    await expect.element(page.getByText('Archive "Kopi Tubruk"?')).toBeVisible()
     await expect
       .element(
         page.getByText(
-          'This permanently removes this product and its variant options from your catalog and storefront.',
+          'This product will be hidden from your storefront and stop counting toward your plan limit. Its images and variants are kept, and you can restore it anytime.',
         ),
       )
       .toBeVisible()
-    await page.getByRole('button', { name: 'Delete product' }).click()
+    await page.getByRole('button', { name: 'Archive product' }).click()
 
     await vi.waitFor(() => {
-      expect(mockDeleteSingle).toHaveBeenCalledWith({
-        productId: '11111111-1111-4111-8111-111111111111',
+      expect(mockArchive).toHaveBeenCalledWith({
+        productIds: ['11111111-1111-4111-8111-111111111111'],
       })
     })
     expect(mockRouterRefresh).toHaveBeenCalledTimes(1)
 
-    // Bulk selection -> BulkActionsBar Delete opens bulk DeleteProductsDialog
+    // Bulk selection -> BulkActionsBar Delete opens bulk ArchiveProductsDialog
     await page.getByRole('checkbox', { name: 'Select Kopi Tubruk' }).click()
     await page.getByRole('checkbox', { name: 'Select Teh Tarik' }).click()
-    await page.getByRole('button', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'Archive' }).click()
 
     await expect.element(page.getByRole('alertdialog')).toBeVisible()
     await expect
       .element(
         page.getByText(
-          'This permanently removes 2 selected products and their variant options from your catalog and storefront.',
+          '2 selected products will be hidden from your storefront and stop counting toward your plan limit. Their images and variants are kept, and you can restore them anytime.',
         ),
       )
       .toBeVisible()
-    await page.getByRole('button', { name: 'Delete 2 products' }).click()
+    await page.getByRole('button', { name: 'Archive 2 products' }).click()
 
     await vi.waitFor(() => {
-      expect(mockBulkDelete).toHaveBeenCalledWith({
+      expect(mockArchive).toHaveBeenCalledWith({
         productIds: [
           '11111111-1111-4111-8111-111111111111',
           '22222222-2222-4222-8222-222222222222',

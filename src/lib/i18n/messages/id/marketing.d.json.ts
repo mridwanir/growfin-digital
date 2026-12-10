@@ -41,15 +41,15 @@ declare const messages: {
         question: 'Apakah pelanggan checkout lewat WhatsApp atau dikenakan komisi?'
       }
       'faq-3': {
-        answer: 'Anda dapat membuat dan meninjau draf katalog gratis sebelum publikasi. Starter aktif di .meracikweb.id hingga 20 produk, Growth menambah domain .com 1 tahun, label CTA kustom, penghapusan watermark, dan 100 produk, Scale menambah domain .com atau .id serta 300 produk dengan onboarding prioritas, dan Enterprise mendukung integrasi kustom hingga 1.000 produk.'
-        question: 'Apa perbedaan antara Starter, Growth, Scale, dan Enterprise?'
+        answer: 'Anda dapat membuat dan meninjau draf katalog gratis (Uji Coba) sebelum publikasi. Template Instan aktif selamanya di .meracikweb.id hingga 20 produk, Pro Basic menambah domain .com 1 tahun, promo, penghapusan watermark, dan 100 produk, Pro Advanced aktif per tahun dengan domain .com atau .id, varian beda harga, galeri multi-foto, dan 300 produk, dan Enterprise untuk proyek kustom hingga 1.000 produk.'
+        question: 'Apa perbedaan antara Template Instan, Pro Basic, Pro Advanced, dan Enterprise?'
       }
       'faq-4': {
         answer: 'Ya. Produk, harga, variasi harga, dan domain Anda terpisah dari tata letak tema, sehingga mengganti tema di Storefront Editor tetap menjaga seluruh data katalog utuh. Versi 1 hadir dengan tema Roast Craft aktif dan tema pilihan lainnya menyusul ke dalam editor.'
         question: 'Bisakah saya mengganti tema etalase setelah dipublikasikan?'
       }
       'faq-5': {
-        answer: 'Ya. Paket seumur hidup menjaga etalase .meracikweb.id Anda tetap online tanpa biaya platform berulang, domain yang termasuk pada Growth dan Scale berlaku untuk tahun pertama dengan opsi perpanjangan tahunan berikutnya, dan Anda dapat mengekspor katalog ke CSV kapan saja.'
+        answer: 'Ya. Template Instan dan Pro Basic menjaga etalase .meracikweb.id Anda tetap online selamanya tanpa biaya platform berulang. Pro Advanced aktif 1 tahun dan dapat diperpanjang kapan saja, dengan sisa hari tidak hangus. Anda juga dapat mengekspor katalog ke CSV kapan saja.'
         question: 'Apakah saya memiliki domain .com atau .id serta data katalog saya?'
       }
     }
@@ -97,11 +97,11 @@ declare const messages: {
         question: 'Bagaimana MeracikWeb mengukur kunjungan dan produk populer tanpa banner cookie?'
       }
       customDomain: {
-        answer: 'Paket Growth mencakup domain .com untuk tahun pertama dan paket Scale mencakup domain .com atau .id untuk tahun pertama. Setelah mengajukan domain di Paket & Tagihan, propagasi DNS aktif dalam beberapa jam hingga maksimal 24 jam dengan opsi perpanjangan tahunan setelah tahun pertama.'
+        answer: 'Paket Pro Basic mencakup domain .com untuk tahun pertama dan paket Pro Advanced mencakup domain .com atau .id untuk tahun pertama. Setelah mengajukan domain di Paket & Tagihan, propagasi DNS aktif dalam beberapa jam hingga maksimal 24 jam dengan opsi perpanjangan setelah tahun pertama.'
         question: 'Bagaimana cara aktivasi dan perpanjangan domain kustom .com dan .id?'
       }
       draftStatus: {
-        answer: 'Setiap etalase baru dimulai dalam mode Pratinjau Draf agar Anda bisa memeriksa katalog dan tampilan dengan aman. Pilih paket Starter, Growth, atau Scale di menu Paket & Tagihan, selesaikan pembayaran Midtrans, lalu klik Publikasikan di Editor Etalase untuk menayangkan tautan .meracikweb.id Anda.'
+        answer: 'Setiap etalase baru dimulai dalam paket Uji Coba agar Anda bisa memeriksa katalog dan tampilan dengan aman. Pilih paket Template Instan, Pro Basic, atau Pro Advanced di menu Paket & Tagihan, selesaikan pembayaran Midtrans, lalu klik Publikasikan di Editor Etalase untuk menayangkan tautan .meracikweb.id Anda.'
         question: 'Mengapa etalase saya masih berstatus Draft dan belum tayang di .meracikweb.id?'
       }
       whatsappButton: {
@@ -112,7 +112,7 @@ declare const messages: {
     guides: {
       billing: {
         ctaLabel: 'Lihat paket & tagihan'
-        description: 'Bandingkan Pratinjau Draf, Starter, Growth, Scale, dan Enterprise, upgrade dengan selisih harga, dan klaim domain .com atau .id.'
+        description: 'Bandingkan Uji Coba, Template Instan, Pro Basic, Pro Advanced, dan Enterprise, upgrade dengan harga penuh paket tujuan, perpanjangan Pro Advanced, dan klaim domain .com atau .id.'
         title: 'Paket, pembayaran Midtrans & domain kustom'
       }
       editor: {
@@ -151,7 +151,7 @@ declare const messages: {
     primaryCta: 'Buat dan pratinjau gratis'
     secondaryCta: 'Lihat tema'
     subhead: 'Impor detail usaha dari Google Maps, pilih tema, dan terima pesanan WhatsApp tanpa komisi.'
-    trustLine: 'Buat dan pratinjau gratis hingga {maxProducts} produk. Publikasikan mulai {starterPrice}.'
+    trustLine: 'Buat dan pratinjau gratis hingga {maxProducts} produk. Publikasikan mulai {instanPrice}.'
   }
   legal: {
     backToHome: 'Kembali ke Beranda'
@@ -198,7 +198,7 @@ declare const messages: {
       title: 'Bantuan & Dokumentasi | MeracikWeb'
     }
     home: {
-      description: 'Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket seumur hidup untuk publikasi di MeracikWeb.'
+      description: 'Buat dan pratinjau draf katalog bisnis Anda gratis dengan variasi harga dan pemesanan langsung ke WhatsApp, lalu pilih paket untuk publikasi di MeracikWeb.'
       title: 'MeracikWeb — Platform Website & Katalog WhatsApp UMKM'
     }
     privacy: {
@@ -215,58 +215,72 @@ declare const messages: {
     }
   }
   pricing: {
+    annualSuffix: '/ tahun'
     enterprisePrice: 'Hubungi Kami'
     enterpriseWhatsAppMessage: 'Halo MeracikWeb, saya ingin berkonsultasi mengenai paket Enterprise untuk bisnis kami.'
     headline: 'Harga sederhana untuk setiap tahap bisnis.'
-    lifetimeSuffix: '/selamanya'
+    limitsBullet: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
     mostPopular: 'Paling Populer'
+    oneTimeSuffix: 'sekali bayar'
     plans: {
+      trial: {
+        bullets: {
+          b1: 'Gratis, tanpa kartu kredit'
+          b2: 'Pameran promo, katalog marketplace, dan booking'
+          b3: 'Editor etalase langsung dan tema pilihan'
+          b4: 'Dipublikasikan setelah memilih paket'
+        }
+        cta: 'Coba gratis'
+        description: 'Buat dan pratinjau katalog gratis, dengan fitur premium sebagai pameran, sebelum memilih paket.'
+        name: 'Uji Coba'
+      }
+      instan: {
+        bullets: {
+          b1: '1 etalase di .meracikweb.id, aktif selamanya'
+          b2: 'Editor etalase langsung dan tema pilihan'
+          b3: 'Checkout ringkasan pesanan WhatsApp'
+          b4: 'Nol komisi transaksi'
+        }
+        cta: 'Pilih Template Instan'
+        description: 'Luncurkan katalog aktif dan terima pesanan WhatsApp melalui tautan .meracikweb.id.'
+        name: 'Template Instan'
+      }
+      pro_basic: {
+        bullets: {
+          b1: 'Domain .com gratis selama 1 tahun'
+          b2: 'Harga coret, badge diskon, dan label tombol CTA kustom'
+          b3: 'Tanpa watermark MeracikWeb'
+          b4: 'Website aktif selamanya'
+        }
+        cta: 'Pilih Pro Basic'
+        description: 'Tampil profesional dengan domain .com milik Anda, katalog lebih besar, promo, dan tanpa watermark.'
+        name: 'Pro Basic'
+      }
+      pro_advanced: {
+        bullets: {
+          b1: 'Website dan domain aktif 1 tahun'
+          b2: 'Varian beda harga, galeri multi-foto, dan tabel spesifikasi'
+          b3: 'Domain .com atau .id gratis selama 1 tahun'
+          b4: 'Perpanjangan tahunan kapan saja'
+        }
+        cta: 'Pilih Pro Advanced'
+        description: 'Katalog besar dengan varian beda harga, galeri multi-foto, domain .com atau .id, dan masa aktif tahunan.'
+        name: 'Pro Advanced'
+      }
       enterprise: {
         bullets: {
-          b1: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
-          b2: 'Onboarding multi-cabang dan alur kerja khusus'
-          b3: 'Integrasi perangkat lunak dan API kustom'
-          b4: 'Dukungan teknis khusus'
-          b5: 'Tanpa watermark MeracikWeb'
+          b1: 'Onboarding multi-cabang dan alur kerja khusus'
+          b2: 'Integrasi perangkat lunak dan API kustom'
+          b3: 'Dukungan teknis khusus'
+          b4: 'Tanpa watermark MeracikWeb'
         }
         cta: 'Hubungi penjualan'
         description: 'Arsitektur dan integrasi khusus untuk bisnis multi-cabang dengan alur kerja kompleks.'
-      }
-      growth: {
-        bullets: {
-          b1: 'Gratis domain .com selama 1 tahun'
-          b2: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
-          b3: 'Label tombol CTA kustom'
-          b4: 'Tanpa watermark MeracikWeb'
-          b5: 'Semua fitur Starter termasuk'
-        }
-        cta: 'Pilih Growth'
-        description: 'Tampil lebih profesional dengan domain .com milik Anda, katalog lebih besar, dan branding khusus.'
-      }
-      scale: {
-        bullets: {
-          b1: 'Gratis domain .com atau .id selama 1 tahun'
-          b2: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
-          b3: 'Label tombol CTA kustom'
-          b4: 'Tanpa watermark MeracikWeb'
-          b5: 'Onboarding dan pengaturan prioritas'
-        }
-        cta: 'Pilih Scale'
-        description: 'Kembangkan katalog bervolume tinggi dengan domain .com atau .id serta pengaturan prioritas.'
-      }
-      starter: {
-        bullets: {
-          b1: '1 etalase di .meracikweb.id'
-          b2: 'Hingga {maxProducts} produk dan {maxCategories} kategori'
-          b3: 'Editor etalase langsung dan tema pilihan'
-          b4: 'Checkout ringkasan pesanan WhatsApp'
-          b5: 'Nol komisi transaksi'
-        }
-        cta: 'Pilih Starter'
-        description: 'Luncurkan katalog aktif dan terima pesanan WhatsApp melalui tautan .meracikweb.id.'
+        name: 'Enterprise'
       }
     }
-    subhead: 'Buat dan pratinjau draf katalog Anda secara gratis, lalu pilih paket seumur hidup untuk publikasi.'
+    subhead: 'Buat dan pratinjau draf katalog Anda secara gratis, lalu pilih paket untuk publikasi.'
+    trialPrice: 'Gratis'
   }
   privacy: {
     intro: 'Kebijakan Privasi ini menjelaskan bagaimana MeracikWeb mengumpulkan, menggunakan, menyimpan, dan melindungi data merchant serta informasi pengunjung etalase.'
@@ -276,8 +290,8 @@ declare const messages: {
         title: '1. Data Akun Merchant dan Profil Bisnis'
       }
       catalogStorage: {
-        body: 'Gambar produk, aset merek, dan media etalase yang Anda unggah disimpan pada penyimpanan objek S3/R2 semata-mata untuk menampilkan etalase online dan pratinjau editor Anda.'
-        title: '3. Penyimpanan Gambar Katalog di S3/R2'
+        body: 'Gambar produk, aset merek, dan media etalase yang Anda unggah disimpan di Cloudinary (layanan penyimpanan dan pengiriman gambar) semata-mata untuk menampilkan etalase online dan pratinjau editor Anda.'
+        title: '3. Penyimpanan Gambar Katalog di Cloudinary'
       }
       dataRightsAndContact: {
         body: 'Merchant dapat mengekspor data katalog kapan saja dan mengajukan permintaan ekspor atau penghapusan data akun maupun toko dengan menghubungi support@meracikweb.id.'
@@ -297,7 +311,7 @@ declare const messages: {
     intro: 'Syarat dan Ketentuan ini mengatur penggunaan platform MeracikWeb oleh pemilik usaha (merchant) yang membuat dan mengelola etalase online.'
     sections: {
       domainsAndRenewals: {
-        body: 'Paket berbayar yang dipublikasikan mencakup hosting subdomain .meracikweb.id seumur hidup tanpa biaya langganan platform berulang untuk tingkat paket aktif. Domain kustom .com atau .id yang termasuk dalam paket Growth atau Scale mencakup masa registrasi 1 tahun pertama, dan biaya perpanjangan tahunan berlaku setelah tahun pertama agar domain kustom tetap aktif.'
+        body: 'Paket Template Instan dan Pro Basic yang dipublikasikan mencakup hosting subdomain .meracikweb.id selamanya tanpa biaya langganan platform berulang. Paket Pro Advanced aktif 1 tahun dan dapat diperpanjang; sisa masa aktif tidak hangus. Domain kustom .com atau .id yang termasuk dalam paket Pro Basic atau Pro Advanced mencakup masa registrasi 1 tahun pertama, dan perpanjangan tahunan berlaku setelahnya agar domain kustom tetap aktif.'
         title: '4. Hosting Subdomain dan Perpanjangan Domain Kustom'
       }
       governingLaw: {

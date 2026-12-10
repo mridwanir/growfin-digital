@@ -81,7 +81,7 @@ describe('Organization schema definition (Issue 12)', () => {
     expect(columns).toHaveProperty('packageTier')
     expect(columns.packageTier.dataType).toBe('string')
     expect(columns.packageTier.notNull).toBe(false)
-    expect(columns.packageTier.default).toBeUndefined()
+    expect(columns.packageTier.default).toBe('trial')
     expectTypeOf<Tenant['packageTier']>().toEqualTypeOf<SubscriptionTier | null>()
 
     expect(columns).toHaveProperty('businessType')
@@ -195,7 +195,7 @@ describe('Organization schema definition (Issue 12)', () => {
 })
 
 describe('Foreign key migration to organizationId (Issue 12)', () => {
-  it('updates storefront_configs to reference organizationId with cascade deletion', () => {
+  it('updates storefront_configs to reference organizationId with restrict deletion (v1.1.0, K7)', () => {
     const columns = getTableColumns(storefrontConfigs)
     expect(columns).toHaveProperty('organizationId')
     expect(columns).not.toHaveProperty('tenantId')
@@ -205,7 +205,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     const tableConfig = getTableConfig(storefrontConfigs)
     const orgFk = tableConfig.foreignKeys.find(fk => {
       const target = getTableConfig(fk.reference().foreignTable).name
-      return target === 'organization' && fk.onDelete === 'cascade'
+      return target === 'organization' && fk.onDelete === 'restrict'
     })
     expect(orgFk).toBeDefined()
 
@@ -221,7 +221,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     expect(orgIdStatusUnique?.config.unique).toBe(true)
   })
 
-  it('updates categories to reference organizationId with cascade deletion', () => {
+  it('updates categories to reference organizationId with restrict deletion (v1.1.0, K7)', () => {
     const columns = getTableColumns(categories)
     expect(columns).toHaveProperty('organizationId')
     expect(columns).not.toHaveProperty('tenantId')
@@ -231,12 +231,12 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     const tableConfig = getTableConfig(categories)
     const orgFk = tableConfig.foreignKeys.find(fk => {
       const target = getTableConfig(fk.reference().foreignTable).name
-      return target === 'organization' && fk.onDelete === 'cascade'
+      return target === 'organization' && fk.onDelete === 'restrict'
     })
     expect(orgFk).toBeDefined()
   })
 
-  it('updates products to reference organizationId with cascade deletion', () => {
+  it('updates products to reference organizationId with restrict deletion (v1.1.0, K7)', () => {
     const columns = getTableColumns(products)
     expect(columns).toHaveProperty('organizationId')
     expect(columns).not.toHaveProperty('tenantId')
@@ -246,7 +246,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     const tableConfig = getTableConfig(products)
     const orgFk = tableConfig.foreignKeys.find(fk => {
       const target = getTableConfig(fk.reference().foreignTable).name
-      return target === 'organization' && fk.onDelete === 'cascade'
+      return target === 'organization' && fk.onDelete === 'restrict'
     })
     expect(orgFk).toBeDefined()
   })
@@ -265,7 +265,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     expect(columns).toHaveProperty('paymentKind')
     expect(columns.paymentKind.dataType).toBe('string')
     expect(columns.paymentKind.notNull).toBe(true)
-    expect(columns.paymentKind.default).toBe('tier_activation')
+    expect(columns.paymentKind.default).toBe('activation')
 
     expect(columns).toHaveProperty('snapshotTier')
     expect(columns.snapshotTier.dataType).toBe('string')
@@ -297,7 +297,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
 
     const orgFk = tableConfig.foreignKeys.find(fk => {
       const target = getTableConfig(fk.reference().foreignTable).name
-      return target === 'organization' && fk.onDelete === 'cascade'
+      return target === 'organization' && fk.onDelete === 'restrict'
     })
     expect(orgFk).toBeDefined()
 
@@ -318,7 +318,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     expect(userIdx).toBeDefined()
   })
 
-  it('updates analytics_events to reference organizationId with cascade deletion', () => {
+  it('updates analytics_events to reference organizationId with restrict deletion (v1.1.0, K7)', () => {
     const columns = getTableColumns(analyticsEvents)
     expect(columns).toHaveProperty('organizationId')
     expect(columns).not.toHaveProperty('tenantId')
@@ -328,7 +328,7 @@ describe('Foreign key migration to organizationId (Issue 12)', () => {
     const tableConfig = getTableConfig(analyticsEvents)
     const orgFk = tableConfig.foreignKeys.find(fk => {
       const target = getTableConfig(fk.reference().foreignTable).name
-      return target === 'organization' && fk.onDelete === 'cascade'
+      return target === 'organization' && fk.onDelete === 'restrict'
     })
     expect(orgFk).toBeDefined()
   })

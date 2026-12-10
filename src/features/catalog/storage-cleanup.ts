@@ -1,5 +1,14 @@
-import { env } from '@/lib/env'
-import { deleteFromStorage, isTenantStorageKey } from '@/lib/storage/s3'
+import { and, eq, sql } from 'drizzle-orm'
+
+import { db } from '@/db'
+import { products, storefrontConfigs } from '@/db/schema'
+import { tenants } from '@/features/auth/server'
+import {
+  deleteMediaAsset,
+  extractManagedAssetId,
+  isMediaConfigured,
+  isTenantStorageKey,
+} from '@/lib/storage'
 
 import 'server-only'
 
@@ -17,43 +26,8 @@ function isSafeTenantStorageKey(tenantId: string, key: string): boolean {
 }
 
 function extractManagedKeyFromUrl(tenantId: string, urlValue: string): string | null {
-  const trimmed = urlValue.trim()
-  if (!trimmed || trimmed.includes('..') || trimmed.includes('\\') || /%2e/i.test(trimmed)) {
-    return null
-  }
-
-  let parsedUrl: URL
-  let endpointUrl: URL
-  try {
-    parsedUrl = new URL(trimmed)
-    endpointUrl = new URL(env.AWS_ENDPOINT_URL_S3)
-  } catch {
-    return null
-  }
-
-  if (parsedUrl.origin !== endpointUrl.origin) {
-    return null
-  }
-
-  const bucket = env.AWS_BUCKET_NAME || 'growfin-media'
-  const cleanEndpointPath = endpointUrl.pathname.replace(/\/+$/, '')
-  const expectedPrefix = `${cleanEndpointPath}/${bucket}/`
-
-  if (!parsedUrl.pathname.startsWith(expectedPrefix)) {
-    return null
-  }
-
-  let decodedKey: string
-  try {
-    decodedKey = decodeURIComponent(parsedUrl.pathname.slice(expectedPrefix.length)).replace(
-      /^\/+/,
-      '',
-    )
-  } catch {
-    return null
-  }
-
-  return isSafeTenantStorageKey(tenantId, decodedKey) ? decodedKey : null
+  const assetId = extractManagedAssetId(urlValue)
+  return assetId && isSafeTenantStorageKey(tenantId, assetId) ? assetId : null
 }
 
 export function extractManagedProductStorageKeys(
@@ -102,16 +76,66 @@ export function collectRemovedProductStorageKeys(
   return beforeKeys.filter(key => !afterKeySet.has(key))
 }
 
+/**
+ * Whether a live record of the website still points at the asset: any product (active, draft, or
+ * archived), the website logo, or a storefront config (draft and published blocks).
+ */
+export async function isMediaAssetReferenced(tenantId: string, key: string): Promise<boolean> {
+  const [productRef] = await db
+    .select({ id: products.id })
+    .from(products)
+    .where(
+      and(
+        eq(products.organizationId, tenantId),
+        sql`(${products.imageStorageKey} = ${key}
+          OR strpos(coalesce(${products.imageUrl}, ''), ${key}) > 0
+          OR strpos(coalesce(${products.imageGallery}::text, ''), ${key}) > 0)`,
+      ),
+    )
+    .limit(1)
+  if (productRef) {
+    return true
+  }
+
+  const [logoRef] = await db
+    .select({ id: tenants.id })
+    .from(tenants)
+    .where(and(eq(tenants.id, tenantId), sql`strpos(coalesce(${tenants.logo}, ''), ${key}) > 0`))
+    .limit(1)
+  if (logoRef) {
+    return true
+  }
+
+  const [configRef] = await db
+    .select({ id: storefrontConfigs.id })
+    .from(storefrontConfigs)
+    .where(
+      and(
+        eq(storefrontConfigs.organizationId, tenantId),
+        sql`strpos(${storefrontConfigs.blocks}::text, ${key}) > 0`,
+      ),
+    )
+    .limit(1)
+  return Boolean(configRef)
+}
+
 export async function deleteProductStorageKeysBestEffort(
   tenantId: string,
   keys: readonly string[],
 ): Promise<void> {
   const validKeys = Array.from(new Set(keys)).filter(key => isSafeTenantStorageKey(tenantId, key))
-  if (validKeys.length === 0) {
+  if (validKeys.length === 0 || !isMediaConfigured()) {
     return
   }
 
-  const results = await Promise.allSettled(validKeys.map(key => deleteFromStorage(key)))
+  const results = await Promise.allSettled(
+    validKeys.map(async key => {
+      if (await isMediaAssetReferenced(tenantId, key)) {
+        return
+      }
+      await deleteMediaAsset(key)
+    }),
+  )
   for (const [index, result] of results.entries()) {
     if (result.status === 'rejected') {
       console.error(

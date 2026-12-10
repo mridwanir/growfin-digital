@@ -241,12 +241,6 @@ export function buildUpdateProductSchema(
     .transform(normalizePairedInventory)
 }
 
-export function buildDeleteProductSchema(tCommon: LocaleTranslator<'common'>) {
-  return z.object({
-    productId: uuidSchema(tCommon),
-  })
-}
-
 function buildOptionalSlugSchema(
   tCatalog: LocaleTranslator<'catalog'>,
   tCommon: LocaleTranslator<'common'>,
@@ -283,7 +277,7 @@ export function buildUpdateCategorySchema(
   })
 }
 
-export function buildDeleteCategorySchema(tCommon: LocaleTranslator<'common'>) {
+export function buildArchiveCategorySchema(tCommon: LocaleTranslator<'common'>) {
   return z.object({
     categoryId: uuidSchema(tCommon),
   })
@@ -345,7 +339,7 @@ export function buildBulkUpdateProductsSchema(
   })
 }
 
-export function buildBulkDeleteProductsSchema(
+export function buildArchiveProductsSchema(
   tCatalog: LocaleTranslator<'catalog'>,
   tCommon: LocaleTranslator<'common'>,
 ) {
@@ -374,14 +368,13 @@ export type SpecificationItemInput = z.infer<ReturnType<typeof buildSpecificatio
 export type CreateProductInput = z.infer<ReturnType<typeof buildCreateProductSchema>>
 export type UpdateProductFieldsInput = z.infer<ReturnType<typeof buildUpdateProductFieldsSchema>>
 export type UpdateProductInput = z.infer<ReturnType<typeof buildUpdateProductSchema>>
-export type DeleteProductInput = z.infer<ReturnType<typeof buildDeleteProductSchema>>
 export type CreateProductCategoryInput = z.infer<ReturnType<typeof buildCreateCategorySchema>>
 export type UpdateProductCategoryInput = z.infer<ReturnType<typeof buildUpdateCategorySchema>>
-export type DeleteProductCategoryInput = z.infer<ReturnType<typeof buildDeleteCategorySchema>>
+export type ArchiveProductCategoryInput = z.infer<ReturnType<typeof buildArchiveCategorySchema>>
 export type ReorderProductCategoriesInput = z.infer<
   ReturnType<typeof buildReorderProductCategoriesSchema>
 >
 export type BulkUpdateOperationInput = z.infer<ReturnType<typeof buildBulkUpdateOperationSchema>>
 export type BulkUpdateProductsInput = z.infer<ReturnType<typeof buildBulkUpdateProductsSchema>>
-export type BulkDeleteProductsInput = z.infer<ReturnType<typeof buildBulkDeleteProductsSchema>>
+export type ArchiveProductsInput = z.infer<ReturnType<typeof buildArchiveProductsSchema>>
 export type UpdateStockInput = z.infer<ReturnType<typeof buildUpdateStockSchema>>

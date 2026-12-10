@@ -9,13 +9,13 @@ declare const messages: {
     archive: 'Arsipkan'
     bulkActions: 'Aksi Massal'
     clearSearchAndFilters: 'Hapus pencarian & filter'
-    delete: 'Hapus'
     duplicate: 'Duplikat'
     edit: 'Edit'
     exportCatalog: 'Ekspor katalog'
     exportCsv: 'Ekspor CSV'
     manageCategories: 'Kelola kategori'
     publish: 'Aktifkan'
+    restore: 'Pulihkan'
     rowMenuLabel: 'Aksi untuk {name}'
     selectAll: 'Pilih semua produk di halaman ini'
     selectProduct: 'Pilih {name}'
@@ -23,8 +23,9 @@ declare const messages: {
     upgradePlan: 'Tingkatkan paket'
   }
   bulkBar: {
+    archive: 'Arsipkan'
     clear: 'Bersihkan'
-    delete: 'Hapus'
+    restore: 'Pulihkan'
     selectedCount: '{count} dipilih'
     setCategory: 'Atur kategori'
     setStatus: 'Atur status'
@@ -33,6 +34,14 @@ declare const messages: {
     updating: 'Memperbarui...'
   }
   categoriesManager: {
+    archiveLabel: 'Arsipkan {name}'
+    archived: {
+      description: 'Kategori arsip disembunyikan dari etalase dan tidak dihitung dalam batas paket.'
+      restore: 'Pulihkan'
+      restoreFailedFallback: 'Gagal memulihkan kategori. Silakan coba lagi.'
+      restoreLabel: 'Pulihkan {name}'
+      title: 'Kategori diarsipkan'
+    }
     backToProducts: 'Kembali ke produk'
     breadcrumbCategories: 'Kategori'
     breadcrumbHome: 'Beranda'
@@ -44,17 +53,16 @@ declare const messages: {
       order: 'Urutan'
       products: 'Produk'
     }
-    deleteLabel: 'Hapus {name}'
     editLabel: 'Ubah {name}'
     emptyDescription: 'Buat kategori untuk mengelompokkan produk dan mengatur urutan tampil di etalase.'
     emptyTitle: 'Belum ada kategori'
     filteredEmptyTitle: 'Tidak ada kategori yang cocok dengan "{query}"'
     limitReached: 'Batas kategori paket tercapai.'
     moveDownLabel: 'Turunkan {name}'
-    moveUpLabel: 'Naikkan {name}'
-    newCategory: 'Kategori baru'
     moveToBottom: 'Pindah ke paling bawah'
     moveToTop: 'Pindah ke paling atas'
+    moveUpLabel: 'Naikkan {name}'
+    newCategory: 'Kategori baru'
     orderMenuLabel: 'Aksi urutan lainnya untuk {name}'
     quotaBadge: 'Kategori: {count} / {cap}'
     reorderErrorFallback: 'Gagal menyimpan urutan kategori. Silakan coba lagi.'
@@ -85,15 +93,15 @@ declare const messages: {
     filenamePrefix: 'meracikweb-catalog'
     uncategorized: 'Tanpa Kategori'
   }
-  deleteDialog: {
+  archiveDialog: {
     affectedLabel: 'Produk yang terdampak'
-    bulkTitle: 'Hapus {count} produk?'
-    bulkWarning: 'Tindakan ini menghapus {count} produk terpilih beserta opsi variannya secara permanen dari katalog dan etalase Anda.'
-    confirmBulk: 'Hapus {count} produk'
-    confirmSingle: 'Hapus produk'
-    deleting: 'Menghapus...'
-    singleTitle: 'Hapus "{name}"?'
-    singleWarning: 'Tindakan ini menghapus produk beserta opsi variannya secara permanen dari katalog dan etalase Anda.'
+    archiving: 'Mengarsipkan...'
+    bulkTitle: 'Arsipkan {count} produk?'
+    bulkWarning: '{count} produk terpilih akan disembunyikan dari etalase dan tidak lagi dihitung dalam batas paket. Gambar dan variannya tetap tersimpan, dan Anda dapat memulihkannya kapan saja.'
+    confirmBulk: 'Arsipkan {count} produk'
+    confirmSingle: 'Arsipkan produk'
+    singleTitle: 'Arsipkan "{name}"?'
+    singleWarning: 'Produk ini akan disembunyikan dari etalase dan tidak lagi dihitung dalam batas paket. Gambar dan variannya tetap tersimpan, dan Anda dapat memulihkannya kapan saja.'
   }
   discardDialog: {
     description: 'Perubahan pada produk ini belum disimpan. Keluar sekarang akan membuang perubahan tersebut.'
@@ -119,27 +127,27 @@ declare const messages: {
     submitEdit: 'Simpan perubahan'
     submitting: 'Menyimpan...'
   }
-  deleteCategoryDialog: {
+  archiveCategoryDialog: {
+    archiveFailedFallback: 'Gagal mengarsipkan kategori. Silakan coba lagi.'
+    archiving: 'Mengarsipkan...'
     cancel: 'Batal'
-    confirmDelete: 'Hapus kategori'
-    consequence: 'Produk tetap ada di katalog dan dapat dipindahkan ke kategori lain kapan saja.'
-    deleteFailedFallback: 'Gagal menghapus kategori. Silakan coba lagi.'
-    deleting: 'Menghapus...'
-    title: 'Hapus kategori'
-    warningNoProducts: "Hapus ''{name}''? Tidak ada produk yang terhubung dengan kategori ini."
-    warningWithProducts: "Hapus ''{name}''? {count, plural, other {# produk}} akan menjadi Tanpa Kategori."
+    confirmArchive: 'Arsipkan kategori'
+    consequence: 'Produk tetap ada di katalog. Kategori disembunyikan dari etalase dan dapat dipulihkan kapan saja.'
+    title: 'Arsipkan kategori'
+    warningNoProducts: "Arsipkan ''{name}''? Tidak ada produk yang terhubung dengan kategori ini."
+    warningWithProducts: "Arsipkan ''{name}''? {count, plural, other {# produk}} akan tampil di etalase tanpa kategori ini sampai Anda memulihkannya."
   }
   errors: {
-    bulkDeleteProductsFailed: 'Gagal menghapus produk terpilih'
+    archiveCategoryFailed: 'Gagal mengarsipkan kategori'
+    archiveProductsFailed: 'Gagal mengarsipkan produk terpilih'
     bulkUpdateProductsFailed: 'Gagal memperbarui produk terpilih'
     categoryDoesNotExist: 'Kategori tidak ditemukan'
     categoryLimitReached: 'Batas kategori tercapai ({count}/{max}). Tingkatkan paket Anda untuk menambah kategori.'
     categoryNotFound: 'Kategori atau bisnis tidak ditemukan'
+    categorySlugArchived: 'Slug ini dipakai kategori yang diarsipkan. Pulihkan kategori itu atau ganti nama.'
     categorySlugExists: 'Slug kategori sudah digunakan'
     createCategoryFailed: 'Gagal membuat kategori'
     createProductFailed: 'Gagal membuat produk'
-    deleteCategoryFailed: 'Gagal menghapus kategori'
-    deleteProductFailed: 'Gagal menghapus produk'
     duplicateRecord: 'Data duplikat sudah ada'
     invalidCategoryOrder: 'Urutan kategori harus mencakup seluruh kategori yang ada tanpa duplikasi'
     invalidIdentifier: 'Format ID tidak valid'
@@ -151,6 +159,8 @@ declare const messages: {
     referencedCategoryNotFound: 'Kategori referensi tidak ditemukan'
     referencedRecordNotFound: 'Data referensi tidak ditemukan'
     reorderCategoriesFailed: 'Gagal menyimpan urutan kategori'
+    restoreCategoryFailed: 'Gagal memulihkan kategori'
+    restoreProductsFailed: 'Gagal memulihkan produk terpilih'
     tenantNotFound: 'Bisnis tidak ditemukan atau akses ditolak'
     unauthorized: 'Sesi Anda telah berakhir. Silakan masuk kembali.'
     updateCategoryFailed: 'Gagal memperbarui kategori'
@@ -184,6 +194,7 @@ declare const messages: {
     additionalDetailsDescription: 'Durasi layanan opsional dan atribut spesifikasi terstruktur.'
     additionalDetailsTitle: 'Detail tambahan'
     additionalDetailsTrigger: 'Durasi layanan'
+    archiveProductButton: 'Arsipkan produk'
     basePriceLabel: 'Harga dasar'
     basePricePlaceholder: '25000'
     basicInfoDescription: 'Detail utama yang tampil di katalog dan etalase Anda.'
@@ -199,7 +210,6 @@ declare const messages: {
     currencyPrefix: 'Rp'
     dangerZoneDescription: 'Hapus produk ini beserta opsi variannya secara permanen dari katalog Anda.'
     dangerZoneTitle: 'Zona berbahaya'
-    deleteProductButton: 'Hapus produk'
     descriptionLabel: 'Deskripsi'
     descriptionPlaceholder: 'Jelaskan bahan, ukuran, atau detail penting bagi pembeli.'
     discard: 'Buang'
@@ -404,12 +414,9 @@ declare const messages: {
   mediaGallery: {
     dropzoneAction: 'Pilih foto'
     dropzoneDropPrompt: 'Seret foto ke sini atau pilih file'
-    dropzoneHint: 'PNG, JPG, atau WebP maksimal 5 MB per file. Maksimal {max} foto.'
     dropzoneLabel: 'Unggah foto produk'
     emptyHint: 'Foto pertama akan ditampilkan pada kartu produk di etalase.'
-    fileTooLarge: 'Pilih gambar berukuran 5 MB atau lebih kecil.'
     gridAriaLabel: 'Foto produk'
-    invalidFileType: 'Gunakan gambar PNG, JPG, atau WebP saja.'
     limitReached: 'Maksimal {max} foto tercapai. Hapus satu foto untuk menambah yang baru.'
     moveEarlierAria: 'Geser foto {index} ke depan'
     moveLaterAria: 'Geser foto {index} ke belakang'
@@ -423,7 +430,6 @@ declare const messages: {
     setPrimary: 'Jadikan utama'
     setPrimaryAria: 'Jadikan utama: foto {index}'
     tooManyFiles: 'Hanya {remaining, plural, other {# foto lagi}} yang dapat ditambahkan (maksimal {max}).'
-    uploadFailed: 'Gagal mengunggah foto. Silakan coba lagi.'
     uploading: 'Mengunggah foto...'
   }
   variantsBuilder: {
@@ -461,6 +467,14 @@ declare const messages: {
     selectedCount: '{count} dipilih'
     subtitle: 'Kelola harga produk, stok, kategori, dan status katalog.'
     title: 'Produk'
+  }
+  gating: {
+    lockedHint: '{subject}: tersedia di paket {plan} ke atas'
+    planRequiredMarketplace: 'Galeri foto, spesifikasi, dan selisih harga varian tersedia di paket {plan} ke atas.'
+    planRequiredPromo: 'Harga coret tersedia di paket {plan} ke atas.'
+    showcaseHint: '{subject}: fitur pameran, tersedia di paket {plan} ke atas'
+    subjectGallery: 'Foto galeri tambahan'
+    subjectVariantPrice: 'Selisih harga varian'
   }
 }
 export default messages

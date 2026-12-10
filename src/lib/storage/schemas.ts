@@ -1,29 +1,8 @@
 import { z } from 'zod'
 
-const MAX_UPLOAD_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
-
-const ALLOWED_UPLOAD_MIME_TYPES: Record<string, true> = {
-  'image/gif': true,
-  'image/jpeg': true,
-  'image/png': true,
-  'image/svg+xml': true,
-  'image/webp': true,
-}
-
-const uploadFileSchema = z
-  .custom<Blob>(val => val instanceof Blob, {
-    message: 'File is required',
-  })
-  .refine(
-    file => {
-      const mimeType = file.type?.toLowerCase() || ''
-      return Object.hasOwn(ALLOWED_UPLOAD_MIME_TYPES, mimeType) || mimeType.startsWith('image/')
-    },
-    { message: 'Invalid file type. Only image files are allowed.' },
-  )
-  .refine(file => file.size <= MAX_UPLOAD_FILE_SIZE, {
-    message: 'File size exceeds maximum allowed limit of 5MB',
-  })
+const uploadFileSchema = z.custom<Blob>(val => val instanceof Blob, {
+  message: 'File is required',
+})
 
 const uploadFolderSchema = z.preprocess(
   val => {
@@ -43,6 +22,10 @@ const uploadFolderSchema = z.preprocess(
     .regex(/^[\w-]+$/, 'Folder may only contain letters, numbers, underscores, and hyphens'),
 )
 
+/**
+ * Shape check only. The size limit (413) and the real image type (415) are enforced by the upload
+ * route so each failure carries its own status and machine-readable code.
+ */
 export const storageUploadSchema = z.object({
   file: uploadFileSchema,
   folder: uploadFolderSchema,
@@ -52,9 +35,15 @@ const storageKeyFieldSchema = z
   .string()
   .trim()
   .min(1, 'Storage key is required')
-  .refine(val => !val.includes('..') && !val.includes('\\') && !val.startsWith('/'), {
-    message: 'Invalid storage key',
-  })
+  .refine(
+    val =>
+      !val.includes('..') &&
+      !val.includes('\\') &&
+      !val.includes('\0') &&
+      !/%2e/i.test(val) &&
+      !val.startsWith('/'),
+    { message: 'Invalid storage key' },
+  )
 
 export const storageDeleteSchema = z
   .object({

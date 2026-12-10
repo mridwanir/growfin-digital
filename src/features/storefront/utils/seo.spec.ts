@@ -24,7 +24,7 @@ const baseMockTenant: Tenant = {
   googlePlaceTypes: null,
   logo: null,
   metadata: null,
-  packageTier: 'starter',
+  packageTier: 'instan',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'toko-keren',

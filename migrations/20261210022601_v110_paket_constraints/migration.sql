@@ -1,0 +1,6 @@
+ALTER TABLE "organization" ALTER COLUMN "package_tier" SET DEFAULT 'trial';--> statement-breakpoint
+ALTER TABLE "subscription_payments" ALTER COLUMN "payment_kind" SET DEFAULT 'activation';--> statement-breakpoint
+ALTER TABLE "organization" ADD CONSTRAINT "organization_package_tier_check" CHECK ("package_tier" IS NULL OR "package_tier" IN ('trial', 'instan', 'pro_basic', 'pro_advanced', 'enterprise'));--> statement-breakpoint
+ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_payment_kind_check" CHECK ("payment_kind" IN ('activation', 'upgrade', 'renewal'));--> statement-breakpoint
+ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_snapshot_tier_check" CHECK ("snapshot_tier" IN ('instan', 'pro_basic', 'pro_advanced', 'enterprise'));--> statement-breakpoint
+ALTER TABLE "subscription_payments" ADD CONSTRAINT "subscription_payments_from_tier_check" CHECK ("from_tier" IS NULL OR "from_tier" IN ('trial', 'instan', 'pro_basic', 'pro_advanced', 'enterprise'));

@@ -134,16 +134,16 @@ describe('DraftPreviewStep browser mode component', () => {
   })
 
   it('preserves ?plan= hint on Choose plan & publish link from prop and sessionStorage fallback', async () => {
-    const propRender = await renderDraftPreview({ initialPlan: 'growth', locale: 'en' })
+    const propRender = await renderDraftPreview({ initialPlan: 'pro_basic', locale: 'en' })
 
     const desktopHeader = page.getByTestId('draft-preview-desktop-header')
     await expect
       .element(desktopHeader.getByRole('link', { name: 'Choose plan & publish' }))
-      .toHaveAttribute('href', '/onboarding/publish?plan=growth')
+      .toHaveAttribute('href', '/onboarding/publish?plan=pro_basic')
 
     await propRender.unmount()
 
-    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'scale')
+    window.sessionStorage.setItem(SELECTED_PLAN_STORAGE_KEY, 'pro_advanced')
     await renderDraftPreview({ initialPlan: null, locale: 'en' })
 
     await vi.waitFor(
@@ -154,14 +154,14 @@ describe('DraftPreviewStep browser mode component', () => {
               .getByTestId('draft-preview-desktop-header')
               .getByRole('link', { name: 'Choose plan & publish' }),
           )
-          .toHaveAttribute('href', '/onboarding/publish?plan=scale')
+          .toHaveAttribute('href', '/onboarding/publish?plan=pro_advanced')
       },
       { interval: 25, timeout: 1000 },
     )
   })
   it('renders mobile (< lg) compact top header and sticky bottom Edit + Choose plan & publish bar at 390x844 without horizontal overflow or clipping', async () => {
     await page.viewport(390, 844)
-    await renderDraftPreview({ initialPlan: 'starter', locale: 'en' })
+    await renderDraftPreview({ initialPlan: 'instan', locale: 'en' })
 
     const mobileHeader = page.getByTestId('draft-preview-mobile-header')
     const mobileFooter = page.getByTestId('draft-preview-mobile-footer')
@@ -184,7 +184,7 @@ describe('DraftPreviewStep browser mode component', () => {
     const publishLink = mobileFooter.getByRole('link', { name: 'Choose plan & publish' })
 
     await expect.element(editLink).toHaveAttribute('href', '/dashboard/editor')
-    await expect.element(publishLink).toHaveAttribute('href', '/onboarding/publish?plan=starter')
+    await expect.element(publishLink).toHaveAttribute('href', '/onboarding/publish?plan=instan')
 
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390)
 

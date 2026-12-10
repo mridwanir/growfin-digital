@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import crypto from 'node:crypto'
 
 export const OPENAI_RESPONSES_API_URL = 'https://api.openai.com/v1/responses'
 
@@ -7,6 +8,66 @@ const MIDTRANS_SNAP_URL_PATTERN =
 
 const MIDTRANS_STATUS_URL_PATTERN =
   /^https:\/\/api\.(?:sandbox\.)?midtrans\.com\/v2\/([^/]+)\/status$/
+
+const CLOUDINARY_UPLOAD_URL_PATTERN =
+  /^https:\/\/api\.cloudinary\.com\/v1_1\/([^/]+)\/image\/upload$/
+const CLOUDINARY_DESTROY_URL_PATTERN =
+  /^https:\/\/api\.cloudinary\.com\/v1_1\/([^/]+)\/image\/destroy$/
+
+/**
+ * Synthetic credentials from `.env.test`. The mock verifies the request signature with them.
+ */
+const CLOUDINARY_TEST_API_KEY = 'test_cloudinary_key'
+const CLOUDINARY_TEST_API_SECRET = 'test_cloudinary_secret'
+
+export interface CloudinaryUploadRecord {
+  bytes: number
+  cloudName: string
+  fields: Record<string, string>
+  publicId: string
+}
+
+/**
+ * In-memory Cloudinary: `store` holds uploaded `public_id`s, `uploads` and `destroys` record every
+ * accepted call. Tests call `resetCloudinaryMock()` in `beforeEach`.
+ */
+export const cloudinaryMock = {
+  destroys: [] as { cloudName: string; fields: Record<string, string>; publicId: string }[],
+  store: new Set<string>(),
+  uploads: [] as CloudinaryUploadRecord[],
+}
+
+export function resetCloudinaryMock() {
+  cloudinaryMock.destroys = []
+  cloudinaryMock.store.clear()
+  cloudinaryMock.uploads = []
+}
+
+// Independent re-implementation of the documented signing rule (sorted `k=v&k=v` + secret, SHA-1).
+// It must not import app modules: `setup.ts` imports this file before it overrides DATABASE_URL.
+function signCloudinaryParams(params: Record<string, string>, apiSecret: string): string {
+  const toSign = Object.entries(params)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&')
+  return crypto
+    .createHash('sha1')
+    .update(toSign + apiSecret)
+    .digest('hex')
+}
+
+function hasValidCloudinarySignature(fields: Record<string, string>): boolean {
+  const { api_key: apiKey, signature, ...signed } = fields
+  return (
+    apiKey === CLOUDINARY_TEST_API_KEY &&
+    signature === signCloudinaryParams(signed, CLOUDINARY_TEST_API_SECRET)
+  )
+}
+
+const CLOUDINARY_INVALID_SIGNATURE = HttpResponse.json(
+  { error: { message: 'Invalid Signature' } },
+  { status: 401 },
+)
 
 export const handlers = [
   // 1. OpenAI Responses API
@@ -108,6 +169,44 @@ export const handlers = [
       transaction_status: 'settlement',
       transaction_time: '2026-11-23 10:00:00',
     })
+  }),
+
+  // 4. Cloudinary Upload API (signed upload and destroy)
+  http.post(CLOUDINARY_UPLOAD_URL_PATTERN, async ({ request }) => {
+    const form = await request.formData()
+    const file = form.get('file')
+    const fields: Record<string, string> = {}
+    for (const [name, value] of form.entries()) {
+      if (typeof value === 'string') {
+        fields[name] = value
+      }
+    }
+    if (!(file instanceof Blob) || !hasValidCloudinarySignature(fields)) {
+      return CLOUDINARY_INVALID_SIGNATURE.clone()
+    }
+    const publicId = fields.public_id
+    const cloudName = new URL(request.url).pathname.split('/')[2]
+    cloudinaryMock.store.add(publicId)
+    cloudinaryMock.uploads.push({ bytes: file.size, cloudName, fields, publicId })
+    return HttpResponse.json({
+      bytes: file.size,
+      format: file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg',
+      public_id: publicId,
+      resource_type: 'image',
+      version: 1700000000,
+    })
+  }),
+
+  http.post(CLOUDINARY_DESTROY_URL_PATTERN, async ({ request }) => {
+    const fields = Object.fromEntries(new URLSearchParams(await request.text()))
+    if (!hasValidCloudinarySignature(fields)) {
+      return CLOUDINARY_INVALID_SIGNATURE.clone()
+    }
+    const publicId = fields.public_id
+    const cloudName = new URL(request.url).pathname.split('/')[2]
+    cloudinaryMock.destroys.push({ cloudName, fields, publicId })
+    const existed = cloudinaryMock.store.delete(publicId)
+    return HttpResponse.json({ result: existed ? 'ok' : 'not found' })
   }),
 ]
 

@@ -20,22 +20,22 @@ import {
 } from '@/components/ui/alert-dialog'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
-import { deleteProductCategoryAction } from '../actions'
+import { archiveProductCategoryAction } from '../actions'
 
-export interface DeleteCategoryDialogProps {
+export interface ArchiveCategoryDialogProps {
   category: CatalogCategory | null
-  onDeleted: (categoryId: string) => void
+  onArchived: (categoryId: string) => void
   onOpenChange: (open: boolean) => void
   open: boolean
 }
 
-export function DeleteCategoryDialog({
+export function ArchiveCategoryDialog({
   category,
-  onDeleted,
+  onArchived,
   onOpenChange,
   open,
-}: DeleteCategoryDialogProps) {
-  const t = useTranslations('catalog.deleteCategoryDialog')
+}: ArchiveCategoryDialogProps) {
+  const t = useTranslations('catalog.archiveCategoryDialog')
 
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -50,7 +50,7 @@ export function DeleteCategoryDialog({
     onOpenChange(nextOpen)
   }
 
-  function handleConfirmDelete() {
+  function handleConfirmArchive() {
     if (!category || isPending) {
       return
     }
@@ -59,13 +59,13 @@ export function DeleteCategoryDialog({
     const targetId = category.id
 
     startTransition(async () => {
-      const result = await deleteProductCategoryAction({ categoryId: targetId })
+      const result = await archiveProductCategoryAction({ categoryId: targetId })
       if (result.data === undefined) {
-        setError(getActionErrorMessage(result, t('deleteFailedFallback')))
+        setError(getActionErrorMessage(result, t('archiveFailedFallback')))
         return
       }
       setError(null)
-      onDeleted(targetId)
+      onArchived(targetId)
       onOpenChange(false)
     })
   }
@@ -104,9 +104,9 @@ export function DeleteCategoryDialog({
             disabled={isPending || !category}
             type="button"
             variant="destructive"
-            onClick={handleConfirmDelete}
+            onClick={handleConfirmArchive}
           >
-            {isPending ? t('deleting') : t('confirmDelete')}
+            {isPending ? t('archiving') : t('confirmArchive')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

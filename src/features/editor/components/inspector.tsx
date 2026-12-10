@@ -464,7 +464,7 @@ export function StorefrontEditorInspector({ className }: StorefrontEditorInspect
   const t = useTranslations('editor')
   const [statusMessage, setStatusMessage] = useState('')
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
-  const canCustomizeCtaLabels = entitlements.capabilities.customCtaLabels
+  const canCustomizeCtaLabels = entitlements.capabilities.features.promo
   const manifest = getThemeManifest(theme.layoutId)
   const defaultAccent = manifest.defaultTokens.accent || ROAST_CRAFT_MANIFEST.defaultTokens.accent
   const currentAccent = theme.themeColor ?? defaultAccent

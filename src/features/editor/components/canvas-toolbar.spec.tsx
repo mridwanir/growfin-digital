@@ -394,7 +394,7 @@ describe('StorefrontEditor Toolbar and Canvas (Ticket #142)', () => {
 
     const paidTenant: Tenant = {
       ...mockTenant,
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
     }
 

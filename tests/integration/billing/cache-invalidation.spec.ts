@@ -69,7 +69,7 @@ describe('Billing Activation Storefront Cache Tag Invalidation', () => {
       .values({
         amount: 999000,
         organizationId: fixture.tenantId,
-        snapshotTier: 'growth',
+        snapshotTier: 'pro_basic',
         status: 'pending',
       })
       .returning()
@@ -137,7 +137,7 @@ describe('Billing Activation Storefront Cache Tag Invalidation', () => {
       .values({
         amount: 299000,
         organizationId: fixture.tenantId,
-        snapshotTier: 'starter',
+        snapshotTier: 'instan',
         status: 'pending',
         userId,
       })
@@ -195,7 +195,7 @@ describe('Billing Activation Storefront Cache Tag Invalidation', () => {
       .values({
         amount: 299000,
         organizationId: fixture.tenantId,
-        snapshotTier: 'starter',
+        snapshotTier: 'instan',
         status: 'pending',
       })
       .returning()

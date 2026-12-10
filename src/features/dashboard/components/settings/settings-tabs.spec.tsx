@@ -31,7 +31,7 @@ function createMockTenant(overrides: Partial<TenantSettingsData> = {}): TenantSe
     customDomain: null,
     defaultLocale: 'id',
     domainActiveUntil: null,
-    packageTier: 'starter',
+    packageTier: 'instan',
     phone: '6281234567890',
     siteActiveUntil: null,
     slug: 'kopi-senopati',
@@ -357,7 +357,7 @@ describe('Settings 4-tab shell and General / Operating Hours tabs', () => {
   it('displays Expired status badge on General tab when siteActiveUntil is in the past', async () => {
     await renderSettings(
       createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),

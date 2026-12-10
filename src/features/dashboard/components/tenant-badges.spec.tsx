@@ -110,9 +110,9 @@ describe('TenantTierBadge component', () => {
   it('renders Starter, Growth, Scale, and Enterprise badges with >= 4.5:1 contrast', async () => {
     render(
       <div className="bg-card flex gap-2 p-4">
-        <TenantTierBadge label="Starter" tier="starter" />
-        <TenantTierBadge label="Growth" tier="growth" />
-        <TenantTierBadge label="Scale" tier="scale" />
+        <TenantTierBadge label="Starter" tier="instan" />
+        <TenantTierBadge label="Growth" tier="pro_basic" />
+        <TenantTierBadge label="Scale" tier="pro_advanced" />
         <TenantTierBadge label="Enterprise" tier="enterprise" />
         <TenantTierBadge label="Partner" tier="enterprise" />
       </div>,

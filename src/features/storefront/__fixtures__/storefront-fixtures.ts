@@ -10,6 +10,7 @@ export const mockFnbCategories: Category[] = [
   {
     id: 'cat-fnb-1',
     name: 'Kopi & Minuman',
+    archivedAt: null,
     organizationId: 'fnb-tenant-123',
     slug: 'kopi-dan-minuman',
     sortOrder: 1,
@@ -17,6 +18,7 @@ export const mockFnbCategories: Category[] = [
   {
     id: 'cat-fnb-2',
     name: 'Makanan & Snack',
+    archivedAt: null,
     organizationId: 'fnb-tenant-123',
     slug: 'makanan-dan-snack',
     sortOrder: 2,

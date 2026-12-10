@@ -31,7 +31,7 @@ export const analyticsEvents = pgTable(
     visitorHash: text('visitor_hash').notNull(),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
   },
   table => [
     index('analytics_events_organization_id_created_at_idx').on(

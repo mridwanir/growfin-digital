@@ -28,7 +28,7 @@ import { auth } from '@/lib/auth/server'
 import { resend } from '@/lib/email/resend'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
-import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cleanupTenantRecords, createTestTenant } from '../../fixtures/tenant-fixture'
 import { server } from '../setup'
 
 const PLACES_DETAILS_URL_PATTERN = /^https:\/\/places\.googleapis\.com\/v1\/places\/([^/?]+)$/
@@ -182,7 +182,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
   })
   afterAll(async () => {
     for (const orgId of createdOrgIds) {
-      await db.delete(organization).where(eq(organization.id, orgId))
+      await cleanupTenantRecords(orgId)
     }
     for (const sessionId of createdSessionIds) {
       await db.delete(sessionTable).where(eq(sessionTable.id, sessionId))
@@ -637,7 +637,7 @@ describe('End-to-End Onboarding Flow (Maps -> Slug Check -> Create -> Retry)', (
       expect(retryResult.data.aiSeedSucceeded).toBe(true)
       expect(retryResult.data.slug).toBe(retrySlug)
       expect(retryResult.data.tenant.status).toBe('draft')
-      expect(retryResult.data.tenant.packageTier).toBeNull()
+      expect(retryResult.data.tenant.packageTier).toBe('trial')
 
       const configs = await db
         .select()

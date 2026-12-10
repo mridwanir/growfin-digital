@@ -5,11 +5,12 @@ import type { ProductStatus } from '@/db/schema/catalog'
 
 import {
   AlertCircleIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   ChevronDownIcon,
   FolderInputIcon,
   PackageCheckIcon,
   TagIcon,
-  Trash2Icon,
 } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -27,12 +28,12 @@ import {
 import { PRODUCT_STATUSES } from '@/db/schema/catalog'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
-import { bulkUpdateProductsAction } from '../actions'
+import { bulkUpdateProductsAction, restoreProductsAction } from '../actions'
 
 export interface BulkActionsBarProps {
   categories: CatalogCategory[]
   onClearSelection: () => void
-  onOpenDelete: (products: CatalogProduct[]) => void
+  onOpenArchive: (products: CatalogProduct[]) => void
   onOpenUpdateStock: (products: CatalogProduct[]) => void
   onUpdated?: () => void
   selectedProducts: CatalogProduct[]
@@ -41,7 +42,7 @@ export interface BulkActionsBarProps {
 export function BulkActionsBar({
   categories,
   onClearSelection,
-  onOpenDelete,
+  onOpenArchive,
   onOpenUpdateStock,
   onUpdated,
   selectedProducts,
@@ -68,6 +69,26 @@ export function BulkActionsBar({
 
       if (result.data === undefined) {
         setErrorMessage(getActionErrorMessage(result, t('errors.bulkUpdateProductsFailed')))
+        return
+      }
+
+      onClearSelection()
+      router.refresh()
+      onUpdated?.()
+    })
+  }
+
+  const archivedIds = selectedProducts
+    .filter(product => product.status === 'archived')
+    .map(product => product.id)
+
+  const handleRestore = () => {
+    setErrorMessage(null)
+    startTransition(async () => {
+      const result = await restoreProductsAction({ productIds: archivedIds })
+
+      if (result.data === undefined) {
+        setErrorMessage(getActionErrorMessage(result, t('errors.restoreProductsFailed')))
         return
       }
 
@@ -177,15 +198,28 @@ export function BulkActionsBar({
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {archivedIds.length > 0 && (
+            <Button
+              disabled={isPending}
+              size="sm"
+              type="button"
+              variant="outline"
+              onClick={handleRestore}
+            >
+              <ArchiveRestoreIcon aria-hidden="true" data-icon="inline-start" />
+              <span>{t('bulkBar.restore')}</span>
+            </Button>
+          )}
+
           <Button
             disabled={isPending}
             size="sm"
             type="button"
             variant="destructive"
-            onClick={() => onOpenDelete(selectedProducts)}
+            onClick={() => onOpenArchive(selectedProducts)}
           >
-            <Trash2Icon aria-hidden="true" data-icon="inline-start" />
-            <span>{t('bulkBar.delete')}</span>
+            <ArchiveIcon aria-hidden="true" data-icon="inline-start" />
+            <span>{t('bulkBar.archive')}</span>
           </Button>
         </div>
       </div>

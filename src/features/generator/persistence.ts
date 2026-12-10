@@ -509,7 +509,7 @@ export async function persistGeneratedWebsite(
         googleMapsUrl: data.business.googleMapsUrl || null,
         logo: data.business.logoUrl || null,
         operatingHours: data.business.operatingHours,
-        packageTier: null,
+        packageTier: 'trial',
         phone: data.business.phone || null,
         siteActiveUntil: null,
         slug,

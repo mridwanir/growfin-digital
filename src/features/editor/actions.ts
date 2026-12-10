@@ -11,7 +11,11 @@ import { z } from 'zod'
 import { db } from '@/db'
 import { storefrontConfigs } from '@/db/schema/storefront'
 import { tenants } from '@/features/auth/server'
-import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import {
+  resolveTenantEntitlements,
+  sanitizeBlocksForPlan,
+  toTenantEntitlementInput,
+} from '@/features/billing'
 import {
   buildStorefrontConfigSchema,
   DEFAULT_STOREFRONT_BLOCKS,
@@ -29,29 +33,6 @@ import {
 import { buildSaveDraftSchema } from './schemas'
 
 import 'server-only'
-
-function stripUnauthorizedCustomCtaOverrides(blocks: StorefrontBlock[]): StorefrontBlock[] {
-  return blocks.map(block => {
-    if (block.type === 'hero') {
-      const nextContent = { ...block.content }
-      delete nextContent.primaryButtonText
-      delete nextContent.secondaryButtonText
-      delete nextContent.whatsappButtonText
-      return { ...block, content: nextContent }
-    }
-    if (block.type === 'announcement_bar') {
-      const nextContent = { ...block.content }
-      delete nextContent.linkLabel
-      return { ...block, content: nextContent }
-    }
-    if (block.type === 'whatsapp_button') {
-      const nextContent = { ...block.content }
-      delete nextContent.label
-      return { ...block, content: nextContent }
-    }
-    return block
-  })
-}
 
 function pushUniqueError(target: string[], message: unknown) {
   if (typeof message === 'string' && message.length > 0 && !target.includes(message)) {
@@ -140,7 +121,6 @@ function throwConfigValidationErrors(
 function resolveSanitizedBlocks(
   rawBlocks: ReadonlyArray<StorefrontBlock> | undefined,
   theme: StorefrontTheme | undefined,
-  customCtaLabels: boolean,
   locale: AppLocale,
 ): StorefrontBlock[] | undefined {
   if (rawBlocks === undefined) {
@@ -166,8 +146,9 @@ function resolveSanitizedBlocks(
     throwConfigValidationErrors(commonT, configValidation.error.issues)
   }
 
-  const validatedBlocks = configValidation.data.blocks
-  return customCtaLabels ? validatedBlocks : stripUnauthorizedCustomCtaOverrides(validatedBlocks)
+  // Drafts keep every field, even labels the plan does not include: a Trial draft shows the
+  // features off, and the plan is applied when the draft is published (K5).
+  return configValidation.data.blocks
 }
 
 export const saveStorefrontDraftAction = tenantActionClient
@@ -179,11 +160,9 @@ export const saveStorefrontDraftAction = tenantActionClient
     },
   )
   .action(async ({ ctx, parsedInput }): Promise<StorefrontConfig> => {
-    const entitlements = resolveTenantEntitlements(ctx.tenant)
     const sanitizedBlocks = resolveSanitizedBlocks(
       parsedInput.blocks,
       parsedInput.theme,
-      entitlements.capabilities.customCtaLabels,
       ctx.locale,
     )
 
@@ -286,6 +265,10 @@ export const publishStorefrontDraftAction = tenantActionClient.action(
       }
 
       const now = new Date()
+      const liveBlocks = sanitizeBlocksForPlan(
+        normalizeStorefrontBlocks(draft.blocks),
+        entitlements.capabilities.features,
+      )
 
       const [existingPublished] = await tx
         .select()
@@ -304,7 +287,7 @@ export const publishStorefrontDraftAction = tenantActionClient.action(
         const [updated] = await tx
           .update(storefrontConfigs)
           .set({
-            blocks: draft.blocks,
+            blocks: liveBlocks,
             theme: draft.theme,
             updatedAt: now,
           })
@@ -315,7 +298,7 @@ export const publishStorefrontDraftAction = tenantActionClient.action(
         const [inserted] = await tx
           .insert(storefrontConfigs)
           .values({
-            blocks: draft.blocks,
+            blocks: liveBlocks,
             organizationId: ctx.tenant.id,
             status: 'published',
             theme: draft.theme,

@@ -1,7 +1,7 @@
 'use client'
 
 import type { TenantSettingsData } from '../settings-client'
-import type { SubscriptionTier, TenantEntitlements } from '@/features/billing'
+import type { TenantEntitlements } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
 import type { IndonesianTimeZone } from '@/lib/i18n/timezone'
 
@@ -40,18 +40,13 @@ import { resolveSupportedLocale } from '@/lib/i18n/locales'
 
 import { serializeSettingsTabHref } from '../../search-params'
 
+const KNOWN_TLDS = ['.com', '.id'] as const
 const DOMAIN_HOSTNAME_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/
 
-type DomainValidationKey =
-  | 'validationEmpty'
-  | 'validationGrowthDotId'
-  | 'validationGrowthTld'
-  | 'validationInvalid'
-  | 'validationScaleTld'
+type DomainValidationKey = 'validationEmpty' | 'validationInvalid' | 'validationTld'
 
 function validateRequestedDomain(
   normalizedDomain: string,
-  tier: SubscriptionTier | null,
   allowedTlds: readonly string[],
 ): DomainValidationKey | null {
   if (!normalizedDomain) {
@@ -63,18 +58,8 @@ function validateRequestedDomain(
   if (allowedTlds.includes('custom')) {
     return null
   }
-  if (tier === 'growth') {
-    if (normalizedDomain.endsWith('.id')) {
-      return 'validationGrowthDotId'
-    }
-    return normalizedDomain.endsWith('.com') ? null : 'validationGrowthTld'
-  }
-  if (tier === 'scale') {
-    return normalizedDomain.endsWith('.com') || normalizedDomain.endsWith('.id')
-      ? null
-      : 'validationScaleTld'
-  }
-  return null
+  // The allowed TLDs come from the plan configuration (PLAN_DEFINITIONS), not from the plan id.
+  return allowedTlds.some(tld => normalizedDomain.endsWith(tld)) ? null : 'validationTld'
 }
 
 function formatDomainActiveUntil(
@@ -94,7 +79,7 @@ function formatDomainActiveUntil(
 
 function shouldShowDomainValidation(
   normalizedDomain: string,
-  tier: SubscriptionTier | null,
+  allowedTlds: readonly string[],
   hasAttemptedSubmit: boolean,
   isBlurred: boolean,
 ): boolean {
@@ -104,7 +89,11 @@ function shouldShowDomainValidation(
   if (!normalizedDomain) {
     return false
   }
-  return /\s/.test(normalizedDomain) || (tier === 'growth' && normalizedDomain.endsWith('.id'))
+  // Show the TLD error early when the visitor typed a well-known TLD that the plan does not include.
+  const typedDisallowedKnownTld =
+    !allowedTlds.includes('custom') &&
+    KNOWN_TLDS.some(tld => normalizedDomain.endsWith(tld) && !allowedTlds.includes(tld))
+  return /\s/.test(normalizedDomain) || typedDisallowedKnownTld
 }
 
 function LockedCustomDomainCard({
@@ -154,28 +143,6 @@ function LockedCustomDomainCard({
   )
 }
 
-const CLAIM_CARD_COPY_KEYS = {
-  enterprise: {
-    description: 'settings.customDomain.enterpriseDescription',
-    heading: 'settings.customDomain.enterpriseTitle',
-  },
-  growth: {
-    description: 'settings.customDomain.growthDescription',
-    heading: 'settings.customDomain.growthTitle',
-  },
-  scale: {
-    description: 'settings.customDomain.scaleDescription',
-    heading: 'settings.customDomain.scaleTitle',
-  },
-} as const
-
-function resolveClaimCopyKeys(tier: SubscriptionTier | null) {
-  if (tier === 'scale' || tier === 'enterprise') {
-    return CLAIM_CARD_COPY_KEYS[tier]
-  }
-  return CLAIM_CARD_COPY_KEYS.growth
-}
-
 function UnconnectedCustomDomainCard({
   baseDomain,
   entitlements,
@@ -186,21 +153,25 @@ function UnconnectedCustomDomainCard({
   tenant: TenantSettingsData
 }) {
   const t = useTranslations('dashboard')
-  const claimCopy = resolveClaimCopyKeys(entitlements.tier)
+  const tBilling = useTranslations('billing')
+  const isEnterprise = entitlements.tier === 'enterprise'
+  const planName = tBilling(`tierBadges.${entitlements.tier}`)
+  const allowedTlds = entitlements.capabilities.customDomain.allowedTlds
+  const tldsLabel = allowedTlds.join(' / ')
   const [desiredDomain, setDesiredDomain] = useState('')
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false)
   const [isBlurred, setIsBlurred] = useState(false)
 
   const normalizedDomain = desiredDomain.trim().toLowerCase()
-  const validationKey = validateRequestedDomain(
-    normalizedDomain,
-    entitlements.tier,
-    entitlements.capabilities.allowedDomainTlds,
-  )
+  const validationKey = validateRequestedDomain(normalizedDomain, allowedTlds)
   const showValidation =
     validationKey !== null &&
-    shouldShowDomainValidation(normalizedDomain, entitlements.tier, hasAttemptedSubmit, isBlurred)
-  const validationMessage = showValidation ? t(`settings.customDomain.${validationKey}`) : undefined
+    shouldShowDomainValidation(normalizedDomain, allowedTlds, hasAttemptedSubmit, isBlurred)
+  const validationMessage = showValidation
+    ? validationKey === 'validationTld'
+      ? t('settings.customDomain.validationTld', { plan: planName, tlds: tldsLabel })
+      : t(`settings.customDomain.${validationKey ?? 'validationEmpty'}`)
+    : undefined
 
   const whatsappRequestUrl =
     validationKey === null
@@ -208,7 +179,7 @@ function UnconnectedCustomDomainCard({
           t('settings.customDomain.requestWhatsappMessage', {
             name: tenant.name,
             domain: normalizedDomain,
-            plan: entitlements.plan?.name ?? 'Growth',
+            plan: planName,
             slug: tenant.slug,
             tenantId: tenant.id,
           }),
@@ -221,11 +192,19 @@ function UnconnectedCustomDomainCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Globe className="text-accent-text size-5" />
-            <CardTitle className="text-balance">{t(claimCopy.heading)}</CardTitle>
+            <CardTitle className="text-balance">
+              {isEnterprise
+                ? t('settings.customDomain.enterpriseTitle')
+                : t('settings.customDomain.claimTitle')}
+            </CardTitle>
           </div>
-          {entitlements.plan && <Badge tone="accent">{entitlements.plan.name}</Badge>}
+          <Badge tone="accent">{planName}</Badge>
         </div>
-        <CardDescription className="text-pretty">{t(claimCopy.description)}</CardDescription>
+        <CardDescription className="text-pretty">
+          {isEnterprise
+            ? t('settings.customDomain.enterpriseDescription')
+            : t('settings.customDomain.claimDescription', { plan: planName, tlds: tldsLabel })}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <div className="border-subtle bg-sunken flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
@@ -241,7 +220,7 @@ function UnconnectedCustomDomainCard({
           <span className="text-secondary text-sm">
             {t('settings.customDomain.allowedTldsLabel')}:
           </span>
-          {entitlements.capabilities.allowedDomainTlds.map(tld => (
+          {allowedTlds.map(tld => (
             <Badge key={tld} size="sm" tone="neutral">
               {tld}
             </Badge>
@@ -490,7 +469,7 @@ export function CustomDomainTab({
 
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
 
-  if (!entitlements.capabilities.customDomain) {
+  if (!entitlements.capabilities.customDomain.enabled) {
     return (
       <LockedCustomDomainCard
         baseDomain={baseDomain}

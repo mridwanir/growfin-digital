@@ -181,6 +181,7 @@ Tier 3 integration tests use Mock Service Worker (`tests/integration/msw/handler
 - OpenAI Responses API (`https://api.openai.com/v1/responses`)
 - Google Places & MapsTools APIs (`https://places.googleapis.com`, `https://mapstools.googleapis.com`)
 - Midtrans Snap and Core API (`https://app.sandbox.midtrans.com`, `https://api.sandbox.midtrans.com`)
+- Cloudinary Upload API (`https://api.cloudinary.com/v1_1/*/image/upload` and `/destroy`). Tests never use real Cloudinary keys; assert uploads and deletions through the `cloudinaryMock` recorder
 
 Use `server.use(...)` within a specific test to simulate downstream HTTP errors (429, 500, or invalid responses).
 
@@ -189,7 +190,6 @@ Use `server.use(...)` within a specific test to simulate downstream HTTP errors 
 Retain test doubles strictly for external client SDK instances where transport is encapsulated:
 
 - Transactional email: Resend SDK (`vi.spyOn(resend.emails, 'send')`) in `tests/integration/auth/auth-flow.spec.ts` and `tests/integration/billing/invoice-email.spec.ts`
-- Object storage: AWS S3 client SDK (`vi.spyOn(S3Client.prototype, 'send')`) in `tests/integration/storage.spec.ts`
 
 ### Banned test patterns
 

@@ -1,6 +1,7 @@
 'use client'
 
 import type { CatalogCategory, CatalogProduct } from '../types'
+import type { ProductFeatureAccess } from './feature-access'
 import type { ProductFormApi } from './use-product-form'
 import type { TransactionIntent } from '@/db/schema/auth'
 import type { ProductStatus } from '@/db/schema/catalog'
@@ -58,7 +59,10 @@ import { getDiscountPercentage, hasValidDiscount } from '@/features/storefront'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
 import { DEFAULT_LOW_STOCK_THRESHOLD } from '../schemas'
-import { DeleteProductsDialog } from './delete-products-dialog'
+import { ArchiveProductsDialog } from './archive-products-dialog'
+import { DEFAULT_PRODUCT_FEATURE_ACCESS } from './feature-access'
+import { ProductFeatureAccessProvider, useIsFeatureLocked } from './feature-access-context'
+import { FeatureAccessHint } from './feature-access-hint'
 import { MediaGalleryField } from './media-gallery-field'
 import {
   createEmptySpecificationDraft,
@@ -90,6 +94,10 @@ export interface ProductMediaState {
 
 export interface ProductFormProps {
   categories: CatalogCategory[]
+  /**
+   * Which plan-gated fields are included in the website's plan. Defaults to all included.
+   */
+  featureAccess?: ProductFeatureAccess
   initialProduct?: CatalogProduct
   mode: 'create' | 'edit'
   tenantTransactionIntent: TransactionIntent
@@ -375,7 +383,11 @@ function ProductMediaCard({
         <CardTitle>{tCatalog('form.mediaTitle')}</CardTitle>
         <CardDescription>{tCatalog('form.mediaDescription')}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-3">
+        <FeatureAccessHint
+          feature="marketplaceCatalog"
+          subject={tCatalog('gating.subjectGallery')}
+        />
         <form.Subscribe
           selector={state => ({
             name: state.values.name,
@@ -451,6 +463,7 @@ function StatusAndPricingCards({
   isPending: boolean
   tCatalog: CatalogTranslator
 }) {
+  const promoLocked = useIsFeatureLocked('promo')
   return (
     <>
       <Card>
@@ -562,7 +575,7 @@ function StatusAndPricingCards({
                     <InputGroupInput
                       aria-invalid={isInvalid ? true : undefined}
                       className="tabular-nums"
-                      disabled={isPending}
+                      disabled={isPending || promoLocked}
                       id="product-original-price"
                       inputMode="numeric"
                       min={1}
@@ -588,6 +601,10 @@ function StatusAndPricingCards({
                       {tCatalog('form.originalPriceHint')}
                     </FieldDescription>
                   )}
+                  <FeatureAccessHint
+                    feature="promo"
+                    subject={tCatalog('form.originalPriceLabel')}
+                  />
                 </Field>
               )
             }}
@@ -795,6 +812,7 @@ function AdditionalDetailsCard({
   tenantTransactionIntent: TransactionIntent
   onAccordionChange: (value: string[]) => void
 }) {
+  const specsLocked = useIsFeatureLocked('marketplaceCatalog')
   return (
     <Card>
       <CardHeader>
@@ -833,9 +851,13 @@ function AdditionalDetailsCard({
                       {tCatalog('form.specificationsLabel')}
                     </span>
                     <p className="text-secondary text-xs">{tCatalog('form.specificationsHint')}</p>
+                    <FeatureAccessHint
+                      feature="marketplaceCatalog"
+                      subject={tCatalog('form.specificationsLabel')}
+                    />
                   </div>
                   <Button
-                    disabled={isPending}
+                    disabled={isPending || specsLocked}
                     size="sm"
                     type="button"
                     variant="outline"
@@ -858,7 +880,7 @@ function AdditionalDetailsCard({
                               </FieldLabel>
                               <Input
                                 aria-describedby={specsDescribedBy}
-                                disabled={isPending}
+                                disabled={isPending || specsLocked}
                                 id={`spec-label-${row._key}`}
                                 name={labelField.name}
                                 placeholder={tCatalog('form.specificationLabelPlaceholder')}
@@ -878,7 +900,7 @@ function AdditionalDetailsCard({
                               </FieldLabel>
                               <Input
                                 aria-describedby={specsDescribedBy}
-                                disabled={isPending}
+                                disabled={isPending || specsLocked}
                                 id={`spec-value-${row._key}`}
                                 name={valueField.name}
                                 placeholder={tCatalog('form.specificationValuePlaceholder')}
@@ -923,12 +945,20 @@ function AdditionalDetailsCard({
   )
 }
 
-export function ProductForm({
+export function ProductForm({ featureAccess, ...props }: ProductFormProps) {
+  return (
+    <ProductFeatureAccessProvider value={featureAccess ?? DEFAULT_PRODUCT_FEATURE_ACCESS}>
+      <ProductFormContent {...props} />
+    </ProductFeatureAccessProvider>
+  )
+}
+
+function ProductFormContent({
   categories,
   initialProduct,
   mode,
   tenantTransactionIntent,
-}: ProductFormProps) {
+}: Omit<ProductFormProps, 'featureAccess'>) {
   const tCatalog = useTranslations('catalog')
   const tCommon = useTranslations('common')
   const router = useRouter()
@@ -939,7 +969,7 @@ export function ProductForm({
   const [serverError, setServerError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [isDiscardOpen, setIsDiscardOpen] = useState(false)
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false)
   const [additionalAccordionValue, setAdditionalAccordionValue] = useState<string[]>(() =>
     initialProduct?.duration != null ? ['service-duration'] : [],
   )
@@ -1156,10 +1186,10 @@ export function ProductForm({
                     disabled={isPending}
                     type="button"
                     variant="destructive"
-                    onClick={() => setIsDeleteOpen(true)}
+                    onClick={() => setIsArchiveOpen(true)}
                   >
                     <Trash2 className="size-4" data-icon="inline-start" />
-                    <span>{tCatalog('form.deleteProductButton')}</span>
+                    <span>{tCatalog('form.archiveProductButton')}</span>
                   </Button>
                 </CardContent>
               </Card>
@@ -1194,14 +1224,14 @@ export function ProductForm({
       </Dialog>
 
       {mode === 'edit' && persistedProduct && (
-        <DeleteProductsDialog
-          open={isDeleteOpen}
+        <ArchiveProductsDialog
+          open={isArchiveOpen}
           products={[{ id: persistedProduct.id, name: persistedProduct.name }]}
-          onDeleted={() => {
+          onArchived={() => {
             router.push('/dashboard/products')
             router.refresh()
           }}
-          onOpenChange={setIsDeleteOpen}
+          onOpenChange={setIsArchiveOpen}
         />
       )}
     </div>

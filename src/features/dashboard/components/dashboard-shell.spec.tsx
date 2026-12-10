@@ -33,7 +33,7 @@ vi.mock('next/navigation', () => ({
 const sampleTenant = {
   id: 'tenant-1',
   name: 'Kopi Senja',
-  packageTier: 'starter',
+  packageTier: 'instan',
   slug: 'kopi-senja',
   status: 'draft',
 }

@@ -38,15 +38,15 @@
         "question": "Do customers check out on WhatsApp or pay a commission fee?"
       },
       "faq-3": {
-        "answer": "You can build and preview your draft catalog free before publishing. Starter publishes on .meracikweb.id for up to 20 products, Growth adds a 1-year .com domain, custom CTA labels, watermark removal, and 100 products, Scale adds .com or .id domains and 300 products with priority onboarding, and Enterprise supports custom integrations for up to 1,000 products.",
-        "question": "What is the difference between Starter, Growth, Scale, and Enterprise?"
+        "answer": "You can build and preview your draft catalog free (Trial) before publishing. Instant Template stays live forever on .meracikweb.id for up to 20 products, Pro Basic adds a 1-year .com domain, promos, watermark removal, and 100 products, Pro Advanced is annual with a .com or .id domain, variant pricing, multi-photo galleries, and 300 products, and Enterprise is a custom project for up to 1,000 products.",
+        "question": "What is the difference between Instant Template, Pro Basic, Pro Advanced, and Enterprise?"
       },
       "faq-4": {
         "answer": "Yes. Your products, prices, variant modifiers, and domain stay separate from your theme layout, so switching inside Storefront Editor keeps all catalog data intact. Version 1 launches with Roast Craft live and additional curated themes rolling out into the editor.",
         "question": "Can I switch between storefront themes after publishing?"
       },
       "faq-5": {
-        "answer": "Yes. Lifetime plans keep your .meracikweb.id storefront online with no recurring platform fee, domains included on Growth and Scale cover the first year with annual renewal options afterward, and you can export your catalog to CSV anytime.",
+        "answer": "Yes. Instant Template and Pro Basic keep your .meracikweb.id storefront online forever with no recurring platform fee. Pro Advanced is active for 1 year and can be renewed at any time, and remaining days are never lost. You can also export your catalog to CSV anytime.",
         "question": "Do I own my .com or .id domain and merchant catalog data?"
       }
     },
@@ -94,11 +94,11 @@
         "question": "How does MeracikWeb measure visits and popular products without cookie banners?"
       },
       "customDomain": {
-        "answer": "Growth includes a .com domain for the first year and Scale includes a .com or .id domain for the first year. After submitting your domain in Plan & Billing, DNS provisioning activates within a few hours to 24 hours, with optional annual renewal after year one.",
+        "answer": "Pro Basic includes a .com domain for the first year and Pro Advanced includes a .com or .id domain for the first year. After submitting your domain in Plan & Billing, DNS provisioning activates within a few hours to 24 hours, with renewal available after year one.",
         "question": "How do custom .com and .id domains activate and renew?"
       },
       "draftStatus": {
-        "answer": "New storefronts start in Draft Preview so you can inspect your catalog and layout safely. Choose Starter, Growth, or Scale in Plan & Billing, complete your Midtrans payment, and click Publish inside Storefront Editor to go live at your .meracikweb.id link.",
+        "answer": "New storefronts start on the Trial plan so you can inspect your catalog and layout safely. Choose Instant Template, Pro Basic, or Pro Advanced in Plan & Billing, complete your Midtrans payment, and click Publish inside Storefront Editor to go live at your .meracikweb.id link.",
         "question": "Why is my storefront still in Draft instead of live at .meracikweb.id?"
       },
       "whatsappButton": {
@@ -109,7 +109,7 @@
     "guides": {
       "billing": {
         "ctaLabel": "View plans & billing",
-        "description": "Compare Draft Preview, Starter, Growth, Scale, and Enterprise, upgrade via difference-based billing, and claim .com or .id domains.",
+        "description": "Compare Trial, Instant Template, Pro Basic, Pro Advanced, and Enterprise, upgrade at the full price of the target plan, renew Pro Advanced, and claim .com or .id domains.",
         "title": "Plans, Midtrans billing & custom domains"
       },
       "editor": {
@@ -148,7 +148,7 @@
     "primaryCta": "Build and preview free",
     "secondaryCta": "Browse themes",
     "subhead": "Import your business details from Google Maps, pick a theme, and take WhatsApp orders with zero commission.",
-    "trustLine": "Build and preview free with up to {maxProducts} products. Publish from {starterPrice}."
+    "trustLine": "Build and preview free with up to {maxProducts} products. Publish from {instanPrice}."
   },
   "legal": {
     "backToHome": "Back to Home",
@@ -195,7 +195,7 @@
       "title": "Help & Documentation | MeracikWeb"
     },
     "home": {
-      "description": "Build and preview your draft catalog free with product variants and direct WhatsApp ordering, then choose a lifetime plan to publish on MeracikWeb.",
+      "description": "Build and preview your draft catalog free with product variants and direct WhatsApp ordering, then choose a plan to publish on MeracikWeb.",
       "title": "MeracikWeb — Storefront & WhatsApp Catalog Platform"
     },
     "privacy": {
@@ -212,58 +212,72 @@
     }
   },
   "pricing": {
+    "annualSuffix": "/ year",
     "enterprisePrice": "Let's Talk",
     "enterpriseWhatsAppMessage": "Hello MeracikWeb, I would like to discuss the Enterprise plan for our business.",
     "headline": "Simple pricing for every stage.",
-    "lifetimeSuffix": "/lifetime",
+    "limitsBullet": "Up to {maxProducts} products and {maxCategories} categories",
     "mostPopular": "Most Popular",
+    "oneTimeSuffix": "one-time",
     "plans": {
-      "enterprise": {
+      "trial": {
         "bullets": {
-          "b1": "Up to {maxProducts} products and {maxCategories} categories",
-          "b2": "Multi-branch onboarding and tailored workflows",
-          "b3": "Custom software and API integrations",
-          "b4": "Dedicated technical support",
-          "b5": "No MeracikWeb watermark"
+          "b1": "Free, no credit card",
+          "b2": "Showcase of promo, marketplace catalog, and booking",
+          "b3": "Live storefront editor and curated themes",
+          "b4": "Publish after choosing a plan"
         },
-        "cta": "Contact sales",
-        "description": "Tailored architecture and integrations for multi-branch businesses with complex workflows."
+        "cta": "Try free",
+        "description": "Build and preview your catalog free, with premium features on show, before choosing a plan.",
+        "name": "Trial"
       },
-      "growth": {
+      "instan": {
+        "bullets": {
+          "b1": "1 storefront on .meracikweb.id, live forever",
+          "b2": "Live storefront editor and curated themes",
+          "b3": "WhatsApp order summary checkout",
+          "b4": "Zero transaction commission"
+        },
+        "cta": "Choose Instant Template",
+        "description": "Launch a live catalog and take WhatsApp orders on a .meracikweb.id link.",
+        "name": "Instant Template"
+      },
+      "pro_basic": {
         "bullets": {
           "b1": "Free .com domain for 1 year",
-          "b2": "Up to {maxProducts} products and {maxCategories} categories",
-          "b3": "Custom CTA button labels",
-          "b4": "No MeracikWeb watermark",
-          "b5": "All Starter features included"
+          "b2": "Compare-at prices, discount badges, and custom CTA button labels",
+          "b3": "No MeracikWeb watermark",
+          "b4": "Website active forever"
         },
-        "cta": "Choose Growth",
-        "description": "Stand out with your own .com domain, larger catalog, and custom branding."
+        "cta": "Choose Pro Basic",
+        "description": "Look professional with your own .com domain, a larger catalog, promos, and no watermark.",
+        "name": "Pro Basic"
       },
-      "scale": {
+      "pro_advanced": {
         "bullets": {
-          "b1": "Free .com or .id domain for 1 year",
-          "b2": "Up to {maxProducts} products and {maxCategories} categories",
-          "b3": "Custom CTA button labels",
-          "b4": "No MeracikWeb watermark",
-          "b5": "Priority onboarding and setup"
+          "b1": "Website and domain active for 1 year",
+          "b2": "Variant pricing, multi-photo gallery, and specification table",
+          "b3": "Free .com or .id domain for 1 year",
+          "b4": "Renew annually at any time"
         },
-        "cta": "Choose Scale",
-        "description": "Scale high-volume catalogs with a .com or .id domain and priority setup."
+        "cta": "Choose Pro Advanced",
+        "description": "Large catalogs with variant pricing, multi-photo galleries, a .com or .id domain, and annual validity.",
+        "name": "Pro Advanced"
       },
-      "starter": {
+      "enterprise": {
         "bullets": {
-          "b1": "1 storefront on .meracikweb.id",
-          "b2": "Up to {maxProducts} products and {maxCategories} categories",
-          "b3": "Live storefront editor and curated themes",
-          "b4": "WhatsApp order summary checkout",
-          "b5": "Zero transaction commission"
+          "b1": "Multi-branch onboarding and tailored workflows",
+          "b2": "Custom software and API integrations",
+          "b3": "Dedicated technical support",
+          "b4": "No MeracikWeb watermark"
         },
-        "cta": "Choose Starter",
-        "description": "Launch a live catalog and take WhatsApp orders on a .meracikweb.id link."
+        "cta": "Contact sales",
+        "description": "Tailored architecture and integrations for multi-branch stores with complex workflows.",
+        "name": "Enterprise"
       }
     },
-    "subhead": "Build and preview your draft catalog free, then choose a lifetime plan to publish."
+    "subhead": "Build and preview your draft catalog free, then choose a plan to publish.",
+    "trialPrice": "Free"
   },
   "privacy": {
     "intro": "This Privacy Policy explains how MeracikWeb collects, uses, stores, and protects merchant account data and storefront visitor information.",
@@ -273,8 +287,8 @@
         "title": "1. Merchant Account and Business Profile Data"
       },
       "catalogStorage": {
-        "body": "Uploaded catalog product photos, brand assets, and storefront media are stored on S3/R2 object storage solely to deliver your live storefront and editor previews.",
-        "title": "3. Catalog Image Storage on S3/R2"
+        "body": "Uploaded catalog product photos, brand assets, and storefront media are stored on Cloudinary (an image storage and delivery service) solely to deliver your live storefront and editor previews.",
+        "title": "3. Catalog Image Storage on Cloudinary"
       },
       "dataRightsAndContact": {
         "body": "Merchants can export their product catalog anytime and request full account or business data export or deletion by contacting support@meracikweb.id.",
@@ -294,7 +308,7 @@
     "intro": "These Terms of Service govern the use of the MeracikWeb platform by business owners (merchants) building and operating online storefronts.",
     "sections": {
       "domainsAndRenewals": {
-        "body": "Published paid plans include lifetime .meracikweb.id subdomain hosting with no recurring platform fee for the active plan tier. Custom .com or .id domains included in Growth or Scale plans cover the initial 1-year registration period, and annual renewal rules apply after the first year to keep the custom domain active.",
+        "body": "Published Instant Template and Pro Basic plans include .meracikweb.id subdomain hosting forever with no recurring platform fee. Pro Advanced is active for 1 year and can be renewed; remaining time is never lost. Custom .com or .id domains included in Pro Basic or Pro Advanced cover the initial 1-year registration period, and annual renewal rules apply afterward to keep the custom domain active.",
         "title": "4. Subdomain Hosting and Custom Domain Renewals"
       },
       "governingLaw": {

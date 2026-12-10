@@ -37,7 +37,7 @@ function createRendererTenant(overrides: Partial<Tenant> = {}): Tenant {
     googlePlaceTypes: null,
     logo: null,
     metadata: null,
-    packageTier: 'starter',
+    packageTier: 'instan',
     phone: '081234567890',
     siteActiveUntil: null,
     slug: 'kopi-artisan-nusantara',
@@ -118,6 +118,7 @@ describe('RoastCraftRenderer stateless engine rendering', () => {
       {
         id: 'cat-ret-1',
         name: 'Heavyweight Tees',
+        archivedAt: null,
         organizationId: retailTenant.id,
         slug: 'heavyweight-tees',
         sortOrder: 0,

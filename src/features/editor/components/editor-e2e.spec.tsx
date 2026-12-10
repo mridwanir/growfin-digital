@@ -76,7 +76,7 @@ const mockTenant: Tenant = {
   logo: null,
   metadata: null,
   operatingHours: {},
-  packageTier: 'growth',
+  packageTier: 'pro_basic',
   phone: '081234567890',
   siteActiveUntil: null,
   slug: 'kopi-artisan-senopati',
@@ -95,6 +95,7 @@ const mockFnbCategories = [
   {
     id: 'cat-fnb-1',
     name: 'Kopi & Minuman',
+    archivedAt: null,
     organizationId: 'fnb-tenant-123',
     slug: 'kopi-dan-minuman',
     sortOrder: 1,
@@ -102,6 +103,7 @@ const mockFnbCategories = [
   {
     id: 'cat-fnb-2',
     name: 'Makanan & Snack',
+    archivedAt: null,
     organizationId: 'fnb-tenant-123',
     slug: 'makanan-dan-snack',
     sortOrder: 2,

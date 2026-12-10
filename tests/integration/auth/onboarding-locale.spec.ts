@@ -11,6 +11,7 @@ import { auth } from '@/lib/auth/server'
 import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
+import { cleanupTenantRecords } from '../../fixtures/tenant-fixture'
 import { mockOpenAiError } from '../msw/handlers'
 import { server } from '../setup'
 
@@ -54,7 +55,7 @@ describe('Onboarding defaultLocale persistence and dynamic Storefront Chrome see
     for (const orgId of createdOrgIds) {
       await db.delete(storefrontConfigs).where(eq(storefrontConfigs.organizationId, orgId))
       await db.delete(member).where(eq(member.organizationId, orgId))
-      await db.delete(organization).where(eq(organization.id, orgId))
+      await cleanupTenantRecords(orgId)
     }
     for (const userId of createdUserIds) {
       await db.delete(sessionTable).where(eq(sessionTable.userId, userId))

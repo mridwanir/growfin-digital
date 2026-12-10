@@ -323,7 +323,7 @@ describe('LoginForm component', () => {
         }}
       >
         <LoginForm
-          googleCallbackUrl="/onboarding?plan=growth"
+          googleCallbackUrl="/onboarding?plan=pro_basic"
           step={3}
           onBack={handleBack}
           onLoggedIn={handleLoggedIn}
@@ -354,7 +354,7 @@ describe('LoginForm component', () => {
     await page.getByRole('button', { name: 'Sign In', exact: true }).click()
 
     expect(authClient.signIn.email).toHaveBeenCalledWith({
-      callbackURL: '/onboarding?plan=growth',
+      callbackURL: '/onboarding?plan=pro_basic',
       email: 'merchant@example.com',
       password: 'Password123!',
     })
@@ -364,7 +364,7 @@ describe('LoginForm component', () => {
 
     await page.getByRole('button', { name: /Sign in with Google/i }).click()
     expect(authClient.signIn.social).toHaveBeenCalledWith({
-      callbackURL: '/onboarding?plan=growth',
+      callbackURL: '/onboarding?plan=pro_basic',
       provider: 'google',
     })
   })

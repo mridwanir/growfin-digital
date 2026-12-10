@@ -33,7 +33,7 @@ export const storefrontConfigs = pgTable(
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(() => organization.id, { onDelete: 'restrict' }),
   },
   table => [
     index('storefront_configs_organization_id_idx').on(table.organizationId),

@@ -7,6 +7,7 @@ export {
   useMidtransCheckout,
   type UseMidtransCheckoutOptions,
 } from './components/use-midtrans-checkout'
+export * from './gating'
 export * from './plans'
 export * from './policy'
 export {
@@ -20,7 +21,6 @@ export {
   type MidtransSnap,
   type MidtransSnapCallbacks,
   requestCheckoutSession,
-  type SelfServeSubscriptionTier,
   type VerifyAttemptOutcome,
   verifyCheckoutAttempt,
 } from './snap-client'

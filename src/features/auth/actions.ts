@@ -193,7 +193,7 @@ export const createStoreOnboardingAction = authActionClient
             googlePlaceId: normalizedGooglePlaceId,
             googlePlaceTypes: googlePlaceTypes ?? null,
             operatingHours: operatingHours ?? {},
-            packageTier: null,
+            packageTier: 'trial',
             phone: normalizedPhone,
             siteActiveUntil: null,
             slug: normalizedSlug,

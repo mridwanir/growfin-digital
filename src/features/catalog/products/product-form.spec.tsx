@@ -8,7 +8,7 @@ import { page, userEvent } from 'vitest/browser'
 
 import { getTestMessagesForLocale } from '@/lib/i18n/__fixtures__/messages'
 
-import { createProductAction, deleteProductAction, updateProductAction } from '../actions'
+import { archiveProductsAction, createProductAction, updateProductAction } from '../actions'
 import { ProductForm } from './product-form'
 
 import '@/styles/globals.css'
@@ -26,9 +26,8 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('../actions', () => ({
-  bulkDeleteProductsAction: vi.fn(),
+  archiveProductsAction: vi.fn(),
   createProductAction: vi.fn(),
-  deleteProductAction: vi.fn(),
   updateProductAction: vi.fn(),
 }))
 
@@ -105,6 +104,7 @@ async function renderForm(
       <div className="bg-page p-6">
         <ProductForm
           categories={props.categories ?? mockCategories}
+          featureAccess={props.featureAccess}
           initialProduct={props.initialProduct}
           mode={props.mode ?? 'create'}
           tenantTransactionIntent={props.tenantTransactionIntent ?? 'direct_order'}
@@ -348,13 +348,13 @@ describe('ProductForm', () => {
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
   })
 
-  it('preserves initialProduct media and variants on edit and deletes via Danger Zone dialog', async () => {
+  it('preserves initialProduct media and variants on edit and archives via Danger Zone dialog', async () => {
     const existing = createMockProduct()
     vi.mocked(updateProductAction).mockResolvedValueOnce({
       data: { ...existing, name: 'Kopi Susu Spesial' },
     })
-    vi.mocked(deleteProductAction).mockResolvedValueOnce({
-      data: { success: true },
+    vi.mocked(archiveProductsAction).mockResolvedValueOnce({
+      data: { updatedCount: 1 },
     })
 
     await renderForm({ initialProduct: existing, mode: 'edit' })
@@ -373,16 +373,16 @@ describe('ProductForm', () => {
     )
     await expect.element(page.getByText('Product changes saved.')).toBeVisible()
 
-    // Danger zone delete
-    await page.getByRole('button', { name: 'Delete product' }).click()
+    // Danger zone archive
+    await page.getByRole('button', { name: 'Archive product' }).click()
     await expect
-      .element(page.getByRole('heading', { name: 'Delete "Kopi Susu Spesial"?' }))
+      .element(page.getByRole('heading', { name: 'Archive "Kopi Susu Spesial"?' }))
       .toBeVisible()
 
     const dialog = page.getByRole('alertdialog')
-    await dialog.getByRole('button', { name: 'Delete product' }).click()
+    await dialog.getByRole('button', { name: 'Archive product' }).click()
 
-    expect(deleteProductAction).toHaveBeenCalledWith({ productId: existing.id })
+    expect(archiveProductsAction).toHaveBeenCalledWith({ productIds: [existing.id] })
     expect(mockRouterPush).toHaveBeenCalledWith('/dashboard/products')
     expect(mockRouterRefresh).toHaveBeenCalled()
   })
@@ -741,5 +741,47 @@ describe('ProductForm', () => {
         ],
       }),
     )
+  })
+
+  it('g9: locks compare-at price, specifications, and price differences on Instan and names the plan', async () => {
+    await renderForm({
+      initialProduct: createMockProduct(),
+      mode: 'edit',
+      featureAccess: {
+        marketplaceCatalog: 'locked',
+        planLabels: { marketplaceCatalog: 'Pro Advanced', promo: 'Pro Basic' },
+        promo: 'locked',
+      },
+    })
+
+    await expect.element(page.getByLabelText(/compare-at price/i)).toBeDisabled()
+    await expect
+      .element(page.getByText('Compare-at price: available on Pro Basic and above'))
+      .toBeVisible()
+    await expect
+      .element(page.getByText('Additional gallery photos: available on Pro Advanced and above'))
+      .toBeVisible()
+    await expect
+      .element(page.getByText('Variant price difference: available on Pro Advanced and above'))
+      .toBeVisible()
+    await expect.element(page.getByLabelText('Price modifier').first()).toBeDisabled()
+  })
+
+  it('g9: Trial shows the same fields enabled with a showcase hint', async () => {
+    await renderForm({
+      mode: 'create',
+      featureAccess: {
+        marketplaceCatalog: 'showcase',
+        planLabels: { marketplaceCatalog: 'Pro Advanced', promo: 'Pro Basic' },
+        promo: 'showcase',
+      },
+    })
+
+    await expect.element(page.getByLabelText(/compare-at price/i)).toBeEnabled()
+    await expect
+      .element(
+        page.getByText('Compare-at price: showcase feature, available on Pro Basic and above'),
+      )
+      .toBeVisible()
   })
 })

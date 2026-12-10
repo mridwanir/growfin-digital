@@ -1,8 +1,5 @@
-import type { DeleteObjectCommand } from '@aws-sdk/client-s3'
-
 import type { TestTenantFixture } from '../../fixtures/tenant-fixture'
 
-import { S3Client } from '@aws-sdk/client-s3'
 import { eq, inArray } from 'drizzle-orm'
 import { revalidatePath, updateTag } from 'next/cache'
 import crypto from 'node:crypto'
@@ -12,17 +9,17 @@ import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import {
-  bulkDeleteProductsAction,
+  archiveProductCategoryAction,
+  archiveProductsAction,
   bulkUpdateProductsAction,
   createProductAction,
   createProductCategoryAction,
-  deleteProductAction,
-  deleteProductCategoryAction,
   getProductById,
   getTenantCatalogCounts,
   getTenantCategories,
   getTenantProducts,
   reorderProductCategoriesAction,
+  restoreProductCategoryAction,
   updateProductAction,
   updateProductCategoryAction,
   updateStockAction,
@@ -32,6 +29,7 @@ import { NEXT_LOCALE_COOKIE } from '@/lib/i18n/locales'
 
 import { createMerchantSession, createUnauthenticatedSession } from '../../fixtures/session-fixture'
 import { createTestTenant } from '../../fixtures/tenant-fixture'
+import { cloudinaryMock, resetCloudinaryMock } from '../msw/handlers'
 
 const mockCookieStore = {
   delete: vi.fn(),
@@ -46,8 +44,22 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
 }))
 
-const ENDPOINT = process.env.AWS_ENDPOINT_URL_S3?.replace(/\/+$/, '') || 'https://s3.test.example'
-const BUCKET = process.env.AWS_BUCKET_NAME || 'growfin-media'
+const CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME ?? 'test-cloud'
+const UPLOAD_PREFIX = process.env.CLOUDINARY_UPLOAD_PREFIX ?? 'meracikweb'
+
+/**
+ * Cloudinary `public_id` of a tenant product asset: `<prefix>/tenants/<id>/products/<name>`.
+ */
+function assetKey(tenantId: string, name: string): string {
+  return `${UPLOAD_PREFIX}/tenants/${tenantId}/products/${name}`
+}
+
+/**
+ * Delivery URL the adapter stores for a managed asset.
+ */
+function assetUrl(key: string): string {
+  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto/q_auto/v1/${key}.webp`
+}
 
 const mockUserId = crypto.randomUUID()
 const foreignUserId = crypto.randomUUID()
@@ -62,7 +74,7 @@ beforeAll(async () => {
     id: mockTenantId,
     name: 'Catalog Test Store',
     defaultLocale: 'id',
-    packageTier: 'growth',
+    packageTier: 'pro_advanced',
     status: 'published',
     userId: mockUserId,
   })
@@ -70,7 +82,7 @@ beforeAll(async () => {
   foreignFixture = await createTestTenant({
     name: 'Foreign Catalog Store',
     defaultLocale: 'id',
-    packageTier: 'growth',
+    packageTier: 'pro_advanced',
     status: 'published',
     userId: foreignUserId,
   })
@@ -188,6 +200,7 @@ describe('createProductCategoryAction seam', () => {
       data: {
         id: expect.any(String),
         name: 'Minuman Segar',
+        archivedAt: null,
         productCount: 0,
         slug: 'minuman-segar',
         sortOrder: 0,
@@ -234,7 +247,7 @@ describe('createProductCategoryAction seam', () => {
   })
 })
 
-describe('updateProductCategoryAction & deleteProductCategoryAction seam', () => {
+describe('updateProductCategoryAction & archiveProductCategoryAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockCookieStore.get.mockImplementation((name: string) =>
@@ -260,7 +273,7 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
         },
       })
 
-      const deleteRes = await deleteProductCategoryAction({ categoryId: badId })
+      const deleteRes = await archiveProductCategoryAction({ categoryId: badId })
       expect(deleteRes).toEqual({
         validationErrors: {
           fieldErrors: { categoryId: ['Invalid UUID format'] },
@@ -271,7 +284,7 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
     },
   )
 
-  it('updates and deletes category cleanly while preventing cross-tenant access', async () => {
+  it('updates and archives category cleanly while preventing cross-tenant access', async () => {
     vi.spyOn(auth.api, 'getSession').mockResolvedValue(
       createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
     )
@@ -304,16 +317,23 @@ describe('updateProductCategoryAction & deleteProductCategoryAction seam', () =>
       data: {
         id: testCat.id,
         name: 'Makanan Hangat',
+        archivedAt: null,
         productCount: 0,
         slug: updatedSlug,
         sortOrder: 2,
       },
     })
 
-    const deleted = await deleteProductCategoryAction({ categoryId: testCat.id })
+    const deleted = await archiveProductCategoryAction({ categoryId: testCat.id })
     expect(deleted).toEqual({ data: { success: true } })
     const rows = await db.select().from(categories).where(eq(categories.id, testCat.id))
-    expect(rows).toHaveLength(0)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.archivedAt).toBeInstanceOf(Date)
+
+    const restored = await restoreProductCategoryAction({ categoryId: testCat.id })
+    expect(restored).toEqual({ data: { success: true } })
+    const [restoredRow] = await db.select().from(categories).where(eq(categories.id, testCat.id))
+    expect(restoredRow?.archivedAt).toBeNull()
   })
 })
 
@@ -326,7 +346,7 @@ describe('reorderProductCategoriesAction seam', () => {
 
   beforeAll(async () => {
     reorderFixture = await createTestTenant({
-      packageTier: 'growth',
+      packageTier: 'pro_advanced',
       status: 'published',
       userId: reorderUserId,
     })
@@ -427,7 +447,7 @@ describe('reorderProductCategoriesAction seam', () => {
   it('persists batched 20-category Move-to-top and Move-to-bottom permutations atomically', async () => {
     const paidUserId = crypto.randomUUID()
     const paidFixture = await createTestTenant({
-      packageTier: 'growth',
+      packageTier: 'pro_advanced',
       status: 'published',
       userId: paidUserId,
     })
@@ -627,16 +647,17 @@ describe('createProductAction & SKU uniqueness & foreign categoryId seam', () =>
   })
 })
 
-describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup seam', () => {
+describe('updateProductAction, archiveProductsAction, and post-commit storage cleanup seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetCloudinaryMock()
     mockCookieStore.get.mockImplementation((name: string) =>
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )
   })
 
   it.each(['not-a-uuid', ''])(
-    'rejects invalid productId (%j) in updateProductAction and deleteProductAction before database query',
+    'rejects invalid productId (%j) in updateProductAction and archiveProductsAction before database query',
     async badId => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
@@ -650,10 +671,10 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
         },
       })
 
-      const deleteRes = await deleteProductAction({ productId: badId })
+      const deleteRes = await archiveProductsAction({ productIds: [badId] })
       expect(deleteRes).toEqual({
         validationErrors: {
-          fieldErrors: { productId: ['Invalid UUID format'] },
+          fieldErrors: { 'productIds.0': ['Invalid UUID format'] },
           formErrors: [],
         },
       })
@@ -761,19 +782,18 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
     ])
   })
 
-  it('deletes only removed tenant-scoped S3 keys after commit, skips S3 on DB rollback, and ignores S3 errors', async () => {
+  it('deletes only removed tenant-scoped storage keys after commit and skips storage on DB rollback', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
 
     try {
       vi.spyOn(auth.api, 'getSession').mockResolvedValue(
         createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
       )
 
-      const primaryOldKey = `uploads/${mockTenantId}/products/old-primary.jpg`
-      const galleryKeptKey = `uploads/${mockTenantId}/products/kept.jpg`
-      const galleryRemovedKey = `uploads/${mockTenantId}/products/removed.jpg`
-      const foreignKey = `uploads/${foreignFixture.tenantId}/products/foreign.jpg`
+      const primaryOldKey = assetKey(mockTenantId, 'old-primary')
+      const galleryKeptKey = assetKey(mockTenantId, 'kept')
+      const galleryRemovedKey = assetKey(mockTenantId, 'removed')
+      const foreignKey = assetKey(foreignFixture.tenantId, 'foreign')
 
       const existingSkuProduct = await createProductAction({
         name: 'Existing SKU Holder',
@@ -783,22 +803,22 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
       expect(existingSkuProduct.data).toBeDefined()
 
       const created = await createProductAction({
-        name: 'S3 Tracked Product',
+        name: 'Storage Tracked Product',
         basePrice: 35000,
         imageStorageKey: primaryOldKey,
-        imageUrl: `${ENDPOINT}/${BUCKET}/${primaryOldKey}`,
-        sku: 'S3-PROD-1',
+        imageUrl: assetUrl(primaryOldKey),
+        sku: 'MEDIA-PROD-1',
         imageGallery: [
-          `${ENDPOINT}/${BUCKET}/${galleryKeptKey}`,
-          `${ENDPOINT}/${BUCKET}/${galleryRemovedKey}`,
-          `${ENDPOINT}/${BUCKET}/${foreignKey}`,
+          assetUrl(galleryKeptKey),
+          assetUrl(galleryRemovedKey),
+          assetUrl(foreignKey),
           'https://images.unsplash.com/external.jpg',
         ],
       })
       expect(created.data).toBeDefined()
       if (created.data === undefined) return
 
-      // 1. Failing update (23505 SKU collision) MUST NOT delete any S3 object
+      // 1. Failing update (23505 SKU collision) MUST NOT delete any stored asset
       const failedUpdate = await updateProductAction({
         imageGallery: [],
         imageStorageKey: null,
@@ -810,48 +830,44 @@ describe('updateProductAction, deleteProductAction, and post-commit S3 cleanup s
       expect(failedUpdate.validationErrors?.fieldErrors?.sku).toEqual([
         'SKU is already used by another product',
       ])
-      expect(sendSpy).not.toHaveBeenCalled()
+      expect(cloudinaryMock.destroys).toHaveLength(0)
 
       // 2. Successful update deletes only removed tenant-scoped keys (keeps galleryKeptKey, ignores foreignKey & external URL)
-      const primaryNewKey = `uploads/${mockTenantId}/products/new-primary.jpg`
+      const primaryNewKey = assetKey(mockTenantId, 'new-primary')
       const updated = await updateProductAction({
-        imageGallery: [`${ENDPOINT}/${BUCKET}/${galleryKeptKey}`],
+        imageGallery: [assetUrl(galleryKeptKey)],
         imageStorageKey: primaryNewKey,
-        imageUrl: `${ENDPOINT}/${BUCKET}/${primaryNewKey}`,
+        imageUrl: assetUrl(primaryNewKey),
         productId: created.data.id,
       })
       expect(updated.data).toBeDefined()
       expect(revalidatePath).toHaveBeenCalledWith(`/dashboard/products/${created.data.id}/edit`)
 
-      const deletedAfterUpdate = sendSpy.mock.calls
-        .map(call => (call[0] as DeleteObjectCommand).input.Key)
-        .sort()
+      const deletedAfterUpdate = cloudinaryMock.destroys.map(call => call.publicId).sort()
       expect(deletedAfterUpdate).toEqual([primaryOldKey, galleryRemovedKey].sort())
       expect(deletedAfterUpdate).not.toContain(foreignKey)
 
-      // 3. Delete product succeeds even if S3 throws after commit
-      sendSpy.mockClear()
-      sendSpy.mockRejectedValue(new Error('S3 unavailable'))
+      // 3. M7/A1: archiving keeps the row and every image, so Cloudinary gets 0 destroy calls
+      resetCloudinaryMock()
 
-      const deleted = await deleteProductAction({ productId: created.data.id })
-      expect(deleted).toEqual({ data: { success: true } })
-      const deletedAfterDelete = sendSpy.mock.calls
-        .map(call => (call[0] as DeleteObjectCommand).input.Key)
-        .sort()
-      expect(deletedAfterDelete).toEqual([galleryKeptKey, primaryNewKey].sort())
+      const archived = await archiveProductsAction({ productIds: [created.data.id] })
+      expect(archived).toEqual({ data: { updatedCount: 1 } })
+      expect(cloudinaryMock.destroys).toHaveLength(0)
 
       const dbRows = await db.select().from(products).where(eq(products.id, created.data.id))
-      expect(dbRows).toHaveLength(0)
+      expect(dbRows).toHaveLength(1)
+      expect(dbRows[0]?.status).toBe('archived')
+      expect(dbRows[0]?.imageStorageKey).toBe(primaryNewKey)
     } finally {
-      sendSpy.mockRestore()
       consoleErrorSpy.mockRestore()
     }
   })
 })
 
-describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAction seam', () => {
+describe('bulkUpdateProductsAction, updateStockAction, and archiveProductsAction seam', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetCloudinaryMock()
     mockCookieStore.get.mockImplementation((name: string) =>
       name === NEXT_LOCALE_COOKIE ? { name, value: 'en' } : undefined,
     )
@@ -920,78 +936,75 @@ describe('bulkUpdateProductsAction, updateStockAction, and bulkDeleteProductsAct
     expect(updatedP2?.lowStockThreshold).toBe(15)
   })
 
-  it('rolls back atomically when any productId in bulkUpdate or bulkDelete belongs to another tenant and runs S3 cleanup only on committed bulkDelete', async () => {
-    const sendSpy = vi.spyOn(S3Client.prototype, 'send').mockResolvedValue({} as never)
-    try {
-      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-        createMerchantSession({
-          activeOrganizationId: foreignFixture.tenantId,
-          userId: foreignUserId,
-        }),
-      )
-      const foreignProd = await createProductAction({
-        name: 'Foreign Product',
-        basePrice: 50000,
-      })
-      expect(foreignProd.data).toBeDefined()
-      if (foreignProd.data === undefined) return
-      vi.spyOn(auth.api, 'getSession').mockResolvedValue(
-        createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
-      )
-      const key1 = `uploads/${mockTenantId}/products/bulk-del-1.jpg`
-      const ownedProd = await createProductAction({
-        name: 'Owned Bulk Prod',
-        basePrice: 25000,
-        imageStorageKey: key1,
-        imageUrl: `${ENDPOINT}/${BUCKET}/${key1}`,
-        status: 'active',
-      })
-      expect(ownedProd.data).toBeDefined()
-      if (ownedProd.data === undefined) return
+  it('rolls back atomically when any productId in bulkUpdate or archive belongs to another tenant and never destroys any asset when archiving', async () => {
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({
+        activeOrganizationId: foreignFixture.tenantId,
+        userId: foreignUserId,
+      }),
+    )
+    const foreignProd = await createProductAction({
+      name: 'Foreign Product',
+      basePrice: 50000,
+    })
+    expect(foreignProd.data).toBeDefined()
+    if (foreignProd.data === undefined) return
+    vi.spyOn(auth.api, 'getSession').mockResolvedValue(
+      createMerchantSession({ activeOrganizationId: mockTenantId, userId: mockUserId }),
+    )
+    const key1 = assetKey(mockTenantId, 'bulk-del-1')
+    const ownedProd = await createProductAction({
+      name: 'Owned Bulk Prod',
+      basePrice: 25000,
+      imageStorageKey: key1,
+      imageUrl: assetUrl(key1),
+      status: 'active',
+    })
+    expect(ownedProd.data).toBeDefined()
+    if (ownedProd.data === undefined) return
 
-      // Mixed owned + foreign IDs must abort atomically without modifying ownedProd or calling S3
-      const failedBulkUpdate = await bulkUpdateProductsAction({
-        operation: { type: 'status', status: 'draft' },
-        productIds: [ownedProd.data.id, foreignProd.data.id],
-      })
-      expect(failedBulkUpdate).toEqual({
-        serverError: 'One or more selected products could not be found',
-      })
+    // Mixed owned + foreign IDs must abort atomically without modifying ownedProd or destroying any asset
+    const failedBulkUpdate = await bulkUpdateProductsAction({
+      operation: { type: 'status', status: 'draft' },
+      productIds: [ownedProd.data.id, foreignProd.data.id],
+    })
+    expect(failedBulkUpdate).toEqual({
+      serverError: 'One or more selected products could not be found',
+    })
 
-      const failedBulkCategory = await bulkUpdateProductsAction({
-        operation: { type: 'category', categoryId: foreignCategoryId },
-        productIds: [ownedProd.data.id],
-      })
-      expect(failedBulkCategory.data).toBeUndefined()
-      expect(failedBulkCategory.validationErrors?.fieldErrors).toEqual({
-        categoryId: ['Category does not exist'],
-      })
+    const failedBulkCategory = await bulkUpdateProductsAction({
+      operation: { type: 'category', categoryId: foreignCategoryId },
+      productIds: [ownedProd.data.id],
+    })
+    expect(failedBulkCategory.data).toBeUndefined()
+    expect(failedBulkCategory.validationErrors?.fieldErrors).toEqual({
+      categoryId: ['Category does not exist'],
+    })
 
-      const failedBulkDelete = await bulkDeleteProductsAction({
-        productIds: [ownedProd.data.id, foreignProd.data.id],
-      })
-      expect(failedBulkDelete).toEqual({
-        serverError: 'One or more selected products could not be found',
-      })
-      expect(sendSpy).not.toHaveBeenCalled()
+    const failedBulkDelete = await archiveProductsAction({
+      productIds: [ownedProd.data.id, foreignProd.data.id],
+    })
+    expect(failedBulkDelete).toEqual({
+      serverError: 'One or more selected products could not be found',
+    })
+    expect(cloudinaryMock.destroys).toHaveLength(0)
 
-      const emptyBulkDelete = await bulkDeleteProductsAction({ productIds: [] })
-      expect(emptyBulkDelete.data).toBeUndefined()
-      expect(emptyBulkDelete.validationErrors?.fieldErrors?.productIds).toEqual([
-        'Select at least one item',
-      ])
+    const emptyBulkDelete = await archiveProductsAction({ productIds: [] })
+    expect(emptyBulkDelete.data).toBeUndefined()
+    expect(emptyBulkDelete.validationErrors?.fieldErrors?.productIds).toEqual([
+      'Select at least one item',
+    ])
 
-      const stillExists = await getProductById(mockTenantId, mockUserId, ownedProd.data.id)
-      expect(stillExists?.status).toBe('active')
+    const stillExists = await getProductById(mockTenantId, mockUserId, ownedProd.data.id)
+    expect(stillExists?.status).toBe('active')
 
-      // Valid bulkDelete deletes DB row and cleans up S3
-      const okBulkDelete = await bulkDeleteProductsAction({ productIds: [ownedProd.data.id] })
-      expect(okBulkDelete).toEqual({ data: { deletedCount: 1 } })
-      expect(sendSpy).toHaveBeenCalledTimes(1)
-      expect((sendSpy.mock.calls[0]?.[0] as DeleteObjectCommand).input.Key).toBe(key1)
-    } finally {
-      sendSpy.mockRestore()
-    }
+    // Valid bulk archive keeps the row and its image (A3, A1)
+    const okBulkDelete = await archiveProductsAction({ productIds: [ownedProd.data.id] })
+    expect(okBulkDelete).toEqual({ data: { updatedCount: 1 } })
+    expect(cloudinaryMock.destroys).toHaveLength(0)
+    const archivedRow = await getProductById(mockTenantId, mockUserId, ownedProd.data.id)
+    expect(archivedRow?.status).toBe('archived')
+    expect(archivedRow?.imageStorageKey).toBe(key1)
   })
 })
 
@@ -1063,10 +1076,10 @@ describe('catalog cap enforcement seam', () => {
       })
       expect(updateCatRes.data).toBeDefined()
 
-      const deleteProdRes = await deleteProductAction({ productId: insertedProducts[0].id })
-      expect(deleteProdRes).toEqual({ data: { success: true } })
+      const deleteProdRes = await archiveProductsAction({ productIds: [insertedProducts[0].id] })
+      expect(deleteProdRes).toEqual({ data: { updatedCount: 1 } })
 
-      const deleteCatRes = await deleteProductCategoryAction({
+      const deleteCatRes = await archiveProductCategoryAction({
         categoryId: insertedCategories[0].id,
       })
       expect(deleteCatRes).toEqual({ data: { success: true } })
@@ -1079,7 +1092,7 @@ describe('catalog cap enforcement seam', () => {
   it('enforces starter cap (20 products, 5 categories) on creation', async () => {
     const starterUserId = crypto.randomUUID()
     const starterFixture = await createTestTenant({
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
       userId: starterUserId,
     })
@@ -1264,7 +1277,7 @@ describe('localized catalog action errors (NEXT_LOCALE=id fallback) & queries se
     const domainFixture = await createTestTenant({
       name: 'Custom Domain Catalog Store',
       customDomain: `catalog-${Date.now()}.example`,
-      packageTier: 'growth',
+      packageTier: 'pro_advanced',
       status: 'published',
       userId: domainOwnerId,
     })

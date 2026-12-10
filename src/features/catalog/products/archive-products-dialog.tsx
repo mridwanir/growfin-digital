@@ -1,6 +1,6 @@
 'use client'
 
-import { AlertCircle, Trash2 } from 'lucide-react'
+import { AlertCircle, Archive } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState, useTransition } from 'react'
 
@@ -19,26 +19,26 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { getActionErrorMessage } from '@/lib/safe-action-client'
 
-import { bulkDeleteProductsAction, deleteProductAction } from '../actions'
+import { archiveProductsAction } from '../actions'
 
-export interface DeleteProductTarget {
+export interface ArchiveProductTarget {
   id: string
   name: string
 }
 
-export interface DeleteProductsDialogProps {
-  onDeleted?: (deletedIds: string[]) => void
+export interface ArchiveProductsDialogProps {
+  onArchived?: (archivedIds: string[]) => void
   onOpenChange: (open: boolean) => void
   open: boolean
-  products: DeleteProductTarget[]
+  products: ArchiveProductTarget[]
 }
 
-export function DeleteProductsDialog({
-  onDeleted,
+export function ArchiveProductsDialog({
+  onArchived,
   onOpenChange,
   open,
   products,
-}: DeleteProductsDialogProps) {
+}: ArchiveProductsDialogProps) {
   const tCatalog = useTranslations('catalog')
   const tCommon = useTranslations('common')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -58,7 +58,7 @@ export function DeleteProductsDialog({
     onOpenChange(nextOpen)
   }
 
-  const handleConfirmDelete = () => {
+  const handleConfirmArchive = () => {
     if (count === 0 || isPending) {
       return
     }
@@ -67,44 +67,37 @@ export function DeleteProductsDialog({
     const targetIds = products.map(product => product.id)
 
     startTransition(async () => {
-      const result = isSingle
-        ? await deleteProductAction({ productId: targetIds[0] })
-        : await bulkDeleteProductsAction({ productIds: targetIds })
+      const result = await archiveProductsAction({ productIds: targetIds })
 
       if (result.data === undefined) {
-        setErrorMessage(
-          getActionErrorMessage(
-            result,
-            tCatalog(isSingle ? 'errors.deleteProductFailed' : 'errors.bulkDeleteProductsFailed'),
-          ),
-        )
+        setErrorMessage(getActionErrorMessage(result, tCatalog('errors.archiveProductsFailed')))
         return
       }
 
       setErrorMessage(null)
       onOpenChange(false)
-      onDeleted?.(targetIds)
+      onArchived?.(targetIds)
     })
   }
 
   const title = singleProduct
-    ? tCatalog('deleteDialog.singleTitle', { name: singleProduct.name })
-    : tCatalog('deleteDialog.bulkTitle', { count: String(count) })
+    ? tCatalog('archiveDialog.singleTitle', { name: singleProduct.name })
+    : tCatalog('archiveDialog.bulkTitle', { count: String(count) })
 
   const warningCopy = singleProduct
-    ? tCatalog('deleteDialog.singleWarning')
-    : tCatalog('deleteDialog.bulkWarning', { count: String(count) })
+    ? tCatalog('archiveDialog.singleWarning')
+    : tCatalog('archiveDialog.bulkWarning', { count: String(count) })
 
   const confirmLabel = isSingle
-    ? tCatalog('deleteDialog.confirmSingle')
-    : tCatalog('deleteDialog.confirmBulk', { count: String(count) })
+    ? tCatalog('archiveDialog.confirmSingle')
+    : tCatalog('archiveDialog.confirmBulk', { count: String(count) })
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogMedia>
-            <Trash2 aria-hidden="true" className="text-danger-text" />
+            <Archive aria-hidden="true" className="text-danger-text" />
           </AlertDialogMedia>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{warningCopy}</AlertDialogDescription>
@@ -121,7 +114,7 @@ export function DeleteProductsDialog({
           {count > 0 && (
             <div className="flex flex-col gap-2">
               <p className="text-secondary text-xs font-medium tracking-wide uppercase">
-                {tCatalog('deleteDialog.affectedLabel')}
+                {tCatalog('archiveDialog.affectedLabel')}
               </p>
               <ul className="border-subtle bg-sunken flex max-h-44 flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-md border p-3">
                 {products.map(product => (
@@ -141,16 +134,16 @@ export function DeleteProductsDialog({
             disabled={isPending || count === 0}
             type="button"
             variant="destructive"
-            onClick={handleConfirmDelete}
+            onClick={handleConfirmArchive}
           >
             {isPending ? (
               <>
                 <Spinner aria-hidden="true" className="size-4" role={undefined} />
-                <span>{tCatalog('deleteDialog.deleting')}</span>
+                <span>{tCatalog('archiveDialog.archiving')}</span>
               </>
             ) : (
               <>
-                <Trash2 aria-hidden="true" className="size-4" data-icon="inline-start" />
+                <Archive aria-hidden="true" className="size-4" data-icon="inline-start" />
                 <span>{confirmLabel}</span>
               </>
             )}

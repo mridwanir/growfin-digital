@@ -6,6 +6,7 @@ import type { LocaleTranslator } from '@/lib/i18n/messages'
 import { useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
+import { SELF_SERVE_TIERS } from '@/features/billing'
 import { googlePlaceTypesSchema } from '@/lib/schemas/auth-place-types'
 import { operatingHoursSchema } from '@/lib/schemas/operating-hours'
 import { BUSINESS_TYPES, TRANSACTION_INTENTS } from '@/lib/schemas/tenant'
@@ -91,7 +92,7 @@ export function buildOnboardingDraftSchema(
     movedFromPlaceId: z.string().nullable(),
     payload: buildCreateStoreOnboardingSchema(tAuth, tCommon),
     pendingAutoSubmit: z.boolean(),
-    planHint: z.enum(['starter', 'growth', 'scale']).nullable(),
+    planHint: z.enum(SELF_SERVE_TIERS).nullable(),
     step2Notices: z.array(z.string()).optional(),
     version: z.literal(1),
   })

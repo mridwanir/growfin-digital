@@ -1,4 +1,3 @@
-import type { SubscriptionTier } from './plans'
 import type { ActivateSubscriptionPaymentParams, ActivationResult } from './types'
 
 import { and, eq, ne } from 'drizzle-orm'
@@ -10,26 +9,12 @@ import { subscriptionPayments } from '@/db/schema/subscription-payments'
 import { tenants } from '@/features/auth/server'
 
 import { sendInvoiceEmail } from './invoice'
-import { isSubscriptionTier, PLAN_DEFINITIONS } from './plans'
+import { isSubscriptionTier } from './plans'
+import { resolveEffectiveTier } from './policy'
+import { computeTenantTermUpdate } from './terms'
 import { InvalidSubscriptionTierError, PaymentAmountMismatchError } from './types'
 
 import 'server-only'
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000
-
-function computeExtendedDate(
-  currentExpiry: Date | null | undefined,
-  durationDays: number,
-  now: Date,
-): Date {
-  const baseMs =
-    currentExpiry &&
-    Number.isFinite(currentExpiry.getTime()) &&
-    currentExpiry.getTime() > now.getTime()
-      ? currentExpiry.getTime()
-      : now.getTime()
-  return new Date(baseMs + durationDays * MS_PER_DAY)
-}
 
 export { InvalidSubscriptionTierError, PaymentAmountMismatchError }
 
@@ -40,10 +25,13 @@ export async function activateSubscriptionPayment({
   paymentMethod,
 }: ActivateSubscriptionPaymentParams): Promise<ActivationResult> {
   const result = await db.transaction(async tx => {
+    // Row lock: two concurrent activations (webhook + verify) serialize here, so the second one sees
+    // `paid` and returns without extending the term a second time.
     const [existingPayment] = await tx
       .select()
       .from(subscriptionPayments)
       .where(eq(subscriptionPayments.id, paymentId))
+      .for('update')
 
     if (!existingPayment) {
       throw new Error(`Subscription payment ${paymentId} not found`)
@@ -53,6 +41,7 @@ export async function activateSubscriptionPayment({
       .select()
       .from(tenants)
       .where(eq(tenants.id, existingPayment.organizationId))
+      .for('update')
 
     if (!existingTenant) {
       throw new Error(`Tenant ${existingPayment.organizationId} not found`)
@@ -83,38 +72,15 @@ export async function activateSubscriptionPayment({
       throw new InvalidSubscriptionTierError(existingPayment.snapshotTier)
     }
 
-    const snapshotTier: SubscriptionTier = existingPayment.snapshotTier
-    const targetPlan = PLAN_DEFINITIONS[snapshotTier]
     const now = new Date()
-
-    const siteActiveUntil =
-      targetPlan.durationDays === null
-        ? null
-        : computeExtendedDate(existingTenant.siteActiveUntil, targetPlan.durationDays, now)
-
-    const previousTier = existingPayment.fromTier ?? existingTenant.packageTier
-    const hadCustomDomain = Boolean(
-      previousTier &&
-      isSubscriptionTier(previousTier) &&
-      PLAN_DEFINITIONS[previousTier].capabilities.customDomain,
-    )
-
-    let domainActiveUntil: Date | null = null
-    if (targetPlan.includedDomainYears !== null) {
-      if (
-        existingPayment.paymentKind === 'domain_renewal' ||
-        existingTenant.domainActiveUntil === null ||
-        !hadCustomDomain
-      ) {
-        domainActiveUntil = computeExtendedDate(
-          existingTenant.domainActiveUntil,
-          365 * targetPlan.includedDomainYears,
-          now,
-        )
-      } else {
-        domainActiveUntil = new Date(existingTenant.domainActiveUntil)
-      }
-    }
+    const termUpdate = computeTenantTermUpdate({
+      currentDomainActiveUntil: existingTenant.domainActiveUntil,
+      currentSiteActiveUntil: existingTenant.siteActiveUntil,
+      currentTier: resolveEffectiveTier(existingTenant.packageTier),
+      now,
+      paymentKind: existingPayment.paymentKind,
+      snapshotTier: existingPayment.snapshotTier,
+    })
 
     const [updatedPayment] = await tx
       .update(subscriptionPayments)
@@ -125,8 +91,25 @@ export async function activateSubscriptionPayment({
         status: 'paid',
         updatedAt: now,
       })
-      .where(eq(subscriptionPayments.id, paymentId))
+      .where(and(eq(subscriptionPayments.id, paymentId), ne(subscriptionPayments.status, 'paid')))
       .returning()
+
+    if (!updatedPayment) {
+      return {
+        alreadyPaid: true,
+        payment: existingPayment,
+        tenant: existingTenant,
+      }
+    }
+
+    if (!termUpdate) {
+      // A late payment for a lower tier: recorded as paid, the tenant keeps its higher plan.
+      return {
+        alreadyPaid: false,
+        payment: updatedPayment,
+        tenant: existingTenant,
+      }
+    }
 
     if (existingPayment.userId) {
       const [existingMember] = await tx
@@ -153,9 +136,9 @@ export async function activateSubscriptionPayment({
     const [updatedTenant] = await tx
       .update(tenants)
       .set({
-        domainActiveUntil,
-        packageTier: snapshotTier,
-        siteActiveUntil,
+        domainActiveUntil: termUpdate.domainActiveUntil,
+        packageTier: termUpdate.packageTier,
+        siteActiveUntil: termUpdate.siteActiveUntil,
         status: 'published',
         updatedAt: now,
       })

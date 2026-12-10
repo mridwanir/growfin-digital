@@ -64,4 +64,52 @@ describe('Environment validation (env.ts)', () => {
     // Dynamic import required to re-evaluate createEnv after stubbing process.env.
     await expect(import('./env')).rejects.toThrow()
   })
+
+  describe('cloudinary credentials', () => {
+    function stubProductionBuild(vercelEnv: string, credential: string) {
+      vi.resetModules()
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('SKIP_ENV_VALIDATION', '')
+      vi.stubEnv('BETTER_AUTH_SECRET', 'production_secret_at_least_32_characters_long')
+      vi.stubEnv('VERCEL_ENV', vercelEnv)
+      vi.stubEnv('CLOUDINARY_CLOUD_NAME', credential)
+      vi.stubEnv('CLOUDINARY_API_KEY', credential)
+      vi.stubEnv('CLOUDINARY_API_SECRET', credential)
+    }
+
+    it('are optional outside a production deployment, even when NODE_ENV is production (CI build, preview, local)', async () => {
+      for (const vercelEnv of ['', 'preview', 'development']) {
+        stubProductionBuild(vercelEnv, '')
+        // Dynamic import required to re-evaluate createEnv after stubbing process.env.
+        const { env } = await import('./env')
+        expect(env.CLOUDINARY_CLOUD_NAME).toBeUndefined()
+        expect(env.CLOUDINARY_API_KEY).toBeUndefined()
+        expect(env.CLOUDINARY_API_SECRET).toBeUndefined()
+        vi.resetModules()
+      }
+    })
+
+    it('are required when VERCEL_ENV is production', async () => {
+      stubProductionBuild('production', '')
+      await expect(import('./env')).rejects.toThrow()
+    })
+
+    it('rejects a production deployment that is missing only one credential', async () => {
+      stubProductionBuild('production', 'value')
+      vi.stubEnv('CLOUDINARY_API_SECRET', '')
+      await expect(import('./env')).rejects.toThrow()
+    })
+
+    it('are accepted on a production deployment when all three are set', async () => {
+      stubProductionBuild('production', 'value')
+      const { env } = await import('./env')
+      expect(env.CLOUDINARY_CLOUD_NAME).toBe('value')
+    })
+
+    it('rejects an upload prefix with unsafe characters', async () => {
+      stubProductionBuild('', '')
+      vi.stubEnv('CLOUDINARY_UPLOAD_PREFIX', 'bad/prefix')
+      await expect(import('./env')).rejects.toThrow()
+    })
+  })
 })

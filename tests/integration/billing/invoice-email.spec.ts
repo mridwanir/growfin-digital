@@ -48,7 +48,7 @@ describe('sendInvoiceEmail (integration)', () => {
       amount: 299000,
       businessName: 'Warung Maju',
       orderId: 'ORD-BA-123',
-      packageTier: 'starter',
+      packageTier: 'instan',
       paidAt: new Date('2026-11-30T07:00:00.000Z'),
       paymentMethod: 'BCA VA',
       slug: 'warung-maju',
@@ -64,7 +64,7 @@ describe('sendInvoiceEmail (integration)', () => {
       to: email,
     })
     expect('html' in sentPayload! ? sentPayload.html : '').toContain('Rp 299.000')
-    expect('html' in sentPayload! ? sentPayload.html : '').toContain('Paket Starter')
+    expect('html' in sentPayload! ? sentPayload.html : '').toContain('Paket Template Instan')
     expect(result).toEqual({
       data: { id: 'email_integration_1' },
       error: null,
@@ -80,7 +80,7 @@ describe('sendInvoiceEmail (integration)', () => {
       amount: 999000,
       businessName: 'Ghost Store',
       orderId: 'ORD-MISSING-404',
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       slug: 'ghost-store',
       userId: 'user_missing_non_uuid_999',
     })
@@ -112,7 +112,7 @@ describe('sendInvoiceEmail (integration)', () => {
       businessName: 'Roast Craft',
       locale: 'en',
       orderId: 'ORD-EN-123',
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       paidAt: new Date('2026-03-15T17:30:00.000Z'),
       paymentMethod: 'QRIS',
       slug: 'roast-craft',
@@ -128,7 +128,7 @@ describe('sendInvoiceEmail (integration)', () => {
       to: email,
     })
     const html = 'html' in sentPayload! ? (sentPayload.html ?? '') : ''
-    expect(html).toContain('Growth Tier')
+    expect(html).toContain('Pro Basic Tier')
     expect(html).toContain('Rp 999.000')
     expect(html).toContain('March 16, 2026')
     expect(html).toContain('00:30 WIB')
@@ -148,7 +148,7 @@ describe('sendInvoiceEmail (integration)', () => {
       businessName: 'Resend Down Store',
       locale: 'id',
       orderId: 'ORD-ERR-1',
-      packageTier: 'starter',
+      packageTier: 'instan',
       slug: 'resend-down',
       toEmail: 'owner@example.com',
     })
@@ -167,7 +167,7 @@ describe('sendInvoiceEmail (integration)', () => {
       businessName: 'Resend Error Store',
       locale: 'en',
       orderId: 'ORD-ERR-2',
-      packageTier: 'starter',
+      packageTier: 'instan',
       slug: 'resend-error',
       toEmail: 'owner@example.com',
     })
@@ -184,7 +184,7 @@ describe('sendInvoiceEmail (integration)', () => {
       businessName: 'Injected Slug Store',
       locale: 'id',
       orderId: 'ORD-SLUG-ERR-1',
-      packageTier: 'starter',
+      packageTier: 'instan',
       slug: 'evil.com#@',
       toEmail: 'owner@example.com',
     })
@@ -221,8 +221,8 @@ describe('sendInvoiceEmail (integration)', () => {
         .values({
           amount: 299000,
           organizationId: fixture.tenantId,
-          paymentKind: 'tier_activation',
-          snapshotTier: 'starter',
+          paymentKind: 'activation',
+          snapshotTier: 'instan',
           status: 'pending',
           userId,
         })
@@ -245,7 +245,7 @@ describe('sendInvoiceEmail (integration)', () => {
 
       expect(activation.alreadyPaid).toBe(false)
       expect(activation.tenant.status).toBe('published')
-      expect(activation.tenant.packageTier).toBe('starter')
+      expect(activation.tenant.packageTier).toBe('instan')
       expect(sendSpy).toHaveBeenCalledOnce()
       expect(sendSpy.mock.calls[0]?.[1]).toEqual({ idempotencyKey: `invoice/${payment.id}` })
 
@@ -255,7 +255,7 @@ describe('sendInvoiceEmail (integration)', () => {
         locale === 'en'
           ? `[Paid] Payment Receipt for Tenant EN (${payment.id})`
           : `[Lunas] Bukti Pembayaran Website Tenant ID (${payment.id})`
-      const expectedTierLabel = locale === 'en' ? 'Starter Tier' : 'Paket Starter'
+      const expectedTierLabel = locale === 'en' ? 'Instant Template Tier' : 'Paket Template Instan'
       expect(sentPayload?.subject).toBe(expectedSubject)
       expect('html' in sentPayload! ? sentPayload.html : '').toContain(expectedTierLabel)
     }
@@ -284,8 +284,8 @@ describe('sendInvoiceEmail (integration)', () => {
       .values({
         amount: 999000,
         organizationId: fixture.tenantId,
-        paymentKind: 'tier_activation',
-        snapshotTier: 'growth',
+        paymentKind: 'activation',
+        snapshotTier: 'pro_basic',
         status: 'pending',
         userId,
       })
@@ -306,6 +306,6 @@ describe('sendInvoiceEmail (integration)', () => {
       .from(organization)
       .where(eq(organization.id, fixture.tenantId))
     expect(persistedTenant?.status).toBe('published')
-    expect(persistedTenant?.packageTier).toBe('growth')
+    expect(persistedTenant?.packageTier).toBe('pro_basic')
   })
 })

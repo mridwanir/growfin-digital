@@ -98,7 +98,7 @@ describe('PlanBillingTab component', () => {
     document.querySelectorAll('script[data-midtrans-snap]').forEach(el => el.remove())
   })
 
-  it('renders unpaid draft banner, catalog quota bars, 4-tier cards, and Enterprise WhatsApp CTA', async () => {
+  it('renders unpaid draft banner, catalog quota bars, 5-plan cards, and Enterprise WhatsApp CTA', async () => {
     renderPlanBilling({
       categoryCount: 2,
       locale: 'en',
@@ -110,7 +110,7 @@ describe('PlanBillingTab component', () => {
     await expect
       .element(page.getByText(/Choose a plan to publish kopi-senopati\.meracikweb\.id live\./i))
       .toBeVisible()
-    await expect.element(page.getByText('Draft Preview').first()).toBeVisible()
+    await expect.element(page.getByText('Storefront in Draft Preview')).toBeVisible()
     await expect.element(page.getByText('Draft', { exact: true }).first()).toBeVisible()
 
     // Live quota bars
@@ -123,16 +123,18 @@ describe('PlanBillingTab component', () => {
     expect(progressBars.nth(1).element().getAttribute('aria-valuenow')).toBe('2')
     expect(progressBars.nth(1).element().getAttribute('aria-valuemax')).toBe('5')
 
-    // 4-tier grid pricing and featured Scale badge
+    // five-plan grid pricing and featured Pro Advanced badge
     await expect.element(page.getByText('Rp 299.000')).toBeVisible()
     await expect.element(page.getByText('Rp 999.000')).toBeVisible()
-    await expect.element(page.getByText('Rp 2.460.000')).toBeVisible()
+    await expect.element(page.getByText('Rp 2.490.000')).toBeVisible()
     await expect.element(page.getByText('Most Popular')).toBeVisible()
     await expect.element(page.getByText("Let's Talk")).toBeVisible()
 
-    await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Choose Growth' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Choose Scale' })).toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Choose Instant Template' }))
+      .toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Pro Basic' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Pro Advanced' })).toBeVisible()
 
     const contactSalesLink = page.getByRole('link', { name: 'Contact sales' })
     await expect.element(contactSalesLink).toBeVisible()
@@ -143,28 +145,28 @@ describe('PlanBillingTab component', () => {
     await expect.element(page.getByText('No subscription payments yet.')).toBeVisible()
   })
 
-  it('displays exact delta upgrade pricing for active Starter and Growth lifetime tenants', async () => {
+  it('displays full-price upgrades with no proration for active Instan and Pro Basic tenants', async () => {
     const starterRender = await renderPlanBilling({
       categoryCount: 4,
       locale: 'en',
       productCount: 12,
       tenant: createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: null,
         status: 'published',
       }),
     })
 
     await expect.element(page.getByText('Live', { exact: true })).toBeVisible()
-    await expect.element(page.getByText('Lifetime').first()).toBeVisible()
+    await expect.element(page.getByText('Forever').first()).toBeVisible()
     await expect.element(page.getByText('12 / 20')).toBeVisible()
     await expect.element(page.getByText('4 / 5')).toBeVisible()
 
     const currentStarterBtn = page.getByRole('button', { name: 'Current plan' })
     await expect.element(currentStarterBtn).toBeDisabled()
-    await expect.element(page.getByRole('button', { name: 'Upgrade for Rp 700.000' })).toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Upgrade for Rp 999.000' })).toBeVisible()
     await expect
-      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.161.000' }))
+      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.490.000' }))
       .toBeVisible()
 
     await starterRender.unmount()
@@ -174,16 +176,18 @@ describe('PlanBillingTab component', () => {
       locale: 'en',
       productCount: 40,
       tenant: createMockTenant({
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         status: 'published',
       }),
     })
 
-    await expect.element(page.getByRole('button', { name: 'Included in your plan' })).toBeDisabled()
+    await expect
+      .element(page.getByRole('button', { name: 'Included in your plan' }).first())
+      .toBeDisabled()
     await expect.element(page.getByRole('button', { name: 'Current plan' })).toBeDisabled()
     await expect
-      .element(page.getByRole('button', { name: 'Upgrade for Rp 1.461.000' }))
+      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.490.000' }))
       .toBeVisible()
   })
 
@@ -191,7 +195,7 @@ describe('PlanBillingTab component', () => {
     renderPlanBilling({
       locale: 'en',
       tenant: createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'pro_advanced',
         siteActiveUntil: new Date('2025-01-15T10:00:00.000Z'),
         status: 'published',
       }),
@@ -203,14 +207,17 @@ describe('PlanBillingTab component', () => {
       .element(page.getByText(/Expired on (January 15, 2025|15 January 2025)/))
       .toBeVisible()
     expect(page.getByText(/Active until/).query()).toBeNull()
-    await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeVisible()
+    // D-04: an expired Pro Advanced site can only renew; it cannot pick a cheaper plan
+    await expect.element(page.getByRole('button', { name: 'Renew for Rp 2.490.000' })).toBeVisible()
+    expect(page.getByRole('button', { name: 'Choose Instant Template' }).query()).toBeNull()
+    expect(page.getByRole('button', { name: 'Choose Pro Basic' }).query()).toBeNull()
   })
 
-  it('allows selecting Starter/Growth/Scale at full price for an active timed plan (siteActiveUntil future)', async () => {
+  it('allows selecting a higher plan at full price for an active timed plan (siteActiveUntil future)', async () => {
     renderPlanBilling({
       locale: 'en',
       tenant: createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: new Date('2027-12-31T10:00:00.000Z'),
         status: 'published',
       }),
@@ -220,11 +227,11 @@ describe('PlanBillingTab component', () => {
     await expect
       .element(page.getByText(/Active until (December 31, 2027|31 December 2027)/))
       .toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Choose Starter' })).toBeEnabled()
-    await expect.element(page.getByRole('button', { name: 'Choose Growth' })).toBeEnabled()
-    await expect.element(page.getByRole('button', { name: 'Choose Scale' })).toBeEnabled()
-    expect(page.getByRole('button', { name: 'Current plan' }).query()).toBeNull()
-    expect(page.getByRole('button', { name: 'Included in your plan' }).query()).toBeNull()
+    await expect.element(page.getByRole('button', { name: 'Current plan' })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: 'Upgrade for Rp 999.000' })).toBeEnabled()
+    await expect
+      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.490.000' }))
+      .toBeEnabled()
   })
 
   it('runs POST /api/checkout -> window.snap.pay -> POST /api/checkout/verify -> router.refresh on settlement', async () => {
@@ -264,19 +271,19 @@ describe('PlanBillingTab component', () => {
     renderPlanBilling({
       locale: 'en',
       tenant: createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: null,
         status: 'published',
       }),
     })
 
-    await page.getByRole('button', { name: 'Upgrade for Rp 700.000' }).click()
+    await page.getByRole('button', { name: 'Upgrade for Rp 999.000' }).click()
 
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/checkout',
         expect.objectContaining({
-          body: JSON.stringify({ packageTier: 'growth' }),
+          body: JSON.stringify({ packageTier: 'pro_basic' }),
           method: 'POST',
         }),
       )
@@ -349,7 +356,7 @@ describe('PlanBillingTab component', () => {
       tenant: createMockTenant({ packageTier: null, status: 'draft' }),
     })
 
-    await page.getByRole('button', { name: 'Choose Starter' }).click()
+    await page.getByRole('button', { name: 'Choose Instant Template' }).click()
 
     await vi.waitFor(() => {
       expect(verifyCalls).toBe(3)
@@ -399,7 +406,7 @@ describe('PlanBillingTab component', () => {
       tenant: createMockTenant({ packageTier: null, status: 'draft' }),
     })
 
-    await page.getByRole('button', { name: 'Choose Starter' }).click()
+    await page.getByRole('button', { name: 'Choose Instant Template' }).click()
 
     await expect.element(page.getByText('Payment amount mismatch')).toBeVisible()
     expect(verifyCalls).toBe(1)
@@ -445,7 +452,7 @@ describe('PlanBillingTab component', () => {
       tenant: createMockTenant({ packageTier: null, status: 'draft' }),
     })
 
-    await page.getByRole('button', { name: 'Choose Starter' }).click()
+    await page.getByRole('button', { name: 'Choose Instant Template' }).click()
 
     await vi.waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -476,9 +483,9 @@ describe('PlanBillingTab component', () => {
           createdAt: new Date('2026-11-15T07:30:00.000Z'),
           paidAt: new Date('2026-11-15T07:35:00.000Z'),
           paymentGatewayRef: 'midtrans-tx-200',
-          paymentKind: 'tier_upgrade',
+          paymentKind: 'upgrade',
           paymentMethod: 'bank_transfer',
-          snapshotTier: 'growth',
+          snapshotTier: 'pro_basic',
           status: 'paid',
         },
         {
@@ -487,14 +494,14 @@ describe('PlanBillingTab component', () => {
           createdAt: new Date('2026-11-01T03:00:00.000Z'),
           paidAt: null,
           paymentGatewayRef: 'midtrans-tx-100',
-          paymentKind: 'tier_activation',
+          paymentKind: 'activation',
           paymentMethod: 'gopay',
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         },
       ],
       tenant: createMockTenant({
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         status: 'published',
       }),
@@ -527,14 +534,14 @@ describe('PlanBillingTab component', () => {
           createdAt: new Date('2026-11-15T16:35:00.000Z'),
           paidAt: new Date('2026-11-15T16:35:00.000Z'),
           paymentGatewayRef: 'midtrans-wita-1',
-          paymentKind: 'tier_activation',
+          paymentKind: 'activation',
           paymentMethod: 'qris',
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'paid',
         },
       ],
       tenant: createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: new Date('2030-01-15T16:30:00.000Z'),
         status: 'published',
         timeZone: 'Asia/Makassar',
@@ -562,14 +569,14 @@ describe('PlanBillingTab component', () => {
           createdAt: new Date('2026-11-15T15:35:00.000Z'),
           paidAt: new Date('2026-11-15T15:35:00.000Z'),
           paymentGatewayRef: 'midtrans-wit-1',
-          paymentKind: 'tier_activation',
+          paymentKind: 'activation',
           paymentMethod: 'qris',
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'paid',
         },
       ],
       tenant: createMockTenant({
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: new Date('2030-01-15T15:30:00.000Z'),
         status: 'published',
         timeZone: 'Asia/Jayapura',
@@ -605,7 +612,7 @@ describe('PlanBillingTab component', () => {
       tenant: createMockTenant({ packageTier: null, status: 'draft' }),
     })
 
-    await page.getByRole('button', { name: 'Choose Starter' }).click()
+    await page.getByRole('button', { name: 'Choose Instant Template' }).click()
 
     await vi.waitFor(() => {
       const scriptEl = document.querySelector<HTMLScriptElement>(

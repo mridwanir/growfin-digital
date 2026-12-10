@@ -8,6 +8,7 @@ import NextLink from 'next/link'
 import { buttonVariants } from '@/components/ui/button'
 import { PLAN_DEFINITIONS, SUBSCRIPTION_TIERS } from '@/features/billing'
 import { buildSupportWhatsAppUrl } from '@/lib/config/support'
+import { formatCurrency } from '@/lib/i18n/format'
 import { toIntlLocale } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 
@@ -20,47 +21,29 @@ export async function PricingSection({ locale }: PricingSectionProps) {
   const numberFormatter = new Intl.NumberFormat(toIntlLocale(locale))
 
   function planLimitArgs(tier: SubscriptionTier) {
-    const caps = PLAN_DEFINITIONS[tier].capabilities
+    const { limits } = PLAN_DEFINITIONS[tier].capabilities
     return {
-      maxCategories: numberFormatter.format(caps.maxCategories),
-      maxProducts: numberFormatter.format(caps.maxProducts),
+      maxCategories: numberFormatter.format(limits.maxCategories),
+      maxProducts: numberFormatter.format(limits.maxProducts),
     }
   }
 
-  const planBulletsByTier: Record<SubscriptionTier, readonly string[]> = {
-    enterprise: [
-      t('pricing.plans.enterprise.bullets.b1', planLimitArgs('enterprise')),
-      t('pricing.plans.enterprise.bullets.b2'),
-      t('pricing.plans.enterprise.bullets.b3'),
-      t('pricing.plans.enterprise.bullets.b4'),
-      t('pricing.plans.enterprise.bullets.b5'),
-    ],
-    growth: [
-      t('pricing.plans.growth.bullets.b1'),
-      t('pricing.plans.growth.bullets.b2', planLimitArgs('growth')),
-      t('pricing.plans.growth.bullets.b3'),
-      t('pricing.plans.growth.bullets.b4'),
-      t('pricing.plans.growth.bullets.b5'),
-    ],
-    scale: [
-      t('pricing.plans.scale.bullets.b1'),
-      t('pricing.plans.scale.bullets.b2', planLimitArgs('scale')),
-      t('pricing.plans.scale.bullets.b3'),
-      t('pricing.plans.scale.bullets.b4'),
-      t('pricing.plans.scale.bullets.b5'),
-    ],
-    starter: [
-      t('pricing.plans.starter.bullets.b1'),
-      t('pricing.plans.starter.bullets.b2', planLimitArgs('starter')),
-      t('pricing.plans.starter.bullets.b3'),
-      t('pricing.plans.starter.bullets.b4'),
-      t('pricing.plans.starter.bullets.b5'),
-    ],
+  function planBullets(tier: SubscriptionTier): readonly string[] {
+    const args = planLimitArgs(tier)
+    return [
+      t(`pricing.plans.${tier}.bullets.b1`),
+      t('pricing.limitsBullet', args),
+      t(`pricing.plans.${tier}.bullets.b2`),
+      t(`pricing.plans.${tier}.bullets.b3`),
+      t(`pricing.plans.${tier}.bullets.b4`),
+    ]
   }
 
   const enterpriseWhatsAppHref = buildSupportWhatsAppUrl(t('pricing.enterpriseWhatsAppMessage'))
   const mostPopularLabel = t('pricing.mostPopular')
-  const lifetimeSuffixLabel = t('pricing.lifetimeSuffix')
+  const oneTimeSuffixLabel = t('pricing.oneTimeSuffix')
+  const annualSuffixLabel = t('pricing.annualSuffix')
+  const trialPriceLabel = t('pricing.trialPrice')
   const enterprisePriceLabel = t('pricing.enterprisePrice')
 
   return (
@@ -82,11 +65,11 @@ export async function PricingSection({ locale }: PricingSectionProps) {
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-5">
           {SUBSCRIPTION_TIERS.map(tierId => {
             const plan = PLAN_DEFINITIONS[tierId]
             const isFeatured = plan.featured
-            const resolvedBullets = planBulletsByTier[tierId]
+            const resolvedBullets = planBullets(tierId)
             const planDescription = t(`pricing.plans.${tierId}.description`)
             const planCta = t(`pricing.plans.${tierId}.cta`)
             return (
@@ -107,7 +90,7 @@ export async function PricingSection({ locale }: PricingSectionProps) {
                           : 'font-heading text-h3 text-primary font-semibold'
                       }
                     >
-                      {plan.name}
+                      {t(`pricing.plans.${tierId}.name`)}
                     </h3>
                     {isFeatured ? (
                       <span className="bg-card text-accent-text text-caption inline-flex h-[26px] shrink-0 items-center rounded-full px-2.5 font-semibold whitespace-nowrap">
@@ -116,32 +99,14 @@ export async function PricingSection({ locale }: PricingSectionProps) {
                     ) : null}
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-baseline gap-x-1">
-                    {plan.selfServeCheckout ? (
-                      <>
-                        <span
-                          className={
-                            isFeatured
-                              ? 'font-heading text-h2 text-on-accent font-bold tabular-nums'
-                              : 'font-heading text-h2 text-primary font-bold tabular-nums'
-                          }
-                        >
-                          {plan.priceDisplay}
-                        </span>
-                        <span
-                          className={
-                            isFeatured ? 'text-ui text-accent-subtle' : 'text-ui text-secondary'
-                          }
-                        >
-                          {lifetimeSuffixLabel}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="font-heading text-h2 text-primary font-bold">
-                        {enterprisePriceLabel}
-                      </span>
-                    )}
-                  </div>
+                  <PlanPrice
+                    annualSuffix={annualSuffixLabel}
+                    enterprisePrice={enterprisePriceLabel}
+                    isFeatured={isFeatured}
+                    oneTimeSuffix={oneTimeSuffixLabel}
+                    plan={plan}
+                    trialPrice={trialPriceLabel}
+                  />
 
                   <p
                     className={
@@ -180,47 +145,97 @@ export async function PricingSection({ locale }: PricingSectionProps) {
                   </ul>
                 </div>
 
-                {plan.selfServeCheckout ? (
-                  <NextLink
-                    href={`/onboarding?plan=${plan.id}`}
-                    className={
-                      isFeatured
-                        ? cn(
-                            buttonVariants({ size: 'lg', variant: null }),
-                            'bg-card text-accent-text hover:bg-card-hover mt-8 w-full',
-                          )
-                        : cn(
-                            buttonVariants({
-                              className: 'mt-8 w-full',
-                              size: 'lg',
-                              variant: 'outline',
-                            }),
-                          )
-                    }
-                  >
-                    {planCta}
-                  </NextLink>
-                ) : (
-                  <a
-                    href={enterpriseWhatsAppHref}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                    className={cn(
-                      buttonVariants({
-                        className: 'mt-8 w-full',
-                        size: 'lg',
-                        variant: 'outline',
-                      }),
-                    )}
-                  >
-                    {planCta}
-                  </a>
-                )}
+                <PlanCta
+                  enterpriseHref={enterpriseWhatsAppHref}
+                  isFeatured={isFeatured}
+                  label={planCta}
+                  plan={plan}
+                />
               </article>
             )
           })}
         </div>
       </div>
     </section>
+  )
+}
+
+interface PlanPriceProps {
+  annualSuffix: string
+  enterprisePrice: string
+  isFeatured: boolean
+  oneTimeSuffix: string
+  plan: (typeof PLAN_DEFINITIONS)[SubscriptionTier]
+  trialPrice: string
+}
+
+function PlanPrice({
+  annualSuffix,
+  enterprisePrice,
+  isFeatured,
+  oneTimeSuffix,
+  plan,
+  trialPrice,
+}: PlanPriceProps) {
+  return (
+    <div className="mt-4 flex flex-wrap items-baseline gap-x-1">
+      {plan.priceIdr === null ? (
+        <span className="font-heading text-h2 text-primary font-bold">
+          {plan.billing === 'trial' ? trialPrice : enterprisePrice}
+        </span>
+      ) : (
+        <>
+          <span
+            className={
+              isFeatured
+                ? 'font-heading text-h2 text-on-accent font-bold tabular-nums'
+                : 'font-heading text-h2 text-primary font-bold tabular-nums'
+            }
+          >
+            {formatCurrency(plan.priceIdr)}
+          </span>
+          <span className={isFeatured ? 'text-ui text-accent-subtle' : 'text-ui text-secondary'}>
+            {plan.billing === 'annual' ? annualSuffix : oneTimeSuffix}
+          </span>
+        </>
+      )}
+    </div>
+  )
+}
+
+interface PlanCtaProps {
+  enterpriseHref: string
+  isFeatured: boolean
+  label: string
+  plan: (typeof PLAN_DEFINITIONS)[SubscriptionTier]
+}
+
+function PlanCta({ enterpriseHref, isFeatured, label, plan }: PlanCtaProps) {
+  if (!plan.selfServeCheckout && plan.billing !== 'trial') {
+    return (
+      <a
+        className={buttonVariants({ className: 'mt-8 w-full', size: 'lg', variant: 'outline' })}
+        href={enterpriseHref}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        {label}
+      </a>
+    )
+  }
+  return (
+    <NextLink
+      href={plan.selfServeCheckout ? `/onboarding?plan=${plan.id}` : '/onboarding'}
+      className={
+        isFeatured
+          ? cn(
+              buttonVariants({ size: 'lg', variant: null }),
+              'bg-card text-accent-text hover:bg-card-hover mt-8 w-full',
+            )
+          : buttonVariants({ className: 'mt-8 w-full', size: 'lg', variant: 'outline' })
+      }
+    >
+      {label}
+    </NextLink>
   )
 }

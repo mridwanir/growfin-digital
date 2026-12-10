@@ -40,7 +40,7 @@ describe('SubscriptionPlanGrid component', () => {
     document.querySelectorAll('script[data-midtrans-snap]').forEach(el => el.remove())
   })
 
-  it('renders 4-tier pricing grid, upgrade differences for active lifetime plans, and Enterprise WhatsApp link', async () => {
+  it('p1: renders five plans with names, prices, and billing types, and Enterprise has a WhatsApp link instead of checkout', async () => {
     const messages = getTestMessagesForLocale('en')
 
     render(
@@ -50,34 +50,82 @@ describe('SubscriptionPlanGrid component', () => {
         timeZone="Asia/Jakarta"
       >
         <div className="bg-page p-6">
-          <SubscriptionPlanGrid
-            tenant={createDraftTenant({
-              packageTier: 'starter',
-              siteActiveUntil: null,
-              status: 'published',
-            })}
-          />
+          <SubscriptionPlanGrid tenant={createDraftTenant()} />
         </div>
       </NextIntlClientProvider>,
     )
 
-    await expect.element(page.getByText('Rp 299.000')).toBeVisible()
-    await expect.element(page.getByText('Rp 999.000')).toBeVisible()
-    await expect.element(page.getByText('Rp 2.460.000')).toBeVisible()
+    for (const name of ['Trial', 'Instant Template', 'Pro Basic', 'Pro Advanced', 'Enterprise']) {
+      await expect.element(page.getByText(name, { exact: true })).toBeVisible()
+    }
+    await expect.element(page.getByText('Free', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Rp 299.000', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Rp 999.000', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('Rp 2.490.000', { exact: true })).toBeVisible()
+    await expect.element(page.getByText('/ year')).toBeVisible()
     await expect.element(page.getByText('Most Popular')).toBeVisible()
     await expect.element(page.getByText("Let's Talk")).toBeVisible()
 
+    // A trial website is on the Trial plan and buys the other self-serve plans at full price.
     await expect.element(page.getByRole('button', { name: 'Current plan' })).toBeDisabled()
-    await expect.element(page.getByRole('button', { name: 'Upgrade for Rp 700.000' })).toBeEnabled()
     await expect
-      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.161.000' }))
+      .element(page.getByRole('button', { name: 'Choose Instant Template' }))
       .toBeEnabled()
+    await expect.element(page.getByRole('button', { name: 'Choose Pro Basic' })).toBeEnabled()
+    await expect.element(page.getByRole('button', { name: 'Choose Pro Advanced' })).toBeEnabled()
 
     const contactSalesLink = page.getByRole('link', { name: 'Contact sales' })
     await expect.element(contactSalesLink).toBeVisible()
     const href = contactSalesLink.element().getAttribute('href') ?? ''
     expect(href).toContain('https://wa.me/6289630352370')
     expect(decodeURIComponent(href)).toContain('kopi-nusantara')
+  })
+
+  it('p6: Instan tenants see upgrades at the full target price with no proration', async () => {
+    const messages = getTestMessagesForLocale('en')
+
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ billing: messages.billing }}
+        timeZone="Asia/Jakarta"
+      >
+        <SubscriptionPlanGrid
+          tenant={createDraftTenant({ packageTier: 'instan', status: 'published' })}
+        />
+      </NextIntlClientProvider>,
+    )
+
+    await expect.element(page.getByRole('button', { name: 'Current plan' })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: 'Included in your plan' })).toBeDisabled()
+    await expect.element(page.getByRole('button', { name: 'Upgrade for Rp 999.000' })).toBeEnabled()
+    await expect
+      .element(page.getByRole('button', { name: 'Upgrade for Rp 2.490.000' }))
+      .toBeEnabled()
+  })
+
+  it('p12: an expired Pro Advanced tenant can only renew and cannot pick a lower plan', async () => {
+    const messages = getTestMessagesForLocale('en')
+
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ billing: messages.billing }}
+        timeZone="Asia/Jakarta"
+      >
+        <SubscriptionPlanGrid
+          tenant={createDraftTenant({
+            packageTier: 'pro_advanced',
+            siteActiveUntil: new Date('2020-01-01T00:00:00.000Z'),
+            status: 'locked',
+          })}
+        />
+      </NextIntlClientProvider>,
+    )
+
+    await expect.element(page.getByRole('button', { name: 'Renew for Rp 2.490.000' })).toBeEnabled()
+    expect(page.getByRole('button', { name: 'Choose Instant Template' }).elements()).toHaveLength(0)
+    expect(page.getByRole('button', { name: 'Choose Pro Basic' }).elements()).toHaveLength(0)
   })
 
   it('supports selection mode with pre-highlighted ?plan= tier and updates selection without firing checkout', async () => {
@@ -87,9 +135,9 @@ describe('SubscriptionPlanGrid component', () => {
     const onSelectSpy = vi.fn()
 
     function SelectableHarness() {
-      const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'scale' | null>(
-        'growth',
-      )
+      const [selectedTier, setSelectedTier] = useState<
+        'instan' | 'pro_basic' | 'pro_advanced' | null
+      >('pro_basic')
       return (
         <SubscriptionPlanGrid
           actionMode="select"
@@ -119,16 +167,18 @@ describe('SubscriptionPlanGrid component', () => {
     )
 
     await expect.element(page.getByText('Selected', { exact: true })).toBeVisible()
-    const growthBtn = page.getByRole('button', { name: 'Selected · Growth' })
+    const growthBtn = page.getByRole('button', { name: 'Selected · Pro Basic' })
     await expect.element(growthBtn).toBeVisible()
     expect(growthBtn.element().getAttribute('aria-pressed')).toBe('true')
 
-    await page.getByRole('button', { name: 'Choose Scale' }).click()
+    await page.getByRole('button', { name: 'Choose Pro Advanced' }).click()
 
-    expect(onSelectSpy).toHaveBeenCalledWith('scale')
+    expect(onSelectSpy).toHaveBeenCalledWith('pro_advanced')
     expect(fetchSpy).not.toHaveBeenCalled()
-    await expect.element(page.getByRole('button', { name: 'Selected · Scale' })).toBeVisible()
-    await expect.element(page.getByRole('button', { name: 'Choose Growth' })).toBeVisible()
+    await expect
+      .element(page.getByRole('button', { name: 'Selected · Pro Advanced' }))
+      .toBeVisible()
+    await expect.element(page.getByRole('button', { name: 'Choose Pro Basic' })).toBeVisible()
   })
 
   it('runs standalone Snap checkout, verify polling, pending VA status, and callbacks', async () => {
@@ -206,13 +256,13 @@ describe('SubscriptionPlanGrid component', () => {
       </NextIntlClientProvider>,
     )
 
-    await page.getByRole('button', { name: 'Choose Growth' }).click()
+    await page.getByRole('button', { name: 'Choose Pro Basic' }).click()
 
     await vi.waitFor(
       () => {
         expect(onPaymentSuccess).toHaveBeenCalledWith({
           paymentId: 'pay-settle',
-          tier: 'growth',
+          tier: 'pro_basic',
         })
       },
       { interval: 25, timeout: 1000 },
@@ -222,13 +272,13 @@ describe('SubscriptionPlanGrid component', () => {
       .toBeVisible()
 
     mode = 'pending'
-    await page.getByRole('button', { name: 'Choose Starter' }).click()
+    await page.getByRole('button', { name: 'Choose Instant Template' }).click()
 
     await vi.waitFor(
       () => {
         expect(onPaymentPending).toHaveBeenCalledWith({
           paymentId: 'pay-pending',
-          tier: 'starter',
+          tier: 'instan',
         })
       },
       { interval: 25, timeout: 1000 },

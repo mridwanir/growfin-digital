@@ -52,10 +52,10 @@ describe('deriveUserNameFromEmail', () => {
 
 describe('sanitizePlanHint', () => {
   it('accepts valid registerable plans and normalizes casing and whitespace', () => {
-    expect(sanitizePlanHint('starter')).toBe('starter')
-    expect(sanitizePlanHint('GROWTH')).toBe('growth')
-    expect(sanitizePlanHint('  scale  ')).toBe('scale')
-    expect(sanitizePlanHint(['growth', 'starter'])).toBe('growth')
+    expect(sanitizePlanHint('instan')).toBe('instan')
+    expect(sanitizePlanHint('PRO_BASIC')).toBe('pro_basic')
+    expect(sanitizePlanHint('  pro_advanced  ')).toBe('pro_advanced')
+    expect(sanitizePlanHint(['pro_basic', 'instan'])).toBe('pro_basic')
   })
 
   it('returns null for enterprise, invalid, or missing plan values without throwing', () => {

@@ -26,10 +26,10 @@ import { analyticsEvents } from '@/db/schema/analytics'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import {
+  archiveProductCategoryAction,
+  archiveProductsAction,
   createProductAction,
   createProductCategoryAction,
-  deleteProductAction,
-  deleteProductCategoryAction,
   updateProductAction,
   updateProductCategoryAction,
 } from '@/features/catalog/server'
@@ -105,8 +105,8 @@ describe('Route Protection & Authorization Seam', () => {
         })
       })
 
-      it('rejects deleteProductCategoryAction with Unauthorized error', async () => {
-        const result = await deleteProductCategoryAction({ categoryId: mockCategoryId })
+      it('rejects archiveProductCategoryAction with Unauthorized error', async () => {
+        const result = await archiveProductCategoryAction({ categoryId: mockCategoryId })
         expect(result).toEqual({
           serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
@@ -132,8 +132,8 @@ describe('Route Protection & Authorization Seam', () => {
         })
       })
 
-      it('rejects deleteProductAction with Unauthorized error', async () => {
-        const result = await deleteProductAction({ productId: mockProductId })
+      it('rejects archiveProductsAction with Unauthorized error', async () => {
+        const result = await archiveProductsAction({ productIds: [mockProductId] })
         expect(result).toEqual({
           serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
@@ -176,8 +176,8 @@ describe('Route Protection & Authorization Seam', () => {
         })
       })
 
-      it('rejects deleteProductCategoryAction when user id is empty', async () => {
-        const result = await deleteProductCategoryAction({ categoryId: mockCategoryId })
+      it('rejects archiveProductCategoryAction when user id is empty', async () => {
+        const result = await archiveProductCategoryAction({ categoryId: mockCategoryId })
         expect(result).toEqual({
           serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
@@ -203,8 +203,8 @@ describe('Route Protection & Authorization Seam', () => {
         })
       })
 
-      it('rejects deleteProductAction when user id is empty', async () => {
-        const result = await deleteProductAction({ productId: mockProductId })
+      it('rejects archiveProductsAction when user id is empty', async () => {
+        const result = await archiveProductsAction({ productIds: [mockProductId] })
         expect(result).toEqual({
           serverError: 'Sesi Anda telah berakhir. Silakan masuk kembali.',
         })
@@ -602,7 +602,7 @@ describe('Route Protection & Authorization Seam', () => {
       )
 
       await expect(
-        OnboardingPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+        OnboardingPage({ searchParams: Promise.resolve({ plan: 'pro_basic' }) }),
       ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
       expect(redirect).toHaveBeenCalledWith('/dashboard')
 
@@ -614,12 +614,12 @@ describe('Route Protection & Authorization Seam', () => {
       )
 
       await expect(
-        RegisterPage({ searchParams: Promise.resolve({ plan: 'growth' }) }),
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'pro_basic' }) }),
       ).rejects.toThrow('NEXT_REDIRECT:/dashboard')
       expect(redirect).toHaveBeenCalledWith('/dashboard')
     })
 
-    it('redirects zero-tenant signed-in user visiting /register?plan=scale to /onboarding?plan=scale', async () => {
+    it('redirects zero-tenant signed-in user visiting /register?plan=pro_advanced to /onboarding?plan=pro_advanced', async () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
         createMerchantSession({
           activeOrganizationId: null,
@@ -628,9 +628,9 @@ describe('Route Protection & Authorization Seam', () => {
       )
 
       await expect(
-        RegisterPage({ searchParams: Promise.resolve({ plan: 'scale' }) }),
-      ).rejects.toThrow('NEXT_REDIRECT:/onboarding?plan=scale')
-      expect(redirect).toHaveBeenCalledWith('/onboarding?plan=scale')
+        RegisterPage({ searchParams: Promise.resolve({ plan: 'pro_advanced' }) }),
+      ).rejects.toThrow('NEXT_REDIRECT:/onboarding?plan=pro_advanced')
+      expect(redirect).toHaveBeenCalledWith('/onboarding?plan=pro_advanced')
     })
   })
 
@@ -907,7 +907,7 @@ describe('Route Protection & Authorization Seam', () => {
 
       paidFixture = await createTestTenant({
         name: 'Kopi Paid Tenant',
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         slug: `kopi-paid-preview-${now}`,
         status: 'published',
         userId: paidOwnerId,
@@ -983,7 +983,7 @@ describe('Route Protection & Authorization Seam', () => {
       )
 
       const element = await OnboardingPreviewPage({
-        searchParams: Promise.resolve({ plan: 'growth' }),
+        searchParams: Promise.resolve({ plan: 'pro_basic' }),
       })
       expect(redirect).not.toHaveBeenCalled()
       expect(notFound).not.toHaveBeenCalled()
@@ -1000,7 +1000,7 @@ describe('Route Protection & Authorization Seam', () => {
       expect(html).toContain('sandbox="allow-scripts allow-same-origin allow-forms"')
       expect(html).toContain('href="/dashboard"')
       expect(html).toContain('href="/dashboard/editor"')
-      expect(html).toContain('href="/onboarding/publish?plan=growth"')
+      expect(html).toContain('href="/onboarding/publish?plan=pro_basic"')
       expect(html).toContain(draftFixture.slug)
       expect(html).not.toContain('shell.showcase')
 
@@ -1079,7 +1079,7 @@ describe('Route Protection & Authorization Seam', () => {
 
       paidFixture = await createTestTenant({
         name: 'Kopi Paid Publish',
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         slug: `kopi-paid-publish-${now}`,
         status: 'published',
@@ -1088,7 +1088,7 @@ describe('Route Protection & Authorization Seam', () => {
 
       expiredFixture = await createTestTenant({
         name: 'Kopi Expired Publish',
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: new Date(now - 86_400_000),
         slug: `kopi-expired-publish-${now}`,
         status: 'published',
@@ -1157,7 +1157,7 @@ describe('Route Protection & Authorization Seam', () => {
       )
 
       const draftElement = await OnboardingPublishPage({
-        searchParams: Promise.resolve({ plan: 'growth' }),
+        searchParams: Promise.resolve({ plan: 'pro_basic' }),
       })
       expect(redirect).not.toHaveBeenCalled()
       expect(notFound).not.toHaveBeenCalled()
@@ -1175,8 +1175,8 @@ describe('Route Protection & Authorization Seam', () => {
       expect(draftHtml).toContain('href="/onboarding/preview"')
       expect(draftHtml).toContain('href="/dashboard"')
       expect(draftHtml).toContain(draftFixture.slug)
-      expect(draftHtml).toContain('Dipilih · Growth')
-      expect(draftHtml).toContain('Growth · Rp')
+      expect(draftHtml).toContain('Dipilih · Pro Basic')
+      expect(draftHtml).toContain('Pro Basic · Rp')
       expect(draftHtml).not.toContain('shell.showcase')
 
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
@@ -1200,8 +1200,8 @@ describe('Route Protection & Authorization Seam', () => {
       )
 
       expect(invalidPlanHtml).toContain(draftFixture.slug)
-      expect(invalidPlanHtml).toContain('Dipilih · Scale')
-      expect(invalidPlanHtml).toContain('Scale · Rp')
+      expect(invalidPlanHtml).toContain('Dipilih · Pro Advanced')
+      expect(invalidPlanHtml).toContain('Pro Advanced · Rp')
     })
   })
 })

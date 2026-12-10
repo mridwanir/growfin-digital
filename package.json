@@ -8,8 +8,8 @@
     "build:local": "node scripts/build-local.mjs",
     "build:next": "next build",
     "ci": "run-s lint fmt:check knip typecheck test",
-    "db-server:file": "pglite-server --max-connections=10 --db=.temp/db --run 'pnpm run db:migrate'",
-    "db-server:memory": "pglite-server --max-connections=10 --run 'pnpm run db:migrate'",
+    "db-server:file": "pglite-server --max-connections=10 --db=.temp/db --include-database-url --run 'node scripts/migrate-local.mjs'",
+    "db-server:memory": "pglite-server --max-connections=10 --include-database-url --run 'node scripts/migrate-local.mjs'",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:pull": "drizzle-kit pull",
@@ -35,7 +35,6 @@
     "worktrees:clean": "node scripts/clean-worktrees.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1164.0",
     "@base-ui/react": "^1.9.0",
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-form": "1.33.6",

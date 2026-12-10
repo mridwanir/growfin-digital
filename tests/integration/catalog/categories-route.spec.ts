@@ -14,7 +14,7 @@ import { db } from '@/db'
 import { user } from '@/db/schema/auth'
 import { categories, products } from '@/db/schema/catalog'
 import {
-  deleteProductCategoryAction,
+  archiveProductCategoryAction,
   getTenantCategories,
   reorderProductCategoriesAction,
 } from '@/features/catalog/server'
@@ -213,7 +213,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fixture = await createTestTenant({
       name: 'Kopi Persisten',
       defaultLocale: 'id',
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
       userId,
     })
@@ -269,14 +269,14 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fetchedAfterReorder = await getTenantCategories(fixture.tenantId, userId)
     expect(fetchedAfterReorder?.map(item => item.id)).toEqual([catB.id, catA.id])
 
-    const deleteResult = await deleteProductCategoryAction({ categoryId: catA.id })
+    const deleteResult = await archiveProductCategoryAction({ categoryId: catA.id })
     expect(deleteResult).toEqual({ data: { success: true } })
     const [productAfterDelete] = await db
       .select()
       .from(products)
       .where(eq(products.id, linkedProduct.id))
     expect(productAfterDelete).toBeDefined()
-    expect(productAfterDelete.categoryId).toBeNull()
+    expect(productAfterDelete.categoryId).toBe(catA.id)
 
     const pageHtml = renderToStaticMarkup(
       React.createElement(
@@ -287,7 +287,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     )
     expect(pageHtml).toContain('Categories: 1 / 5')
     expect(pageHtml).toContain('Tea')
-    expect(pageHtml).not.toContain('Espresso')
+    expect(pageHtml).toContain('Archived categories')
   })
 
   it('renders paid-tier Move-to-top/bottom controls and persists multi-item reorder across route reload', async () => {
@@ -297,7 +297,7 @@ describe('/dashboard/products/categories route & persistence integration', () =>
     const fixture = await createTestTenant({
       name: 'Paid Roastery',
       defaultLocale: 'en',
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
       userId,
     })

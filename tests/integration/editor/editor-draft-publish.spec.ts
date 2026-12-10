@@ -111,7 +111,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       blocks: baselineBlocks,
       draftBlocks: baselineBlocks,
       draftTheme: baselineTheme,
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       theme: baselineTheme,
       userId: merchantUserId,
     })
@@ -512,7 +512,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
 
     const starterFixture = await createTestTenant({
       name: 'Starter Store',
-      packageTier: 'starter',
+      packageTier: 'instan',
       status: 'published',
       userId: starterOwnerId,
     })
@@ -665,7 +665,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       customDomain: `editor-${Date.now()}.example`,
       draftBlocks: baselineBlocks,
       draftTheme: baselineTheme,
-      packageTier: 'growth',
+      packageTier: 'pro_basic',
       status: 'published',
       theme: baselineTheme,
       userId: domainOwnerId,
@@ -752,7 +752,7 @@ describe('Storefront Editor draft save and transactional publish integration sui
       // 3. Paid tier but tenant status is still draft -> still isDraftPreview -> rejected
       await db
         .update(tenants)
-        .set({ packageTier: 'starter', status: 'draft' })
+        .set({ packageTier: 'instan', status: 'draft' })
         .where(eq(tenants.id, unpaidFixture.tenantId))
       const enDraftStatusRes = await publishStorefrontDraftAction()
       expect(enDraftStatusRes).toEqual({

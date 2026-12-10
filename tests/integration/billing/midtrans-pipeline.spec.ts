@@ -68,7 +68,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createUnauthenticatedSession())
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ packageTier: 'starter' }),
+        body: JSON.stringify({ packageTier: 'instan' }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
@@ -84,7 +84,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(createMerchantSession({ userId }))
 
       const req = new NextRequest('http://localhost:3000/api/checkout', {
-        body: JSON.stringify({ packageTier: 'starter' }),
+        body: JSON.stringify({ packageTier: 'instan' }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
@@ -132,12 +132,12 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(fixture)
 
       for (const payload of [
-        { amount: 100, packageTier: 'starter' },
-        { packageTier: 'starter', slug: fixture.tenant.slug },
-        { packageTier: 'starter', slug: 'other-tenant-slug' },
-        { packageTier: 'starter', userId: 'attacker-id' },
-        { packageTier: 'starter', user_id: 'attacker-id' },
-        { package_tier: 'starter' },
+        { amount: 100, packageTier: 'instan' },
+        { packageTier: 'instan', slug: fixture.tenant.slug },
+        { packageTier: 'instan', slug: 'other-tenant-slug' },
+        { packageTier: 'instan', userId: 'attacker-id' },
+        { packageTier: 'instan', user_id: 'attacker-id' },
+        { package_tier: 'instan' },
       ]) {
         vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
@@ -176,7 +176,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         {},
         { packageTier: 'unknown-tier' },
         { packageTier: 'enterprise' },
-        { packageTier: 'instan' },
+        { packageTier: 'trial' },
+        { packageTier: 'starter' },
+        { packageTier: 'growth' },
+        { packageTier: 'scale' },
         { packageTier: 'pro-basic' },
         { packageTier: 'pro-advanced' },
       ]) {
@@ -207,14 +210,14 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Growth Downgrade Guard',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         status: 'published',
         userId,
       })
       activeFixtures.push(fixture)
 
-      for (const packageTier of ['growth', 'starter'] as const) {
+      for (const packageTier of ['pro_basic', 'instan'] as const) {
         vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
         )
@@ -236,7 +239,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(tenantPayments).toHaveLength(0)
     })
 
-    it('inserts pending tier_activation subscription_payments rows and returns Snap payload for draft tenants', async () => {
+    it('inserts pending activation subscription_payments rows and returns Snap payload for draft tenants', async () => {
       const userId = crypto.randomUUID()
       const fixture = await createTestTenant({
         name: 'Toko Kopi Test',
@@ -267,9 +270,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
 
       for (const [packageTier, expectedAmount] of [
-        ['starter', 299000],
-        ['growth', 999000],
-        ['scale', 2460000],
+        ['instan', 299000],
+        ['pro_basic', 999000],
+        ['pro_advanced', 2490000],
       ] as const) {
         vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({ activeOrganizationId: fixture.tenant.id, userId }),
@@ -305,18 +308,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         expect(savedPayment.organizationId).toBe(fixture.tenant.id)
         expect(savedPayment.userId).toBe(userId)
         expect(savedPayment.amount).toBe(expectedAmount)
-        expect(savedPayment.fromTier).toBeNull()
-        expect(savedPayment.paymentKind).toBe('tier_activation')
+        expect(savedPayment.fromTier).toBe('trial')
+        expect(savedPayment.paymentKind).toBe('activation')
         expect(savedPayment.snapshotTier).toBe(packageTier)
       }
     })
 
-    it('computes difference-based tier_upgrade payments for active lifetime plans and full tier_activation for timed plans', async () => {
+    it('charges the full target price (no proration) for upgrades, for both timed and untimed current plans', async () => {
       const starterUserId = crypto.randomUUID()
       const starterFixture = await createTestTenant({
         name: 'Toko Starter Lifetime',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: null,
         status: 'published',
         userId: starterUserId,
@@ -324,8 +327,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       activeFixtures.push(starterFixture)
 
       for (const [targetTier, expectedDelta] of [
-        ['growth', 700000],
-        ['scale', 2161000],
+        ['pro_basic', 999000],
+        ['pro_advanced', 2490000],
       ] as const) {
         vi.spyOn(auth.api, 'getSession').mockResolvedValueOnce(
           createMerchantSession({
@@ -350,8 +353,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           .from(subscriptionPayments)
           .where(eq(subscriptionPayments.id, data.paymentId))
         expect(savedPayment.amount).toBe(expectedDelta)
-        expect(savedPayment.fromTier).toBe('starter')
-        expect(savedPayment.paymentKind).toBe('tier_upgrade')
+        expect(savedPayment.fromTier).toBe('instan')
+        expect(savedPayment.paymentKind).toBe('upgrade')
         expect(savedPayment.snapshotTier).toBe(targetTier)
       }
 
@@ -359,7 +362,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const growthFixture = await createTestTenant({
         name: 'Toko Growth Lifetime',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         status: 'published',
         userId: growthUserId,
@@ -374,27 +377,27 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       const growthUpgradeRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'scale' }),
+          body: JSON.stringify({ packageTier: 'pro_advanced' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
       )
       expect(growthUpgradeRes.status).toBe(200)
       const growthUpgradeData = await growthUpgradeRes.json()
-      expect(growthUpgradeData.amount).toBe(1461000)
+      expect(growthUpgradeData.amount).toBe(2490000)
       const [growthUpgradePayment] = await db
         .select()
         .from(subscriptionPayments)
         .where(eq(subscriptionPayments.id, growthUpgradeData.paymentId))
-      expect(growthUpgradePayment.fromTier).toBe('growth')
-      expect(growthUpgradePayment.paymentKind).toBe('tier_upgrade')
-      expect(growthUpgradePayment.snapshotTier).toBe('scale')
+      expect(growthUpgradePayment.fromTier).toBe('pro_basic')
+      expect(growthUpgradePayment.paymentKind).toBe('upgrade')
+      expect(growthUpgradePayment.snapshotTier).toBe('pro_advanced')
 
       const timedUserId = crypto.randomUUID()
       const timedFixture = await createTestTenant({
         name: 'Toko Timed Promo',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
         status: 'published',
         userId: timedUserId,
@@ -409,7 +412,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       const timedRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'growth' }),
+          body: JSON.stringify({ packageTier: 'pro_basic' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -421,9 +424,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .select()
         .from(subscriptionPayments)
         .where(eq(subscriptionPayments.id, timedData.paymentId))
-      expect(timedPayment.fromTier).toBe('starter')
-      expect(timedPayment.paymentKind).toBe('tier_activation')
-      expect(timedPayment.snapshotTier).toBe('growth')
+      expect(timedPayment.fromTier).toBe('instan')
+      expect(timedPayment.paymentKind).toBe('upgrade')
+      expect(timedPayment.snapshotTier).toBe('pro_basic')
     })
 
     it('enforces maxRetries: 0 on Snap POST, marks pending row failed on 4xx, and preserves pending on 5xx and timeout with sanitized 502/504 responses', async () => {
@@ -455,7 +458,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         )
         const res4xx = await checkoutHandler(
           new NextRequest('http://localhost:3000/api/checkout', {
-            body: JSON.stringify({ packageTier: 'starter' }),
+            body: JSON.stringify({ packageTier: 'instan' }),
             headers: { 'Content-Type': 'application/json' },
             method: 'POST',
           }),
@@ -478,7 +481,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         )
         const res5xx = await checkoutHandler(
           new NextRequest('http://localhost:3000/api/checkout', {
-            body: JSON.stringify({ packageTier: 'starter' }),
+            body: JSON.stringify({ packageTier: 'instan' }),
             headers: { 'Content-Type': 'application/json' },
             method: 'POST',
           }),
@@ -512,7 +515,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           )
           const resTimeout = await checkoutHandler(
             new NextRequest('http://localhost:3000/api/checkout', {
-              body: JSON.stringify({ packageTier: 'starter' }),
+              body: JSON.stringify({ packageTier: 'instan' }),
               headers: { 'Content-Type': 'application/json' },
               method: 'POST',
             }),
@@ -575,7 +578,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         )
         const res = await checkoutHandler(
           new NextRequest('http://localhost:3000/api/checkout', {
-            body: JSON.stringify({ packageTier: 'starter' }),
+            body: JSON.stringify({ packageTier: 'instan' }),
             headers: { 'Content-Type': 'application/json' },
             method: 'POST',
           }),
@@ -588,7 +591,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       const blockedRes = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'starter' }),
+          body: JSON.stringify({ packageTier: 'instan' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -610,7 +613,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       const res500 = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'starter' }),
+          body: JSON.stringify({ packageTier: 'instan' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -629,7 +632,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       )
       const resTimeout = await checkoutHandler(
         new NextRequest('http://localhost:3000/api/checkout', {
-          body: JSON.stringify({ packageTier: 'starter' }),
+          body: JSON.stringify({ packageTier: 'instan' }),
           headers: { 'Content-Type': 'application/json' },
           method: 'POST',
         }),
@@ -735,9 +738,9 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(res.status).toBe(404)
     })
 
-    it('activates lifetime starter, growth, and scale plans with siteActiveUntil null and +1 year domainActiveUntil on growth/scale', async () => {
+    it('activates instan (lifetime site), pro_basic (lifetime site, +1 year domain), and pro_advanced (+1 year site and domain)', async () => {
       const activateAndFetchTenant = async (
-        tier: 'starter' | 'growth' | 'scale',
+        tier: 'instan' | 'pro_basic' | 'pro_advanced',
         amount: number,
       ) => {
         const fixture = await createTestTenant({
@@ -754,7 +757,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           .values({
             amount,
             organizationId: testTenant.id,
-            paymentKind: 'tier_activation',
+            paymentKind: 'activation',
             snapshotTier: tier,
             status: 'pending',
           })
@@ -795,17 +798,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
 
         expect(updatedTenant.status).toBe('published')
         expect(updatedTenant.packageTier).toBe(tier)
-        expect(updatedTenant.siteActiveUntil).toBeNull()
+        // Pro Advanced is annual; Instan and Pro Basic keep the website forever.
+        expect(updatedTenant.siteActiveUntil === null).toBe(tier !== 'pro_advanced')
 
         return updatedTenant
       }
 
-      const starterTenant = await activateAndFetchTenant('starter', 299000)
+      const starterTenant = await activateAndFetchTenant('instan', 299000)
       expect(starterTenant.domainActiveUntil).toBeNull()
 
       for (const [tier, amount] of [
-        ['growth', 999000],
-        ['scale', 2460000],
+        ['pro_basic', 999000],
+        ['pro_advanced', 2490000],
       ] as const) {
         const upgradedTenant = await activateAndFetchTenant(tier, amount)
         expect(upgradedTenant.domainActiveUntil).not.toBeNull()
@@ -824,7 +828,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         category: 'Cafe & Coffee Shop',
         customDomain: 'growth-upgrade.com',
         domainActiveUntil: existingDomainExpiry,
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         status: 'published',
       })
@@ -834,10 +838,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .insert(subscriptionPayments)
         .values({
           amount: 1461000,
-          fromTier: 'growth',
+          fromTier: 'pro_basic',
           organizationId: growthFixture.tenant.id,
-          paymentKind: 'tier_upgrade',
-          snapshotTier: 'scale',
+          paymentKind: 'upgrade',
+          snapshotTier: 'pro_advanced',
           status: 'pending',
         })
         .returning()
@@ -864,17 +868,18 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .select()
         .from(tenants)
         .where(eq(tenants.id, growthFixture.tenant.id))
-      expect(upgradedGrowthTenant.packageTier).toBe('scale')
-      expect(upgradedGrowthTenant.siteActiveUntil).toBeNull()
+      expect(upgradedGrowthTenant.packageTier).toBe('pro_advanced')
+      expect(upgradedGrowthTenant.siteActiveUntil).not.toBeNull()
+      // Pro Advanced adds 365 days on top of the still-running domain term; remaining days are kept.
       expect(upgradedGrowthTenant.domainActiveUntil?.toISOString()).toBe(
-        existingDomainExpiry.toISOString(),
+        new Date(existingDomainExpiry.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString(),
       )
 
       const starterFixture = await createTestTenant({
         name: 'Toko Starter Upgrade',
         category: 'Cafe & Coffee Shop',
         domainActiveUntil: null,
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: null,
         status: 'published',
       })
@@ -884,10 +889,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .insert(subscriptionPayments)
         .values({
           amount: 700000,
-          fromTier: 'starter',
+          fromTier: 'instan',
           organizationId: starterFixture.tenant.id,
-          paymentKind: 'tier_upgrade',
-          snapshotTier: 'growth',
+          paymentKind: 'upgrade',
+          snapshotTier: 'pro_basic',
           status: 'pending',
         })
         .returning()
@@ -914,7 +919,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .select()
         .from(tenants)
         .where(eq(tenants.id, starterFixture.tenant.id))
-      expect(upgradedStarterTenant.packageTier).toBe('growth')
+      expect(upgradedStarterTenant.packageTier).toBe('pro_basic')
       expect(upgradedStarterTenant.siteActiveUntil).toBeNull()
       expect(upgradedStarterTenant.domainActiveUntil).not.toBeNull()
       const diffDays =
@@ -939,7 +944,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 999000,
           organizationId: testTenant.id,
-          snapshotTier: 'growth',
+          snapshotTier: 'pro_basic',
           status: 'pending',
         })
         .returning()
@@ -1017,7 +1022,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           .values({
             amount: 299000,
             organizationId: testTenant.id,
-            snapshotTier: 'starter',
+            snapshotTier: 'instan',
             status: 'pending',
           })
           .returning()
@@ -1069,7 +1074,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         })
         .returning()
@@ -1142,7 +1147,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 299_000,
           organizationId: fixture.tenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         })
         .returning()
@@ -1340,7 +1345,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 299000,
           organizationId: ownerFixture.tenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         })
         .returning()
@@ -1377,7 +1382,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Polling Test',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         status: 'published',
         userId,
       })
@@ -1392,7 +1397,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           paidAt: new Date(),
           paymentGatewayRef: 'midtrans-paid-ref-1',
           paymentMethod: 'qris',
-          snapshotTier: 'growth',
+          snapshotTier: 'pro_basic',
           status: 'paid',
         })
         .returning()
@@ -1401,10 +1406,10 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .insert(subscriptionPayments)
         .values({
           amount: 1461000,
-          fromTier: 'growth',
+          fromTier: 'pro_basic',
           organizationId: testTenant.id,
-          paymentKind: 'tier_upgrade',
-          snapshotTier: 'scale',
+          paymentKind: 'upgrade',
+          snapshotTier: 'pro_advanced',
           status: 'pending',
         })
         .returning()
@@ -1424,7 +1429,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           paymentMethod: 'qris',
           status: 'paid',
           success: true,
-          tier: 'growth',
+          tier: 'pro_basic',
         })
       }
 
@@ -1444,7 +1449,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         paymentMethod: null,
         status: 'pending',
         success: false,
-        tier: 'scale',
+        tier: 'pro_advanced',
       })
     })
 
@@ -1465,7 +1470,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         })
         .returning()
@@ -1567,7 +1572,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         })
         .returning()
@@ -1594,7 +1599,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         success: true,
         tenantId: testTenant.id,
         tenantSlug: testTenant.slug,
-        tier: 'starter',
+        tier: 'instan',
       })
 
       const [updatedPayment] = await db
@@ -1606,7 +1611,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       expect(updatedPayment.status).toBe('paid')
       expect(updatedPayment.paymentMethod).toBe('gopay')
       expect(updatedTenant.status).toBe('published')
-      expect(updatedTenant.packageTier).toBe('starter')
+      expect(updatedTenant.packageTier).toBe('instan')
       expect(updatedTenant.siteActiveUntil).toBeNull()
     })
 
@@ -1629,7 +1634,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         .values({
           amount: 299000,
           organizationId: testTenant.id,
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'pending',
         })
         .returning()
@@ -1755,7 +1760,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           .values({
             amount: 299000,
             organizationId: testTenant.id,
-            snapshotTier: 'starter',
+            snapshotTier: 'instan',
             status: 'pending',
           })
           .returning()
@@ -1815,7 +1820,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Toko Rate Limit Verify',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'starter',
+        packageTier: 'instan',
         status: 'published',
         userId,
       })
@@ -1829,7 +1834,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           paidAt: new Date(),
           paymentGatewayRef: 'midtrans-verify-rl-1',
           paymentMethod: 'qris',
-          snapshotTier: 'starter',
+          snapshotTier: 'instan',
           status: 'paid',
         })
         .returning()
@@ -1924,7 +1929,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Resto Sukses Lifetime',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: null,
         status: 'published',
         theme: {
@@ -1949,7 +1954,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
       const fixture = await createTestTenant({
         name: 'Resto Kadaluarsa',
         category: 'Cafe & Coffee Shop',
-        packageTier: 'starter',
+        packageTier: 'instan',
         siteActiveUntil: pastDate,
         status: 'published',
       })
@@ -1973,7 +1978,7 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
         category: 'Cafe & Coffee Shop',
         customDomain,
         domainActiveUntil: pastDomainDate,
-        packageTier: 'growth',
+        packageTier: 'pro_basic',
         siteActiveUntil: null,
         status: 'published',
       })
@@ -1997,8 +2002,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
 
     it('transitions draft tenant from checkout through settlement verification to published status with domainActiveUntil for growth/scale and renders /site/[slug] live', async () => {
       for (const [tier, expectedAmount] of [
-        ['growth', 999000],
-        ['scale', 2460000],
+        ['pro_basic', 999000],
+        ['pro_advanced', 2490000],
       ] as const) {
         const userId = crypto.randomUUID()
         const fixture = await createTestTenant({
@@ -2082,7 +2087,8 @@ describe('Midtrans Payment Pipeline and Tenant Activation (Issue 09)', () => {
           .where(eq(tenants.id, testTenant.id))
         expect(activatedTenant.status).toBe('published')
         expect(activatedTenant.packageTier).toBe(tier)
-        expect(activatedTenant.siteActiveUntil).toBeNull()
+        // Pro Advanced is annual; Instan and Pro Basic keep the website forever.
+        expect(activatedTenant.siteActiveUntil === null).toBe(tier !== 'pro_advanced')
         expect(activatedTenant.domainActiveUntil).not.toBeNull()
         const domainDays =
           (new Date(activatedTenant.domainActiveUntil!).getTime() - Date.now()) /

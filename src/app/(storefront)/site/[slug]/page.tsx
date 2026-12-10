@@ -2,7 +2,12 @@ import type { Metadata } from 'next'
 
 import { notFound, redirect } from 'next/navigation'
 
-import { resolveTenantEntitlements, toTenantEntitlementInput } from '@/features/billing'
+import {
+  resolveTenantEntitlements,
+  sanitizeBlocksForPlan,
+  sanitizeProductForPlan,
+  toTenantEntitlementInput,
+} from '@/features/billing'
 import {
   ExpiredSiteScreen,
   hasVisibleHeaderNav,
@@ -77,13 +82,18 @@ export default async function SitePage({ params }: SitePageProps) {
     notFound()
   }
 
-  const { categories, config, products, tenant } = data
+  const { categories, tenant } = data
   const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale, {
     tenantName: tenant.name,
     timeZone: tenant.timeZone,
   })
   const entitlements = resolveTenantEntitlements(toTenantEntitlementInput(tenant))
+  // Defense in depth (K5): data saved under another plan, or while on Trial, never shows beyond
+  // what the current plan includes.
+  const { features } = entitlements.capabilities
+  const products = data.products.map(product => sanitizeProductForPlan(product, features))
+  const config = { ...data.config, blocks: sanitizeBlocksForPlan(data.config.blocks, features) }
 
   if (entitlements.isLocked || entitlements.isPlanExpired) {
     return <ExpiredSiteScreen businessName={tenant.name} labels={chrome.expired} />
@@ -126,7 +136,7 @@ export default async function SitePage({ params }: SitePageProps) {
         <StorefrontIntent.FloatingSafetyTrigger />
         <StorefrontIntent.CustomizationModal />
         <StorefrontIntent.Sheet />
-        {!entitlements.capabilities.removeBranding && (
+        {!entitlements.capabilities.features.removeWatermark && (
           <MeracikWatermark labels={chrome.watermark} />
         )}
       </RoastCraftRenderer>

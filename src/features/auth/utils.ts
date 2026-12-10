@@ -1,4 +1,7 @@
+import type { SelfServeSubscriptionTier } from '@/features/billing'
 import type { AppLocale } from '@/lib/i18n/locales'
+
+import { isSelfServeTier } from '@/features/billing'
 
 export function generateSlug(text: string): string {
   return text
@@ -17,13 +20,10 @@ export function deriveUserNameFromEmail(email: string): string {
   return cleaned || 'Merchant'
 }
 
-export type RegisterablePlan = 'starter' | 'growth' | 'scale'
-
-const REGISTERABLE_PLANS: Record<RegisterablePlan, true> = {
-  growth: true,
-  scale: true,
-  starter: true,
-}
+/**
+ * A plan hint (`?plan=`) is any plan that can be bought in self-serve checkout.
+ */
+export type RegisterablePlan = SelfServeSubscriptionTier
 
 export function sanitizePlanHint(
   rawPlan: string | string[] | null | undefined,
@@ -33,7 +33,7 @@ export function sanitizePlanHint(
     return null
   }
   const normalized = candidate.trim().toLowerCase()
-  return Object.hasOwn(REGISTERABLE_PLANS, normalized) ? (normalized as RegisterablePlan) : null
+  return isSelfServeTier(normalized) ? normalized : null
 }
 
 export function getLegalRoutesForLocale(locale: AppLocale): {

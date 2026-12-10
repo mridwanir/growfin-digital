@@ -140,7 +140,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     // 3. Another merchant's tenant
     otherTenant = await createTestTenant({
       name: 'Toko Sebelah',
-      packageTier: 'starter',
+      packageTier: 'instan',
       slug: `toko-sebelah-${seed}`,
       status: 'published',
       userId: otherUserId,
@@ -212,7 +212,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     )
 
     expect(html).toContain('Product limit reached')
-    expect(html).toContain('Your Draft plan supports up to 7 products.')
+    expect(html).toContain('Your Trial plan supports up to 7 products.')
     expect(html).toContain('/dashboard/settings?tab=billing')
     expect(html).toContain('/dashboard/products')
     expect(html).toContain('Upgrade plan')
@@ -235,7 +235,7 @@ describe('Product create and edit RSC routes (/dashboard/products/new & /[id]/ed
     expect(html).toContain('Edit product')
     expect(html).toContain('Grandfathered Item 1')
     expect(html).toContain('Save changes')
-    expect(html).toContain('Delete product')
+    expect(html).toContain('Archive product')
     expect(html).not.toContain('Product limit reached')
   })
 

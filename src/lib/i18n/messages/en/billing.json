@@ -36,36 +36,38 @@
     "expiredBannerTitle": "Subscription plan expired",
     "expiresOn": "Active until {date}",
     "features": {
-      "enterprise": {
-        "f1": "Up to 1,000 products and 100 categories",
-        "f2": "Multi-branch onboarding and tailored workflows",
-        "f3": "Custom software and API integrations",
-        "f4": "Dedicated technical support",
-        "f5": "No MeracikWeb watermark"
-      },
-      "growth": {
-        "f1": "Free .com domain for 1 year",
-        "f2": "Up to 100 products and 20 categories",
-        "f3": "Custom CTA button labels",
-        "f4": "No MeracikWeb watermark",
-        "f5": "All Starter features included"
-      },
-      "scale": {
-        "f1": "Free .com or .id domain for 1 year",
-        "f2": "Up to 300 products and 50 categories",
-        "f3": "Custom CTA button labels",
-        "f4": "No MeracikWeb watermark",
-        "f5": "Priority onboarding and setup"
-      },
-      "starter": {
-        "f1": "1 storefront on .meracikweb.id",
-        "f2": "Up to 20 products and 5 categories",
+      "trial": {
+        "f1": "Free, no credit card",
+        "f2": "Showcase of promo, marketplace catalog, and booking",
         "f3": "Live storefront editor and curated themes",
-        "f4": "WhatsApp order summary checkout",
-        "f5": "Zero transaction commission"
+        "f4": "Publish after choosing a plan"
+      },
+      "instan": {
+        "f1": "1 storefront on .meracikweb.id, active forever",
+        "f2": "Live storefront editor and curated themes",
+        "f3": "WhatsApp order summary checkout",
+        "f4": "Zero transaction commission"
+      },
+      "pro_basic": {
+        "f1": "Free .com domain for 1 year",
+        "f2": "Compare-at prices, discount badges, and custom CTA button labels",
+        "f3": "No MeracikWeb watermark",
+        "f4": "Website active forever"
+      },
+      "pro_advanced": {
+        "f1": "Website and domain active for 1 year",
+        "f2": "Variant pricing, multi-photo gallery, and specification table",
+        "f3": "Free .com or .id domain for 1 year",
+        "f4": "Renew annually at any time"
+      },
+      "enterprise": {
+        "f1": "Multi-branch onboarding and tailored workflows",
+        "f2": "Custom software and API integrations",
+        "f3": "Dedicated technical support",
+        "f4": "No MeracikWeb watermark"
       }
     },
-    "historyDescription": "History of tier activations, upgrades, and domain renewals for this tenant.",
+    "historyDescription": "History of plan activations, upgrades, and renewals for this tenant.",
     "historyEmpty": "No subscription payments yet.",
     "historyHeaders": {
       "amount": "Amount",
@@ -78,13 +80,15 @@
     "historyTitle": "Subscription Payment",
     "includedInPlan": "Included in your plan",
     "letsTalk": "Let's Talk",
-    "lifetime": "Lifetime",
+    "limitsFeature": "Up to {maxProducts} products and {maxCategories} categories",
     "mostPopular": "Most Popular",
+    "notOffered": "Not available for you right now",
+    "oneTime": "one-time",
     "paidAtValue": "{dateTime} {tzAbbr}",
     "paymentKinds": {
-      "domain_renewal": "Domain Renewal",
-      "tier_activation": "Plan Activation",
-      "tier_upgrade": "Plan Upgrade"
+      "activation": "Plan Activation",
+      "upgrade": "Plan Upgrade",
+      "renewal": "Plan Renewal"
     },
     "paymentStatuses": {
       "expired": "Expired",
@@ -92,20 +96,26 @@
       "paid": "Paid",
       "pending": "Pending"
     },
+    "perYear": "/ year",
     "planDescriptions": {
-      "enterprise": "Tailored architecture and integrations for multi-branch stores with complex workflows.",
-      "growth": "Stand out with your own .com domain, larger catalog, and custom branding.",
-      "scale": "Scale high-volume catalogs with a .com or .id domain and priority setup.",
-      "starter": "Launch a live catalog and take WhatsApp orders on a .meracikweb.id link."
+      "trial": "Build and preview your catalog for free, with premium features on show, before choosing a plan.",
+      "instan": "Launch a live catalog and take WhatsApp orders on a .meracikweb.id link.",
+      "pro_basic": "Stand out with your own .com domain, a larger catalog, promos, and no watermark.",
+      "pro_advanced": "Large catalogs with variant pricing, multi-photo galleries, a .com or .id domain, and annual validity.",
+      "enterprise": "Tailored architecture and integrations for multi-branch stores with complex workflows."
     },
-    "plansSectionDescription": "One-time payment for lifetime storefront access. Upgrades only pay the price difference.",
+    "plansSectionDescription": "Upgrades are charged the full price of the target plan. Pro Advanced is active for 1 year and can be renewed.",
     "plansSectionTitle": "Choose or Upgrade Plan",
     "productsQuotaLabel": "Products",
     "quotaUsage": "{count} / {cap}",
+    "renewAction": "Renew plan",
+    "renewFor": "Renew for {amount}",
     "snapLoadError": "Failed to load Midtrans Snap payment script. Please check your connection and try again.",
+    "trialPrice": "Free",
     "upgradeFor": "Upgrade for {amount}",
-    "validityLabel": "Plan validity",
     "validityExpiredOn": "Expired on {date}",
+    "validityForever": "Forever",
+    "validityLabel": "Plan validity",
     "verifyError": "Payment recorded, but status verification failed. Refresh the page to check your status."
   },
   "statuses": {
@@ -116,17 +126,19 @@
   },
   "tierBadges": {
     "draft": "Draft",
-    "enterprise": "Enterprise",
-    "growth": "Growth",
-    "scale": "Scale",
-    "starter": "Starter"
+    "trial": "Trial",
+    "instan": "Instant Template",
+    "pro_basic": "Pro Basic",
+    "pro_advanced": "Pro Advanced",
+    "enterprise": "Enterprise"
   },
   "tiers": {
     "defaultTitle": "MeracikWeb Subscription",
     "draft": "Draft Preview",
     "enterprise": "Enterprise Tier",
-    "growth": "Growth Tier",
-    "scale": "Scale Tier",
-    "starter": "Starter Tier"
+    "instan": "Instant Template Tier",
+    "pro_advanced": "Pro Advanced Tier",
+    "pro_basic": "Pro Basic Tier",
+    "trial": "Trial Tier"
   }
 }

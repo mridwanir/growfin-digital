@@ -3,6 +3,12 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { requireActiveTenantContext, resolveActiveTenantContext } from '@/features/auth/server'
+import {
+  resolveTenantEntitlements,
+  sanitizeBlocksForPlan,
+  sanitizeProductForPlan,
+  toTenantEntitlementInput,
+} from '@/features/billing'
 import { StorefrontPreviewClient } from '@/features/storefront'
 import {
   getStorefrontChromeLabels,
@@ -59,7 +65,12 @@ export default async function PreviewPage({ params }: PreviewPageProps) {
   if (!data) {
     notFound()
   }
-  const { categories, config, products, tenant } = data
+  const { categories, tenant } = data
+  // The preview shows exactly what the current plan would put live. Trial shows every showcase
+  // feature (K5).
+  const { features } = resolveTenantEntitlements(toTenantEntitlementInput(tenant)).capabilities
+  const products = data.products.map(product => sanitizeProductForPlan(product, features))
+  const config = { ...data.config, blocks: sanitizeBlocksForPlan(data.config.blocks, features) }
   const tenantLocale = resolveTenantLocale(tenant)
   const chrome = getStorefrontChromeLabels(tenantLocale, {
     tenantName: tenant.name,

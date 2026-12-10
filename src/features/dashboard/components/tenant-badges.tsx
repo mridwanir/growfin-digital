@@ -38,12 +38,10 @@ export function TenantTierBadge({ label, tier }: TenantTierBadgeProps): ReactEle
 
   switch (normalizedTier) {
     case 'enterprise':
+    case 'pro_advanced':
+    case 'pro_basic':
       return <Badge tone="spark">{label}</Badge>
-    case 'scale':
-      return <Badge tone="spark">{label}</Badge>
-    case 'growth':
-      return <Badge tone="spark">{label}</Badge>
-    case 'starter':
+    case 'instan':
       return <Badge tone="accent">{label}</Badge>
     default:
       return <Badge tone="neutral">{label}</Badge>

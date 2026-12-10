@@ -3,10 +3,15 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
 import { requireActiveTenantApiContext } from '@/features/auth/server'
+import { isMediaAssetReferenced } from '@/features/catalog/storage-cleanup'
 import { parseJsonBody, zodValidationErrorResponse } from '@/lib/http/request'
 import { checkRateLimit, createRateLimitResponse } from '@/lib/rate-limit'
-import { deleteFromStorage, isTenantStorageKey } from '@/lib/storage/s3'
+import { deleteMediaAsset, isTenantStorageKey, MediaNotConfiguredError } from '@/lib/storage'
 import { storageDeleteSchema } from '@/lib/storage/schemas'
+
+function errorResponse(status: number, code: string, error: string) {
+  return NextResponse.json({ code, error }, { status })
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,7 +20,8 @@ export async function POST(request: NextRequest) {
       return authResult.response
     }
 
-    const rateLimit = await checkRateLimit('storage', authResult.tenantContext.currentTenant.id)
+    const tenantId = authResult.tenantContext.currentTenant.id
+    const rateLimit = await checkRateLimit('storage', tenantId)
     if (!rateLimit.success) {
       return createRateLimitResponse(rateLimit)
     }
@@ -31,21 +37,26 @@ export async function POST(request: NextRequest) {
     }
 
     const key = parsed.data.key ?? parsed.data.public_id ?? parsed.data.storageKey ?? ''
-    if (!isTenantStorageKey(authResult.tenantContext.currentTenant.id, key)) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    if (!isTenantStorageKey(tenantId, key)) {
+      return errorResponse(403, 'forbidden', 'Forbidden')
     }
 
-    await deleteFromStorage(key)
+    // An asset that a product, the logo, or a storefront block still uses must not disappear.
+    if (await isMediaAssetReferenced(tenantId, key)) {
+      return errorResponse(409, 'asset_in_use', 'Media asset is still in use')
+    }
+
+    await deleteMediaAsset(key)
 
     return NextResponse.json({
       key,
       success: true,
     })
   } catch (error) {
+    if (error instanceof MediaNotConfiguredError) {
+      return errorResponse(503, 'media_not_configured', 'Media storage is not configured')
+    }
     console.error('Storage deletion error:', error)
-    return NextResponse.json(
-      { error: 'Failed to delete media asset from storage' },
-      { status: 500 },
-    )
+    return errorResponse(502, 'upload_failed', 'Failed to delete media asset')
   }
 }

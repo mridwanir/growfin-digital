@@ -1,11 +1,12 @@
 import { z } from 'zod'
 
-export const SELF_SERVE_TIERS = ['starter', 'growth', 'scale'] as const
+import { SELF_SERVE_TIERS } from './plans'
 
 export const paymentUuidSchema = z.string().uuid('Invalid payment ID format')
 
 export const checkoutRequestSchema = z
   .object({
+    // Derived from PLAN_DEFINITIONS: legacy ids (starter, growth, scale) and trial/enterprise fail here.
     packageTier: z.enum(SELF_SERVE_TIERS),
   })
   .strict()

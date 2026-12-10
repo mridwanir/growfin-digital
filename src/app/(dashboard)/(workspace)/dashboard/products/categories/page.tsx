@@ -22,10 +22,10 @@ export default async function ProductCategoriesPage() {
       locale={platformLocale}
       messages={{
         catalog: {
+          archiveCategoryDialog: messages.catalog.archiveCategoryDialog,
           breadcrumbLabel: messages.catalog.breadcrumbLabel,
           categoriesManager: messages.catalog.categoriesManager,
           categoryFormDialog: messages.catalog.categoryFormDialog,
-          deleteCategoryDialog: messages.catalog.deleteCategoryDialog,
         },
         common: {
           actions: messages.common.actions,
@@ -34,7 +34,7 @@ export default async function ProductCategoriesPage() {
     >
       <CategoriesManager
         initialCategories={categories ?? []}
-        maxCategories={entitlements.capabilities.maxCategories}
+        maxCategories={entitlements.capabilities.limits.maxCategories}
       />
     </NextIntlClientProvider>
   )

@@ -1,3 +1,5 @@
+import type { SubscriptionTier } from './plans'
+
 import crypto from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,16 +13,19 @@ import {
 
 import { calculateCheckoutAmount as calculateCheckoutAmountFromIndex } from './index'
 import {
-  DRAFT_PREVIEW_CAPABILITIES,
+  getMinimumTierForFeature,
+  getTierRank,
+  isSelfServeTier,
   isSubscriptionTier,
   PLAN_DEFINITIONS,
+  SELF_SERVE_TIERS,
   SUBSCRIPTION_TIERS,
 } from './plans'
 import {
   calculateCheckoutAmount,
   canCreateCategory,
   canCreateProduct,
-  getSelectableUpgradeTiers,
+  getCheckoutOffers,
   resolveTenantEntitlements,
   toStoreStatus,
   toTenantEntitlementInput,
@@ -36,6 +41,7 @@ import {
   PaymentAmountMismatchError,
   verifyMidtransSignature,
 } from './server'
+import { computeTenantTermUpdate } from './terms'
 
 vi.mock('server-only', () => ({}))
 
@@ -56,17 +62,27 @@ describe('Billing feature slice - domain unit logic', () => {
     })
   })
 
-  describe('plan definitions and draft preview capabilities', () => {
-    it('defines canonical subscription tiers and rejects legacy aliases via isSubscriptionTier', () => {
-      expect(SUBSCRIPTION_TIERS).toEqual(['starter', 'growth', 'scale', 'enterprise'])
+  describe('plan definitions (blueprint §2.1 and §2.2)', () => {
+    it('defines the five canonical tiers in rank order and rejects legacy aliases via isSubscriptionTier', () => {
+      expect(SUBSCRIPTION_TIERS).toEqual([
+        'trial',
+        'instan',
+        'pro_basic',
+        'pro_advanced',
+        'enterprise',
+      ])
+      expect(Object.keys(PLAN_DEFINITIONS).sort()).toEqual([...SUBSCRIPTION_TIERS].sort())
       for (const tier of SUBSCRIPTION_TIERS) {
         expect(isSubscriptionTier(tier)).toBe(true)
+        expect(PLAN_DEFINITIONS[tier].id).toBe(tier)
       }
       for (const invalid of [
+        'starter',
+        'growth',
+        'scale',
         'free',
         'free_trial',
         'instant',
-        'instan',
         'pro',
         'pro-basic',
         '',
@@ -78,229 +94,213 @@ describe('Billing feature slice - domain unit logic', () => {
       }
     })
 
-    it('defines draft preview sandbox limits and all four commercial tier matrices', () => {
-      expect(DRAFT_PREVIEW_CAPABILITIES).toEqual({
-        allowedDomainTlds: [],
-        compareAtPricing: true,
-        customCtaLabels: false,
-        customDomain: false,
-        customIntegrations: false,
-        maxCategories: 5,
-        maxProducts: 7,
-        nativeBookingEngine: false,
-        paymentGateway: false,
-        promoEngine: false,
-        removeBranding: false,
-        variantPriceModifiers: true,
-      })
+    it('derives the self-serve tiers from PLAN_DEFINITIONS: Trial and Enterprise cannot be bought', () => {
+      expect(SELF_SERVE_TIERS).toEqual(['instan', 'pro_basic', 'pro_advanced'])
+      expect(isSelfServeTier('instan')).toBe(true)
+      expect(isSelfServeTier('trial')).toBe(false)
+      expect(isSelfServeTier('enterprise')).toBe(false)
+      expect(isSelfServeTier('starter')).toBe(false)
+      expect(getTierRank('trial')).toBeLessThan(getTierRank('instan'))
+      expect(getTierRank('pro_advanced')).toBeLessThan(getTierRank('enterprise'))
+    })
 
-      expect(PLAN_DEFINITIONS.starter).toMatchObject({
-        id: 'starter',
-        name: 'Starter',
-        durationDays: null,
-        featured: false,
-        includedDomainYears: null,
-        priceDisplay: 'Rp 299.000',
-        priceIdr: 299000,
-        selfServeCheckout: true,
-        capabilities: {
-          allowedDomainTlds: [],
-          compareAtPricing: true,
-          customCtaLabels: false,
-          customDomain: false,
-          customIntegrations: false,
-          maxCategories: 5,
-          maxProducts: 20,
-          nativeBookingEngine: false,
-          paymentGateway: false,
-          promoEngine: false,
-          removeBranding: false,
-          variantPriceModifiers: true,
-        },
-      })
-
-      expect(PLAN_DEFINITIONS.growth).toMatchObject({
-        id: 'growth',
-        name: 'Growth',
-        durationDays: null,
-        featured: false,
-        includedDomainYears: 1,
-        priceDisplay: 'Rp 999.000',
-        priceIdr: 999000,
-        selfServeCheckout: true,
-        capabilities: {
-          allowedDomainTlds: ['.com'],
-          compareAtPricing: true,
-          customCtaLabels: true,
-          customDomain: true,
-          customIntegrations: false,
-          maxCategories: 20,
-          maxProducts: 100,
-          nativeBookingEngine: false,
-          paymentGateway: false,
-          promoEngine: false,
-          removeBranding: true,
-          variantPriceModifiers: true,
-        },
-      })
-
-      expect(PLAN_DEFINITIONS.scale).toMatchObject({
-        id: 'scale',
-        name: 'Scale',
-        durationDays: null,
-        featured: true,
-        includedDomainYears: 1,
-        priceDisplay: 'Rp 2.460.000',
-        priceIdr: 2460000,
-        selfServeCheckout: true,
-        capabilities: {
-          allowedDomainTlds: ['.com', '.id'],
-          compareAtPricing: true,
-          customCtaLabels: true,
-          customDomain: true,
-          customIntegrations: false,
-          maxCategories: 50,
-          maxProducts: 300,
-          nativeBookingEngine: false,
-          paymentGateway: false,
-          promoEngine: false,
-          removeBranding: true,
-          variantPriceModifiers: true,
-        },
-      })
-
-      expect(PLAN_DEFINITIONS.enterprise).toMatchObject({
-        id: 'enterprise',
-        name: 'Enterprise',
-        durationDays: null,
-        featured: false,
-        includedDomainYears: null,
+    it('p1: prices, billing types, and terms match blueprint §2.1', () => {
+      expect(PLAN_DEFINITIONS.trial).toMatchObject({
+        billing: 'trial',
+        domainDurationDays: null,
         priceIdr: null,
         selfServeCheckout: false,
-        capabilities: {
-          allowedDomainTlds: ['.com', '.id', 'custom'],
-          compareAtPricing: true,
-          customCtaLabels: true,
-          customDomain: true,
-          customIntegrations: true,
-          maxCategories: 100,
-          maxProducts: 1000,
-          nativeBookingEngine: false,
-          paymentGateway: false,
-          promoEngine: false,
-          removeBranding: true,
-          variantPriceModifiers: true,
-        },
+        siteDurationDays: null,
       })
+      expect(PLAN_DEFINITIONS.instan).toMatchObject({
+        billing: 'one_time',
+        domainDurationDays: null,
+        priceIdr: 299000,
+        renewal: null,
+        selfServeCheckout: true,
+        siteDurationDays: null,
+      })
+      expect(PLAN_DEFINITIONS.pro_basic).toMatchObject({
+        billing: 'one_time',
+        domainDurationDays: 365,
+        priceIdr: 999000,
+        selfServeCheckout: true,
+        siteDurationDays: null,
+      })
+      expect(PLAN_DEFINITIONS.pro_advanced).toMatchObject({
+        billing: 'annual',
+        domainDurationDays: 365,
+        featured: true,
+        priceIdr: 2490000,
+        renewal: { priceIdr: 2490000, scope: 'site_and_domain' },
+        selfServeCheckout: true,
+        siteDurationDays: 365,
+      })
+      expect(PLAN_DEFINITIONS.enterprise).toMatchObject({
+        billing: 'custom',
+        priceIdr: null,
+        selfServeCheckout: false,
+      })
+    })
+
+    it('p10 (deferred, decision Q1): Pro Basic domain renewal is not offered in self-serve checkout', () => {
+      expect(PLAN_DEFINITIONS.pro_basic.renewal).toBeNull()
+      const result = calculateCheckoutAmount(
+        {
+          customDomain: 'kopi.com',
+          domainActiveUntil: new Date('2027-01-01T00:00:00.000Z'),
+          packageTier: 'pro_basic',
+          siteActiveUntil: null,
+          status: 'published',
+        },
+        'pro_basic',
+      )
+      expect(result).toEqual({ error: expect.any(String), status: 400, success: false })
+    })
+
+    it('defines the feature matrix of blueprint §2.2 for every tier', () => {
+      const matrix = SUBSCRIPTION_TIERS.map(tier => {
+        const { customDomain, features, limits } = PLAN_DEFINITIONS[tier].capabilities
+        return [
+          tier,
+          limits.maxProducts,
+          limits.maxCategories,
+          customDomain.enabled,
+          features.promo,
+          features.marketplaceCatalog,
+          features.booking,
+          features.storefrontPaymentGateway,
+          features.removeWatermark,
+        ]
+      })
+      expect(matrix).toEqual([
+        ['trial', 7, 5, false, true, true, true, false, false],
+        ['instan', 20, 5, false, false, false, false, false, false],
+        ['pro_basic', 100, 20, true, true, false, false, false, true],
+        ['pro_advanced', 300, 50, true, true, true, true, true, true],
+        ['enterprise', 1000, 100, true, true, true, true, true, true],
+      ])
+      expect(PLAN_DEFINITIONS.pro_basic.capabilities.customDomain.allowedTlds).toEqual(['.com'])
+      expect(PLAN_DEFINITIONS.pro_advanced.capabilities.customDomain.allowedTlds).toEqual([
+        '.com',
+        '.id',
+      ])
+      expect(PLAN_DEFINITIONS.enterprise.capabilities.customDomain.allowedTlds).toContain('custom')
+      expect(PLAN_DEFINITIONS.instan.capabilities.customDomain.allowedTlds).toEqual([])
+    })
+
+    it('finds the lowest tier that unlocks a feature for upgrade hints', () => {
+      expect(getMinimumTierForFeature('promo')).toBe('pro_basic')
+      expect(getMinimumTierForFeature('marketplaceCatalog')).toBe('pro_advanced')
+      expect(getMinimumTierForFeature('removeWatermark')).toBe('pro_basic')
     })
   })
 
   describe('resolveTenantEntitlements & policy helpers', () => {
     const now = new Date('2026-11-30T12:00:00.000Z')
+    const base = {
+      customDomain: null,
+      domainActiveUntil: null,
+      siteActiveUntil: null,
+    } as const
 
-    it('resolves unpaid draft preview sandbox limits and denies public published status', () => {
+    it('p2: resolves null, trial, and draft websites to the Trial plan and denies public published status', () => {
       const draftEntitlements = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: null,
-          siteActiveUntil: null,
-          status: 'draft',
-        },
+        { ...base, packageTier: null, status: 'draft' },
         now,
       )
 
-      expect(draftEntitlements.tier).toBeNull()
-      expect(draftEntitlements.plan).toBeNull()
+      expect(draftEntitlements.tier).toBe('trial')
+      expect(draftEntitlements.plan.id).toBe('trial')
       expect(draftEntitlements.isDraftPreview).toBe(true)
       expect(draftEntitlements.isPublished).toBe(false)
       expect(draftEntitlements.isLocked).toBe(false)
       expect(draftEntitlements.isPlanExpired).toBe(false)
       expect(draftEntitlements.isDomainExpired).toBe(false)
       expect(draftEntitlements.hasActiveCustomDomain).toBe(false)
-      expect(draftEntitlements.capabilities).toEqual(DRAFT_PREVIEW_CAPABILITIES)
+      expect(draftEntitlements.capabilities).toEqual(PLAN_DEFINITIONS.trial.capabilities)
+
+      const trialStored = resolveTenantEntitlements(
+        { ...base, packageTier: 'trial', status: 'draft' },
+        now,
+      )
+      expect(trialStored.tier).toBe('trial')
+      expect(trialStored.capabilities).toEqual(PLAN_DEFINITIONS.trial.capabilities)
 
       const publishedWithoutPlan = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: null,
-          siteActiveUntil: null,
-          status: 'published',
-        },
+        { ...base, packageTier: null, status: 'published' },
         now,
       )
       expect(publishedWithoutPlan.isDraftPreview).toBe(true)
       expect(publishedWithoutPlan.isPublished).toBe(false)
-      expect(publishedWithoutPlan.capabilities).toEqual(DRAFT_PREVIEW_CAPABILITIES)
+
+      const legacyValue = resolveTenantEntitlements(
+        { ...base, packageTier: 'starter', status: 'published' },
+        now,
+      )
+      expect(legacyValue.tier).toBe('trial')
 
       const paidButDraftStatus = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'growth',
-          siteActiveUntil: null,
-          status: 'draft',
-        },
+        { ...base, packageTier: 'pro_basic', status: 'draft' },
         now,
       )
       expect(paidButDraftStatus.isDraftPreview).toBe(true)
       expect(paidButDraftStatus.isPublished).toBe(false)
-      expect(paidButDraftStatus.capabilities).toEqual(DRAFT_PREVIEW_CAPABILITIES)
+      expect(paidButDraftStatus.capabilities).toEqual(PLAN_DEFINITIONS.trial.capabilities)
     })
 
-    it('resolves published lifetime tiers with capability gates for Starter, Growth, Scale, and Enterprise', () => {
-      const starter = resolveTenantEntitlements(
+    it('resolves published tiers with the capability gates of each plan', () => {
+      const instan = resolveTenantEntitlements(
         {
           customDomain: 'ignored.com',
           domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
-          packageTier: 'starter',
+          packageTier: 'instan',
           siteActiveUntil: null,
           status: 'published',
         },
         now,
       )
-      expect(starter.tier).toBe('starter')
-      expect(starter.isPublished).toBe(true)
-      expect(starter.isDraftPreview).toBe(false)
-      expect(starter.isPlanExpired).toBe(false)
-      expect(starter.hasActiveCustomDomain).toBe(false)
-      expect(starter.capabilities.removeBranding).toBe(false)
-      expect(starter.capabilities.customCtaLabels).toBe(false)
-      expect(starter.capabilities.variantPriceModifiers).toBe(true)
-      expect(starter.capabilities.compareAtPricing).toBe(true)
+      expect(instan.tier).toBe('instan')
+      expect(instan.isPublished).toBe(true)
+      expect(instan.isDraftPreview).toBe(false)
+      expect(instan.isPlanExpired).toBe(false)
+      expect(instan.hasActiveCustomDomain).toBe(false)
+      expect(instan.capabilities.features.removeWatermark).toBe(false)
+      expect(instan.capabilities.features.promo).toBe(false)
+      expect(instan.capabilities.features.marketplaceCatalog).toBe(false)
 
-      const growth = resolveTenantEntitlements(
+      const proBasic = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
           domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           siteActiveUntil: null,
           status: 'published',
         },
         now,
       )
-      expect(growth.hasActiveCustomDomain).toBe(true)
-      expect(growth.isDomainExpired).toBe(false)
-      expect(growth.capabilities.removeBranding).toBe(true)
-      expect(growth.capabilities.customCtaLabels).toBe(true)
-      expect(growth.capabilities.allowedDomainTlds).toEqual(['.com'])
+      expect(proBasic.hasActiveCustomDomain).toBe(true)
+      expect(proBasic.isDomainExpired).toBe(false)
+      expect(proBasic.capabilities.features.removeWatermark).toBe(true)
+      expect(proBasic.capabilities.features.promo).toBe(true)
+      expect(proBasic.capabilities.features.marketplaceCatalog).toBe(false)
+      expect(proBasic.capabilities.customDomain.allowedTlds).toEqual(['.com'])
 
-      const scale = resolveTenantEntitlements(
+      const proAdvanced = resolveTenantEntitlements(
         {
           customDomain: 'kopi.id',
           domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
-          packageTier: 'scale',
-          siteActiveUntil: null,
+          packageTier: 'pro_advanced',
+          siteActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
           status: 'published',
         },
         now,
       )
-      expect(scale.hasActiveCustomDomain).toBe(true)
-      expect(scale.capabilities.allowedDomainTlds).toEqual(['.com', '.id'])
-      expect(scale.capabilities.promoEngine).toBe(false)
-      expect(scale.capabilities.nativeBookingEngine).toBe(false)
-      expect(scale.capabilities.paymentGateway).toBe(false)
+      expect(proAdvanced.hasActiveCustomDomain).toBe(true)
+      expect(proAdvanced.capabilities.customDomain.allowedTlds).toEqual(['.com', '.id'])
+      expect(proAdvanced.capabilities.features.marketplaceCatalog).toBe(true)
+      expect(proAdvanced.capabilities.features.booking).toBe(true)
+      expect(proAdvanced.capabilities.features.storefrontPaymentGateway).toBe(true)
 
       const enterprise = resolveTenantEntitlements(
         {
@@ -313,7 +313,7 @@ describe('Billing feature slice - domain unit logic', () => {
         now,
       )
       expect(enterprise.hasActiveCustomDomain).toBe(true)
-      expect(enterprise.capabilities.customIntegrations).toBe(true)
+      expect(enterprise.capabilities.limits.maxProducts).toBe(1000)
     })
 
     it('evaluates siteActiveUntil expiry transition including exact boundary and locked status', () => {
@@ -321,7 +321,7 @@ describe('Billing feature slice - domain unit logic', () => {
         {
           customDomain: 'kopi.com',
           domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
-          packageTier: 'growth',
+          packageTier: 'pro_advanced',
           siteActiveUntil: new Date('2026-11-30T12:00:00.001Z'),
           status: 'published',
         },
@@ -334,7 +334,7 @@ describe('Billing feature slice - domain unit logic', () => {
         {
           customDomain: 'kopi.com',
           domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
-          packageTier: 'growth',
+          packageTier: 'pro_advanced',
           siteActiveUntil: now,
           status: 'published',
         },
@@ -347,7 +347,7 @@ describe('Billing feature slice - domain unit logic', () => {
         {
           customDomain: 'kopi.com',
           domainActiveUntil: new Date('2027-06-01T00:00:00.000Z'),
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           siteActiveUntil: null,
           status: 'locked',
         },
@@ -358,12 +358,12 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(lockedTenant.hasActiveCustomDomain).toBe(false)
     })
 
-    it('evaluates domainActiveUntil boundary independently without expiring lifetime site access', () => {
+    it('evaluates domainActiveUntil boundary independently without expiring the website', () => {
       const expiredDomain = resolveTenantEntitlements(
         {
           customDomain: 'kopi.com',
           domainActiveUntil: now,
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           siteActiveUntil: null,
           status: 'published',
         },
@@ -378,7 +378,7 @@ describe('Billing feature slice - domain unit logic', () => {
         {
           customDomain: null,
           domainActiveUntil: new Date('2025-01-01T00:00:00.000Z'),
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           siteActiveUntil: null,
           status: 'published',
         },
@@ -389,106 +389,58 @@ describe('Billing feature slice - domain unit logic', () => {
     })
 
     it('enforces creation caps via canCreateProduct and canCreateCategory', () => {
-      const draft = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: null,
-          siteActiveUntil: null,
-          status: 'draft',
-        },
-        now,
-      )
-      expect(canCreateProduct(draft, 6)).toBe(true)
-      expect(canCreateProduct(draft, 7)).toBe(false)
-      expect(canCreateProduct(draft, 12)).toBe(false)
-      expect(canCreateCategory(draft, 4)).toBe(true)
-      expect(canCreateCategory(draft, 5)).toBe(false)
+      const trial = resolveTenantEntitlements({ ...base, packageTier: null, status: 'draft' }, now)
+      expect(canCreateProduct(trial, 6)).toBe(true)
+      expect(canCreateProduct(trial, 7)).toBe(false)
+      expect(canCreateProduct(trial, 12)).toBe(false)
+      expect(canCreateCategory(trial, 4)).toBe(true)
+      expect(canCreateCategory(trial, 5)).toBe(false)
 
-      const starter = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'starter',
-          siteActiveUntil: null,
-          status: 'published',
-        },
+      const instan = resolveTenantEntitlements(
+        { ...base, packageTier: 'instan', status: 'published' },
         now,
       )
-      expect(canCreateProduct(starter, 19)).toBe(true)
-      expect(canCreateProduct(starter, 20)).toBe(false)
-      expect(canCreateCategory(starter, 4)).toBe(true)
-      expect(canCreateCategory(starter, 5)).toBe(false)
+      expect(canCreateProduct(instan, 19)).toBe(true)
+      expect(canCreateProduct(instan, 20)).toBe(false)
+      expect(canCreateCategory(instan, 4)).toBe(true)
+      expect(canCreateCategory(instan, 5)).toBe(false)
     })
 
-    it('computes selectable self-serve upgrade tiers for each state', () => {
-      const draft = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: null,
-          siteActiveUntil: null,
-          status: 'draft',
-        },
-        now,
-      )
-      const starter = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'starter',
-          siteActiveUntil: null,
-          status: 'published',
-        },
-        now,
-      )
-      const growth = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'growth',
-          siteActiveUntil: null,
-          status: 'published',
-        },
-        now,
-      )
-      const scale = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'scale',
-          siteActiveUntil: null,
-          status: 'published',
-        },
-        now,
-      )
-      const enterprise = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'enterprise',
-          siteActiveUntil: null,
-          status: 'published',
-        },
-        now,
-      )
-      const expiredStarter = resolveTenantEntitlements(
-        {
-          customDomain: null,
-          domainActiveUntil: null,
-          packageTier: 'starter',
-          siteActiveUntil: new Date('2026-01-01T00:00:00.000Z'),
-          status: 'published',
-        },
-        now,
-      )
+    it('lists the checkout offers the server would accept for each state (P12)', () => {
+      const tenant = (
+        packageTier: SubscriptionTier | null,
+        siteActiveUntil: Date | null = null,
+        status: 'draft' | 'published' = 'published',
+      ) => ({
+        customDomain: null,
+        domainActiveUntil: null,
+        packageTier,
+        siteActiveUntil,
+        status,
+      })
+      const kinds = (input: ReturnType<typeof tenant>) =>
+        getCheckoutOffers(input).map(offer => `${offer.tier}:${offer.paymentKind}`)
 
-      expect(getSelectableUpgradeTiers(draft)).toEqual(['starter', 'growth', 'scale'])
-      expect(getSelectableUpgradeTiers(expiredStarter)).toEqual(['starter', 'growth', 'scale'])
-      expect(getSelectableUpgradeTiers(starter)).toEqual(['growth', 'scale'])
-      expect(getSelectableUpgradeTiers(growth)).toEqual(['scale'])
-      expect(getSelectableUpgradeTiers(scale)).toEqual([])
-      expect(getSelectableUpgradeTiers(enterprise)).toEqual([])
+      expect(kinds(tenant(null, null, 'draft'))).toEqual([
+        'instan:activation',
+        'pro_basic:activation',
+        'pro_advanced:activation',
+      ])
+      expect(kinds(tenant('trial', null, 'draft'))).toEqual([
+        'instan:activation',
+        'pro_basic:activation',
+        'pro_advanced:activation',
+      ])
+      expect(kinds(tenant('instan'))).toEqual(['pro_basic:upgrade', 'pro_advanced:upgrade'])
+      expect(kinds(tenant('pro_basic'))).toEqual(['pro_advanced:upgrade'])
+      expect(kinds(tenant('pro_advanced', new Date('2027-06-01T00:00:00.000Z')))).toEqual([
+        'pro_advanced:renewal',
+      ])
+      // Expired Pro Advanced can only renew; it cannot fall back to a lower plan (D-04).
+      expect(kinds(tenant('pro_advanced', new Date('2026-01-01T00:00:00.000Z')))).toEqual([
+        'pro_advanced:renewal',
+      ])
+      expect(kinds(tenant('enterprise'))).toEqual([])
     })
   })
 
@@ -703,45 +655,56 @@ describe('Billing feature slice - domain unit logic', () => {
   })
 
   describe('calculateCheckoutAmount', () => {
-    const now = new Date('2026-11-30T12:00:00.000Z')
+    const draftTenant = {
+      customDomain: null,
+      domainActiveUntil: null,
+      packageTier: null,
+      siteActiveUntil: null,
+      status: 'draft' as const,
+    }
+    const tenantOn = (
+      packageTier: 'instan' | 'pro_advanced' | 'pro_basic' | 'enterprise',
+      siteActiveUntil: Date | null = null,
+    ) => ({
+      customDomain: null,
+      domainActiveUntil: null,
+      packageTier,
+      siteActiveUntil,
+      status: 'published' as const,
+    })
 
-    it('computes full tier_activation amounts for unpaid draft tenants and rejects enterprise or unknown tiers', () => {
-      const draftTenant = {
-        customDomain: null,
-        domainActiveUntil: null,
-        packageTier: null,
-        siteActiveUntil: null,
-        status: 'draft' as const,
-      }
-
-      expect(calculateCheckoutAmount(draftTenant, 'starter', now)).toEqual({
+    it('computes full activation amounts for trial tenants and rejects trial, enterprise, legacy, or unknown tiers (P7)', () => {
+      expect(calculateCheckoutAmount(draftTenant, 'instan')).toEqual({
         amountIdr: 299000,
-        fromTier: null,
-        paymentKind: 'tier_activation',
+        fromTier: 'trial',
+        paymentKind: 'activation',
         success: true,
-        targetTier: 'starter',
+        targetTier: 'instan',
       })
-      expect(calculateCheckoutAmount(draftTenant, 'growth', now)).toEqual({
+      expect(calculateCheckoutAmount(draftTenant, 'pro_basic')).toEqual({
         amountIdr: 999000,
-        fromTier: null,
-        paymentKind: 'tier_activation',
+        fromTier: 'trial',
+        paymentKind: 'activation',
         success: true,
-        targetTier: 'growth',
+        targetTier: 'pro_basic',
       })
-      expect(calculateCheckoutAmount(draftTenant, 'scale', now)).toEqual({
-        amountIdr: 2460000,
-        fromTier: null,
-        paymentKind: 'tier_activation',
+      expect(calculateCheckoutAmount(draftTenant, 'pro_advanced')).toEqual({
+        amountIdr: 2490000,
+        fromTier: 'trial',
+        paymentKind: 'activation',
         success: true,
-        targetTier: 'scale',
+        targetTier: 'pro_advanced',
       })
 
       for (const invalidTier of [
         'enterprise',
+        'trial',
         '',
         '   ',
         'free',
-        'instan',
+        'starter',
+        'growth',
+        'scale',
         'instant',
         'pro',
         'pro-basic',
@@ -749,7 +712,7 @@ describe('Billing feature slice - domain unit logic', () => {
         'unknown-tier',
         'toString',
       ]) {
-        const result = calculateCheckoutAmount(draftTenant, invalidTier, now)
+        const result = calculateCheckoutAmount(draftTenant, invalidTier)
         expect(result).toEqual({
           error: expect.any(String),
           status: 400,
@@ -758,122 +721,199 @@ describe('Billing feature slice - domain unit logic', () => {
       }
     })
 
-    it('charges full tier_activation amount when tenant is on an active or expired timed plan', () => {
-      const activeTimedStarter = {
-        customDomain: null,
-        domainActiveUntil: null,
-        packageTier: 'starter' as const,
-        siteActiveUntil: new Date('2026-12-30T12:00:00.000Z'),
-        status: 'published' as const,
-      }
-      const expiredTimedGrowth = {
-        customDomain: null,
-        domainActiveUntil: null,
-        packageTier: 'growth' as const,
-        siteActiveUntil: new Date('2026-11-01T12:00:00.000Z'),
-        status: 'published' as const,
-      }
-
-      expect(calculateCheckoutAmount(activeTimedStarter, 'growth', now)).toEqual({
+    it('p6: upgrades charge the full price of the target plan with no proration', () => {
+      expect(calculateCheckoutAmountFromIndex(tenantOn('instan'), 'pro_basic')).toEqual({
         amountIdr: 999000,
-        fromTier: 'starter',
-        paymentKind: 'tier_activation',
+        fromTier: 'instan',
+        paymentKind: 'upgrade',
         success: true,
-        targetTier: 'growth',
+        targetTier: 'pro_basic',
       })
-      expect(calculateCheckoutAmount(activeTimedStarter, 'starter', now)).toEqual({
-        amountIdr: 299000,
-        fromTier: 'starter',
-        paymentKind: 'tier_activation',
+      expect(calculateCheckoutAmount(tenantOn('pro_basic'), 'pro_advanced')).toEqual({
+        amountIdr: 2490000,
+        fromTier: 'pro_basic',
+        paymentKind: 'upgrade',
         success: true,
-        targetTier: 'starter',
+        targetTier: 'pro_advanced',
       })
-      expect(calculateCheckoutAmount(expiredTimedGrowth, 'growth', now)).toEqual({
-        amountIdr: 999000,
-        fromTier: 'growth',
-        paymentKind: 'tier_activation',
+      expect(calculateCheckoutAmount(tenantOn('instan'), 'pro_advanced')).toEqual({
+        amountIdr: 2490000,
+        fromTier: 'instan',
+        paymentKind: 'upgrade',
         success: true,
-        targetTier: 'growth',
-      })
-      expect(calculateCheckoutAmount(expiredTimedGrowth, 'starter', now)).toEqual({
-        amountIdr: 299000,
-        fromTier: 'growth',
-        paymentKind: 'tier_activation',
-        success: true,
-        targetTier: 'starter',
+        targetTier: 'pro_advanced',
       })
     })
 
-    it('computes exact IDR difference deltas for active lifetime upgrades and rejects same-tier or downgrades', () => {
-      const lifetimeStarter = {
-        customDomain: null,
-        domainActiveUntil: null,
-        packageTier: 'starter' as const,
-        siteActiveUntil: null,
-        status: 'published' as const,
+    it('p4/P5: Pro Advanced renews for the full annual price, before or after expiry', () => {
+      const expected = {
+        amountIdr: 2490000,
+        fromTier: 'pro_advanced',
+        paymentKind: 'renewal',
+        success: true,
+        targetTier: 'pro_advanced',
       }
-      const lifetimeGrowth = {
-        customDomain: 'kopi.com',
-        domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
-        packageTier: 'growth' as const,
-        siteActiveUntil: null,
-        status: 'published' as const,
-      }
-      const lifetimeScale = {
-        customDomain: 'kopi.id',
-        domainActiveUntil: new Date('2027-11-30T00:00:00.000Z'),
-        packageTier: 'scale' as const,
-        siteActiveUntil: null,
-        status: 'published' as const,
-      }
-      const lifetimeEnterprise = {
-        customDomain: 'brand.co.id',
-        domainActiveUntil: null,
-        packageTier: 'enterprise' as const,
-        siteActiveUntil: null,
-        status: 'published' as const,
-      }
+      expect(
+        calculateCheckoutAmount(
+          tenantOn('pro_advanced', new Date('2027-03-01T00:00:00.000Z')),
+          'pro_advanced',
+        ),
+      ).toEqual(expected)
+      expect(
+        calculateCheckoutAmount(
+          tenantOn('pro_advanced', new Date('2026-10-01T00:00:00.000Z')),
+          'pro_advanced',
+        ),
+      ).toEqual(expected)
+    })
 
-      expect(calculateCheckoutAmountFromIndex(lifetimeStarter, 'growth', now)).toEqual({
-        amountIdr: 700000,
-        fromTier: 'starter',
-        paymentKind: 'tier_upgrade',
-        success: true,
-        targetTier: 'growth',
-      })
-      expect(calculateCheckoutAmount(lifetimeGrowth, 'scale', now)).toEqual({
-        amountIdr: 1461000,
-        fromTier: 'growth',
-        paymentKind: 'tier_upgrade',
-        success: true,
-        targetTier: 'scale',
-      })
-      expect(calculateCheckoutAmount(lifetimeStarter, 'scale', now)).toEqual({
-        amountIdr: 2161000,
-        fromTier: 'starter',
-        paymentKind: 'tier_upgrade',
-        success: true,
-        targetTier: 'scale',
-      })
-
+    it('p11/P12: rejects Instan renewal, downgrades (including an expired Pro Advanced), and Enterprise tenants', () => {
+      const expiredProAdvanced = tenantOn('pro_advanced', new Date('2026-10-01T00:00:00.000Z'))
       for (const [tenant, targetTier] of [
-        [lifetimeStarter, 'starter'],
-        [lifetimeGrowth, 'growth'],
-        [lifetimeGrowth, 'starter'],
-        [lifetimeScale, 'scale'],
-        [lifetimeScale, 'growth'],
-        [lifetimeScale, 'starter'],
-        [lifetimeEnterprise, 'scale'],
-        [lifetimeEnterprise, 'growth'],
-        [lifetimeEnterprise, 'starter'],
+        [tenantOn('instan'), 'instan'],
+        [tenantOn('pro_basic'), 'pro_basic'],
+        [tenantOn('pro_basic'), 'instan'],
+        [tenantOn('pro_advanced'), 'pro_basic'],
+        [tenantOn('pro_advanced'), 'instan'],
+        [expiredProAdvanced, 'pro_basic'],
+        [expiredProAdvanced, 'instan'],
+        [tenantOn('enterprise'), 'pro_advanced'],
+        [tenantOn('enterprise'), 'pro_basic'],
+        [tenantOn('enterprise'), 'instan'],
       ] as const) {
-        const result = calculateCheckoutAmount(tenant, targetTier, now)
+        const result = calculateCheckoutAmount(tenant, targetTier)
         expect(result).toEqual({
           error: expect.any(String),
           status: 400,
           success: false,
         })
       }
+    })
+  })
+
+  describe('computeTenantTermUpdate (P3 to P6, P9, P13)', () => {
+    const now = new Date('2026-12-01T00:00:00.000Z')
+    const DAY = 24 * 60 * 60 * 1000
+    const plusDays = (from: Date, days: number) => new Date(from.getTime() + days * DAY)
+    const empty = { currentDomainActiveUntil: null, currentSiteActiveUntil: null, now }
+
+    it('p3: activating Pro Advanced from Trial sets site and domain to paid date plus 365 days', () => {
+      expect(
+        computeTenantTermUpdate({
+          ...empty,
+          currentTier: 'trial',
+          paymentKind: 'activation',
+          snapshotTier: 'pro_advanced',
+        }),
+      ).toEqual({
+        domainActiveUntil: plusDays(now, 365),
+        packageTier: 'pro_advanced',
+        siteActiveUntil: plusDays(now, 365),
+      })
+    })
+
+    it('p4: renewing before expiry adds 365 days to the old expiry for site and domain', () => {
+      const siteExpiry = plusDays(now, 40)
+      const domainExpiry = plusDays(now, 55)
+      expect(
+        computeTenantTermUpdate({
+          currentDomainActiveUntil: domainExpiry,
+          currentSiteActiveUntil: siteExpiry,
+          currentTier: 'pro_advanced',
+          now,
+          paymentKind: 'renewal',
+          snapshotTier: 'pro_advanced',
+        }),
+      ).toEqual({
+        domainActiveUntil: plusDays(domainExpiry, 365),
+        packageTier: 'pro_advanced',
+        siteActiveUntil: plusDays(siteExpiry, 365),
+      })
+    })
+
+    it('p5: renewing after expiry adds 365 days to the payment date', () => {
+      expect(
+        computeTenantTermUpdate({
+          currentDomainActiveUntil: plusDays(now, -20),
+          currentSiteActiveUntil: plusDays(now, -10),
+          currentTier: 'pro_advanced',
+          now,
+          paymentKind: 'renewal',
+          snapshotTier: 'pro_advanced',
+        }),
+      ).toEqual({
+        domainActiveUntil: plusDays(now, 365),
+        packageTier: 'pro_advanced',
+        siteActiveUntil: plusDays(now, 365),
+      })
+    })
+
+    it('p6: Instan to Pro Basic keeps the website forever and gives the domain 365 days', () => {
+      expect(
+        computeTenantTermUpdate({
+          ...empty,
+          currentTier: 'instan',
+          paymentKind: 'upgrade',
+          snapshotTier: 'pro_basic',
+        }),
+      ).toEqual({
+        domainActiveUntil: plusDays(now, 365),
+        packageTier: 'pro_basic',
+        siteActiveUntil: null,
+      })
+    })
+
+    it('p9: Pro Basic to Pro Advanced makes the website annual and never loses remaining domain days', () => {
+      const domainExpiry = plusDays(now, 100)
+      expect(
+        computeTenantTermUpdate({
+          currentDomainActiveUntil: domainExpiry,
+          currentSiteActiveUntil: null,
+          currentTier: 'pro_basic',
+          now,
+          paymentKind: 'upgrade',
+          snapshotTier: 'pro_advanced',
+        }),
+      ).toEqual({
+        domainActiveUntil: plusDays(domainExpiry, 365),
+        packageTier: 'pro_advanced',
+        siteActiveUntil: plusDays(now, 365),
+      })
+    })
+
+    it('activating Instan leaves the domain untouched and the website forever', () => {
+      expect(
+        computeTenantTermUpdate({
+          ...empty,
+          currentTier: 'trial',
+          paymentKind: 'activation',
+          snapshotTier: 'instan',
+        }),
+      ).toEqual({ domainActiveUntil: null, packageTier: 'instan', siteActiveUntil: null })
+    })
+
+    it('p13: a late payment for a lower tier never lowers the plan or shortens a term', () => {
+      expect(
+        computeTenantTermUpdate({
+          currentDomainActiveUntil: plusDays(now, 300),
+          currentSiteActiveUntil: plusDays(now, 300),
+          currentTier: 'pro_advanced',
+          now,
+          paymentKind: 'upgrade',
+          snapshotTier: 'pro_basic',
+        }),
+      ).toBeNull()
+    })
+
+    it('rejects a renewal for a plan without a renewal price', () => {
+      expect(() =>
+        computeTenantTermUpdate({
+          ...empty,
+          currentTier: 'pro_basic',
+          paymentKind: 'renewal',
+          snapshotTier: 'pro_basic',
+        }),
+      ).toThrow()
     })
   })
 
@@ -923,7 +963,7 @@ describe('Billing feature slice - domain unit logic', () => {
           amount: 299000,
           businessName: 'Kopi Senja',
           orderId: 'ORD-ID-001',
-          packageTier: 'starter',
+          packageTier: 'instan',
           paidAt: new Date('2026-03-15T17:30:00.000Z'),
           paymentMethod: 'QRIS',
           slug: 'kopi-senja',
@@ -942,7 +982,7 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(payload.html).toContain('Metode Pembayaran:')
       expect(payload.html).toContain('Tanggal Pembayaran:')
       expect(payload.html).toContain('Total Dibayar:')
-      expect(payload.html).toContain('Paket Starter')
+      expect(payload.html).toContain('Paket Template Instan')
       expect(payload.html).toContain('Rp 299.000')
       expect(payload.html).toContain('QRIS')
       expect(payload.html).toContain('16 Maret 2026')
@@ -960,7 +1000,7 @@ describe('Billing feature slice - domain unit logic', () => {
           businessName: 'Roast Craft',
           locale: 'en',
           orderId: 'ORD-EN-002',
-          packageTier: 'growth',
+          packageTier: 'pro_basic',
           paidAt: new Date('2026-03-15T17:30:00.000Z'),
           slug: 'roast-craft',
         },
@@ -978,7 +1018,7 @@ describe('Billing feature slice - domain unit logic', () => {
       expect(payload.html).toContain('Payment Method:')
       expect(payload.html).toContain('Payment Date:')
       expect(payload.html).toContain('Total Paid:')
-      expect(payload.html).toContain('Growth Tier')
+      expect(payload.html).toContain('Pro Basic Tier')
       expect(payload.html).toContain('Online Payment')
       expect(payload.html).toContain('Rp 999.000')
       expect(payload.html).toContain('March 16, 2026')
@@ -989,15 +1029,17 @@ describe('Billing feature slice - domain unit logic', () => {
 
     it('maps all canonical tiers and rejects legacy aliases by falling back to localized defaultTitle', async () => {
       const cases = [
-        { expected: 'Paket Starter', locale: 'id' as const, tier: 'starter' },
-        { expected: 'Paket Growth', locale: 'id' as const, tier: 'growth' },
-        { expected: 'Paket Scale', locale: 'id' as const, tier: 'scale' },
+        { expected: 'Paket Template Instan', locale: 'id' as const, tier: 'instan' },
+        { expected: 'Paket Pro Basic', locale: 'id' as const, tier: 'pro_basic' },
+        { expected: 'Paket Pro Advanced', locale: 'id' as const, tier: 'pro_advanced' },
         { expected: 'Paket Enterprise', locale: 'id' as const, tier: 'enterprise' },
+        { expected: 'Paket Uji Coba', locale: 'id' as const, tier: 'trial' },
+        { expected: 'Langganan Website MeracikWeb', locale: 'id' as const, tier: 'starter' },
         { expected: 'Langganan Website MeracikWeb', locale: 'id' as const, tier: 'instant' },
         { expected: 'Langganan Website MeracikWeb', locale: 'id' as const, tier: null },
-        { expected: 'Starter Tier', locale: 'en' as const, tier: 'starter' },
-        { expected: 'Growth Tier', locale: 'en' as const, tier: 'growth' },
-        { expected: 'Scale Tier', locale: 'en' as const, tier: 'scale' },
+        { expected: 'Instant Template Tier', locale: 'en' as const, tier: 'instan' },
+        { expected: 'Pro Basic Tier', locale: 'en' as const, tier: 'pro_basic' },
+        { expected: 'Pro Advanced Tier', locale: 'en' as const, tier: 'pro_advanced' },
         { expected: 'Enterprise Tier', locale: 'en' as const, tier: 'enterprise' },
         { expected: 'MeracikWeb Subscription', locale: 'en' as const, tier: 'pro_custom' },
         { expected: 'MeracikWeb Subscription', locale: 'en' as const, tier: null },
@@ -1034,7 +1076,7 @@ describe('Billing feature slice - domain unit logic', () => {
             businessName: 'Kopi Meracik',
             locale: 'id',
             orderId: 'ORD-DOMAIN-1',
-            packageTier: 'starter',
+            packageTier: 'instan',
             slug: 'kopi-meracik',
           },
           'owner@meracikweb.id',
@@ -1063,7 +1105,7 @@ describe('Billing feature slice - domain unit logic', () => {
               amount: 299000,
               businessName: 'Kopi Senja',
               orderId: 'ORD-BAD-SLUG',
-              packageTier: 'starter',
+              packageTier: 'instan',
               slug: invalidSlug,
             },
             'owner@example.com',
@@ -1079,7 +1121,7 @@ describe('Billing feature slice - domain unit logic', () => {
           businessName: '<script>alert("xss")</script> & Kopi\r\nBcc: evil@attacker.test',
           locale: 'en',
           orderId: 'ORD-<123>&"',
-          packageTier: 'starter',
+          packageTier: 'instan',
           paymentMethod: '<img src=x onerror=alert(1)>',
           slug: 'kopi-senja',
         },

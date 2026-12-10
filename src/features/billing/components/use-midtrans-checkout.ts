@@ -1,10 +1,7 @@
 'use client'
 
-import type {
-  CheckoutFeedbackState,
-  CheckoutSettlementResult,
-  SelfServeSubscriptionTier,
-} from '../snap-client'
+import type { SelfServeSubscriptionTier } from '../plans'
+import type { CheckoutFeedbackState, CheckoutSettlementResult } from '../snap-client'
 
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
